@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""
+Floor 080「雲層穿破點」自動化跨檔一致與 GLB 回歸測試套件（unittest）
+
+執行方式：
+  python scripts/test_floor_080.py
+  或 python -m unittest scripts/test_floor_080.py -v
+
+檢查項目：
+  1. 與 systems/progression-curve.yaml 第 VIII 幕數值對齊
+  2. map.yaml 與 environment.yaml 空間幾何、暖爐弧長位置、子區域與天穹高度一致
+  3. 任務世界旗標、所有 .md Frontmatter、內部相對連結與角色卡內嵌 YAML 人格卡
+  4. floor-080-greybox.glb 二進位結構、13 個節點邊界、面數與檔案大小預算
+  5. heightmap.png 16-bit 規格（以 repo 根目錄相對路徑讀取）、index.html importmap JSON 與 demo YAML 複本逐位元組一致
+
+License: MIT
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import struct
+import unittest
+from pathlib import Path
+from typing import Any
+
+import yaml
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+F80 = ROOT / "floors" / "floor-080"
+DEMO_DIR = ROOT / "docs" / "demos" / "floor-080"
+CURVE_PATH = ROOT / "systems" / "progression-curve.yaml"
+
+
+def parse_frontmatter(path: Path) -> dict[str, Any]:
+    text = path.read_text(encoding="utf-8")
+    m = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
+    if not m:
+        raise AssertionError(f"Missing YAML frontmatter in {path.relative_to(ROOT)}")
+    data = yaml.safe_load(m.group(1))
+    if not isinstance(data, dict):
+        raise AssertionError(f"Frontmatter is not a mapping in {path.relative_to(ROOT)}")
+    return data
+
+
+class TestFloor080Consistency(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.curve = yaml.safe_load(CURVE_PATH.read_text(encoding="utf-8"))
+        cls.act8 = next(b for b in cls.curve["strata_bands"] if b["act"] == 8)
+        cls.env = yaml.safe_load((F80 / "environment.yaml").read_text(encoding="utf-8"))
+        cls.mp = yaml.safe_load((F80 / "map.yaml").read_text(encoding="utf-8"))
+        cls.readme_fm = parse_frontmatter(F80 / "README.md")
+        cls.boss_fm = parse_frontmatter(F80 / "boss.md")
+        cls.mon_fm = parse_frontmatter(F80 / "monsters.md")
+        cls.eco_fm = parse_frontmatter(F80 / "economy.md")
+
+    def test_progression_curve_alignment(self) -> None:
+        f_min, f_max = self.act8["floors"]
+        self.assertTrue(f_min <= 80 <= f_max)
+
+        lv_lo, lv_hi = self.act8["player_level_range"]
+        for label, rng in [("README", self.readme_fm["recommended_level"]),
+                           ("monsters", self.mon_fm["level_range"])]:
+            a, b = (int(x) for x in str(rng).split("-"))
+            self.assertGreaterEqual(a, lv_lo, f"{label} min level below Act 8")
+            self.assertLessEqual(b, lv_hi, f"{label} max level above Act 8")
+
+        hp_lo, hp_hi = self.act8["boss_hp_bars"]
+        self.assertTrue(hp_lo <= int(self.boss_fm["hp_bars"]) <= hp_hi)
+
+        raid_lo, raid_hi = self.act8["recommended_raid_size"]
+        self.assertTrue(raid_lo <= int(self.boss_fm["recommended_raid_size"]) <= raid_hi)
+
+        inn_lo, inn_hi = self.act8["base_inn_night_col"]
+        self.assertTrue(inn_lo <= int(self.eco_fm["base_inn_night_col"]) <= inn_hi)
+        self.assertFalse(self.mon_fm["magic_allowed"])
+
+    def test_map_and_environment_sync(self) -> None:
+        R = float(self.mp["dimensions"]["radius_m"])
+        self.assertAlmostEqual(R, 1050.0, places=3)
+        self.assertEqual(
+            int(self.mp["dimensions"]["ceiling_z_m"]),
+            int(self.env["lighting"]["sky_dome_ceiling_height_m"]),
+        )
+        valid_subs = {z["zone_id"] for z in self.env["sub_zones"]}
+        self.assertEqual(len(valid_subs), 8)
+
+        for z in self.mp["zones"]:
+            self.assertIn(z["sub_zone_id"], valid_subs, f"Unknown sub_zone_id: {z['sub_zone_id']}")
+            if z.get("outside_rim_allowed"):
+                continue
+            if "arc_radius_m" in z:
+                ar = float(z["arc_radius_m"])
+                aw = float(z["width_m"])
+                self.assertLessEqual(ar + aw / 2.0, R)
+                start_ang = math.atan2(float(z["start"]["y"]), float(z["start"]["x"]))
+                for b in z["brazier_stations"]:
+                    bx, by = float(b["pos"]["x"]), float(b["pos"]["y"])
+                    self.assertLess(abs(math.hypot(bx, by) - ar), 1.0)
+                    b_ang = math.atan2(by, bx)
+                    arc_dist = (b_ang - start_ang) * ar
+                    self.assertLess(abs(arc_dist - float(b["arc_offset_m"])), 1.5,
+                                    f"Brazier {b['id']} arc offset mismatch: {arc_dist:.1f}")
+            elif "radius_m" in z:
+                dist = math.hypot(float(z["center"]["x"]), float(z["center"]["y"])) + float(z["radius_m"])
+                self.assertLessEqual(dist, R, f"Zone {z['id']} exceeds rim")
+            elif "size_m" in z:
+                cx, cy = float(z["center"]["x"]), float(z["center"]["y"])
+                hx, hy = float(z["size_m"]["x"]) / 2.0, float(z["size_m"]["y"]) / 2.0
+                for sx in (-1.0, 1.0):
+                    for sy in (-1.0, 1.0):
+                        self.assertLessEqual(math.hypot(cx + sx * hx, cy + sy * hy), R)
+
+        # warm_zones 必須存在且降溫率為負值
+        self.assertGreaterEqual(len(self.mp["warm_zones"]), 2)
+        for wz in self.mp["warm_zones"]:
+            self.assertLess(float(wz["rate_per_sec"]), 0.0)
+
+        # Z-2：盲區垂直幾何與爬梯位置檢查
+        zones_by_id = {z["id"]: z for z in self.mp["zones"]}
+        bl = zones_by_id["hull-rivet-blindspot"]
+        sc = zones_by_id["starvault-catwalk"]
+        bl_fz, bl_tz = float(bl["floor_z"]), float(bl["top_z"])
+        self.assertLess(bl_fz, bl_tz, "Blindspot floor_z must be below top_z")
+        self.assertLessEqual(bl_tz, 0.0, "Blindspot top_z must be at or below slab z=0")
+        self.assertGreaterEqual(bl_tz - bl_fz, 3.0, "Blindspot room height must be >= 3 m")
+        lad_x, lad_y = float(bl["ladder"]["x"]), float(bl["ladder"]["y"])
+        cw = float(sc["width_m"])
+        self.assertLessEqual(abs(lad_x), cw / 2.0 + 0.6, "Ladder x must attach along catwalk railing")
+        y_lo, y_hi = min(float(sc["start"]["y"]), float(sc["end"]["y"])), max(float(sc["start"]["y"]), float(sc["end"]["y"]))
+        self.assertTrue(y_lo <= lad_y <= y_hi, f"Ladder y={lad_y} outside catwalk span [{y_lo}, {y_hi}]")
+        self.assertLessEqual(abs(lad_y - float(bl["center"]["y"])), float(bl["size_m"]["y"]) / 2.0,
+                             "Ladder y must stay within blindspot sy/2")
+
+        # Z-3：environment.yaml 氣象合理區間檢查
+        base_t = self.env["climate"]["base_temp_c"]
+        self.assertLess(float(base_t["night"]), float(base_t["day"]), "Night temp must be colder than day temp")
+        for sz in self.env["sub_zones"]:
+            self.assertTrue(-10.0 <= float(sz["temp_offset_c"]) <= 10.0,
+                            f"{sz['zone_id']} temp_offset_c out of [-10, 10]")
+            self.assertTrue(0.0 <= float(sz["wind_speed_factor"]) <= 1.5,
+                            f"{sz['zone_id']} wind_speed_factor out of [0, 1.5]")
+        prob_sum = sum(float(w["probability"]) for w in self.env["climate"]["weather_cycle"])
+        self.assertAlmostEqual(prob_sum, 1.0, places=5)
+
+    def test_world_flags_and_markdown_links(self) -> None:
+        hooks = self.env.get("world_flag_hooks")
+        self.assertIsInstance(hooks, list)
+        hook_flags = {h["flag"] for h in hooks}
+        hook_text = "\n".join(str(h.get("effect", "")) for h in hooks)
+
+        for qp in sorted((F80 / "quests").glob("*.md")):
+            qfm = parse_frontmatter(qp)
+            for flag in qfm.get("world_flags_set", []):
+                self.assertTrue(
+                    flag in hook_flags or flag in hook_text,
+                    f"Quest flag {flag} in {qp.name} not referenced in environment.yaml world_flag_hooks",
+                )
+
+        md_files = sorted(F80.rglob("*.md"))
+        self.assertGreaterEqual(len(md_files), 15)
+        for p in md_files:
+            parse_frontmatter(p)
+            txt = p.read_text(encoding="utf-8")
+            # Z-1：先移除程式碼區塊，再檢查所有不含 ':' 的相對連結（含無 './' 前綴者）
+            no_code = re.sub(r"```.*?```", "", txt, flags=re.S)
+            for rel in re.findall(r"\]\(([^)#:\s]+)\)", no_code):
+                target = (p.parent / rel).resolve()
+                self.assertTrue(target.exists(), f"Broken link '{rel}' in {p.relative_to(ROOT)}")
+
+    def test_npc_persona_cards_valid_yaml(self) -> None:
+        npc_files = sorted((F80 / "npcs").glob("*.md"))
+        self.assertEqual(len(npc_files), 3)
+        for p in npc_files:
+            fm = parse_frontmatter(p)
+            self.assertFalse(fm["is_ai_npc"], f"{p.name} should be player character (is_ai_npc: false)")
+            txt = p.read_text(encoding="utf-8")
+            m = re.search(r"```yaml\r?\n(.*?)\r?\n```", txt, re.S)
+            self.assertIsNotNone(m, f"Missing embedded YAML persona block in {p.name}")
+            persona = yaml.safe_load(m.group(1))
+            self.assertIn("persona", persona)
+            self.assertIn("knowledge_scope", persona["persona"])
+            self.assertIn("knowledge_boundaries", persona["persona"])
+
+    def test_glb_structure_bounds_and_budget(self) -> None:
+        glb_path = DEMO_DIR / "floor-080-greybox.glb"
+        raw = glb_path.read_bytes()
+        self.assertLess(len(raw), 2 * 1024 * 1024, "GLB exceeds 2 MB budget")
+
+        magic, ver, length = struct.unpack_from("<III", raw, 0)
+        self.assertEqual(magic, 0x46546C67)
+        self.assertEqual(ver, 2)
+        self.assertEqual(length, len(raw))
+
+        jlen, jtype = struct.unpack_from("<II", raw, 12)
+        self.assertEqual(jtype, 0x4E4F534A)
+        self.assertEqual(jlen % 4, 0)
+        gltf = json.loads(raw[20:20 + jlen].decode("utf-8"))
+
+        blen, btype = struct.unpack_from("<II", raw, 20 + jlen)
+        self.assertEqual(btype, 0x004E4942)
+        self.assertEqual(blen % 4, 0)
+        bin_off = 28 + jlen
+
+        expected_nodes = {
+            "slab_and_rim",
+            "central_pillars_and_f81_truss",
+            "helios_outpost",
+            "starvault_catwalk_and_blindspot",
+            "outer_truss_walkway",
+            "brazier_glow_town",
+            "brazier_glow_1",
+            "brazier_glow_2",
+            "brazier_glow_3",
+            "froststeel_cistern",
+            "f079_service_shaft",
+            "gearwork_core_and_boss_arena",
+            "connecting_routes",
+        }
+        actual_nodes = {n["name"] for n in gltf["nodes"]}
+        self.assertEqual(actual_nodes, expected_nodes)
+
+        R = float(self.mp["dimensions"]["radius_m"])
+        f81_r = float(self.mp["dimensions"]["floor_81_radius_m"])
+        total_tris = 0
+        for node in gltf["nodes"]:
+            prim = gltf["meshes"][node["mesh"]]["primitives"][0]
+            acc_pos = gltf["accessors"][prim["attributes"]["POSITION"]]
+            acc_idx = gltf["accessors"][prim["indices"]]
+            total_tris += acc_idx["count"] // 3
+            bv = gltf["bufferViews"][acc_pos["bufferView"]]
+            start = bin_off + bv["byteOffset"]
+            max_r = 0.0
+            for i in range(acc_pos["count"]):
+                x, y, z = struct.unpack_from("<fff", raw, start + i * 12)
+                self.assertTrue(math.isfinite(x) and math.isfinite(y) and math.isfinite(z))
+                max_r = max(max_r, math.hypot(x, z))
+            if node["name"] == "central_pillars_and_f81_truss":
+                self.assertLessEqual(max_r, f81_r + 0.5)
+            elif node["name"] != "starvault_catwalk_and_blindspot":
+                self.assertLessEqual(max_r, R + 0.5, f"Node {node['name']} exceeds rim: {max_r:.2f}")
+
+        self.assertTrue(5000 <= total_tris <= 35000, f"Unexpected tri count: {total_tris}")
+
+    def test_heightmap_viewer_and_demo_yaml_copies(self) -> None:
+        hm_cfg = self.mp["heightmap"]
+        # D-4 #5：map.yaml heightmap.file 以 repo 根目錄為準
+        hm_path = ROOT / hm_cfg["file"]
+        with Image.open(hm_path) as img:
+            self.assertEqual(list(img.size), hm_cfg["size_px"])
+            self.assertIn("16", img.mode)
+
+        # D-4 #4：demo 目錄內的 map.yaml 與 environment.yaml 必須與來源 byte 完全相同
+        for name in ("map.yaml", "environment.yaml"):
+            src = (F80 / name).read_bytes()
+            dst = (DEMO_DIR / name).read_bytes()
+            self.assertEqual(src, dst, f"Demo copy {name} differs from floors/floor-080/{name}")
+
+        # D-4 #3：確認沒有多餘的 models/manifest.json
+        self.assertFalse((DEMO_DIR / "models" / "manifest.json").exists())
+
+        html = (DEMO_DIR / "index.html").read_text(encoding="utf-8")
+        m = re.search(r'<script type="importmap">(.*?)</script>', html, re.S)
+        self.assertIsNotNone(m)
+        imports = json.loads(m.group(1))["imports"]
+        for key in ("three", "three/addons/", "js-yaml"):
+            self.assertIn(key, imports)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

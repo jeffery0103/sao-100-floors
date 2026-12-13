@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>第 80 層：雲層穿破點 3D 灰盒與生存模擬檢視器</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #142238; font-family: "Microsoft JhengHei", sans-serif; overflow: hidden; }
+  #ui { position: absolute; top: 12px; left: 12px; background: rgba(14, 20, 30, 0.86); color: #e8eef5;
+        padding: 12px 14px; border-radius: 8px; font-size: 12.5px; line-height: 1.7; max-width: 360px; border: 1px solid rgba(130,160,195,0.28); }
+  #ui b { color: #ffd27a; }
+  #ui button, #ui select { margin: 2px 3px 2px 0; padding: 3px 7px; border-radius: 4px; border: 1px solid #4d627a;
+               background: #1f2e42; color: #e8eef5; cursor: pointer; font-size: 12px; }
+  #ui button:hover { background: #2d425e; }
+  #ui button.active { background: #c96d1e; border-color: #ffae52; color: #fff; }
+  #hud { position: absolute; top: 12px; right: 12px; background: rgba(14, 20, 30, 0.86); color: #d6e4f2;
+         padding: 10px 14px; border-radius: 8px; font-size: 12px; line-height: 1.65; font-family: Consolas, monospace;
+         border: 1px solid rgba(130,160,195,0.28); min-width: 295px; }
+  #hud .zone { color: #7cd4ff; font-family: "Microsoft JhengHei", sans-serif; font-weight: bold; }
+  #hypoWrap { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(130,160,195,0.25); }
+  #hypoBarBg { width: 100%; height: 8px; background: #253447; border-radius: 4px; overflow: hidden; margin: 3px 0; }
+  #hypoBar { width: 0%; height: 100%; background: linear-gradient(90deg, #4cc3ff, #ffb347, #ff4747); transition: width 0.1s linear; }
+  #windBox { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(130,160,195,0.25); font-family: "Microsoft JhengHei", sans-serif; }
+  #info { position: absolute; bottom: 12px; left: 12px; color: #d8e6f5; font-size: 12px; text-shadow: 0 1px 3px #000; }
+  #crosshair { position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+               border: 1px solid rgba(255,255,255,0.75); border-radius: 50%; display: none; pointer-events: none; }
+  #interactPrompt { position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%); background: rgba(20, 42, 68, 0.92);
+                    border: 1px solid #7cd4ff; color: #eaf6ff; padding: 7px 14px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
+  #toast { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); background: rgba(180,45,35,0.92);
+           color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/",
+  "js-yaml": "https://unpkg.com/js-yaml@4.1.0/dist/js-yaml.mjs"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <b>第 80 層：雲層穿破點</b>（直徑 2.1 km · 80% 鋼鐵）<br>
+  模式：<button id="btnOrbit" class="active">軌道視角</button><button id="btnWalk">步行模式 (WASD)</button><br>
+  環境：<button id="btnDay" class="active">日間平流層</button><button id="btnNight">夜間星海</button><br>
+  <label><input id="chkBraziers" type="checkbox" checked> <code>flag_f080_brazier_network_lit</code>（點亮三爐 ×0.5）</label><br>
+  阻尼旗標：<select id="selDamper">
+    <option value="default">未調整（52 Hz 原生共振）</option>
+    <option value="locked">locked（鎖死阻尼：嗡鳴 -60%）</option>
+    <option value="tuned_chime">tuned_chime（220 Hz 風鳴預警管）</option>
+  </select>
+  <button id="btnAudio">🔇 聲景：關閉</button>
+  <button id="btnFalconAlert" title="在 tuned_chime 模式下模擬掠風隼逼近（220→233.1 Hz）">🦅 預警音高測試</button><br>
+  <label><input id="chkF81" type="checkbox" checked> 顯示第 81 層頭頂鋼架（R=1000 m）</label><br>
+  <label><input id="chkWind" type="checkbox" checked> 顯示高空切風風線（WNW→ESE）</label><br>
+  垂直誇大：<input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">1.0×</span><br>
+  鏡頭：
+  <button data-v="top">俯視全圖</button>
+  <button data-v="town">赫利奧斯站</button>
+  <button data-v="catwalk">星穹懸橋</button>
+  <button data-v="walkway">外殼棧道</button>
+  <button data-v="cistern">霜鋼蓄水堰</button>
+  <button data-v="boss">Boss 外甲板</button><br>
+  步行傳送：
+  <button data-spawn="gate">轉移門</button>
+  <button data-spawn="walkway">棧道起點</button>
+  <button data-spawn="cistern">蓄水堰口</button>
+  <button data-spawn="ramp">螺旋坡道</button><br>
+  寒害防護：
+  <button id="btnPotion">[1] 抗低壓藥劑(×0)</button>
+  <button id="btnBroth">[3] 熱香料湯(×0.5)</button><br>
+  披風([2])：
+  <select id="selCloak">
+    <option value="1">無披風 (×1.0)</option>
+    <option value="0.5">一般防風斗篷 (×0.5)</option>
+    <option value="0.25">稀有《平流層織紋》 (×0.25)</option>
+  </select>
+</div>
+
+<div id="hud">
+  <div>模式：<span id="hudMode">ORBIT</span></div>
+  <div>座標：<span id="hudPos">x=0.0, y=0.0, z=0.0 m</span></div>
+  <div>子區域：<span id="hudZone" class="zone">—</span></div>
+  <div>氣象：<span id="hudWeather">—</span></div>
+  <div>步行計時：<span id="hudTimer">0.0 s</span> <button id="btnResetTimer" style="font-size:11px;padding:1px 5px;margin-left:6px;">歸零</button></div>
+  <div id="hypoWrap">
+    <div>寒害值：<span id="hudHypo">0.0 / 720</span> (<span id="hudRate">+0.000/s</span>)</div>
+    <div id="hypoBarBg"><div id="hypoBar"></div></div>
+    <div id="hudBuffs" style="font-size:11px;color:#a8c3de;">防護：無</div>
+  </div>
+  <div id="windBox">
+    齒輪風道週期：<span id="hudWindCycle">順時針 · 20.0 s</span><br>
+    聲景狀態：<span id="hudAcoustic">52 Hz 共振（靜音）</span><br>
+    <span id="hudDataSource" style="font-size:11px;color:#ffb347;">資料來源：載入中…</span>
+  </div>
+</div>
+
+<div id="crosshair"></div>
+<div id="interactPrompt"></div>
+<div id="toast"></div>
+<div id="info">軌道：左鍵旋轉・右鍵平移・滾輪縮放 ｜ 步行：點畫面鎖定視角、WASD 移動（1.4 m/s）、Shift 跑步（5 m/s）、E 鍵攀爬維修爬梯、Esc 釋放 ｜ 灰盒階段不做牆面碰撞</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as jsyaml from "js-yaml";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const DAY_BG = new THREE.Color(0x1f3654);
+const NIGHT_BG = new THREE.Color(0x060b16);
+scene.background = DAY_BG.clone();
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 25000);
+camera.position.set(0, 1450, 1700);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 20, 0);
+
+const hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x263242, 1.15);
+scene.add(hemiLight);
+const sunLight = new THREE.DirectionalLight(0xf0f6ff, 2.0);
+sunLight.position.set(-900, 1400, 800);
+scene.add(sunLight);
+
+// 下方白色雲海層（y = -140 m）
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xe9f0f7, transparent: true, opacity: 0.9 });
+const cloud = new THREE.Mesh(new THREE.CircleGeometry(14000, 64), cloudMat);
+cloud.rotation.x = -Math.PI / 2;
+cloud.position.y = -140;
+scene.add(cloud);
+
+// 夜間星點（確定性分布）
+const starPositions = [];
+for (let i = 0; i < 1200; i++) {
+  const u = ((i * 2654435761) >>> 0) / 4294967296;
+  const v = (((i + 97) * 2246822519) >>> 0) / 4294967296;
+  const theta = u * Math.PI * 2;
+  const phi = Math.acos(0.15 + 0.85 * v);
+  const rad = 9000;
+  starPositions.push(rad * Math.sin(phi) * Math.cos(theta), rad * Math.cos(phi), rad * Math.sin(phi) * Math.sin(theta));
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPositions, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdbeeff, size: 18, sizeAttenuation: true }));
+stars.visible = false;
+scene.add(stars);
+
+// 高空切風粒子線（WNW → ESE）
+const WIND_COUNT = 220;
+const windData = [];
+const windPos = new Float32Array(WIND_COUNT * 6);
+for (let i = 0; i < WIND_COUNT; i++) {
+  const u1 = (((i * 1103515245 + 12345) >>> 0) % 10000) / 10000;
+  const u2 = (((i * 214013 + 2531011) >>> 0) % 10000) / 10000;
+  const u3 = (((i * 16807 + 7) >>> 0) % 10000) / 10000;
+  windData.push({
+    x: (u1 * 2 - 1) * 1150,
+    y: 4 + u3 * 95,
+    z: (u2 * 2 - 1) * 1200,
+    len: 18 + u3 * 24,
+    spd: 22 + u1 * 18,
+  });
+}
+const windGeo = new THREE.BufferGeometry();
+windGeo.setAttribute("position", new THREE.BufferAttribute(windPos, 3));
+const windLines = new THREE.LineSegments(windGeo, new THREE.LineBasicMaterial({ color: 0xcce6ff, transparent: true, opacity: 0.34 }));
+scene.add(windLines);
+
+// 暖爐燈光由載入的 GLB brazier_glow_* 節點包圍盒中心自動建立
+const brazierLights = [];
+const glowNodes = [];
+const outerBrazierCenters = [];
+
+const root = new THREE.Group();
+scene.add(root);
+let f81Node = null;
+const walkColliders = [];
+
+new GLTFLoader().load("floor-080-greybox.glb", (g) => {
+  root.add(g.scene);
+  root.updateMatrixWorld(true);
+  g.scene.traverse((o) => {
+    if (o.isMesh) {
+      o.material.vertexColors = true;
+      walkColliders.push(o);
+    }
+    if (o.name === "central_pillars_and_f81_truss") f81Node = o;
+    if (o.name.startsWith("brazier_glow_")) {
+      const box = new THREE.Box3().setFromObject(o);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      const isTown = (o.name === "brazier_glow_town");
+      const pl = new THREE.PointLight(0xff8433, 320, 180, 1.4);
+      pl.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
+      pl.userData.always = isTown;
+      pl.userData.baseY = pl.position.y;
+      scene.add(pl);
+      brazierLights.push(pl);
+      if (!isTown) {
+        glowNodes.push(o);
+        outerBrazierCenters.push({ mx: center.x, my: -center.z });
+      }
+    }
+  });
+  window.__loaded = true;
+});
+
+function showToast(msg, bg = "rgba(180,45,35,0.92)") {
+  const toast = document.getElementById("toast");
+  toast.textContent = msg;
+  toast.style.background = bg;
+  toast.style.display = "block";
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => { toast.style.display = "none"; }, 3000);
+}
+
+// ───────────────────────── YAML 數據驅動層（W-1 / W-2） ─────────────────────────
+const EYE_H = 1.7;
+let isDayMode = true;
+
+// 內建 fallback（僅在離線／無法 fetch YAML 時啟用，並於 HUD 明確標示）
+const runtime = {
+  rimRadius: 1050.0,
+  zones: {
+    helios:    { x: 0, y: -740, r: 300, gateY: -1040, subId: "floor-080-helios-dome", name: "赫利奧斯破雲站" },
+    catwalk:   { yStart: -1040, yEnd: -1220, w: 6, subId: "floor-080-starvault-catwalk", name: "星穹觀測懸橋" },
+    blindspot: { x: 0, y: -1059, sx: 25, sy: 18, floorZ: -15, topZ: -9, ladderX: 3.3, ladderY: -1055, subId: "floor-080-hull-rivet-blindspot", name: "外殼鉚釘盲區" },
+    walkway:   { arcR: 1035, arcLen: 700, w: 15, startX: 976.4, startY: -343.4, floorZ: 6, subId: "floor-080-outer-truss-walkway", name: "外殼桁架棧道" },
+    cistern:   { x: -550, y: 0, sx: 450, sy: 300, floorZ: 0.6, subId: "floor-080-froststeel-cistern", name: "霜鋼蓄水堰" },
+    shaft:     { x: -650.5, y: -650.5, r: 20, subId: "floor-080-f079-service-shaft", name: "第 79 層維修通風井" },
+    pillars:   { x: 0, y: 0, r: 85, subId: "floor-080-central-pillars", name: "中央三根承重鋼柱群" },
+    gearwork:  { x: 0, y: 680, r: 160, floorZ: 0, subId: "floor-080-gearwork-core", name: "齒輪風道中樞" },
+  },
+  warm: { townRate: -3.0, brazierRadius: 10.0, brazierRate: -3.0 },
+  env: {
+    dayTemp: -4.0,
+    nightTemp: -14.0,
+    windRange: [12.0, 26.0],
+    subZones: {
+      "floor-080-helios-dome":          { tempOffset: 6.0,  windFactor: 0.20, name: "赫利奧斯破雲站（防風穹頂內）" },
+      "floor-080-outer-truss-walkway":  { tempOffset: 0.0,  windFactor: 1.00, name: "外殼桁架棧道" },
+      "floor-080-starvault-catwalk":    { tempOffset: -2.0, windFactor: 1.05, name: "星穹觀測懸橋" },
+      "floor-080-froststeel-cistern":   { tempOffset: -3.0, windFactor: 0.65, name: "霜鋼蓄水堰" },
+      "floor-080-gearwork-core":        { tempOffset: -2.0, windFactor: 0.90, name: "齒輪風道中樞" },
+      "floor-080-hull-rivet-blindspot": { tempOffset: 1.5,  windFactor: 0.15, name: "外殼鉚釘盲區" },
+      "floor-080-central-pillars":      { tempOffset: 0.0,  windFactor: 0.75, name: "中央三根承重鋼柱群" },
+      "floor-080-f079-service-shaft":   { tempOffset: -1.0, windFactor: 0.85, name: "第 79 層維修通風井" },
+    },
+  },
+};
+
+const spawnPoints = {
+  gate:    { pos: [0, EYE_H + 0.5, 1038], yaw: Math.PI },
+  walkway: { pos: [976.4, 6.0 + EYE_H + 0.5, 343.4], yaw: -(700.0 / 2.0) / 1035.0 },
+  cistern: { pos: [-310.0, 0.6 + EYE_H + 0.5, 0.0], yaw: Math.PI / 2 },
+  ramp:    { pos: [0.0, EYE_H + 0.5, -516.5], yaw: -Math.PI / 2 },
+};
+
+function syncSpawnPointsFromRuntime() {
+  const z = runtime.zones;
+  spawnPoints.gate = { pos: [z.helios.x, EYE_H + 0.5, -(z.helios.gateY + 2.0)], yaw: Math.PI };
+  spawnPoints.walkway = {
+    pos: [z.walkway.startX, z.walkway.floorZ + EYE_H + 0.5, -z.walkway.startY],
+    yaw: -(z.walkway.arcLen / 2.0) / z.walkway.arcR,
+  };
+  spawnPoints.cistern = {
+    pos: [z.cistern.x + z.cistern.sx / 2.0 + 15.0, z.cistern.floorZ + EYE_H + 0.5, -z.cistern.y],
+    yaw: Math.PI / 2,
+  };
+  spawnPoints.ramp = {
+    pos: [z.gearwork.x, z.gearwork.floorZ + EYE_H + 0.5, -(z.gearwork.y - z.gearwork.r - 3.5)],
+    yaw: -Math.PI / 2,
+  };
+}
+
+async function fetchFirstYaml(paths) {
+  for (const url of paths) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return jsyaml.load(await res.text());
+    } catch (_) { /* 繼續嘗試下一個路徑 */ }
+  }
+  return null;
+}
+
+(async () => {
+  const hudSrc = document.getElementById("hudDataSource");
+  try {
+    const [mapDoc, envDoc] = await Promise.all([
+      fetchFirstYaml(["./map.yaml"]),
+      fetchFirstYaml(["./environment.yaml"]),
+    ]);
+    if (!mapDoc || !envDoc || !Array.isArray(mapDoc.zones) || !Array.isArray(envDoc.sub_zones)) {
+      throw new Error("missing map.yaml or environment.yaml");
+    }
+    const mustNum = (v, label) => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw new Error(`invalid number: ${label}`);
+      return n;
+    };
+    const byId = Object.fromEntries(mapDoc.zones.map((z) => [z.id, z]));
+    const needZone = (id) => {
+      if (!byId[id]) throw new Error(`missing zone: ${id}`);
+      return byId[id];
+    };
+    const h = needZone("helios-outpost");
+    const s = needZone("starvault-catwalk");
+    const b = needZone("hull-rivet-blindspot");
+    const o = needZone("outer-truss-walkway");
+    const c = needZone("froststeel-cistern");
+    const f = needZone("f079-service-shaft");
+    const p = needZone("central-load-pillars");
+    const g = needZone("gearwork-wind-tunnel-core");
+
+    const nextWarm = { ...runtime.warm };
+    for (const wz of (mapDoc.warm_zones || [])) {
+      if (wz.zone_id === "helios-outpost") nextWarm.townRate = mustNum(wz.rate_per_sec, "warm.townRate");
+      if (wz.around === "brazier_stations") {
+        nextWarm.brazierRadius = mustNum(wz.radius_m, "warm.brazierRadius");
+        nextWarm.brazierRate = mustNum(wz.rate_per_sec, "warm.brazierRate");
+      }
+    }
+
+    const baseTemp = envDoc.climate?.base_temp_c;
+    const windRangeRaw = envDoc.climate?.wind?.speed_m_s_range;
+    if (!baseTemp || !Array.isArray(windRangeRaw) || windRangeRaw.length < 2) {
+      throw new Error("missing climate.base_temp_c or wind.speed_m_s_range");
+    }
+    const nextSubZones = {};
+    for (const sz of envDoc.sub_zones) {
+      if (!sz || !sz.zone_id) throw new Error("invalid sub_zone entry");
+      nextSubZones[sz.zone_id] = {
+        tempOffset: mustNum(sz.temp_offset_c ?? 0, `${sz.zone_id}.temp_offset_c`),
+        windFactor: mustNum(sz.wind_speed_factor ?? 1, `${sz.zone_id}.wind_speed_factor`),
+        name: String(sz.name || sz.zone_id),
+      };
+    }
+
+    const gateY = mustNum(h.landmarks?.[0]?.pos?.y ?? (h.center.y - h.radius_m), "helios.gateY");
+    // X-1：全部欄位驗證通過後，才一次性原子更新 runtime（避免半更新）
+    const nextRuntime = {
+      rimRadius: mustNum(mapDoc.dimensions?.radius_m, "dimensions.radius_m"),
+      zones: {
+        helios:    { x: mustNum(h.center.x, "h.x"), y: mustNum(h.center.y, "h.y"), r: mustNum(h.radius_m, "h.r"), gateY, subId: h.sub_zone_id, name: h.name_zh },
+        catwalk:   { yStart: mustNum(s.start.y, "s.y0"), yEnd: mustNum(s.end.y, "s.y1"), w: mustNum(s.width_m, "s.w"), subId: s.sub_zone_id, name: s.name_zh },
+        blindspot: {
+          x: mustNum(b.center.x, "b.x"), y: mustNum(b.center.y, "b.y"),
+          sx: mustNum(b.size_m.x, "b.sx"), sy: mustNum(b.size_m.y, "b.sy"),
+          floorZ: mustNum(b.floor_z, "b.fz"), topZ: mustNum(b.top_z, "b.tz"),
+          ladderX: mustNum(b.ladder?.x, "b.ladder.x"), ladderY: mustNum(b.ladder?.y, "b.ladder.y"),
+          subId: b.sub_zone_id, name: b.name_zh,
+        },
+        walkway:   {
+          arcR: mustNum(o.arc_radius_m, "o.arcR"), arcLen: mustNum(o.arc_length_m, "o.arcLen"), w: mustNum(o.width_m, "o.w"),
+          startX: mustNum(o.start.x, "o.sx"), startY: mustNum(o.start.y, "o.sy"), floorZ: mustNum(o.floor_z, "o.fz"),
+          subId: o.sub_zone_id, name: o.name_zh,
+        },
+        cistern:   { x: mustNum(c.center.x, "c.x"), y: mustNum(c.center.y, "c.y"), sx: mustNum(c.size_m.x, "c.sx"), sy: mustNum(c.size_m.y, "c.sy"), floorZ: mustNum(c.floor_z, "c.fz"), subId: c.sub_zone_id, name: c.name_zh },
+        shaft:     { x: mustNum(f.center.x, "f.x"), y: mustNum(f.center.y, "f.y"), r: mustNum(f.radius_m, "f.r"), subId: f.sub_zone_id, name: f.name_zh },
+        pillars:   { x: mustNum(p.center.x, "p.x"), y: mustNum(p.center.y, "p.y"), r: mustNum(p.radius_m, "p.r"), subId: p.sub_zone_id, name: p.name_zh },
+        gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), subId: g.sub_zone_id, name: g.name_zh },
+      },
+      warm: nextWarm,
+      env: {
+        dayTemp: mustNum(baseTemp.day, "climate.day"),
+        nightTemp: mustNum(baseTemp.night, "climate.night"),
+        windRange: [mustNum(windRangeRaw[0], "wind[0]"), mustNum(windRangeRaw[1], "wind[1]")],
+        subZones: nextSubZones,
+      },
+    };
+    Object.assign(runtime, nextRuntime);
+    syncSpawnPointsFromRuntime();
+    window.__mapYamlLoaded = true;
+    window.__envYamlLoaded = true;
+    hudSrc.textContent = "資料來源：map.yaml + environment.yaml";
+    hudSrc.style.color = "#80e5a8";
+  } catch (err) {
+    syncSpawnPointsFromRuntime();
+    window.__mapYamlLoaded = false;
+    window.__envYamlLoaded = false;
+    window.__yamlLoadError = String(err?.message || err);
+    hudSrc.textContent = "資料來源：使用內建預設值（YAML 讀取／驗證失敗）";
+    hudSrc.style.color = "#ffb347";
+  }
+})();
+
+// 全數改由 runtime（來自 map.yaml）判定子區域
+function detectSubZone(mx, my, mz) {
+  const z = runtime.zones;
+  const bl = z.blindspot;
+  if (Math.abs(mx - bl.x) <= bl.sx / 2 + 1.5 && Math.abs(my - bl.y) <= bl.sy / 2 + 1 && mz <= bl.topZ + 2) {
+    return { id: bl.subId, label: `${bl.subId}（${bl.name}）` };
+  }
+  const cw = z.catwalk;
+  if (Math.abs(mx) <= cw.w && my <= cw.yStart && my >= cw.yEnd - 5) {
+    return { id: cw.subId, label: `${cw.subId}（${cw.name}）` };
+  }
+  if (Math.hypot(mx - z.helios.x, my - z.helios.y) <= z.helios.r) {
+    return { id: z.helios.subId, label: `${z.helios.subId}（${z.helios.name}）` };
+  }
+  if (Math.hypot(mx - z.gearwork.x, my - z.gearwork.y) <= z.gearwork.r + 20) {
+    return { id: z.gearwork.subId, label: `${z.gearwork.subId}（${z.gearwork.name}）` };
+  }
+  if (Math.abs(mx - z.cistern.x) <= z.cistern.sx / 2 && Math.abs(my - z.cistern.y) <= z.cistern.sy / 2) {
+    return { id: z.cistern.subId, label: `${z.cistern.subId}（${z.cistern.name}）` };
+  }
+  if (Math.hypot(mx - z.shaft.x, my - z.shaft.y) <= z.shaft.r + 5) {
+    return { id: z.shaft.subId, label: `${z.shaft.subId}（${z.shaft.name}）` };
+  }
+  if (Math.hypot(mx - z.pillars.x, my - z.pillars.y) <= z.pillars.r + 10) {
+    return { id: z.pillars.subId, label: `${z.pillars.subId}（${z.pillars.name}）` };
+  }
+  const r = Math.hypot(mx, my), ang = Math.atan2(my, mx);
+  const halfAng = (z.walkway.arcLen / 2.0) / z.walkway.arcR + 0.02;
+  if (Math.abs(r - z.walkway.arcR) <= z.walkway.w && Math.abs(ang) <= halfAng) {
+    return { id: z.walkway.subId, label: `${z.walkway.subId}（${z.walkway.name}）` };
+  }
+  return r <= runtime.rimRadius
+    ? { id: "floor-080-main-slab", label: "floor-080-main-slab（主鋼鐵底板）" }
+    : { id: "cloud-sea", label: "雲海上空（圓盤外）" };
+}
+
+function formatWeather(subZoneId) {
+  const sz = runtime.env.subZones[subZoneId] || { tempOffset: 0.0, windFactor: 1.0 };
+  let temp = (isDayMode ? runtime.env.dayTemp : runtime.env.nightTemp) + sz.tempOffset;
+  if (!isDayMode && braziersLit && subZoneId === "floor-080-outer-truss-walkway") temp += 6.0;
+  const wMin = (runtime.env.windRange[0] * sz.windFactor).toFixed(1);
+  const wMax = (runtime.env.windRange[1] * sz.windFactor).toFixed(1);
+  return `${isDayMode ? "日間" : "夜間"} ${temp.toFixed(1)}°C · 風速 ${wMin}–${wMax} m/s`;
+}
+
+// ───────────────────────── 步行模式＋寒害值模擬 ─────────────────────────
+let mode = "orbit";
+const WALK_SPEED = 1.4;
+const RUN_SPEED = 5.0;
+const GRAVITY = 9.81;
+const player = { pos: new THREE.Vector3(0, EYE_H + 0.5, 1038), velY: 0, yaw: Math.PI, pitch: 0 };
+const keys = {};
+const raycaster = new THREE.Raycaster();
+const downVec = new THREE.Vector3(0, -1, 0);
+let walkTimer = 0;
+
+let hypo = 0.0;
+let potionRem = 0.0;
+let brothRem = 0.0;
+let braziersLit = true;
+let windClock = 0.0;
+
+function teleportWalk(key) {
+  const sp = spawnPoints[key];
+  if (!sp) return;
+  if (mode !== "walk") setMode("walk");
+  player.pos.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+  player.velY = 0;
+  player.yaw = sp.yaw;
+  player.pitch = 0;
+  walkTimer = 0;
+}
+
+function setMode(next) {
+  mode = next;
+  document.getElementById("btnOrbit").classList.toggle("active", mode === "orbit");
+  document.getElementById("btnWalk").classList.toggle("active", mode === "walk");
+  document.getElementById("hudMode").textContent = mode.toUpperCase();
+  document.getElementById("crosshair").style.display = mode === "walk" ? "block" : "none";
+  document.getElementById("interactPrompt").style.display = "none";
+  controls.enabled = (mode === "orbit");
+  if (mode === "walk") {
+    document.getElementById("ex").value = "1";
+    applyEx();
+    const sp = spawnPoints.gate;
+    player.pos.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+    player.velY = 0;
+    player.yaw = sp.yaw;
+    player.pitch = 0;
+    walkTimer = 0;
+  } else if (document.pointerLockElement) {
+    document.exitPointerLock();
+  }
+}
+
+document.getElementById("btnOrbit").onclick = () => setMode("orbit");
+document.getElementById("btnWalk").onclick = () => setMode("walk");
+document.getElementById("btnResetTimer").onclick = () => { walkTimer = 0; };
+document.querySelectorAll("button[data-spawn]").forEach((b) => { b.onclick = () => teleportWalk(b.dataset.spawn); });
+
+function togglePotion() {
+  potionRem = potionRem > 0 ? 0 : 1200;
+  document.getElementById("btnPotion").classList.toggle("active", potionRem > 0);
+}
+function toggleBroth() {
+  brothRem = brothRem > 0 ? 0 : 1200;
+  document.getElementById("btnBroth").classList.toggle("active", brothRem > 0);
+}
+document.getElementById("btnPotion").onclick = togglePotion;
+document.getElementById("btnBroth").onclick = toggleBroth;
+
+renderer.domElement.addEventListener("click", () => {
+  if (mode === "walk" && document.pointerLockElement !== renderer.domElement) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+document.addEventListener("mousemove", (e) => {
+  if (mode === "walk" && document.pointerLockElement === renderer.domElement) {
+    player.yaw -= e.movementX * 0.0022;
+    player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - e.movementY * 0.0022));
+  }
+});
+
+function tryLadderInteract() {
+  if (mode !== "walk") return;
+  const bl = runtime.zones.blindspot;
+  const mx = player.pos.x, my = -player.pos.z, mz = player.pos.y - EYE_H;
+  const nearLadderXY = Math.hypot(mx - bl.ladderX, my - bl.ladderY) <= 10.0;
+  const inBlindspot = detectSubZone(mx, my, mz).id === bl.subId;
+  if (nearLadderXY && mz > -5) {
+    player.pos.set(bl.x, bl.floorZ + EYE_H + 0.1, -bl.y);
+    player.velY = 0;
+    player.yaw = Math.PI;
+    showToast(`已沿 15 m 維修爬梯進入「${bl.name}」室內（z = ${bl.floorZ} m）`, "rgba(32, 95, 140, 0.92)");
+  } else if (inBlindspot) {
+    player.pos.set(0.0, 0.15 + EYE_H + 0.25, -bl.ladderY);
+    player.velY = 0;
+    showToast("已沿維修爬梯返回「星穹觀測懸橋」", "rgba(32, 95, 140, 0.92)");
+  }
+}
+
+addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (e.code === "Digit1") togglePotion();
+  if (e.code === "Digit2") {
+    const sel = document.getElementById("selCloak");
+    sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
+  }
+  if (e.code === "Digit3") toggleBroth();
+  if (e.code === "KeyE") tryLadderInteract();
+});
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+const ex = document.getElementById("ex"), exv = document.getElementById("exv");
+function applyEx() {
+  const s = +ex.value;
+  root.scale.set(1, s, 1);
+  for (const pl of brazierLights) {
+    if (typeof pl.userData.baseY === "number") pl.position.y = pl.userData.baseY * s;
+  }
+  exv.textContent = s.toFixed(2).replace(/\.00$/, ".0") + "×";
+}
+ex.oninput = applyEx; applyEx();
+
+document.getElementById("chkF81").onchange = (e) => { if (f81Node) f81Node.visible = e.target.checked; };
+document.getElementById("chkWind").onchange = (e) => { windLines.visible = e.target.checked; };
+document.getElementById("chkBraziers").onchange = (e) => {
+  braziersLit = e.target.checked;
+  for (const g of glowNodes) g.visible = braziersLit;
+  for (const pl of brazierLights) pl.visible = pl.userData.always || braziersLit;
+};
+
+function setDayNight(isDay) {
+  isDayMode = isDay;
+  document.getElementById("btnDay").classList.toggle("active", isDay);
+  document.getElementById("btnNight").classList.toggle("active", !isDay);
+  scene.background = (isDay ? DAY_BG : NIGHT_BG).clone();
+  hemiLight.intensity = isDay ? 1.15 : 0.35;
+  sunLight.intensity = isDay ? 2.0 : 0.45;
+  cloudMat.color.setHex(isDay ? 0xe9f0f7 : 0x5c6e85);
+  stars.visible = !isDay;
+}
+document.getElementById("btnDay").onclick = () => setDayNight(true);
+document.getElementById("btnNight").onclick = () => setDayNight(false);
+
+const views = {
+  top:     { pos: [0, 2600, 1], tgt: [0, 0, 0], flat: true },
+  town:    { pos: [-260, 180, 1280], tgt: [0, 10, 740] },
+  catwalk: { pos: [95, 55, 1260], tgt: [0, 5, 1130] },
+  walkway: { pos: [1220, 110, 220], tgt: [1020, 10, 0] },
+  cistern: { pos: [-820, 140, 260], tgt: [-550, 0, 0] },
+  boss:    { pos: [180, 170, -480], tgt: [0, 68, -680] },
+};
+document.querySelectorAll("button[data-v]").forEach((b) => b.onclick = () => {
+  if (mode === "walk") setMode("orbit");
+  const v = views[b.dataset.v], s = v.flat ? 1 : +ex.value;
+  camera.position.set(v.pos[0], v.pos[1] * s, v.pos[2]);
+  controls.target.set(v.tgt[0], v.tgt[1] * s, v.tgt[2]);
+});
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const hudPos = document.getElementById("hudPos");
+const hudZone = document.getElementById("hudZone");
+const hudWeather = document.getElementById("hudWeather");
+const hudTimer = document.getElementById("hudTimer");
+const hudHypo = document.getElementById("hudHypo");
+const hudRate = document.getElementById("hudRate");
+const hypoBar = document.getElementById("hypoBar");
+const hudBuffs = document.getElementById("hudBuffs");
+const hudWindCycle = document.getElementById("hudWindCycle");
+const hudAcoustic = document.getElementById("hudAcoustic");
+const interactPrompt = document.getElementById("interactPrompt");
+let lastT = performance.now();
+
+// ───────────────────────── 純 WebAudio 物理聲景合成（預設靜音，零外部音檔） ─────────────────────────
+let audioCtx = null;
+let audioEnabled = false;
+let audioNodes = null;
+let falconAlertRem = 0.0;
+window.__audioState = { enabled: false, damper: "default", humGain: 0, chimeGain: 0, chimeFreq: 220, windGain: 0, whistleGain: 0 };
+
+function initAudioGraph() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  const ctx = new Ctx();
+  const master = ctx.createGain();
+  master.gain.value = 0.35;
+  master.connect(ctx.destination);
+
+  // Layer 1: 52 Hz 外殼鋼樑低頻共振 + 104 Hz / 156 Hz 泛音（AA-1：筆電喇叭亦清晰可聞）
+  const humGain = ctx.createGain();
+  humGain.gain.value = 0.0;
+  humGain.connect(master);
+  for (const [freq, ratio] of [[52.0, 1.0], [104.0, 0.35], [156.0, 0.15]]) {
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = ratio;
+    osc.connect(g).connect(humGain);
+    osc.start();
+  }
+
+  // Layer 2: 220 Hz 風鳴預警管（tuned_chime；AA-3 掠風隼逼近時上移 +1 半音至 233.1 Hz）
+  const chimeOsc = ctx.createOscillator();
+  chimeOsc.type = "triangle";
+  chimeOsc.frequency.value = 220.0;
+  const chimeFilter = ctx.createBiquadFilter();
+  chimeFilter.type = "bandpass";
+  chimeFilter.frequency.value = 220.0;
+  chimeFilter.Q.value = 6.0;
+  const chimeGain = ctx.createGain();
+  chimeGain.gain.value = 0.0;
+  chimeOsc.connect(chimeFilter).connect(chimeGain).connect(master);
+  chimeOsc.start();
+
+  // Layer 3: 動態高空風聲（確定性偽隨機 2 秒白噪音緩衝）
+  const sampleCount = ctx.sampleRate * 2;
+  const noiseBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const ch = noiseBuf.getChannelData(0);
+  let seed = 80;
+  for (let i = 0; i < sampleCount; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    ch[i] = (seed / 4294967296) * 2 - 1;
+  }
+  const windSrc = ctx.createBufferSource();
+  windSrc.buffer = noiseBuf;
+  windSrc.loop = true;
+  const windFilter = ctx.createBiquadFilter();
+  windFilter.type = "bandpass";
+  windFilter.frequency.value = 520.0;
+  windFilter.Q.value = 1.6;
+  const windGain = ctx.createGain();
+  windGain.gain.value = 0.0;
+  windSrc.connect(windFilter).connect(windGain).connect(master);
+  windSrc.start();
+
+  // Layer 4: 20 秒風道最後 3 秒洩氣哨音
+  const whistleOsc = ctx.createOscillator();
+  whistleOsc.type = "sine";
+  whistleOsc.frequency.value = 920.0;
+  const whistleGain = ctx.createGain();
+  whistleGain.gain.value = 0.0;
+  whistleOsc.connect(whistleGain).connect(master);
+  whistleOsc.start();
+
+  audioCtx = ctx;
+  audioNodes = { humGain, chimeOsc, chimeFilter, chimeGain, windFilter, windGain, whistleOsc, whistleGain };
+  return ctx;
+}
+
+document.getElementById("btnFalconAlert").onclick = () => {
+  if (document.getElementById("selDamper").value !== "tuned_chime") {
+    showToast("請先將阻尼旗標切換為 tuned_chime 才能觸發 220 Hz 預警音高上移", "rgba(120, 82, 24, 0.92)");
+    return;
+  }
+  falconAlertRem = 5.0;
+  showToast("⚠ 星鐵掠風隼逼近！220 Hz 預警管上移 +1 半音至 233.1 Hz", "rgba(180, 95, 24, 0.92)");
+};
+
+document.getElementById("btnAudio").onclick = async () => {
+  const btn = document.getElementById("btnAudio");
+  if (!audioCtx) initAudioGraph();
+  if (!audioCtx) return;
+  audioEnabled = !audioEnabled;
+  if (audioEnabled) {
+    await audioCtx.resume();
+    btn.textContent = "🔊 聲景：開啟 (WebAudio)";
+    btn.classList.add("active");
+  } else {
+    await audioCtx.suspend();
+    btn.textContent = "🔇 聲景：關閉";
+    btn.classList.remove("active");
+  }
+};
+
+function updateAcousticState(subZoneId, cycleRem) {
+  const damper = document.getElementById("selDamper").value;
+  const sz = runtime.env.subZones[subZoneId] || { windFactor: 1.0 };
+  const wf = sz.windFactor;
+  const isIndoor = (subZoneId === runtime.zones.helios.subId);
+  const isGearwork = (subZoneId === runtime.zones.gearwork.subId);
+
+  const baseHum = 0.22;
+  const humTarget = damper === "locked" ? baseHum * 0.40 : (damper === "tuned_chime" ? 0.10 : baseHum);
+  const chimeTarget = damper === "tuned_chime" ? (isIndoor ? 0.03 : 0.10) : 0.0;
+  const chimeAlertOn = (damper === "tuned_chime" && falconAlertRem > 0);
+  const chimeFreq = chimeAlertOn ? 233.1 : 220.0;
+  const windTarget = 0.04 + 0.22 * wf;
+  const windFreq = 260.0 + 520.0 * wf;
+  // AA-2：20 秒洩氣哨音為迷宮專屬機制，迷宮外歸零 0.0
+  const whistleActive = isGearwork && (cycleRem <= 3.0);
+  const whistleTarget = whistleActive ? 0.14 : 0.0;
+  const whistleFreq = 880.0 + (3.0 - Math.min(3.0, cycleRem)) * 80.0;
+
+  window.__audioState = {
+    enabled: audioEnabled,
+    damper,
+    humGain: Number(humTarget.toFixed(4)),
+    chimeGain: Number(chimeTarget.toFixed(4)),
+    chimeFreq,
+    windGain: Number(windTarget.toFixed(4)),
+    whistleGain: Number(whistleTarget.toFixed(4)),
+  };
+
+  const labelMap = {
+    default: "52 Hz (+104/156 Hz 泛音)",
+    locked: "52 Hz 降噪 -60% (locked)",
+    tuned_chime: chimeAlertOn ? "⚠ 預警上移 233.1 Hz (+1 半音)" : "220 Hz 風鳴預警管 (tuned_chime)",
+  };
+  hudAcoustic.textContent = `${labelMap[damper]}（${audioEnabled ? "播放中" : "靜音"}）`;
+
+  if (audioEnabled && audioCtx && audioNodes) {
+    const t = audioCtx.currentTime;
+    audioNodes.humGain.gain.setTargetAtTime(humTarget, t, 0.08);
+    audioNodes.chimeGain.gain.setTargetAtTime(chimeTarget, t, 0.08);
+    audioNodes.chimeOsc.frequency.setTargetAtTime(chimeFreq, t, 0.08);
+    audioNodes.chimeFilter.frequency.setTargetAtTime(chimeFreq, t, 0.08);
+    audioNodes.windGain.gain.setTargetAtTime(windTarget, t, 0.12);
+    audioNodes.windFilter.frequency.setTargetAtTime(windFreq, t, 0.12);
+    audioNodes.whistleGain.gain.setTargetAtTime(whistleTarget, t, 0.06);
+    audioNodes.whistleOsc.frequency.setTargetAtTime(whistleFreq, t, 0.06);
+  }
+}
+
+function stepSimulation(dt) {
+  windClock = (windClock + dt) % 40.0;
+  if (falconAlertRem > 0) falconAlertRem = Math.max(0, falconAlertRem - dt);
+
+  if (windLines.visible) {
+    const arr = windGeo.attributes.position.array;
+    for (let i = 0; i < WIND_COUNT; i++) {
+      const w = windData[i];
+      w.x += 0.92 * w.spd * dt;
+      w.z += 0.38 * w.spd * dt;
+      if (w.x > 1180 || w.z > 1250) { w.x = -1180; w.z = ((i * 7919) % 2300) - 1150; }
+      const idx = i * 6;
+      arr[idx] = w.x; arr[idx + 1] = w.y; arr[idx + 2] = w.z;
+      arr[idx + 3] = w.x - 0.92 * w.len; arr[idx + 4] = w.y; arr[idx + 5] = w.z - 0.38 * w.len;
+    }
+    windGeo.attributes.position.needsUpdate = true;
+  }
+
+  if (mode !== "walk") return;
+
+  const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? RUN_SPEED : WALK_SPEED;
+  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  const move = new THREE.Vector3();
+  if (keys["KeyW"] || keys["ArrowUp"]) move.add(fwd);
+  if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
+  if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
+  if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
+  if (move.lengthSq() > 0) {
+    move.normalize().multiplyScalar(speed * dt);
+    player.pos.add(move);
+    walkTimer += dt;
+  }
+
+  if (walkColliders.length > 0) {
+    raycaster.set(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
+    raycaster.far = 25;
+    const hits = raycaster.intersectObjects(walkColliders, false);
+    if (hits.length > 0) {
+      const groundY = hits[0].point.y;
+      const targetY = groundY + EYE_H;
+      if (player.pos.y <= targetY + 0.6) {
+        player.pos.y = targetY;
+        player.velY = 0;
+      } else {
+        player.velY -= GRAVITY * dt;
+        player.pos.y = Math.max(targetY, player.pos.y + player.velY * dt);
+      }
+    } else {
+      player.velY -= GRAVITY * dt;
+      player.pos.y += player.velY * dt;
+    }
+  }
+
+  if (player.pos.y - EYE_H < -100) {
+    const sp = spawnPoints.gate;
+    player.pos.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+    player.velY = 0;
+    showToast("墜入雲海！已傳送回轉移門廣場");
+  }
+
+  if (potionRem > 0) {
+    potionRem = Math.max(0, potionRem - dt);
+    if (potionRem === 0) document.getElementById("btnPotion").classList.remove("active");
+  }
+  if (brothRem > 0) {
+    brothRem = Math.max(0, brothRem - dt);
+    if (brothRem === 0) document.getElementById("btnBroth").classList.remove("active");
+  }
+
+  const mx = player.pos.x, my = -player.pos.z, mz = player.pos.y - EYE_H;
+  const zInfo = detectSubZone(mx, my, mz);
+  const nearLitBrazier = braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
+  let rate = 1.0;
+  if (zInfo.id === runtime.zones.helios.subId) {
+    rate = runtime.warm.townRate;
+  } else if (nearLitBrazier) {
+    rate = runtime.warm.brazierRate;
+  } else if (potionRem > 0) {
+    rate = 0.0;
+  } else {
+    const cloakMult = parseFloat(document.getElementById("selCloak").value);
+    if (cloakMult < 1) rate *= cloakMult;
+    if (brothRem > 0) rate *= 0.5;
+    if (braziersLit && zInfo.id === runtime.zones.walkway.subId) rate *= 0.5;
+  }
+  hypo = Math.max(0, Math.min(720, hypo + rate * dt));
+  window.__lastHypoRate = rate;
+}
+
+renderer.setAnimationLoop((now) => {
+  const rawDt = Math.min((now - lastT) / 1000, 1.0);
+  lastT = now;
+  const steps = Math.max(1, Math.ceil(rawDt / 0.05));
+  const subDt = rawDt / steps;
+  for (let i = 0; i < steps; i++) stepSimulation(subDt);
+
+  const cw = windClock < 20.0;
+  const rem = cw ? (20.0 - windClock) : (40.0 - windClock);
+  hudWindCycle.textContent = (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : "");
+  hudWindCycle.style.color = rem <= 3.0 ? "#ffb347" : "#a8d8ff";
+
+  if (mode === "walk") {
+    camera.position.copy(player.pos);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
+
+    const mx = player.pos.x, my = -player.pos.z, mz = player.pos.y - EYE_H;
+    const zInfo = detectSubZone(mx, my, mz);
+    hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
+    hudZone.textContent = zInfo.label;
+    hudWeather.textContent = formatWeather(zInfo.id);
+    hudTimer.textContent = `${walkTimer.toFixed(1)} s`;
+
+    const bl = runtime.zones.blindspot;
+    const nearLadder = Math.hypot(mx - bl.ladderX, my - bl.ladderY) <= 10.0 && mz > -5;
+    const inBlind = zInfo.id === bl.subId;
+    if (nearLadder) {
+      interactPrompt.textContent = `按 [E] 沿 15 m 維修爬梯下探「${bl.name}」室內`;
+      interactPrompt.style.display = "block";
+    } else if (inBlind) {
+      interactPrompt.textContent = "按 [E] 沿維修爬梯返回「星穹觀測懸橋」";
+      interactPrompt.style.display = "block";
+    } else {
+      interactPrompt.style.display = "none";
+    }
+
+    const nearLitBrazier = braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
+    const activeLabels = [];
+    if (zInfo.id === runtime.zones.helios.subId) {
+      activeLabels.push(`暖爐防風圈(${runtime.warm.townRate}/s)`);
+    } else if (nearLitBrazier) {
+      activeLabels.push(`暖爐防風圈(${runtime.warm.brazierRate}/s)`);
+    } else if (potionRem > 0) {
+      activeLabels.push(`抗低壓藥劑(×0, ${Math.ceil(potionRem)}s)`);
+    } else {
+      const cloakMult = parseFloat(document.getElementById("selCloak").value);
+      if (cloakMult < 1) activeLabels.push(`披風(×${cloakMult})`);
+      if (brothRem > 0) activeLabels.push(`熱湯(×0.5, ${Math.ceil(brothRem)}s)`);
+      if (braziersLit && zInfo.id === runtime.zones.walkway.subId) activeLabels.push("三爐棧道(×0.5)");
+    }
+    const rate = window.__lastHypoRate ?? 0;
+    hudHypo.textContent = `${hypo.toFixed(1)} / 720` + (hypo >= 720 ? " ⚠失溫低壓" : "");
+    hudHypo.style.color = hypo >= 720 ? "#ff6b6b" : "#d6e4f2";
+    hudRate.textContent = (rate >= 0 ? "+" : "") + rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + "/s";
+    hypoBar.style.width = `${(hypo / 720) * 100}%`;
+    hudBuffs.textContent = "防護：" + (activeLabels.length ? activeLabels.join(" · ") : "無");
+    updateAcousticState(zInfo.id, rem);
+  } else {
+    controls.update();
+    const mx = controls.target.x, my = -controls.target.z, mz = controls.target.y;
+    const zInfo = detectSubZone(mx, my, mz);
+    hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
+    hudZone.textContent = zInfo.label;
+    hudWeather.textContent = formatWeather(zInfo.id);
+    updateAcousticState(zInfo.id, rem);
+  }
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
