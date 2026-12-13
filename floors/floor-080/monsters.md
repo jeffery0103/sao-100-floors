@@ -16,7 +16,7 @@ human_curator: "@jeffery0103"
 
 ## 1. 星鐵掠風隼（Starsteel Shear-Falcon）
 - **等級 / 類型**：Lv.100–101 · 高空飛行猛禽（群居，2–4 隻結群巡獵）
-- **活動區域**：`floor-080-outer-truss-walkway`（外殼桁架棧道）、`floor-080-central-pillars` 周邊空域
+- **活動區域**：`floor-080-outer-truss-walkway`（外殼桁架棧道）、`floor-080-central-pillars` 周邊空域，以及 `floor-080-se-rigging-yard`（F1）、`floor-080-nw-louver-forest`（F3）、`floor-080-caravan-deck`（F6）外緣
 - **物理特徵**：翼展約 2.8 m，翼前緣覆蓋高硬度金屬質角質羽，逆光俯衝時極難肉眼察覺（任務《鋼骨的低鳴》若選擇 `tuned_chime`，220 Hz 風管音高偏移可提前 15 秒預警）。
 - **招式與前搖**：
   - **側風翼切**：借 20 m/s 以上陣風折翼滑降（前搖 1.0 秒，伴隨尖銳氣流切鳴），直線斬擊＋輕擊退，意圖把玩家逼向護欄。
@@ -27,7 +27,7 @@ human_curator: "@jeffery0103"
 
 ## 2. 霜甲攀桁獸（Rime-Plated Girder Stalker）
 - **等級 / 類型**：Lv.101–102 · 外殼節肢伏擊者
-- **活動區域**：`floor-080-outer-truss-walkway` 鋼樑底部、`floor-080-froststeel-cistern`（霜鋼蓄水堰）鋼槽邊壁
+- **活動區域**：`floor-080-outer-truss-walkway` 鋼樑底部、`floor-080-froststeel-cistern`（霜鋼蓄水堰）鋼槽邊壁，`floor-080-ne-starsteel-quarry`（F2）、`floor-080-nw-louver-forest`（F3）與 `floor-080-sw-retired-truss`（F4）
 - **物理特徵**：六足帶倒鉤鋼爪、背甲覆蓋凝結霜層，能在結冰表面與垂直鋼樑自如倒掛爬行。
 - **招式與前搖**：
   - **低溫黏滯樹脂**：口器鼓脹並發出氣泡擠壓聲（前搖 1.1 秒），朝地面噴吐高黏度低溫樹脂，命中區域移速下降 45%（純物理黏滯，非毒非魔法，可用銳器斬開或熱水／炭火融除）。
@@ -38,7 +38,7 @@ human_curator: "@jeffery0103"
 
 ## 3. 風道重錘機偶（Wind-Tunnel Piston Automaton）
 - **等級 / 類型**：Lv.102–103 · 齒輪配重巡檢機偶
-- **活動區域**：`floor-080-gearwork-core`（齒輪風道中樞）外層通道與螺旋坡道前段
+- **活動區域**：`floor-080-gearwork-core`（齒輪風道中樞）外層通道與螺旋坡道前段；另有同種之**巡檢配置**出沒於 `floor-080-se-rigging-yard`（F1）與 `floor-080-sw-retired-truss`（F4）
 - **物理特徵**：高約 2.6 m 的無臉鑄鐵機偶，雙臂為液壓配重鈍錘，背部裝有彈簧蓄能齒輪箱。
 - **招式與前搖**：
   - **氣缸蓄壓重錘**：肩部洩氣閥噴出白霧並發出尖嘯（前搖 0.9 秒），前方扇形重擊＋強擊退（選 `locked` 降噪後在迷宮內極易聽音預判）。
@@ -49,7 +49,7 @@ human_curator: "@jeffery0103"
 
 ## 4. 桁架守望衛（Truss Sentinel，菁英）
 - **等級 / 類型**：Lv.103–104 · 雙刃渦輪重裝機偶（菁英怪，單體把守迷宮閘門與螺旋坡道高段）
-- **活動區域**：`floor-080-gearwork-core` 高層閘門前、外壁螺旋坡道轉折平台
+- **活動區域**：`floor-080-gearwork-core` 高層閘門前、外壁螺旋坡道轉折平台與 `floor-080-ne-starsteel-quarry`（F2，護礦把守）
 - **物理特徵**：高 3.4 m，雙手持雲穹鈦鋼長刃，背部裝有一組開放式風壓渦輪——站在順風面時渦輪高速轉動，攻速提升 25%；**將其引至鋼柱背風死角即可讓渦輪失速降回常速**。
 - **招式與前搖**：
   - **雙刃交叉斬**：雙劍在胸前交叉擦出火花（前搖 0.95 秒），高速二連斬，適合雙坦 Switch 接替。
