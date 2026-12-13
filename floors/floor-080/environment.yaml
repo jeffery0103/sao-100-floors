@@ -96,9 +96,9 @@ sub_zones:
     note: "西側階梯式結冰鋼槽，冰面摩擦係數 μ ≈ 0.12，盛產蒼穹風晶"
   - zone_id: "floor-080-gearwork-core"
     name: "齒輪風道中樞（迷宮與 Boss 戰場）"
-    temp_offset_c: -8.0
+    temp_offset_c: -2.0
     wind_speed_factor: 0.90
-    note: "每 20 秒透過配重閘門切換氣流方向；Boss Phase 3 天窗掀翻後氣溫降至約 -12°C"
+    note: "平時氣溫約 -6°C，每 20 秒透過配重閘門切換氣流方向；Boss Phase 3 天窗掀翻後再驟降 6°C 至約 -12°C"
   - zone_id: "floor-080-hull-rivet-blindspot"
     name: "外殼鉚釘盲區"
     temp_offset_c: 1.5
