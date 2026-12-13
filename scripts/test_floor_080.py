@@ -87,7 +87,77 @@ class TestFloor080Consistency(unittest.TestCase):
             int(self.env["lighting"]["sky_dome_ceiling_height_m"]),
         )
         valid_subs = {z["zone_id"] for z in self.env["sub_zones"]}
-        self.assertEqual(len(valid_subs), 8)
+        self.assertEqual(len(valid_subs), 14)
+
+        # D-7 #1：保留既有主城地標座標不變
+        helios = next(z for z in self.mp["zones"] if z["id"] == "helios-outpost")
+        lm = {m["name"]: m["pos"] for m in helios["landmarks"]}
+        self.assertEqual((lm["轉移門廣場（南緣防風穹頂出口）"]["x"], lm["轉移門廣場（南緣防風穹頂出口）"]["y"]), (0.0, -1040.0))
+        self.assertEqual((lm["餘燼亭（雲帆商隊高空暖爐補給站）"]["x"], lm["餘燼亭（雲帆商隊高空暖爐補給站）"]["y"]), (40.0, -840.0))
+        self.assertEqual((lm["壓力校準鍛造坊（卡蓮工坊）"]["x"], lm["壓力校準鍛造坊（卡蓮工坊）"]["y"]), (-35.0, -530.0))
+
+        # AC-3：驗證 town_layout.blocks 不與十字 16 m 主大道、既有地標或彼此重疊，且位於主城半徑內
+        tl = helios["town_layout"]
+        hx, hy, hr = float(helios["center"]["x"]), float(helios["center"]["y"]), float(helios["radius_m"])
+        av_half = float(tl["avenue_width_m"]) / 2.0
+        blocks = tl["blocks"]
+        def box_bounds(item: dict[str, Any]) -> tuple[float, float, float, float]:
+            cx, cy = float(item["center"]["x"]), float(item["center"]["y"])
+            if "radius_m" in item:
+                rad = float(item["radius_m"])
+                return (cx - rad, cx + rad, cy - rad, cy + rad)
+            sx, sy = float(item["size_m"]["x"]) / 2.0, float(item["size_m"]["y"]) / 2.0
+            return (cx - sx, cx + sx, cy - sy, cy + sy)
+        for blk in blocks:
+            x0, x1, y0, y1 = box_bounds(blk)
+            # 不可擋到南北大道 x∈[-av_half, +av_half] 或東西大道 y∈[hy-av_half, hy+av_half]
+            self.assertFalse(x0 < hx + av_half and x1 > hx - av_half, f"Town block {blk['id']} blocks N-S avenue")
+            self.assertFalse(y0 < hy + av_half and y1 > hy - av_half, f"Town block {blk['id']} blocks E-W avenue")
+            for cx, cy in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)):
+                self.assertLessEqual(math.hypot(cx - hx, cy - hy), hr, f"Town block {blk['id']} outside town rim")
+        for i in range(len(blocks)):
+            for j in range(i + 1, len(blocks)):
+                ax0, ax1, ay0, ay1 = box_bounds(blocks[i])
+                bx0, bx1, by0, by1 = box_bounds(blocks[j])
+                self.assertFalse(ax0 < bx1 and ax1 > bx0 and ay0 < by1 and ay1 > by0,
+                                 f"Town blocks overlap: {blocks[i]['id']} vs {blocks[j]['id']}")
+
+        # v0.3 + AC-6：驗證迷宮走廊寬度 ≥ 3.6 m、6 大野外區四角在 R=1050 m 內且與彼此及既有區域皆不重疊
+        gw = next(z for z in self.mp["zones"] if z["id"] == "gearwork-wind-tunnel-core")
+        for lv in gw["labyrinth_levels"]:
+            self.assertGreaterEqual(float(lv["corridor_width_m"]), 3.6)
+
+        field_ids = [
+            "se-rigging-yard", "ne-starsteel-quarry", "nw-louver-forest",
+            "sw-retired-truss", "north-central-spine-plaza", "mid-east-caravan-deck",
+        ]
+        fzones = [z for z in self.mp["zones"] if z["id"] in field_ids]
+        self.assertEqual(len(fzones), 6)
+        existing_circles = [
+            ("helios-outpost", 0.0, -740.0, 300.0),
+            ("gearwork-wind-tunnel-core", 0.0, 680.0, 160.0),
+            ("central-load-pillars", 0.0, 0.0, 85.0),
+            ("f079-service-shaft", -650.5, -650.5, 20.0),
+        ]
+        cis = next(z for z in self.mp["zones"] if z["id"] == "froststeel-cistern")
+        cx0, cx1, cy0, cy1 = box_bounds(cis)
+        for z in fzones:
+            x0, x1, y0, y1 = box_bounds(z)
+            for px, py in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)):
+                self.assertLessEqual(math.hypot(px, py), R, f"Field zone {z['id']} corner exceeds rim")
+            # 與既有矩形蓄水堰不重疊
+            self.assertFalse(x0 < cx1 and x1 > cx0 and y0 < cy1 and y1 > cy0, f"{z['id']} overlaps cistern")
+            # 與既有圓形區域不重疊
+            for ename, ex, ey, er in existing_circles:
+                nx = max(x0, min(ex, x1))
+                ny = max(y0, min(ey, y1))
+                self.assertGreaterEqual(math.hypot(ex - nx, ey - ny), er, f"{z['id']} overlaps {ename}")
+        for i in range(len(fzones)):
+            for j in range(i + 1, len(fzones)):
+                a, b = fzones[i], fzones[j]
+                ox = abs(float(a["center"]["x"]) - float(b["center"]["x"])) < (float(a["size_m"]["x"]) + float(b["size_m"]["x"])) / 2.0
+                oy = abs(float(a["center"]["y"]) - float(b["center"]["y"])) < (float(a["size_m"]["y"]) + float(b["size_m"]["y"])) / 2.0
+                self.assertFalse(ox and oy, f"Field zones overlap: {a['id']} vs {b['id']}")
 
         for z in self.mp["zones"]:
             self.assertIn(z["sub_zone_id"], valid_subs, f"Unknown sub_zone_id: {z['sub_zone_id']}")
@@ -189,7 +259,7 @@ class TestFloor080Consistency(unittest.TestCase):
     def test_glb_structure_bounds_and_budget(self) -> None:
         glb_path = DEMO_DIR / "floor-080-greybox.glb"
         raw = glb_path.read_bytes()
-        self.assertLess(len(raw), 2 * 1024 * 1024, "GLB exceeds 2 MB budget")
+        self.assertLess(len(raw), 2.5 * 1024 * 1024, "GLB exceeds 2.5 MB budget")
 
         magic, ver, length = struct.unpack_from("<III", raw, 0)
         self.assertEqual(magic, 0x46546C67)
@@ -220,6 +290,7 @@ class TestFloor080Consistency(unittest.TestCase):
             "f079_service_shaft",
             "gearwork_core_and_boss_arena",
             "connecting_routes",
+            "field_districts_v03",
         }
         actual_nodes = {n["name"] for n in gltf["nodes"]}
         self.assertEqual(actual_nodes, expected_nodes)

@@ -51,6 +51,12 @@ sensory_details:
     - source: "齒輪風道中樞（迷宮區）"
       intensity: 0.68
       note: "重度潤滑油、金屬摩擦焦味、高壓氣體洩放後的乾冷銅鏽氣息"
+    - source: "F1 風力配重吊索場與 F6 商隊裝卸坪"
+      intensity: 0.56
+      note: "潮濕煤渣、防凍纜繩油脂與棚架內短暫殘留的薑椒湯暖香"
+    - source: "F2 斜樑星鐵露天採場"
+      intensity: 0.64
+      note: "剛切割完的生鐵腥氣與被強風捲起的乾燥金屬粉塵"
   tactile_surfaces:
     - material: "赫利奧斯站防滑鉚接鋼板"
       friction: 0.74
@@ -64,6 +70,14 @@ sensory_details:
       friction: 0.12
       temperature_feel: "極度濕滑寒冽，未穿冰爪靴時跑步急停會滑行 3–6 公尺"
       footstep_feedback: "薄冰在靴底發出細碎裂響，腳步聲被空曠鋼槽放大"
+    - material: "F2 採場金屬粉塵鋼梯台"
+      friction: 0.68
+      temperature_feel: "粗礫乾冷，蹲地採料時手套指節易沾滿暗灰鐵屑"
+      footstep_feedback: "靴底磨過細碎切削鐵砂時發出乾脆沙響"
+    - material: "F3 散熱百葉林與 F5 主軸鋼台"
+      friction: 0.72
+      temperature_feel: "百葉邊緣結有一層刮手乾霜；F5 防風牆下仍傳來迷宮葉輪帶動的微弱共振"
+      footstep_feedback: "百葉巷道內腳步回音短促悶實，踏上 F5 空心鋼板則帶沉重低鳴"
   soundscape_layers:
     ambient_bed: "低沉恆定的外殼鋼樑結構嗡鳴（約 52 Hz），疊加平流層切風掠過桁架的高頻長嘯"
     midground_events:
@@ -71,6 +85,8 @@ sensory_details:
       - "外殼棧道鋼索隨陣風升高音高的拉緊鳴響（1.0 秒陣風前兆）"
       - "齒輪風道中樞每 20 秒一次的配重落鎖與氣壓洩放嘶鳴"
       - "星鐵掠風隼趁強風俯衝時的尖銳翼切聲"
+      - "F1 吊索場鋼鍊隨側風規律撞擊吊臂的清脆金屬叮噹"
+      - "F3 散熱百葉林把切風絞碎後形成的低頻風管共振與口哨聲"
     spatial_acoustics: "空氣稀薄且強風劇烈，開闊懸橋上超過 6 公尺的呼喊會被切風撕碎；進入齒輪風道圓筒後金屬殘響極長（RT60 約 2.8 秒），可憑洩氣與齒輪聲預判機關節拍"
 
 sub_zones:
@@ -114,6 +130,36 @@ sub_zones:
     temp_offset_c: -1.0
     wind_speed_factor: 0.85
     note: "西南緣 0.92 km 處封閉檢修井口，偶有自下層維修夾層上湧的冷鐵氣流"
+  - zone_id: "floor-080-se-rigging-yard"
+    name: "風力配重吊索場（F1）"
+    temp_offset_c: 0.0
+    wind_speed_factor: 0.95
+    note: "東南側貨運配重與吊臂場，鋼鍊隨側風規律碰撞作響"
+  - zone_id: "floor-080-ne-starsteel-quarry"
+    name: "斜樑星鐵露天採場（F2）"
+    temp_offset_c: -1.0
+    wind_speed_factor: 0.90
+    note: "東北側三階露天切割鋼樑採礦區，金屬粉塵與冷鐵味明顯"
+  - zone_id: "floor-080-nw-louver-forest"
+    name: "防風冷卻百葉林（F3）"
+    temp_offset_c: -1.5
+    wind_speed_factor: 0.70
+    note: "西北側直立散熱百葉塔群，陣風穿過百葉形成背風巷道與低鳴"
+  - zone_id: "floor-080-sw-retired-truss"
+    name: "舊檢修桁架廢區（F4）"
+    temp_offset_c: -1.0
+    wind_speed_factor: 0.85
+    note: "西南側退役鋼拱橋殘段與半埋鐵網，通往 F079 維修通風井"
+  - zone_id: "floor-080-spine-plaza"
+    name: "主軸迎風廣場（F5）"
+    temp_offset_c: -0.5
+    wind_speed_factor: 0.88
+    note: "齒輪風道南入口前的 48 人攻略組戰前集結平台"
+  - zone_id: "floor-080-caravan-deck"
+    name: "商隊緩衝裝卸坪（F6）"
+    temp_offset_c: 0.0
+    wind_speed_factor: 0.80
+    note: "東中腹雙軌拉車分流坪與弧形防風棚架，銜接外殼棧道中段"
 
 world_flag_hooks:
   - flag: "flag_f080_brazier_network_lit"

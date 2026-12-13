@@ -21,6 +21,14 @@
   #hypoBar { width: 0%; height: 100%; background: linear-gradient(90deg, #4cc3ff, #ffb347, #ff4747); transition: width 0.1s linear; }
   #windBox { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(130,160,195,0.25); font-family: "Microsoft JhengHei", sans-serif; }
   #info { position: absolute; bottom: 12px; left: 12px; color: #d8e6f5; font-size: 12px; text-shadow: 0 1px 3px #000; }
+  .panelToggle { position: absolute; top: 12px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(130,160,195,0.45);
+                 background: rgba(14, 20, 30, 0.88); color: #ffd27a; cursor: pointer; font-size: 12.5px; font-weight: bold; z-index: 20; }
+  .panelToggle:hover { background: rgba(30, 46, 68, 0.94); }
+  #toggleUi { left: 12px; }
+  #toggleHud { right: 12px; }
+  #ui { top: 48px; display: none; }
+  #hud { top: 48px; display: none; }
+  #ui.open, #hud.open { display: block; }
   #crosshair { position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
                border: 1px solid rgba(255,255,255,0.75); border-radius: 50%; display: none; pointer-events: none; }
   #interactPrompt { position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%); background: rgba(20, 42, 68, 0.92);
@@ -37,6 +45,8 @@
 </script>
 </head>
 <body>
+<button id="toggleUi" class="panelToggle">☰ 控制面板</button>
+<button id="toggleHud" class="panelToggle">📊 狀態 HUD</button>
 <div id="ui">
   <b>第 80 層：雲層穿破點</b>（直徑 2.1 km · 80% 鋼鐵）<br>
   模式：<button id="btnOrbit" class="active">軌道視角</button><button id="btnWalk">步行模式 (WASD)</button><br>
@@ -49,7 +59,8 @@
   </select>
   <button id="btnAudio">🔇 聲景：關閉</button>
   <button id="btnFalconAlert" title="在 tuned_chime 模式下模擬掠風隼逼近（220→233.1 Hz）">🦅 預警音高測試</button><br>
-  <label><input id="chkF81" type="checkbox" checked> 顯示第 81 層頭頂鋼架（R=1000 m）</label><br>
+  <label><input id="chkF81" type="checkbox"> 顯示第 81 層頭頂鋼架（R=1000 m）</label><br>
+  <label><input id="chkLabels" type="checkbox" checked> 顯示 3D 區名標籤</label><br>
   <label><input id="chkWind" type="checkbox" checked> 顯示高空切風風線（WNW→ESE）</label><br>
   垂直誇大：<input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">1.0×</span><br>
   鏡頭：
@@ -104,7 +115,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as jsyaml from "js-yaml";
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -115,11 +126,11 @@ const DAY_BG = new THREE.Color(0x1f3654);
 const NIGHT_BG = new THREE.Color(0x060b16);
 scene.background = DAY_BG.clone();
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 25000);
-camera.position.set(0, 1450, 1700);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
+camera.position.set(1250, 980, 1550);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.target.set(0, 20, 0);
+controls.target.set(0, 20, -40);
 
 const hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x263242, 1.15);
 scene.add(hemiLight);
@@ -189,7 +200,11 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       o.material.vertexColors = true;
       walkColliders.push(o);
     }
-    if (o.name === "central_pillars_and_f81_truss") f81Node = o;
+    if (o.name === "central_pillars_and_f81_truss") {
+      f81Node = o;
+      // T-9：全景預設隱藏第 81 層頭頂鋼架，避免遮蔽整層分區
+      f81Node.visible = document.getElementById("chkF81").checked;
+    }
     if (o.name.startsWith("brazier_glow_")) {
       const box = new THREE.Box3().setFromObject(o);
       const center = new THREE.Vector3();
@@ -236,6 +251,15 @@ const runtime = {
     pillars:   { x: 0, y: 0, r: 85, subId: "floor-080-central-pillars", name: "中央三根承重鋼柱群" },
     gearwork:  { x: 0, y: 680, r: 160, floorZ: 0, subId: "floor-080-gearwork-core", name: "齒輪風道中樞" },
   },
+  // AC-1：v0.3 六大擴展野外區（含內建 fallback，啟動後由 map.yaml 動態覆寫）
+  fieldZones: [
+    { x: 520,  y: -480, sx: 380, sy: 320, subId: "floor-080-se-rigging-yard",     name: "風力配重吊索場（F1）" },
+    { x: 540,  y: 440,  sx: 360, sy: 340, subId: "floor-080-ne-starsteel-quarry", name: "斜樑星鐵露天採場（F2）" },
+    { x: -560, y: 470,  sx: 380, sy: 320, subId: "floor-080-nw-louver-forest",    name: "防風冷卻百葉林（F3）" },
+    { x: -540, y: -460, sx: 340, sy: 280, subId: "floor-080-sw-retired-truss",    name: "舊檢修桁架廢區（F4）" },
+    { x: 0,    y: 300,  sx: 260, sy: 180, subId: "floor-080-spine-plaza",         name: "主軸迎風廣場（F5）" },
+    { x: 580,  y: 0,    sx: 360, sy: 300, subId: "floor-080-caravan-deck",        name: "商隊緩衝裝卸坪（F6）" },
+  ],
   warm: { townRate: -3.0, brazierRadius: 10.0, brazierRate: -3.0 },
   env: {
     dayTemp: -4.0,
@@ -250,6 +274,12 @@ const runtime = {
       "floor-080-hull-rivet-blindspot": { tempOffset: 1.5,  windFactor: 0.15, name: "外殼鉚釘盲區" },
       "floor-080-central-pillars":      { tempOffset: 0.0,  windFactor: 0.75, name: "中央三根承重鋼柱群" },
       "floor-080-f079-service-shaft":   { tempOffset: -1.0, windFactor: 0.85, name: "第 79 層維修通風井" },
+      "floor-080-se-rigging-yard":      { tempOffset: 0.0,  windFactor: 0.95, name: "風力配重吊索場（F1）" },
+      "floor-080-ne-starsteel-quarry":  { tempOffset: -1.0, windFactor: 0.90, name: "斜樑星鐵露天採場（F2）" },
+      "floor-080-nw-louver-forest":     { tempOffset: -1.5, windFactor: 0.70, name: "防風冷卻百葉林（F3）" },
+      "floor-080-sw-retired-truss":     { tempOffset: -1.0, windFactor: 0.85, name: "舊檢修桁架廢區（F4）" },
+      "floor-080-spine-plaza":          { tempOffset: -0.5, windFactor: 0.88, name: "主軸迎風廣場（F5）" },
+      "floor-080-caravan-deck":         { tempOffset: 0.0,  windFactor: 0.80, name: "商隊緩衝裝卸坪（F6）" },
     },
   },
 };
@@ -342,6 +372,21 @@ async function fetchFirstYaml(paths) {
     }
 
     const gateY = mustNum(h.landmarks?.[0]?.pos?.y ?? (h.center.y - h.radius_m), "helios.gateY");
+    // AC-1：動態載入 map.yaml 中除了既有 8 區以外的矩形野外區（F1–F6）
+    const knownCoreIds = new Set([
+      "helios-outpost", "starvault-catwalk", "hull-rivet-blindspot", "outer-truss-walkway",
+      "froststeel-cistern", "f079-service-shaft", "central-load-pillars", "gearwork-wind-tunnel-core",
+    ]);
+    const nextFieldZones = mapDoc.zones
+      .filter((z) => z.type === "field" && !knownCoreIds.has(z.id) && z.center && z.size_m)
+      .map((z) => ({
+        x: mustNum(z.center.x, `${z.id}.x`),
+        y: mustNum(z.center.y, `${z.id}.y`),
+        sx: mustNum(z.size_m.x, `${z.id}.sx`),
+        sy: mustNum(z.size_m.y, `${z.id}.sy`),
+        subId: z.sub_zone_id,
+        name: z.name_zh,
+      }));
     // X-1：全部欄位驗證通過後，才一次性原子更新 runtime（避免半更新）
     const nextRuntime = {
       rimRadius: mustNum(mapDoc.dimensions?.radius_m, "dimensions.radius_m"),
@@ -365,6 +410,7 @@ async function fetchFirstYaml(paths) {
         pillars:   { x: mustNum(p.center.x, "p.x"), y: mustNum(p.center.y, "p.y"), r: mustNum(p.radius_m, "p.r"), subId: p.sub_zone_id, name: p.name_zh },
         gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), subId: g.sub_zone_id, name: g.name_zh },
       },
+      fieldZones: nextFieldZones,
       warm: nextWarm,
       env: {
         dayTemp: mustNum(baseTemp.day, "climate.day"),
@@ -375,6 +421,7 @@ async function fetchFirstYaml(paths) {
     };
     Object.assign(runtime, nextRuntime);
     syncSpawnPointsFromRuntime();
+    rebuildDistrictLabels();
     window.__mapYamlLoaded = true;
     window.__envYamlLoaded = true;
     hudSrc.textContent = "資料來源：map.yaml + environment.yaml";
@@ -419,6 +466,11 @@ function detectSubZone(mx, my, mz) {
   const halfAng = (z.walkway.arcLen / 2.0) / z.walkway.arcR + 0.02;
   if (Math.abs(r - z.walkway.arcR) <= z.walkway.w && Math.abs(ang) <= halfAng) {
     return { id: z.walkway.subId, label: `${z.walkway.subId}（${z.walkway.name}）` };
+  }
+  for (const fz of (runtime.fieldZones || [])) {
+    if (Math.abs(mx - fz.x) <= fz.sx / 2 && Math.abs(my - fz.y) <= fz.sy / 2) {
+      return { id: fz.subId, label: `${fz.subId}（${fz.name}）` };
+    }
   }
   return r <= runtime.rimRadius
     ? { id: "floor-080-main-slab", label: "floor-080-main-slab（主鋼鐵底板）" }
@@ -541,6 +593,64 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyE") tryLadderInteract();
 });
 addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+// T-9：建立 8 個 3D 區名 Sprite 標籤（零外部套件，於 1280×720 全景清晰可辨）
+const labelGroup = new THREE.Group();
+scene.add(labelGroup);
+
+function makeLabelSprite(text, bgHex = "rgba(15, 23, 36, 0.88)", fgHex = "#eef5fc", borderHex = "rgba(160, 195, 230, 0.7)") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = bgHex;
+  ctx.strokeStyle = borderHex;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(8, 12, 496, 72, 16);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = 'bold 38px "Microsoft JhengHei", sans-serif';
+  ctx.fillStyle = fgHex;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 256, 48);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // AD-2：固定螢幕比例，讓遠端 F3 與 Boss 標籤在 1280×720 全景下同樣清晰直讀
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(0.24, 0.045, 1);
+  sp.renderOrder = 999;
+  return sp;
+}
+
+function rebuildDistrictLabels() {
+  while (labelGroup.children.length > 0) {
+    const ch = labelGroup.children.pop();
+    if (ch.material?.map) ch.material.map.dispose();
+    if (ch.material) ch.material.dispose();
+  }
+  const entries = [
+    { text: "主城・赫利奧斯破雲站", mx: runtime.zones.helios.x, my: runtime.zones.helios.y, mz: 58, bg: "rgba(38, 52, 72, 0.92)", fg: "#ffd27a", bd: "rgba(255, 210, 122, 0.85)" },
+    { text: "齒輪風道中樞（Boss）", mx: runtime.zones.gearwork.x, my: runtime.zones.gearwork.y, mz: 105, bg: "rgba(74, 54, 28, 0.92)", fg: "#ffe2a3", bd: "rgba(232, 180, 90, 0.85)" },
+    ...runtime.fieldZones.map((fz) => ({
+      text: fz.name, mx: fz.x, my: fz.y, mz: 48,
+      bg: "rgba(18, 28, 42, 0.88)", fg: "#e6f2ff", bd: "rgba(155, 195, 230, 0.72)",
+    })),
+  ];
+  for (const e of entries) {
+    const sp = makeLabelSprite(e.text, e.bg, e.fg, e.bd);
+    sp.position.set(e.mx, e.mz, -e.my);
+    labelGroup.add(sp);
+  }
+}
+rebuildDistrictLabels();
+window.__labelCount = () => labelGroup.children.length;
+
+document.getElementById("toggleUi").onclick = () => { document.getElementById("ui").classList.toggle("open"); };
+document.getElementById("toggleHud").onclick = () => { document.getElementById("hud").classList.toggle("open"); };
+document.getElementById("chkLabels").onchange = (e) => { labelGroup.visible = e.target.checked; };
 
 const ex = document.getElementById("ex"), exv = document.getElementById("exv");
 function applyEx() {
