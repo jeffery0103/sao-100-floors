@@ -80,5 +80,5 @@ Full 3D meter-scale coordinates are defined in [`map.yaml`](./map.yaml) and boun
 
 ## 4. Floor Boss & Signature Gear
 
-- **Floor Boss — Altair, the Stratos Truss Warden** ([`boss.md`](./boss.md)): 9 HP bars, 48-player raid, pure clockwork/counterweight mechanical colossus (zero magic). Three-phase arena transition from Outer Deck → Gearwork Core (-6°C) → Shattered Sky-Truss Apex (-12°C), with an explicit overload trigger below 35% HP (>2 lever pulls within 10 s); includes live raid callouts and the post-victory climb back to `z = 68 m` for Floor 81 in [`boss.md`](./boss.md) (*§6 Live Raid Script*).
+- **Floor Boss — Altair, the Stratos Truss Warden** ([`boss.md`](./boss.md)): 9 HP bars, 48-player raid, pure clockwork/counterweight mechanical colossus (zero magic). Three-phase arena transition from Outer Deck → Gearwork Core (-6°C) → Shattered Sky-Truss Apex (-12°C), with an explicit overload trigger below 35% HP (>2 lever pulls within 10 s); includes the L1–L3 labyrinth push script and live raid callouts with the post-victory climb back to `z = 68 m` for Floor 81 in [`boss.md`](./boss.md) (*§6–7*).
 - **Last Attack Bonus**: [`Starsteel Galecleaver`](./items/starsteel-galecleaver.md) — One-handed sword with pure physical counterweight traits (no exclusive unique sword skill).
