@@ -3,13 +3,15 @@
 floor: 80
 zone_id: "floor-080-cloudbreak-point"
 zone_name: "雲層穿破點（赫利奧斯破雲站、外殼桁架棧道與齒輪風道）"
+strata_act: 8
+steel_visibility_percent: 80
 human_curator: "@jeffery0103"
 ai_assisted: true
 ai_role: "依十幕垂直生態總綱與高空低壓物理基準撰寫五感與氣象參數，經人工核對 README/boss.md 數值一致"
 
 physics:
   gravity_m_s2: 9.81
-  atmospheric_pressure_kpa: 72.4
+  atmospheric_pressure_kpa: 72.4   # 系統為了可玩性設定的模擬高空低壓值（約對應現實 2.8 km 海拔，保留體感壓力而不致立即缺氧）
   air_density_kg_m3: 0.94
 
 climate:
@@ -59,8 +61,8 @@ sensory_details:
       temperature_feel: "刺骨冰涼，結霜時手掌裸觸護欄會有微黏皮膚的冷凍感"
       footstep_feedback: "下湧氣流穿透格柵托起衣角，每一步都伴隨輕微彈性與高空懸空感"
     - material: "霜鋼蓄水堰薄冰鋼面"
-      friction: 0.24
-      temperature_feel: "極度濕滑寒冽，未穿冰爪靴時急停必滑移 1.5–2 公尺"
+      friction: 0.12
+      temperature_feel: "極度濕滑寒冽，未穿冰爪靴時跑步急停會滑行 3–6 公尺"
       footstep_feedback: "薄冰在靴底發出細碎裂響，腳步聲被空曠鋼槽放大"
   soundscape_layers:
     ambient_bed: "低沉恆定的外殼鋼樑結構嗡鳴（約 52 Hz），疊加平流層切風掠過桁架的高頻長嘯"
@@ -71,9 +73,46 @@ sensory_details:
       - "星鐵掠風隼趁強風俯衝時的尖銳翼切聲"
     spatial_acoustics: "空氣稀薄且強風劇烈，開闊懸橋上超過 6 公尺的呼喊會被切風撕碎；進入齒輪風道圓筒後金屬殘響極長（RT60 約 2.8 秒），可憑洩氣與齒輪聲預判機關節拍"
 
-world_flag_overrides:
-  flag_f080_brazier_network_lit:
-    effect: "外殼棧道沿線新增 3 處暖爐橘紅光源與炭火氣味半徑，夜間棧道體感溫度提升 +6°C，寒害累計減半"
-  flag_f080_acoustic_damper_choice:
-    locked: "外殼結構嗡鳴音量降低 60%，但北側懸橋高頻震動感提高"
-    tuned_chime: "外殼鋼管發出固定 220 Hz 低鳴，怪物群逼近氣流擾動時音高明顯上移，作為全城 15 秒預警"
+sub_zones:
+  - zone_id: "floor-080-helios-dome"
+    name: "赫利奧斯破雲站（防風穹頂內）"
+    temp_offset_c: 6.0
+    wind_speed_factor: 0.20
+    note: "防風穹頂與餘燼亭暖爐提供抗寒安全圈（風速 3–5 m/s），圈內寒害值每秒 -3 點"
+  - zone_id: "floor-080-outer-truss-walkway"
+    name: "外殼桁架棧道"
+    temp_offset_c: 0.0
+    wind_speed_factor: 1.00
+    note: "貼合東側外殼斜交鋼樑，常風 18–22 m/s、陣風達 26 m/s，未採防護寒害值每秒 +1 點"
+  - zone_id: "floor-080-starvault-catwalk"
+    name: "星穹觀測懸橋"
+    temp_offset_c: -2.0
+    wind_speed_factor: 1.05
+    note: "由主城南緣直接外懸 180 m，無遮頂直面平流層星海與強側風"
+  - zone_id: "floor-080-froststeel-cistern"
+    name: "霜鋼蓄水堰"
+    temp_offset_c: -3.0
+    wind_speed_factor: 0.65
+    note: "西側階梯式結冰鋼槽，冰面摩擦係數 μ ≈ 0.12，盛產蒼穹風晶"
+  - zone_id: "floor-080-gearwork-core"
+    name: "齒輪風道中樞（迷宮與 Boss 戰場）"
+    temp_offset_c: -8.0
+    wind_speed_factor: 0.90
+    note: "每 20 秒透過配重閘門切換氣流方向；Boss Phase 3 天窗掀翻後氣溫降至約 -12°C"
+  - zone_id: "floor-080-hull-rivet-blindspot"
+    name: "外殼鉚釘盲區"
+    temp_offset_c: 1.5
+    wind_speed_factor: 0.15
+    note: "星穹觀測懸橋基座下方垂降 15 m 的背風三角鋼室，常風僅約 3 m/s"
+
+world_flag_hooks:
+  - flag: "flag_f080_brazier_network_lit"
+    effect: "外殼棧道沿線新增 3 處暖爐橘紅光源與炭火氣味半徑，夜間體感溫度 +6°C，棧道寒害值累計速率降至 +0.5 點/秒"
+  - flag: "flag_f080_acoustic_damper_choice"
+    value: "locked"
+    effect: "外殼結構嗡鳴音量降低 60%，聽音辨位極清晰，但北側通道高頻震動感提高、重甲易失衡"
+  - flag: "flag_f080_acoustic_damper_choice"
+    value: "tuned_chime"
+    effect: "外殼鋼管發出固定 220 Hz 低鳴，怪物群逼近擾動氣流時音高明顯上移，提供全城 15 秒預警，但迷宮聽覺干擾提高"
+  - flag: "flag_f080_unwritten_roster_engraved"
+    effect: "星穹觀測懸橋青銅名板新增刻痕紀錄，並將對應名字傳遞至 F090 蒼穹迴廊與 F099 天頂之門事件"

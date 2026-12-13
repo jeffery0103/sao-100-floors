@@ -18,7 +18,7 @@ human_curator: "@jeffery0103"
 - **BPM / 拍號 / 調性**：84 BPM · 3/4 拍 · D 大調（帶微妙 B 小調轉折）
 - **核心配器**：獨奏大提琴溫暖長音、原聲尼龍吉他分解和弦、微弱的手風琴持續音；背景層混入防風門外遙遠的低風聲與室內鑄鐵暖爐的木炭噼啪聲
 - **動態變奏**：玩家離開「餘燼亭」防風門踏上「星穹觀測懸橋」時，吉他與手風琴在 2 秒內淡出，只留下獨奏大提琴的單音延留與驟然放大的平流層冷風聲——完整烘托「雲上第一眼」的靜默震撼。
-- **結構與循環點（Loop）**：0:00–1:48 無縫循環
+- **結構與循環點（Loop）**：0:00–1:47.1（完整 50 小節無縫循環）
 - **AI / 編曲參考 Prompt**：`Intimate high-altitude outpost town theme, warm solo cello melody, soft nylon acoustic guitar arpeggios, subtle accordion pad, faint crackling iron stove fire indoors contrasting with distant stratospheric wind outside, peaceful yet bittersweet, 84 BPM, 3/4 time, D major, seamless loop`
 
 ---
@@ -43,6 +43,6 @@ human_curator: "@jeffery0103"
 
 ## 4. 守層 Boss 戰《蒼穹鋼翼・阿爾泰爾》（Altair, the Stratos Truss Warden）
 - **Phase 1（破雲外甲板）**：128 BPM · E 小調。厚重定音鼓與鐵砧打擊撐出數十噸鋼鐵巨像的壓迫感，搭配高張力小提琴切分弦樂；當 Boss 張翼截風前 1.4 秒，全曲低頻驟降、只剩高空強風抽氣聲，讓玩家能直覺抓緊錨環。
-- **Phase 2（齒輪風道中樞）**：轉 135 BPM · D 小調，加入機械棘輪拍點與銅管齊奏；成功拉下雙側配重煞車拉桿卡死飛輪的 6 秒內，打擊組瞬間退場、高音弦樂拉出昂揚英雄主題，明確提示全團 Switch 總攻！
+- **Phase 2（齒輪風道中樞）**：轉 132 BPM · 4/4 拍 · D 小調（每 20 秒 = 完整 11 小節，精準對齊風道換向週期），加入機械棘輪拍點與銅管齊奏；成功拉下雙側配重煞車拉桿卡死飛輪的 6 秒內，打擊組瞬間退場、高音弦樂拉出昂揚英雄主題，明確提示全團 Switch 總攻！
 - **Phase 3（破頂星穹桁架）**：加速至 148 BPM 並轉 F# 小調（呼應野外鋼骨主題的升華變奏）。加入緊湊的 4 拍重音呼應「星鋼四連突刺」的 4 坦輪替節奏；終末配重墜落前 1.6 秒全曲收束為單一高頻金屬震音與急促呼吸般的風聲，墜地瞬間重鼓炸響。
 - **AI / 編曲參考 Prompt**：`Epic mechanical colossus boss battle above the clouds, heavy anvil percussion and timpani, urgent slicing string ostinato, brass fanfares, rhythmic gearwork clanks, sudden wind-vacuum silence before heavy sweeps, heroic string surge during stagger windows, no sci-fi synths, no magic choir, 128 to 148 BPM, E minor to F# minor`
