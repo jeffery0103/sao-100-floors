@@ -8,7 +8,7 @@ quest_type: "主線事件 / 跨層長線節點"
 estimated_duration_min: 25
 cross_floor_thread: "長線三：前線攻略組的「未完名冊」（串聯第 76–100 層）"
 prerequisites:
-  - "完成赫利奧斯破雲站南緣防風閘初次解鎖"
+  - "向餘燼亭的暖爐站長・萊因哈特報到並喝下第一碗熱薑椒湯，解鎖赫利奧斯破雲站南緣防風閘"
 world_flags_set:
   - "flag_f080_unwritten_roster_engraved" # boolean
   - "flag_f080_roster_name"               # string
