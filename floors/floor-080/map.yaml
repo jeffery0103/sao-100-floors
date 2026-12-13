@@ -1,0 +1,234 @@
+# 第 80 層空間拓撲與 3D 座標規格（Floor 80 Spatial Map Spec）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# 所有高度皆明確使用 floor_z（可行走地面高度）與 top_z（結構頂部高度）
+floor: 80
+map_version: "0.3"
+name_zh: "第 80 層：雲層穿破點"
+name_en: "Floor 80: Cloudbreak Point"
+strata_act: 8
+ai_assisted: true
+human_curator: "@jeffery0103"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "第 80 層主鉚接鋼鐵底板頂面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 2100.0
+  radius_m: 1050.0
+  slab_bottom_z_m: -25.0
+  ceiling_z_m: 260.0                # 對齊 environment.yaml sky_dome_ceiling_height_m
+  floor_81_radius_m: 1000.0         # 依 floors/INDEX.md，第 81 層直徑 2.0 km（外圈 1000–1050 m 可直視星空）
+  floor_81_truss_bottom_z_m: 240.0
+  steel_visibility_percent: 80
+
+heightmap:
+  file: "docs/demos/floor-080/heightmap.png"
+  generated_by: "scripts/generate_floor_080_greybox.py（PR-B）"
+  format: "PNG 16-bit 灰階，列 0 = 北 (+y)，欄 0 = 西 (-x)"
+  size_px: [1024, 1024]
+  z_min_m: -20.0
+  z_max_m: 100.0
+  formula: "z = z_min_m + (value / 65535) * (z_max_m - z_min_m)"
+  semantics: "記錄可行走地面高度（floor_z）；迷宮圓筒僅外牆環標示結構頂部 68 m，中空內部維持中樞底板 36 m"
+
+zones:
+  - id: "helios-outpost"
+    sub_zone_id: "floor-080-helios-dome"
+    name_zh: "赫利奧斯破雲站"
+    name_en: "Helios Cloudbreak Outpost"
+    type: "main_town"
+    safe_zone: true
+    center: { x: 0.0, y: -740.0 }
+    floor_z: 0.0
+    top_z: 42.0
+    radius_m: 300.0                 # 南緣至 y = -1040 m（距雲海護欄正好 10 m），北緣 y = -440 m
+    landmarks:
+      - name: "轉移門廣場（南緣防風穹頂出口）"
+        pos: { x: 0.0, y: -1040.0, floor_z: 0.0 }
+      - name: "餘燼亭（雲帆商隊高空暖爐補給站）"
+        pos: { x: 40.0, y: -840.0, floor_z: 0.0 }
+      - name: "壓力校準鍛造坊（卡蓮工坊）"
+        pos: { x: -35.0, y: -530.0, floor_z: 0.0 }
+
+  - id: "central-load-pillars"
+    sub_zone_id: "floor-080-central-pillars"
+    name_zh: "中央三根巨型承重鋼柱群"
+    name_en: "Central Load-Bearing Steel Pillars"
+    type: "landmark"
+    safe_zone: false
+    center: { x: 0.0, y: 0.0 }
+    floor_z: 0.0
+    top_z: 260.0
+    radius_m: 85.0
+    note: "貫穿第 80–81 層的結構主軸，主城北緣以約 0.36 km 防風鋼索棧道相連"
+
+  - id: "starvault-catwalk"
+    sub_zone_id: "floor-080-starvault-catwalk"
+    name_zh: "星穹觀測懸橋"
+    name_en: "Starvault Catwalk"
+    type: "overhang_landmark"
+    safe_zone: true
+    outside_rim_allowed: true       # 唯一合法探出圓盤外緣之外懸結構
+    start: { x: 0.0, y: -1040.0, floor_z: 0.0 }
+    end: { x: 0.0, y: -1220.0, floor_z: 0.0 }
+    length_m: 180.0
+    width_m: 6.0
+    landmarks:
+      - name: "未完名冊青銅鉚釘名板"
+        pos: { x: 0.0, y: -1218.0, floor_z: 0.0 }
+
+  - id: "hull-rivet-blindspot"
+    sub_zone_id: "floor-080-hull-rivet-blindspot"
+    name_zh: "外殼鉚釘盲區"
+    name_en: "Hull Rivet Blindspot"
+    type: "hidden_area"
+    safe_zone: false
+    outside_rim_allowed: true       # 位於圓盤外緣之外、懸橋基座正下方，北牆 y=-1050 緊貼外殼側壁
+    center: { x: 0.0, y: -1059.0 }
+    floor_z: -15.0
+    top_z: -9.0
+    size_m: { x: 25.0, y: 18.0 }
+    south_opening_width_m: 6.0
+    ladder: { x: 3.3, y: -1055.0 }
+    note: "由星穹觀測懸橋基座沿 15 m 維修爬梯垂降抵達的背風中空鋼室（地板 -15 m、頂板 -9 m、南面留 6 m 開口），北牆貼附外殼側壁，常風約 3 m/s"
+
+  - id: "outer-truss-walkway"
+    sub_zone_id: "floor-080-outer-truss-walkway"
+    name_zh: "外殼桁架棧道"
+    name_en: "Outer Truss Walkway"
+    type: "field"
+    safe_zone: false
+    arc_radius_m: 1035.0            # 緊貼外部斜交鋼樑（寬 15 m，外緣 1042.5 m ≤ 1050 m）
+    arc_length_m: 700.0             # 以正東為中心，自南端起算
+    width_m: 15.0
+    floor_z: 6.0
+    top_z: 10.5
+    start: { x: 976.4, y: -343.4, floor_z: 6.0 }
+    end: { x: 976.4, y: 343.4, floor_z: 6.0 }
+    brazier_stations:
+      - id: "brazier-1"
+        arc_offset_m: 220.0
+        pos: { x: 1026.8, y: -129.7, floor_z: 6.0 }
+      - id: "brazier-2"
+        arc_offset_m: 440.0
+        pos: { x: 1031.1, y: 89.9, floor_z: 6.0 }
+      - id: "brazier-3"
+        arc_offset_m: 660.0
+        pos: { x: 988.9, y: 305.4, floor_z: 6.0 }
+
+  - id: "froststeel-cistern"
+    sub_zone_id: "floor-080-froststeel-cistern"
+    name_zh: "霜鋼蓄水堰"
+    name_en: "Froststeel Cistern"
+    type: "field"
+    safe_zone: false
+    center: { x: -550.0, y: 0.0 }
+    floor_z: 0.6                    # 外階薄冰面高出底板 0.6 m（中階 1.6 m、內階 2.6 m），東側設坡道接入
+    top_z: 3.4
+    size_m: { x: 450.0, y: 300.0 }
+    note: "西側高架階梯式薄冰鋼槽，冰面摩擦係數 0.12，盛產蒼穹風晶"
+
+  - id: "f079-service-shaft"
+    sub_zone_id: "floor-080-f079-service-shaft"
+    name_zh: "第 79 層維修通風井"
+    name_en: "F079 Service Shaft"
+    type: "lore_landmark"
+    safe_zone: false
+    center: { x: -650.5, y: -650.5 } # 西南方向距中心 920 m
+    floor_z: 0.0
+    top_z: 2.0
+    radius_m: 20.0
+    note: "封閉檢修井口，留有指向 F079 第四把試作刃『雲裂』之鍛造校準符號"
+
+  - id: "gearwork-wind-tunnel-core"
+    sub_zone_id: "floor-080-gearwork-core"
+    name_zh: "齒輪風道中樞（迷宮區與 Boss 房）"
+    name_en: "Gearwork Wind-Tunnel Core"
+    type: "labyrinth_and_boss"
+    safe_zone: false
+    center: { x: 0.0, y: 680.0 }
+    floor_z: 0.0
+    top_z: 68.0
+    radius_m: 160.0                 # 直徑 0.32 km，北端至 y = +840 m（距外緣 210 m）
+    exterior_spiral_ramp:
+      start_z: 0.0
+      end_z: 68.0
+      width_m: 6.0
+      turns: 0.75
+      note: "沿圓筒外壁盤旋 0.75 圈（約 780 m、坡度 8.7%）的可步行灰盒螺旋坡道，連結 z=0 地面與 z=68 m 破雲外甲板"
+    boss_arena_phase1:
+      name: "破雲外甲板"
+      center: { x: 0.0, y: 680.0 }
+      floor_z: 68.0
+      top_z: 70.0
+      diameter_m: 48.0
+      hatch_diameter_m: 12.0        # Phase 1 → 2 中央檢修圓蓋
+    boss_arena_phase2_3:
+      name: "齒輪風道圓筒中樞"
+      center: { x: 0.0, y: 680.0 }
+      floor_z: 36.0
+      top_z: 58.0                   # 圓筒淨高 22 m；與 z=68 m 之間為 10 m 檢修斜坡滑道落差
+      diameter_m: 42.0
+    floor_81_stairwell:
+      center: { x: 0.0, y: 716.0 }  # 位於破雲外甲板北緣，通往第 81 層
+      floor_z: 68.0
+      top_z: 260.0
+      radius_m: 8.0
+
+routes:
+  - id: "route-town-to-pillars"
+    from: "helios-outpost"
+    to: "central-load-pillars"
+    type: "wind_shielded_cable_walkway"
+    width_m: 8.0
+    waypoints:
+      - [0.0, -440.0, 0.0]
+      - [0.0, -85.0, 0.0]
+    note: "主城北緣連往中央承重鋼柱群的防風鋼索棧道（距離由腳本依折線計算）"
+  - id: "route-pillars-to-gearwork"
+    from: "central-load-pillars"
+    to: "gearwork-wind-tunnel-core"
+    type: "steel_girder_bridge"
+    width_m: 8.0
+    waypoints:
+      - [0.0, 85.0, 0.0]
+      - [0.0, 520.0, 0.0]
+  - id: "route-pillars-to-cistern"
+    from: "central-load-pillars"
+    to: "froststeel-cistern"
+    type: "stepped_steel_ramp"
+    width_m: 8.0
+    waypoints:
+      - [-85.0, 0.0, 0.0]
+      - [-305.0, 0.0, 0.0]
+      - [-325.0, 0.0, 0.6]
+  - id: "route-town-to-outer-walkway"
+    from: "helios-outpost"
+    to: "outer-truss-walkway"
+    type: "perimeter_truss_catwalk"
+    width_m: 8.0
+    waypoints:
+      - [290.0, -665.0, 0.0]
+      - [720.0, -610.0, 3.0]
+      - [976.4, -343.4, 6.0]
+  - id: "route-town-to-catwalk"
+    from: "helios-outpost"
+    to: "starvault-catwalk"
+    type: "cantilever_grating_bridge"
+    width_m: 6.0
+    waypoints:
+      - [0.0, -1040.0, 0.0]
+      - [0.0, -1220.0, 0.0]
+
+warm_zones:
+  - zone_id: "helios-outpost"
+    rate_per_sec: -3.0
+    note: "赫利奧斯破雲站防風穹頂半徑 300 m 內全區"
+  - around: "brazier_stations"
+    radius_m: 10.0
+    rate_per_sec: -3.0
+    requires_flag: "flag_f080_brazier_network_lit"
+    note: "外殼桁架棧道 3 座暖爐點亮後，各爐周圍半徑 10 m 內"

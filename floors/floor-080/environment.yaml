@@ -104,6 +104,16 @@ sub_zones:
     temp_offset_c: 1.5
     wind_speed_factor: 0.15
     note: "星穹觀測懸橋基座下方垂降 15 m 的背風三角鋼室，常風僅約 3 m/s"
+  - zone_id: "floor-080-central-pillars"
+    name: "中央三根承重鋼柱群"
+    temp_offset_c: 0.0
+    wind_speed_factor: 0.75
+    note: "樓層中央結構主軸，巨柱後方形成局部亂流與背風死角，常風 12–18 m/s"
+  - zone_id: "floor-080-f079-service-shaft"
+    name: "第 79 層維修通風井"
+    temp_offset_c: -1.0
+    wind_speed_factor: 0.85
+    note: "西南緣 0.92 km 處封閉檢修井口，偶有自下層維修夾層上湧的冷鐵氣流"
 
 world_flag_hooks:
   - flag: "flag_f080_brazier_network_lit"
@@ -115,4 +125,4 @@ world_flag_hooks:
     value: "tuned_chime"
     effect: "外殼鋼管發出固定 220 Hz 低鳴，怪物群逼近擾動氣流時音高明顯上移，提供全城 15 秒預警，但迷宮聽覺干擾提高"
   - flag: "flag_f080_unwritten_roster_engraved"
-    effect: "星穹觀測懸橋青銅名板新增刻痕紀錄，並將對應名字傳遞至 F090 蒼穹迴廊與 F099 天頂之門事件"
+    effect: "星穹觀測懸橋青銅名板新增刻痕紀錄（搭配 flag_f080_roster_name 與 flag_f080_roster_tag：fallen / living_rear），並傳遞至 F090 蒼穹迴廊與 F099 天頂之門事件"
