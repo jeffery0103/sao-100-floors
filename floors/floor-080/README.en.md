@@ -75,6 +75,7 @@ Full 3D meter-scale coordinates are defined in [`map.yaml`](./map.yaml) and boun
 - **Reinhart, Hearth-Warden of Ember Pavilion** (Floor Keeper original character): [`npcs/reinhart.md`](./npcs/reinhart.md)
 - **Karen, Pressurized-Forge Blacksmith**: [`npcs/karen.md`](./npcs/karen.md)
 - **Shu, the Stratosphere Cartographer**: [`npcs/shu.md`](./npcs/shu.md)
+- **Town-Life Vignettes (Non-Canon)**: [`vignettes/town-life.md`](./vignettes/town-life.md) — three short character-voice scenes (clear night, shear gale, first lit-brazier evening).
 
 ---
 
