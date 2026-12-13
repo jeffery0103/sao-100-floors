@@ -341,6 +341,19 @@ class TestFloor080Consistency(unittest.TestCase):
         for key in ("three", "three/addons/", "js-yaml"):
             self.assertIn(key, imports)
 
+        # D-21 / T-21：確保步行分支將 camera.rotation.z 歸零，避免軌道視角殘留翻滾角
+        walk_m = re.search(
+            r'if\s*\(\s*mode\s*===\s*"walk"\s*\)\s*\{\s*camera\.position\.copy.*?(?=\n\s*const\s+mx\b)',
+            html,
+            re.S,
+        )
+        self.assertIsNotNone(walk_m, "Missing walk mode camera branch in index.html")
+        self.assertRegex(
+            walk_m.group(0),
+            r"camera\.rotation\.z\s*=\s*0(?:\.0)?\s*;",
+            "Walk mode must reset camera.rotation.z = 0 to prevent horizon roll",
+        )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -976,6 +976,7 @@ renderer.setAnimationLoop((now) => {
     camera.rotation.order = "YXZ";
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
+    camera.rotation.z = 0;
 
     const mx = player.pos.x, my = -player.pos.z, mz = player.pos.y - EYE_H;
     const zInfo = detectSubZone(mx, my, mz);
