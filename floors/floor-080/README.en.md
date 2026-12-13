@@ -58,6 +58,7 @@ Full 3D meter-scale coordinates are defined in [`map.yaml`](./map.yaml) and boun
 - **Main Arc — *First Glance Above the Clouds & The Unwritten Roster: Page 80*** ([`quests/quest-f080-first-glance.md`](./quests/quest-f080-first-glance.md)): Ties into Cross-Floor Thread 3; sets `flag_f080_unwritten_roster_engraved` (boolean), `flag_f080_roster_name` (string), and `flag_f080_roster_tag` (`"fallen"` / `"living_rear"`) for callbacks on Floors 90 and 99.
 - **Side Quest — *Lighting the Three Outer Braziers*** ([`quests/quest-f080-three-braziers.md`](./quests/quest-f080-three-braziers.md)): Ties into Cross-Floor Thread 2 (Cloud-Sail Caravan); sets `flag_f080_brazier_network_lit` (cuts Outer Truss hypothermia accumulation to +0.5 pts/s and lowers depot prices by 12%, vs. saving 2 days of raid prep time).
 - **Side Quest — *Resonance of the Steel Ribs*** ([`quests/quest-f080-acoustic-damper.md`](./quests/quest-f080-acoustic-damper.md)): Dilemma between frontline scouts (`value: "locked"` for quieter labyrinth acoustics at the cost of walkway vibration and losing caravan warnings) and the caravan (`value: "tuned_chime"` for a 220 Hz 15-second falcon early-warning pitch shift).
+- **Short Field Dispatches — *F1–F6 Wind-Zone Contracts*** ([`quests/quest-f080-field-dispatches.md`](./quests/quest-f080-field-dispatches.md)): Six 6–10 minute repeatable/daily contracts (D-1 to D-6) anchored to the six outer field districts, using only existing monsters and world flags with life-skill and frontline choices.
 
 ---
 

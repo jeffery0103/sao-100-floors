@@ -96,6 +96,8 @@ human_curator: "@jeffery0103"
 | **《鋼骨的低鳴》**<br>（機械技師與商隊的分歧，[完整劇本](./quests/quest-f080-acoustic-damper.md)） | `flag_f080_acoustic_damper_choice` | 外殼鋼樑在強風下會發出高分貝低頻共振。**路線 A（`value: "locked"`，鎖死阻尼器）**：外殼棧道與迷宮環境雜音大幅下降，聽音辨位極清晰，但北側通道結構震動加劇，重甲角色移動易失衡；**路線 B（`value: "tuned_chime"`，調諧為風鳴預警管）**：維持共振並調出固定 220 Hz 音高，一旦高空掠食獸群逼近，音高偏移會提前 15 秒警告全城商隊，但迷宮內聽覺干擾提高。 |
 | **《未完名冊・第八十頁》**<br>（星穹觀測懸橋事件） | `flag_f080_unwritten_roster_engraved`<br>`flag_f080_roster_name`<br>`flag_f080_roster_tag` | 玩家可在懸橋青銅名板親手刻下一位曾並肩作戰的陣亡或退居後方玩家之名（或選擇留白）。刻名後以三個單一值旗標寫入存檔，於 **F090 蒼穹迴廊** 與 **F099 天頂之門** 的送行事件中被引用。 |
 
+- **短篇日常委託**：**《六區風況微委託集（F1–F6）》**（[`quests/quest-f080-field-dispatches.md`](./quests/quest-f080-field-dispatches.md)）——對應六大野外區各一份 6–10 分鐘微委託（D-1 斷環不停運、D-2 冷鐵三號樣本、D-3 百葉背風讀數、D-4 退役橋下的舊記號、D-5 開閘前的沉默點名、D-6 雙軌搶時間），不新增旗標或物種，依既有 `world_flags` 與 4 種怪物動態回饋。
+
 ---
 
 ## 3. 關鍵常駐角色（玩家）（Resident Characters）
