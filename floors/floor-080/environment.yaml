@@ -1,0 +1,79 @@
+# 第 80 層全感官環境規格（Floor 80 Sensory Environment Spec）
+# 對應第 VIII 幕：雲海穿破與鋼鐵覺醒（鋼鐵可見度 80%、直徑 2.1 km）
+floor: 80
+zone_id: "floor-080-cloudbreak-point"
+zone_name: "雲層穿破點（赫利奧斯破雲站、外殼桁架棧道與齒輪風道）"
+human_curator: "@jeffery0103"
+ai_assisted: true
+ai_role: "依十幕垂直生態總綱與高空低壓物理基準撰寫五感與氣象參數，經人工核對 README/boss.md 數值一致"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 72.4
+  air_density_kg_m3: 0.94
+
+climate:
+  base_temp_c:
+    day: -4.0
+    night: -14.0
+  humidity_percent: 28
+  wind:
+    dominant_direction: "WNW"
+    speed_m_s_range: [12.0, 26.0]
+    gust_character: "主城防風穹頂內僅 3-5 m/s；外殼桁架棧道與星穹觀測懸橋常風 18-22 m/s、強陣風達 26 m/s。切風襲來前 1.0 秒，外露鋼索會先發出明顯升高半音的金屬嗡鳴，腳下格柵同步傳來微幅震動"
+  weather_cycle:
+    - state: "stratosphere_clear"
+      probability: 0.50
+    - state: "cloud_deck_surge"
+      probability: 0.25
+    - state: "shear_gale_front"
+      probability: 0.20
+    - state: "diamond_dust_frost"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 260
+  sunlight_kelvin_noon: 6800
+  sunset_kelvin: 3100
+  night_ambient_source: "毫無雲層遮蔽的深藍平流層星海冷光、雲海頂端反射的淡銀月輝，以及赫利奧斯站「餘燼亭」暖爐與防風煤油燈的橘紅光點"
+  steel_castle_visibility: "80% 外露——頭頂直接可見第 81 層底盤的巨型鉚接鋼板與斜交桁架，視野邊緣皆為粗壯外殼鋼柱；向下越過護欄則是無邊無際的白色雲海頂層"
+
+sensory_details:
+  olfactory_scents:
+    - source: "赫利奧斯站・餘燼亭暖爐補給站"
+      intensity: 0.72
+      note: "松木炭火、熱薑椒湯、烤黑麥麵包與防風皮革油的濃郁暖意，踏出防風門三步便被冷風切斷"
+    - source: "外殼桁架棧道與星穹觀測懸橋"
+      intensity: 0.60
+      note: "極度乾燥稀薄的冷空氣、高空臭氧清冽味、微弱冷鐵鏽與防凍機油氣息"
+    - source: "齒輪風道中樞（迷宮區）"
+      intensity: 0.68
+      note: "重度潤滑油、金屬摩擦焦味、高壓氣體洩放後的乾冷銅鏽氣息"
+  tactile_surfaces:
+    - material: "赫利奧斯站防滑鉚接鋼板"
+      friction: 0.74
+      temperature_feel: "冰冷堅硬，僅在餘燼亭暖爐半徑 12 公尺內帶微溫；鞋底持續傳來整座浮游城外殼的低頻震動"
+      footstep_feedback: "厚重沉悶的金屬回響，靴跟鐵釘敲擊鉚釘頭時發出清脆喀響"
+    - material: "星穹觀測懸橋鏤空鋼格柵"
+      friction: 0.62
+      temperature_feel: "刺骨冰涼，結霜時手掌裸觸護欄會有微黏皮膚的冷凍感"
+      footstep_feedback: "下湧氣流穿透格柵托起衣角，每一步都伴隨輕微彈性與高空懸空感"
+    - material: "霜鋼蓄水堰薄冰鋼面"
+      friction: 0.24
+      temperature_feel: "極度濕滑寒冽，未穿冰爪靴時急停必滑移 1.5–2 公尺"
+      footstep_feedback: "薄冰在靴底發出細碎裂響，腳步聲被空曠鋼槽放大"
+  soundscape_layers:
+    ambient_bed: "低沉恆定的外殼鋼樑結構嗡鳴（約 52 Hz），疊加平流層切風掠過桁架的高頻長嘯"
+    midground_events:
+      - "餘燼亭鑄鐵暖爐的木炭噼啪聲與湯鍋沸騰聲（安全區聽覺錨點）"
+      - "外殼棧道鋼索隨陣風升高音高的拉緊鳴響（1.0 秒陣風前兆）"
+      - "齒輪風道中樞每 20 秒一次的配重落鎖與氣壓洩放嘶鳴"
+      - "星鐵掠風隼趁強風俯衝時的尖銳翼切聲"
+    spatial_acoustics: "空氣稀薄且強風劇烈，開闊懸橋上超過 6 公尺的呼喊會被切風撕碎；進入齒輪風道圓筒後金屬殘響極長（RT60 約 2.8 秒），可憑洩氣與齒輪聲預判機關節拍"
+
+world_flag_overrides:
+  flag_f080_brazier_network_lit:
+    effect: "外殼棧道沿線新增 3 處暖爐橘紅光源與炭火氣味半徑，夜間棧道體感溫度提升 +6°C，寒害累計減半"
+  flag_f080_acoustic_damper_choice:
+    locked: "外殼結構嗡鳴音量降低 60%，但北側懸橋高頻震動感提高"
+    tuned_chime: "外殼鋼管發出固定 220 Hz 低鳴，怪物群逼近氣流擾動時音高明顯上移，作為全城 15 秒預警"
