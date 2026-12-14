@@ -155,6 +155,8 @@ const TD_LIGHT = {
   uTdF81On:     { value: 0.0 },
   uTdRoofOn:    { value: 0.0 },
   uTdRoofTex:   { value: null },
+  uTdRoofOff:   { value: 1000.0 },
+  uTdRoofTol:   { value: 0.4 },
   uTdIndoorAmb: { value: 0.22 },
   uTdDbgLight:  { value: 0 },
 };
@@ -171,6 +173,8 @@ THREE.ShaderChunk.common += `
 uniform float uTdF81On;
 uniform float uTdRoofOn;
 uniform sampler2D uTdRoofTex;
+uniform float uTdRoofOff;
+uniform float uTdRoofTol;
 uniform float uTdIndoorAmb;
 uniform int uTdDbgLight;
 float tdSunVisOut = 1.0;
@@ -184,7 +188,7 @@ float tdF81SunVis(vec3 wp, vec3 L) {
 }
 float tdRoofCover(vec2 xz, float y) {
   vec2 uv = vec2(xz.x + 1060.0, 1060.0 - xz.y) / 2120.0;
-  return step(y + 0.4, texture2D(uTdRoofTex, uv).r - 1000.0);
+  return step(y + uTdRoofTol, texture2D(uTdRoofTex, uv).r - uTdRoofOff);
 }
 float tdAmbVis(vec3 wp, vec3 nW) {
   if (uTdRoofOn < 0.5) return 1.0;
@@ -1311,6 +1315,61 @@ window.__td = {
       .filter((c) => c.isDirectionalLight)
       .map((c) => (c === sunLight ? "sunLight" : (c === cloudBounceLight ? "cloudBounceLight" : (c.name || "dirLight"))));
   },
+  roofBakeMs: 0,
+  roofDebug(show) {
+    let cv = document.getElementById("tdRoofDebug");
+    const nextShow = (typeof show === "boolean") ? show : (!cv || cv.style.display === "none");
+    if (!nextShow) {
+      if (cv) cv.style.display = "none";
+      return false;
+    }
+    if (!TD_LIGHT.uTdRoofTex.value) return false;
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.id = "tdRoofDebug";
+      cv.width = 512;
+      cv.height = 512;
+      cv.style.cssText = "position:fixed;right:12px;bottom:12px;width:512px;height:512px;border:1px solid #7cd4ff;z-index:50;pointer-events:none;";
+      document.body.appendChild(cv);
+    }
+    cv.style.display = "block";
+    const dbgRT = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false });
+    const dbgMat = new THREE.ShaderMaterial({
+      uniforms: { uTex: TD_LIGHT.uTdRoofTex, uOff: TD_LIGHT.uTdRoofOff },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: `
+        precision highp float;
+        varying vec2 vUv;
+        uniform sampler2D uTex;
+        uniform float uOff;
+        void main() {
+          float raw = texture2D(uTex, vUv).r;
+          if (raw < 0.5) { gl_FragColor = vec4(0.04, 0.06, 0.10, 1.0); return; }
+          float h = clamp((raw - uOff + 20.0) / 100.0, 0.08, 1.0);
+          gl_FragColor = vec4(h * 0.65, h * 0.90, h, 1.0);
+        }
+      `,
+      depthTest: false, depthWrite: false,
+    });
+    const dbgScene = new THREE.Scene();
+    dbgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dbgMat));
+    const prevRT = renderer.getRenderTarget();
+    renderer.setRenderTarget(dbgRT);
+    renderer.render(dbgScene, postCam);
+    const px = new Uint8Array(512 * 512 * 4);
+    renderer.readRenderTargetPixels(dbgRT, 0, 0, 512, 512, px);
+    renderer.setRenderTarget(prevRT);
+    dbgRT.dispose();
+    dbgMat.dispose();
+    const ctx = cv.getContext("2d");
+    const img = ctx.createImageData(512, 512);
+    for (let y = 0; y < 512; y++) {
+      const srcOff = (511 - y) * 512 * 4;
+      img.data.set(px.subarray(srcOff, srcOff + 512 * 4), y * 512 * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+    return true;
+  },
 };
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
@@ -1899,7 +1958,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       const center = new THREE.Vector3();
       box.getCenter(center);
       const isTown = (o.name === "brazier_glow_town");
-      const pl = new THREE.PointLight(0xff8433, 320, 180, 1.4);
+      const pl = new THREE.PointLight(0xff8433, 320, 45, 1.4);
       pl.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
       pl.userData.always = isTown;
       pl.userData.baseY = pl.position.y;
@@ -1912,6 +1971,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     }
 });
   buildInstancedDetails();
+  bakeRoofMap();
   root.traverse((obj) => {
     if (obj.isMesh && obj.material) {
       if (Array.isArray(obj.material)) obj.material.forEach(tdAttachLight);
@@ -1923,6 +1983,67 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
   if (window.__td?.shot) window.__td.shot("H1");
   if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
 });
+
+function bakeRoofMap() {
+  const t0 = performance.now();
+  const N = 2048;
+  const gl = renderer.getContext();
+  const hasFloat = Boolean(gl && gl.getExtension("EXT_color_buffer_float"));
+  const roofOff = hasFloat ? 1000.0 : 100.0;
+  const roofTol = hasFloat ? 0.4 : 0.6;
+  TD_LIGHT.uTdRoofOff.value = roofOff;
+  TD_LIGHT.uTdRoofTol.value = roofTol;
+  const rt = new THREE.WebGLRenderTarget(N, N, {
+    type: hasFloat ? THREE.FloatType : THREE.HalfFloatType,
+    format: THREE.RedFormat,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: true,
+  });
+  const cam = new THREE.OrthographicCamera(-1060, 1060, 1060, -1060, 1, 1200);
+  cam.up.set(0, 0, -1);
+  cam.position.set(0, 600, 0);
+  cam.lookAt(0, 0, 0);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uRoofOff: { value: roofOff } },
+    vertexShader: "varying float vY; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: "varying float vY; uniform float uRoofOff; void main(){ gl_FragColor = vec4(vY + uRoofOff, 0.0, 0.0, 1.0); }",
+  });
+  const hidden = [];
+  const hideObj = (o) => {
+    if (!o) return;
+    hidden.push([o, o.visible]);
+    o.visible = false;
+  };
+  hideObj(f81Node);
+  hideObj(skyDome);
+  hideObj(stars);
+  hideObj(windLines);
+  hideObj(labelGroup);
+  root.traverse((o) => {
+    if (o.isInstancedMesh || (o.name && o.name.startsWith("brazier_glow_"))) hideObj(o);
+  });
+  const prevOverride = scene.overrideMaterial;
+  const prevRT = renderer.getRenderTarget();
+  const oldClear = renderer.getClearColor(new THREE.Color());
+  const oldAlpha = renderer.getClearAlpha();
+  scene.overrideMaterial = mat;
+  renderer.setRenderTarget(rt);
+  renderer.setClearColor(0x000000, 1);
+  renderer.clear();
+  renderer.render(scene, cam);
+  scene.overrideMaterial = prevOverride;
+  renderer.setRenderTarget(prevRT);
+  renderer.setClearColor(oldClear, oldAlpha);
+  for (const [o, vis] of hidden) o.visible = vis;
+  mat.dispose();
+  TD_LIGHT.uTdRoofTex.value = rt.texture;
+  TD_LIGHT.uTdRoofOn.value = 1.0;
+  const bakeMs = Number((performance.now() - t0).toFixed(2));
+  window.__td.roofBakeMs = bakeMs;
+  lastSceneRenderInfo.roofBakeMs = bakeMs;
+  window.__td.renderInfo = lastSceneRenderInfo;
+}
 
 function syncRuntimeSurfaceUniforms() {
   const rRim = runtime.rimRadius || 1050.0;
@@ -3674,6 +3795,7 @@ renderer.setAnimationLoop((now) => {
     cloudPrevRT = cloudRT;
     cloudRT = tmpRT;
   }
+  lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
 });
 </script>
