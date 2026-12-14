@@ -113,18 +113,106 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const DAY_BG = new THREE.Color(0x1f3654);
 const NIGHT_BG = new THREE.Color(0x060b16);
 scene.background = DAY_BG.clone();
+
+// 共用 CC0 HDRI 環境反射（僅作 IBL 反射，天空背景維持平流層深色）
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
+  const envRT = pmrem.fromEquirectangular(hdr);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.65;
+  hdr.dispose();
+  pmrem.dispose();
+});
+
+const texLoader = new THREE.TextureLoader();
+const pbrSuites = {};
+function loadPBRSuite(key) {
+  if (pbrSuites[key]) return pbrSuites[key];
+  const base = `../floor-001/textures/pbr/${key}`;
+  const prep = (url, srgb) => {
+    const t = texLoader.load(url);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    return t;
+  };
+  pbrSuites[key] = {
+    diff: prep(`${base}_diff.webp`, true),
+    nor: prep(`${base}_nor.webp`, false),
+    rough: prep(`${base}_rough.webp`, false),
+  };
+  return pbrSuites[key];
+}
+
+// GLB 無 UV，於 MeshStandardMaterial.onBeforeCompile 注入世界座標 Triplanar 投影
+function makeTriplanarPBR(key, scale, metalness, roughness) {
+  const suite = loadPBRSuite(key);
+  const mat = new THREE.MeshStandardMaterial({
+    map: suite.diff,
+    normalMap: suite.nor,
+    roughnessMap: suite.rough,
+    metalness,
+    roughness,
+    vertexColors: true,
+  });
+  mat.customProgramCacheKey = () => `triplanar-${key}-${scale}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTriScale = { value: scale };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;")
+      .replace(
+        "#include <worldpos_vertex>",
+        "#include <worldpos_vertex>\nvTriPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTriNorm = normalize(mat3(modelMatrix) * objectNormal);"
+      );
+    const triFn = `
+      uniform float uTriScale;
+      varying vec3 vTriPos;
+      varying vec3 vTriNorm;
+      vec4 triSample(sampler2D tex, vec3 p, vec3 n, float s) {
+        vec3 w = pow(abs(n), vec3(4.0));
+        w /= max(w.x + w.y + w.z, 0.0001);
+        return texture2D(tex, p.yz * s) * w.x + texture2D(tex, p.xz * s) * w.y + texture2D(tex, p.xy * s) * w.z;
+      }
+    `;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\n${triFn}`)
+      .replace(
+        "#include <map_fragment>",
+        "#ifdef USE_MAP\nvec4 sampledDiffuseColor = triSample(map, vTriPos, vTriNorm, uTriScale);\ndiffuseColor *= sampledDiffuseColor;\n#endif"
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\nvec4 texelRoughness = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);\nroughnessFactor *= texelRoughness.g;\n#endif"
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        "#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 mapN = triSample(normalMap, vTriPos, vTriNorm, uTriScale).xyz * 2.0 - 1.0;\nmapN.xy *= normalScale;\nnormal = normalize(normal + mapN * 0.35);\n#endif"
+      );
+  };
+  return mat;
+}
+
+const pbrMats = {
+  steel: makeTriplanarPBR("dark_iron", 0.07, 0.55, 0.65),
+  stone: makeTriplanarPBR("castle_stone", 0.08, 0.05, 0.92),
+  wood: makeTriplanarPBR("oak_wood", 0.14, 0.04, 0.85),
+  ice: makeTriplanarPBR("dark_iron", 0.06, 0.15, 0.35),
+};
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
 camera.position.set(1250, 980, 1550);
@@ -197,7 +285,22 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
   root.updateMatrixWorld(true);
   g.scene.traverse((o) => {
     if (o.isMesh) {
-      o.material.vertexColors = true;
+      if (o.name.startsWith("brazier_glow_")) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: 0xff8433,
+          emissive: 0xff6a1a,
+          emissiveIntensity: 1.8,
+          roughness: 0.4,
+        });
+      } else if (o.name === "helios_outpost") {
+        o.material = pbrMats.stone;
+      } else if (o.name === "outer_truss_walkway") {
+        o.material = pbrMats.wood;
+      } else if (o.name === "froststeel_cistern") {
+        o.material = pbrMats.ice;
+      } else {
+        o.material = pbrMats.steel;
+      }
       walkColliders.push(o);
     }
     if (o.name === "central_pillars_and_f81_truss") {
