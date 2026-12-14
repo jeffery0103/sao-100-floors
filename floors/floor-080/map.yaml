@@ -171,6 +171,19 @@ zones:
     radius_m: 20.0
     note: "封閉檢修井口，留有指向 F079 第四把試作刃『雲裂』之鍛造校準符號"
 
+  - id: "f079-arrival-stairwell"
+    recommended_level: "96-98"
+    sub_zone_id: "floor-080-sw-retired-truss"
+    name_zh: "第 79 層破雲登階塔"
+    name_en: "Cloudbreak Ascent Stair-Tower (F079 Exit)"
+    type: "lore_landmark"
+    safe_zone: false
+    center: { x: -760.0, y: -520.0 } # R = 920.9 m（距 F4 西界 36 m、距 F079 通風井 170.4 m）
+    floor_z: 1.2
+    top_z: 9.5
+    radius_m: 14.0
+    note: "F079 Boss 房螺旋樓梯出口；轉移門啟動後為第 79 ↔ 80 層免結晶常駐捷徑（塔罩風速係數 0.40、非暖爐區）"
+
   - id: "gearwork-wind-tunnel-core"
     recommended_level: "103-106"
     sub_zone_id: "floor-080-gearwork-core"
@@ -445,6 +458,15 @@ routes:
     waypoints:
       - [-630.0, -600.0, 0.0]
       - [-642.0, -634.0, 0.0]
+  - id: "route-sw-stair-to-f4"
+    from: "f079-arrival-stairwell"
+    to: "sw-retired-truss"
+    type: "retired_service_track"
+    width_m: 4.0
+    waypoints:
+      - [-760.0, -520.0, 1.2]
+      - [-725.0, -610.0, 0.0]
+      - [-630.0, -600.0, 0.0]
   - id: "route-sw-f4-to-cistern"
     from: "sw-retired-truss"
     to: "froststeel-cistern"

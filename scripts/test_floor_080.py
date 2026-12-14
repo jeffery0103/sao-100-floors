@@ -138,6 +138,7 @@ class TestFloor080Consistency(unittest.TestCase):
             ("gearwork-wind-tunnel-core", 0.0, 680.0, 160.0),
             ("central-load-pillars", 0.0, 0.0, 85.0),
             ("f079-service-shaft", -650.5, -650.5, 20.0),
+            ("f079-arrival-stairwell", -760.0, -520.0, 14.0),
         ]
         cis = next(z for z in self.mp["zones"] if z["id"] == "froststeel-cistern")
         cx0, cx1, cy0, cy1 = box_bounds(cis)
@@ -202,6 +203,24 @@ class TestFloor080Consistency(unittest.TestCase):
                 t = max(0.0, min(1.0, ((gx - ax) * vx + (gy - ay) * vy) / v2)) if v2 > 1e-9 else 0.0
                 px, py = ax + t * vx, ay + t * vy
                 self.assertGreaterEqual(math.hypot(px - gx, py - gy), gr - 0.5, f"Route {r['id']} passes through gearwork core")
+
+        # T-37（S-9）：確認 route-sw-stair-to-f4 接上 route-sw-f4-to-f079，且首登進城路線全長 = 743 ± 5 m
+        routes_by_id = {r["id"]: r for r in self.mp["routes"]}
+        st_r = routes_by_id["route-sw-stair-to-f4"]
+        f079_r = routes_by_id["route-sw-f4-to-f079"]
+        town_r = routes_by_id["route-sw-town-to-f4"]
+        self.assertEqual(st_r["waypoints"][-1][:2], f079_r["waypoints"][0][:2], "Stair route must connect to route-sw-f4-to-f079")
+        l06 = next(lm for lm in lms if lm["id"] == "L-06")
+        march_pts = st_r["waypoints"] + [
+            [float(l06["pos"]["x"]), float(l06["pos"]["y"]), 0.0],
+            town_r["waypoints"][1],
+            town_r["waypoints"][0],
+        ]
+        march_len = sum(
+            math.hypot(b[0] - a[0], b[1] - a[1])
+            for a, b in zip(march_pts, march_pts[1:])
+        )
+        self.assertLessEqual(abs(march_len - 743.0), 5.0, f"First-arrival march length {march_len:.2f} m != 743 ± 5 m")
 
         for z in self.mp["zones"]:
             self.assertIn(z["sub_zone_id"], valid_subs, f"Unknown sub_zone_id: {z['sub_zone_id']}")
