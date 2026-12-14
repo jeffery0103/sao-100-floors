@@ -413,6 +413,9 @@ function makeSurfaceMat(opts) {
     railPolish = 0,
     brassVerdi = 0,
     warrenTruss = 0,
+    archedWin = 0,
+    gearLouvers = 0,
+    chainLinks = 0,
     instHalfH = 0.0,
     windowOn = 0,
   } = opts;
@@ -513,6 +516,9 @@ function makeSurfaceMat(opts) {
     uRailPolish: { value: railPolish },
     uBrassVerdi: { value: brassVerdi },
     uWarrenTruss: { value: warrenTruss },
+    uArchedWin: { value: archedWin },
+    uGearLouvers: { value: gearLouvers },
+    uChainLinks: { value: chainLinks },
     uInstHalfH: { value: instHalfH },
     uWindowOn: { value: windowOn },
     uTdWinPost: { value: 1.0 },
@@ -585,7 +591,7 @@ function makeSurfaceMat(opts) {
       uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
       uniform float uAge, uAgeRimBoost, uVertexSat;
       uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
-      uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss;
+      uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss, uArchedWin, uGearLouvers, uChainLinks;
       uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
@@ -1007,7 +1013,10 @@ function makeSurfaceMat(opts) {
                   // 改寫自 floor-041 harbour.js（michaelthwan, LICENSE-CODE）：依頂點色辨識窗帶＋程序化窗格
                   float cellX = floor(pcSide.x / 1.8);
                   float inX = fract(pcSide.x / 1.8) * 1.8;
+                  float inY = mod(vTriPos.y, 3.0);
                   float pane = step(0.3, inX) * step(inX, 1.5);
+                  float archTop = (uArchedWin > 0.5 && inY > 2.4) ? step(length(vec2(inX - 0.9, inY - 2.4)), 0.6) : 1.0;
+                  pane *= archTop;
                   float frame = clamp(tdLine(inX - 0.3, 0.04) + tdLine(inX - 1.5, 0.04), 0.0, 1.0);
                   float winPane = pane * (1.0 - frame);
                   float lit = step(tdHash(vec2(cellX, floor(vTriPos.y / 3.0)) + 17.3), mix(0.25, 0.70, uDusk));
@@ -1021,6 +1030,19 @@ function makeSurfaceMat(opts) {
             }
           }
 
+          if (uGearLouvers > 0.5 && abs(vTriNorm.y) < 0.3) {
+            float inBand = step(12.0, vTriPos.y) * step(vTriPos.y, 20.0) + step(36.0, vTriPos.y) * step(vTriPos.y, 44.0);
+            if (inBand > 0.5) {
+              float lPh = fract(vTriPos.y / 0.4);
+              float slatDark = 1.0 - smoothstep(0.0, 0.25, lPh);
+              diffuseColor.rgb *= mix(1.0, 0.35, slatDark);
+            }
+          }
+          if (uChainLinks > 0.5) {
+            float cPh = fract(vTriPos.y / 0.45);
+            float linkGap = smoothstep(0.35, 0.48, abs(cPh - 0.5));
+            diffuseColor.rgb *= mix(0.28, 1.0, 1.0 - linkGap * 0.7);
+          }
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
           diffuseColor.rgb *= mix(1.0, 0.45, seam);
           diffuseColor.rgb *= mix(1.0, 1.18, rivet);
@@ -1184,6 +1206,13 @@ function makeSurfaceMat(opts) {
           vec3 bumpN = normalize(normal - 0.35 * (gS.x * normalize(dFdx(vp)) + gS.y * normalize(dFdy(vp))) / max(length(fwidth(vp)), 1e-3) * 0.02);
           normal = normalize(mix(normal, bumpN, snow * (1.0 - snow) * 4.0));
         }
+        if (uGearLouvers > 0.5 && abs(vTriNorm.y) < 0.3) {
+          float inBandN = step(12.0, vTriPos.y) * step(vTriPos.y, 20.0) + step(36.0, vTriPos.y) * step(vTriPos.y, 44.0);
+          if (inBandN > 0.5) {
+            vec3 tiltV = normalize((viewMatrix * vec4(0.0, -0.5, 0.0, 0.0)).xyz);
+            normal = normalize(normal + tiltV * 0.45);
+          }
+        }
         #endif`
       )
       .replace(
@@ -1239,14 +1268,21 @@ const pbrMats = {
     modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
     snowBase: 0.02, frostAmt: 0.03, enableFrostSector: 0,
     upAlbedoScale: 0.65, age: 0.30, ageRimBoost: 0.0, vertexSat: 0.55,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.4, windowOn: 1,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.4, windowOn: 1, archedWin: 1,
   }),
   hullGearwork: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, cylCenter: [0.0, -680.0], cylR: 160.0,
     upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0, windowOn: 1,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0, windowOn: 1, gearLouvers: 1,
+  }),
+  gearChain: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.65, roughMin: 0.42, roughMax: 0.68,
+    detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.0,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40, chainLinks: 1,
   }),
   hullDefault: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
@@ -2388,6 +2424,9 @@ function bakeRoofMap() {
   root.traverse((o) => {
     if (o.isInstancedMesh || (o.name && o.name.startsWith("brazier_glow_"))) hideObj(o);
   });
+  scene.traverse((o) => {
+    if (o.userData?.tdSkipRoofBake) hideObj(o);
+  });
   const prevOverride = scene.overrideMaterial;
   const prevRT = renderer.getRenderTarget();
   const oldClear = renderer.getClearColor(new THREE.Color());
@@ -2785,6 +2824,340 @@ function buildInstancedDetails() {
     }
   }
   buildTownProps();
+}
+
+// TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
+let townSilhouetteGroup = null;
+function tdHashId(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h / 4294967296;
+}
+function mergeTriBuffers(geos) {
+  const nonIdx = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  let totalVerts = 0;
+  for (const g of nonIdx) totalVerts += g.attributes.position.count;
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  let off = 0;
+  for (const g of nonIdx) {
+    const p = g.attributes.position.array;
+    const n = g.attributes.normal?.array;
+    const u = g.attributes.uv?.array;
+    const cnt = g.attributes.position.count;
+    pos.set(p, off * 3);
+    if (n) norm.set(n, off * 3);
+    if (u) uv.set(u, off * 2);
+    off += cnt;
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+  out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  out.computeVertexNormals();
+  return out;
+}
+
+function buildTownSilhouettes() {
+  if (townSilhouetteGroup) {
+    scene.remove(townSilhouetteGroup);
+    townSilhouetteGroup.traverse((o) => {
+      if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose();
+    });
+    townSilhouetteGroup = null;
+  }
+  townSilhouetteGroup = new THREE.Group();
+  townSilhouetteGroup.name = "TD4f_TownSilhouettes";
+  scene.add(townSilhouetteGroup);
+
+  const townY = 0.4;
+  const helios = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
+  const blocks = Array.isArray(helios.townLayout?.blocks) ? helios.townLayout.blocks : [];
+
+  const roofGeos = [];
+  const chimneys = []; // { x, y, z, r, h }
+  const pipes = []; // { x, y, z, r, len, rx, ry, rz }
+  const brackets = []; // { x, y, z, ry }
+  const roofTrusses = []; // { x, y, z, sx, sy, sz, ry }
+
+  for (const b of blocks) {
+    const id = String(b.id || "blk");
+    const bx = Number(b.center?.x);
+    const by = Number(b.center?.y);
+    const bh = Number(b.height_m) || 10.0;
+    const topY = townY + bh;
+    if (!Number.isFinite(bx) || !Number.isFinite(by)) continue;
+
+    // 測風塔：圓形塔不加屋頂，改加頂部風速計桁架
+    if (id === "wind-tower" || (!b.size_m && b.radius_m)) {
+      roofTrusses.push({ x: bx, y: topY + 1.8, z: -by, sx: 4.5, sy: 3.6, sz: 4.5, ry: 0 });
+      continue;
+    }
+
+    const sx = Number(b.size_m?.x);
+    const sy = Number(b.size_m?.y);
+    if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
+    const hVal = tdHashId(id);
+    const isDock = /caravan-dock|dock|碼頭/i.test(id);
+    const roofType = isDock ? 2 : (hVal < 0.40 ? 0 : (hVal < 0.75 ? 1 : 2)); // 0=單斜, 1=雙斜, 2=筒形拱頂
+
+    const longX = sx >= sy;
+    const longL = longX ? sx : sy;
+    const shortW = longX ? sy : sx;
+    let roofPeakH = 0.0;
+
+    if (roofType === 0) {
+      // 單斜屋頂：8° 朝背風側（+x/+z）傾斜，出簷 0.6 m
+      const wE = sx + 1.2;
+      const dE = sy + 1.2;
+      const drop = Math.tan(THREE.MathUtils.degToRad(8.0)) * shortW;
+      roofPeakH = drop;
+      const box = new THREE.BoxGeometry(wE, 0.35, dE);
+      box.rotateZ(longX ? 0 : -THREE.MathUtils.degToRad(8.0));
+      box.rotateX(longX ? THREE.MathUtils.degToRad(8.0) : 0);
+      box.translate(bx, topY + drop * 0.5, -by);
+      roofGeos.push(box);
+    } else if (roofType === 1) {
+      // 雙斜屋頂：22° 坡度，屋脊沿長邊，出簷 0.6 m
+      const ridgeH = Math.tan(THREE.MathUtils.degToRad(22.0)) * (shortW * 0.5);
+      roofPeakH = ridgeH;
+      const halfSpan = shortW * 0.5 + 0.6;
+      const slopeLen = Math.hypot(halfSpan, ridgeH);
+      const slopeAng = Math.atan2(ridgeH, halfSpan);
+      for (const sgn of [-1, 1]) {
+        const panel = longX
+          ? new THREE.BoxGeometry(longL + 1.2, 0.3, slopeLen)
+          : new THREE.BoxGeometry(slopeLen, 0.3, longL + 1.2);
+        if (longX) {
+          panel.rotateX(sgn * slopeAng);
+          panel.translate(bx, topY + ridgeH * 0.5, -by + sgn * halfSpan * 0.5);
+        } else {
+          panel.rotateZ(-sgn * slopeAng);
+          panel.translate(bx + sgn * halfSpan * 0.5, topY + ridgeH * 0.5, -by);
+        }
+        roofGeos.push(panel);
+      }
+      // 山牆
+      const gableW = shortW;
+      for (const endSgn of [-1, 1]) {
+        const gBox = longX
+          ? new THREE.BoxGeometry(0.4, ridgeH * 0.75, gableW * 0.72)
+          : new THREE.BoxGeometry(gableW * 0.72, ridgeH * 0.75, 0.4);
+        if (longX) gBox.translate(bx + endSgn * (longL * 0.5 - 0.2), topY + ridgeH * 0.38, -by);
+        else gBox.translate(bx, topY + ridgeH * 0.38, -by + endSgn * (longL * 0.5 - 0.2));
+        roofGeos.push(gBox);
+      }
+    } else {
+      // 筒形拱頂：矢高 = 短邊 × 0.22
+      const sag = shortW * 0.22;
+      roofPeakH = sag;
+      const arch = new THREE.CylinderGeometry(shortW * 0.5, shortW * 0.5, longL + 0.8, 12, 1, false, 0, Math.PI);
+      arch.rotateZ(Math.PI * 0.5);
+      if (!longX) arch.rotateY(Math.PI * 0.5);
+      arch.scale(1.0, (sag / (shortW * 0.5)), 1.0);
+      arch.translate(bx, topY, -by);
+      roofGeos.push(arch);
+    }
+
+    // 煙囪（依面積 1..3 根，Ø0.8..1.4 m，高出屋頂 3..6 m）
+    const area = sx * sy;
+    const nChim = area < 600 ? 1 : (area <= 1500 ? 2 : 3);
+    for (let ci = 0; ci < nChim; ci++) {
+      const u = (ci + 0.5) / nChim - 0.5;
+      const cx = bx + (longX ? u * sx * 0.55 : (ci % 2 === 0 ? -sx * 0.2 : sx * 0.2));
+      const cz = -by + (longX ? (ci % 2 === 0 ? -sy * 0.2 : sy * 0.2) : u * sy * 0.55);
+      const chH = 3.0 + ((hVal * 10 + ci * 1.7) % 3.0);
+      const chR = 0.4 + ((hVal * 7 + ci * 0.3) % 0.3);
+      chimneys.push({ x: cx, y: topY + roofPeakH * 0.4, z: cz, r: chR, h: chH });
+    }
+
+    // 外掛管線（2..4 根，Ø0.3 m，僅裝在背風面 +x / +z 與側面，避開迎風面）
+    const nPipes = 2 + Math.floor((hVal * 10) % 3);
+    for (let pi = 0; pi < nPipes; pi++) {
+      const onEast = (pi % 2 === 0);
+      const px = onEast ? (bx + sx * 0.5 + 0.22) : (bx + ((pi / nPipes) - 0.5) * sx * 0.7);
+      const pz = onEast ? (-by + ((pi / nPipes) - 0.5) * sy * 0.7) : (-by + sy * 0.5 + 0.22);
+      const vLen = bh - 0.6;
+      pipes.push({ x: px, y: townY + vLen * 0.5, z: pz, r: 0.15, len: vLen, rx: 0, ry: 0, rz: 0 });
+      for (let byP = townY + 1.5; byP < topY - 1.0; byP += 3.0) {
+        brackets.push({ x: px, y: byP, z: pz, ry: onEast ? 0 : Math.PI * 0.5 });
+      }
+      const hLen = 4.0 + ((pi * 1.3) % 2.0);
+      pipes.push({
+        x: onEast ? (px + hLen * 0.5) : px,
+        y: topY - 0.8,
+        z: onEast ? pz : (pz + hLen * 0.5),
+        r: 0.15, len: hLen,
+        rx: onEast ? 0 : Math.PI * 0.5, ry: 0, rz: onEast ? Math.PI * 0.5 : 0,
+      });
+    }
+
+    // 屋頂桁架（30% 建築加 3 m 高鋼桁架）或碼頭門型吊車（18 m 高）
+    if (isDock) {
+      const span = shortW + 4.0;
+      const gH = 18.0;
+      for (const sgn of [-1, 1]) {
+        roofTrusses.push({ x: bx - longL * 0.15, y: townY + gH * 0.5, z: -by + sgn * span * 0.5, sx: 1.4, sy: gH, sz: 1.4, ry: 0 });
+      }
+      roofTrusses.push({ x: bx - longL * 0.15, y: townY + gH, z: -by, sx: 2.0, sy: 2.4, sz: span + 1.6, ry: 0 });
+    } else if ((hVal * 10) % 1.0 < 0.30) {
+      roofTrusses.push({ x: bx, y: topY + roofPeakH + 1.5, z: -by, sx: Math.min(8.0, sx * 0.4), sy: 3.0, sz: 1.2, ry: 0 });
+    }
+  }
+
+  // 1. 屋頂合併為 1 個 BufferGeometry（1 draw call，套用 hullTown，參與 bakeRoofMap）
+  if (roofGeos.length > 0) {
+    const mergedRoof = mergeTriBuffers(roofGeos);
+    const roofMesh = new THREE.Mesh(mergedRoof, pbrMats.hullTown);
+    roofMesh.castShadow = true;
+    roofMesh.receiveShadow = true;
+    townSilhouetteGroup.add(roofMesh);
+  }
+
+  // 2. 煙囪（1 InstancedMesh，含帽緣，參與 bakeRoofMap）
+  if (chimneys.length > 0) {
+    const shaft = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 10);
+    shaft.translate(0, 0.5, 0);
+    const cap = new THREE.CylinderGeometry(1.35, 1.35, 0.08, 10);
+    cap.translate(0, 1.0, 0);
+    const chGeo = mergeTriBuffers([shaft, cap]);
+    const chMesh = new THREE.InstancedMesh(chGeo, pbrMats.instancedSteel, chimneys.length);
+    chMesh.castShadow = true;
+    chMesh.receiveShadow = true;
+    const d = new THREE.Object3D();
+    chimneys.forEach((c, i) => {
+      d.position.set(c.x, c.y, c.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(c.r, c.h, c.r);
+      d.updateMatrix();
+      chMesh.setMatrixAt(i, d.matrix);
+    });
+    chMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(chMesh);
+  }
+
+  // 3. 齒輪中樞圓筒外牆設備（24 根 Ø0.8 m 垂直管線 + 6 組外露齒輪 + 8 條配重鏈）
+  const gw = runtime.zones?.gearwork || { x: 0, y: 680, r: 160 };
+  const gwX = gw.x, gwZ = -gw.y, gwR = (gw.r || 160) + 0.5;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    pipes.push({
+      x: gwX + Math.cos(a) * gwR, y: 32.0, z: gwZ + Math.sin(a) * gwR,
+      r: 0.4, len: 64.0, rx: 0, ry: 0, rz: 0,
+    });
+  }
+
+  if (pipes.length > 0) {
+    const pMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), pbrMats.instancedSteel, pipes.length);
+    pMesh.castShadow = true;
+    pMesh.receiveShadow = true;
+    pMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    pipes.forEach((p, i) => {
+      d.position.set(p.x, p.y, p.z);
+      d.rotation.set(p.rx, p.ry, p.rz);
+      d.scale.set(p.r, p.len, p.r);
+      d.updateMatrix();
+      pMesh.setMatrixAt(i, d.matrix);
+    });
+    pMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(pMesh);
+  }
+
+  if (brackets.length > 0) {
+    const bMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.4, 0.3), pbrMats.instancedSteel, brackets.length);
+    bMesh.castShadow = false;
+    bMesh.receiveShadow = true;
+    bMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    brackets.forEach((b, i) => {
+      d.position.set(b.x, b.y, b.z);
+      d.rotation.set(0, b.ry, 0);
+      d.scale.set(1, 1, 1);
+      d.updateMatrix();
+      bMesh.setMatrixAt(i, d.matrix);
+    });
+    bMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(bMesh);
+  }
+
+  if (roofTrusses.length > 0) {
+    const rtMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedGirderWarren, roofTrusses.length);
+    rtMesh.castShadow = true;
+    rtMesh.receiveShadow = true;
+    rtMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    roofTrusses.forEach((t, i) => {
+      d.position.set(t.x, t.y, t.z);
+      d.rotation.set(0, t.ry, 0);
+      d.scale.set(t.sx, t.sy, t.sz);
+      d.updateMatrix();
+      rtMesh.setMatrixAt(i, d.matrix);
+    });
+    rtMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(rtMesh);
+  }
+
+  // 6 組外露齒輪（ExtrudeGeometry 程序化齒形輪廓擠出 1.2 m 厚，Ø12..24 m）
+  {
+    const gearShape = new THREE.Shape();
+    const teeth = 28;
+    const rIn = 0.88, rOut = 1.0;
+    for (let ti = 0; ti < teeth; ti++) {
+      const a0 = (ti / teeth) * Math.PI * 2;
+      const a1 = ((ti + 0.35) / teeth) * Math.PI * 2;
+      const a2 = ((ti + 0.50) / teeth) * Math.PI * 2;
+      const a3 = ((ti + 0.85) / teeth) * Math.PI * 2;
+      if (ti === 0) gearShape.moveTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+      else gearShape.lineTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+      gearShape.lineTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+      gearShape.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+      gearShape.lineTo(Math.cos(a3) * rIn, Math.sin(a3) * rIn);
+    }
+    gearShape.closePath();
+    const gearGeo = new THREE.ExtrudeGeometry(gearShape, { depth: 1.2, bevelEnabled: false });
+    gearGeo.translate(0, 0, -0.6);
+    const gMesh = new THREE.InstancedMesh(gearGeo, pbrMats.instancedSteel, 6);
+    gMesh.castShadow = true;
+    gMesh.receiveShadow = true;
+    gMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    for (let gi = 0; gi < 6; gi++) {
+      const ang = THREE.MathUtils.degToRad(25 + gi * 55);
+      const rad = 6.0 + (gi % 3) * 3.0; // 半徑 6..12 m (Ø12..24 m)
+      d.position.set(gwX + Math.cos(ang) * (gwR + 0.4), 16.0 + (gi % 2) * 24.0, gwZ + Math.sin(ang) * (gwR + 0.4));
+      d.rotation.set(0, -ang + Math.PI * 0.5, 0);
+      d.scale.set(rad, rad, 1.0);
+      d.updateMatrix();
+      gMesh.setMatrixAt(gi, d.matrix);
+    }
+    gMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(gMesh);
+  }
+
+  // 8 條垂直配重鏈（y = 10..62 m，shader 鏈節紋）
+  {
+    const chMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 52.0, 0.45), pbrMats.gearChain, 8);
+    chMesh.castShadow = true;
+    chMesh.receiveShadow = true;
+    chMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    for (let ci = 0; ci < 8; ci++) {
+      const ang = (ci / 8) * Math.PI * 2 + 0.2;
+      d.position.set(gwX + Math.cos(ang) * (gwR + 0.35), 36.0, gwZ + Math.sin(ang) * (gwR + 0.35));
+      d.rotation.set(0, -ang + Math.PI * 0.5, 0);
+      d.scale.set(1, 1, 1);
+      d.updateMatrix();
+      chMesh.setMatrixAt(ci, d.matrix);
+    }
+    chMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(chMesh);
+  }
 }
 
 // TD-3d：主城微景觀批次化（InstancedMesh，「有人住」的感覺）
@@ -3265,6 +3638,7 @@ function buildTownProps() {
     townPropsGroup.add(m);
   }
   buildMotionActors();
+  buildTownSilhouettes();
 }
 
 // TD-3e：微動態（風扇／外牆大齒輪、警戒旗幟、風向袋、暖爐煙、帆布棚擺動）
@@ -3473,6 +3847,7 @@ function buildMotionActors() {
     { x: -44.0, y: 17.5, z: 524.0 },
     { x: -85.0, y: 17.5, z: 790.0 },
     { x: -135.0, y: 12.0, z: 860.0 },
+    { x: 0.0, y: 6.0, z: -520.0 }, // TD-4f：齒輪中樞南口蒸汽
   ];
   for (const bz of braziers) {
     motionSmokeSources.push({ x: bz.x, y: (Number(bz.z) || 0.4) + 2.4, z: -bz.y });
@@ -4805,7 +5180,10 @@ async function fetchFirstYaml(paths) {
     syncSpawnPointsFromRuntime();
     syncRuntimeSurfaceUniforms();
     rebuildDistrictLabels();
-    if (window.__loaded) buildTownProps();
+    if (window.__loaded) {
+      buildTownProps();
+      bakeRoofMap();
+    }
     if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
     lastLodX = 1e9;
     updateGroundDetailLOD(controls.target.x, controls.target.z);
