@@ -3696,9 +3696,10 @@ renderer.setAnimationLoop((now) => {
   const elRadSh = (sunElevationDeg * Math.PI) / 180.0;
   const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
   const isWalkSh = (mode === "walk");
-  const shCast = isWalkSh ? (cloudQuality === "medium" || cloudQuality === "high") : true;
-  const shHalf = isWalkSh ? (cloudQuality === "high" ? 200.0 : 140.0) : 450.0;
-  const shMapSize = (isWalkSh && cloudQuality === "high") ? 2048 : 1024;
+  const effShQ = window.__td?._debugSaved ? window.__td._debugSaved.cloudQuality : cloudQuality;
+  const shCast = isWalkSh ? (effShQ !== "low") : true;
+  const shHalf = isWalkSh ? (effShQ === "high" ? 200.0 : 140.0) : 450.0;
+  const shMapSize = (isWalkSh && effShQ === "high") ? 2048 : 1024;
   sunLight.castShadow = shCast;
   if (sunLight.shadow.mapSize.x !== shMapSize) {
     sunLight.shadow.mapSize.set(shMapSize, shMapSize);
