@@ -20,7 +20,7 @@
   #hypoBarBg { width: 100%; height: 8px; background: #253447; border-radius: 4px; overflow: hidden; margin: 3px 0; }
   #hypoBar { width: 0%; height: 100%; background: linear-gradient(90deg, #4cc3ff, #ffb347, #ff4747); transition: width 0.1s linear; }
   #windBox { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(130,160,195,0.25); font-family: "Microsoft JhengHei", sans-serif; }
-  #info { position: absolute; bottom: 12px; left: 12px; color: #d8e6f5; font-size: 12px; text-shadow: 0 1px 3px #000; }
+  #info { position: absolute; bottom: 12px; left: 12px; color: #d8e6f5; font-size: 12px; text-shadow: 0 1px 3px #000; opacity: 0.6; }
   .panelToggle { position: absolute; top: 12px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(130,160,195,0.45);
                  background: rgba(14, 20, 30, 0.88); color: #ffd27a; cursor: pointer; font-size: 12.5px; font-weight: bold; z-index: 20; }
   .panelToggle:hover { background: rgba(30, 46, 68, 0.94); }
@@ -72,7 +72,7 @@
     </div>
   </details>
   <label><input id="chkF81" type="checkbox"> 顯示第 81 層頭頂鋼架（R=1000 m）</label><br>
-  <label><input id="chkLabels" type="checkbox" checked> 顯示 3D 區名標籤</label><br>
+  <label><input id="chkLabels" type="checkbox"> 顯示 3D 區名標籤</label><br>
   <label><input id="chkWind" type="checkbox" checked> 顯示高空切風風線（WNW→ESE）</label><br>
   雲海品質：<select id="selCloudQuality">
     <option value="off">關</option>
@@ -88,7 +88,9 @@
   <button data-v="catwalk">星穹懸橋</button>
   <button data-v="walkway">外殼棧道</button>
   <button data-v="cistern">霜鋼蓄水堰</button>
-  <button data-v="boss">Boss 外甲板</button><br>
+  <button data-v="boss">Boss 外甲板</button>
+  <button id="btnViewH1">🎬 主城英雄（H1）</button>
+  <button id="btnViewH2">🌫 外緣雲海（H2）</button><br>
   步行傳送：
   <button data-spawn="gate">轉移門</button>
   <button data-spawn="walkway">棧道起點</button>
@@ -850,8 +852,16 @@ window.__td = {
   maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
   anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
   sceneSamples: 0,
+  debugMode: null,
+  post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true },
   shot(name) {
+    _heroBreathing = false;
     if (typeof applySunElevation === "function") applySunElevation(28);
+    if (typeof setDayNight === "function") setDayNight(true);
+    if (camera.fov !== 50) {
+      camera.fov = 50;
+      camera.updateProjectionMatrix();
+    }
     const selCQ = document.getElementById("selCloudQuality");
     if (selCQ && selCQ.value !== "medium") {
       selCQ.value = "medium";
@@ -862,13 +872,15 @@ window.__td = {
       chkL.checked = false;
       chkL.dispatchEvent(new Event("change"));
     }
-    const lookAtMap = (mx0, my0, mz0, mx1, my1, pitch) => {
+    const lookAtMap = (mx0, my0, mz0, mx1, my1, pitch, mz1 = null) => {
       setMode("walk");
       player.pos.set(mx0, mz0 + EYE_H, -my0);
       player.velY = 0;
       const dx = mx1 - mx0, dz = (-my1) - (-my0);
       player.yaw = Math.atan2(-dx, -dz);
-      player.pitch = pitch;
+      player.pitch = (mz1 !== null)
+        ? Math.atan2(mz1 - (mz0 + EYE_H), Math.hypot(dx, dz))
+        : pitch;
     };
     const ww = runtime.zones.walkway;
     const spW = spawnPoints.walkway;
@@ -900,10 +912,37 @@ window.__td = {
       setMode("walk");
       player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
       player.velY = 0; player.yaw = 0.26; player.pitch = 0.60;
+    } else if (name === "H1") {
+      setMode("walk");
+      player.pos.set(-14.0, 0.65 + EYE_H, 1012.0);
+      player.velY = 0; player.yaw = -0.304; player.pitch = 0.0645;
+      camera.fov = 55; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(14);
+      if (!_heroInputDone) _heroBreathing = true;
+    } else if (name === "H2") {
+      lookAtMap(-20.0, -1030.0, 0.65, -330.0, -1060.0, 0.0, 35.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(14);
+    } else if (name === "N1") {
+      setMode("walk");
+      player.pos.set(-14.0, 0.65 + EYE_H, 1012.0);
+      player.velY = 0; player.yaw = -0.304; player.pitch = 0.0645;
+      camera.fov = 55; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false);
+    } else if (name === "W1") {
+      const b0 = (ww.braziers && ww.braziers[0])
+        ? ww.braziers[0]
+        : (outerBrazierCenters[0]
+          ? { x: outerBrazierCenters[0].mx, y: outerBrazierCenters[0].my, z: ww.floorZ }
+          : { x: ww.startX, y: ww.startY, z: ww.floorZ });
+      const dxS = ww.startX - b0.x, dyS = ww.startY - b0.y;
+      const dS = Math.hypot(dxS, dyS) || 1.0;
+      const w1x = b0.x + (dxS / dS) * 15.0, w1y = b0.y + (dyS / dS) * 15.0;
+      lookAtMap(w1x, w1y, b0.z, b0.x, b0.y, 0.0, b0.z + 2.0);
+      if (typeof applySunElevation === "function") applySunElevation(14);
     }
-    return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch };
+    return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
-  debugMode: null,
   _debugSaved: null,
   setDebug(dbgMode) {
     const map = { albedo: 1.0, snow: 2.0, rust: 3.0 };
@@ -1550,6 +1589,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
 });
   buildInstancedDetails();
   window.__loaded = true;
+  if (window.__td?.shot) window.__td.shot("H1");
   if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
 });
 
@@ -2104,6 +2144,14 @@ async function fetchFirstYaml(paths) {
         walkway:   {
           arcR: mustNum(o.arc_radius_m, "o.arcR"), arcLen: mustNum(o.arc_length_m, "o.arcLen"), w: mustNum(o.width_m, "o.w"),
           startX: mustNum(o.start.x, "o.sx"), startY: mustNum(o.start.y, "o.sy"), floorZ: mustNum(o.floor_z, "o.fz"),
+          braziers: Array.isArray(o.brazier_stations)
+            ? o.brazier_stations.map((bs) => ({
+                id: bs.id,
+                x: mustNum(bs.pos?.x, "brazier.x"),
+                y: mustNum(bs.pos?.y, "brazier.y"),
+                z: Number(bs.pos?.z ?? o.floor_z),
+              }))
+            : [],
           subId: o.sub_zone_id, name: o.name_zh,
         },
         cistern:   { x: mustNum(c.center.x, "c.x"), y: mustNum(c.center.y, "c.y"), sx: mustNum(c.size_m.x, "c.sx"), sy: mustNum(c.size_m.y, "c.sy"), floorZ: mustNum(c.floor_z, "c.fz"), subId: c.sub_zone_id, name: c.name_zh },
@@ -2199,6 +2247,19 @@ const WALK_SPEED = 1.4;
 const RUN_SPEED = 5.0;
 const GRAVITY = 9.81;
 const player = { pos: new THREE.Vector3(0, EYE_H + 0.5, 1038), velY: 0, yaw: Math.PI, pitch: 0 };
+let _heroBreathing = false;
+let _heroInputDone = false;
+function stopHeroBreathing() {
+  if (_heroInputDone) return;
+  _heroInputDone = true;
+  _heroBreathing = false;
+}
+function resetShotFovOnUserMove() {
+  if (camera.fov !== 50) {
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+  }
+}
 const keys = {};
 const raycaster = new THREE.Raycaster();
 const downVec = new THREE.Vector3(0, -1, 0);
@@ -2265,12 +2326,15 @@ document.getElementById("btnPotion").onclick = togglePotion;
 document.getElementById("btnBroth").onclick = toggleBroth;
 
 renderer.domElement.addEventListener("click", () => {
+  stopHeroBreathing();
   if (mode === "walk" && document.pointerLockElement !== renderer.domElement) {
     renderer.domElement.requestPointerLock();
   }
 });
 document.addEventListener("mousemove", (e) => {
   if (mode === "walk" && document.pointerLockElement === renderer.domElement) {
+    stopHeroBreathing();
+    resetShotFovOnUserMove();
     player.yaw -= e.movementX * 0.0022;
     player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - e.movementY * 0.0022));
   }
@@ -2295,6 +2359,10 @@ function tryLadderInteract() {
 }
 
 addEventListener("keydown", (e) => {
+  stopHeroBreathing();
+  if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+    resetShotFovOnUserMove();
+  }
   keys[e.code] = true;
   if (e.code === "Digit1") togglePotion();
   if (e.code === "Digit2") {
@@ -2308,6 +2376,7 @@ addEventListener("keyup", (e) => { keys[e.code] = false;});
 
 // T-9：建立 8 個 3D 區名 Sprite 標籤（零外部套件，於 1280×720 全景清晰可辨）
 const labelGroup = new THREE.Group();
+labelGroup.visible = false;
 scene.add(labelGroup);
 
 function makeLabelSprite(text, bgHex = "rgba(15, 23, 36, 0.88)", fgHex = "#eef5fc", borderHex = "rgba(160, 195, 230, 0.7)") {
@@ -2424,11 +2493,14 @@ const views = {
   boss:    { pos: [180, 170, -480], tgt: [0, 68, -680] },
 };
 document.querySelectorAll("button[data-v]").forEach((b) => b.onclick = () => {
+  stopHeroBreathing();
   if (mode === "walk") setMode("orbit");
   const v = views[b.dataset.v], s = v.flat ? 1 : +ex.value;
   camera.position.set(v.pos[0], v.pos[1] * s, v.pos[2]);
   controls.target.set(v.tgt[0], v.tgt[1] * s, v.tgt[2]);
 });
+document.getElementById("btnViewH1").onclick = () => { stopHeroBreathing(); window.__td.shot("H1"); };
+document.getElementById("btnViewH2").onclick = () => { stopHeroBreathing(); window.__td.shot("H2"); };
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
@@ -3032,6 +3104,11 @@ renderer.setAnimationLoop((now) => {
   hudWindCycle.textContent = (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : "");
   hudWindCycle.style.color = rem <= 3.0 ? "#ffb347" : "#a8d8ff";
 
+  if (mode === "walk" && _heroBreathing && !_heroInputDone) {
+    const bt = performance.now() * 0.001;
+    player.yaw = -0.304 + 0.010 * Math.sin(bt * 0.21);
+    player.pitch = 0.0645 + 0.004 * Math.sin(bt * 0.17);
+  }
   if (mode === "walk") {
     camera.position.copy(player.pos);
     camera.rotation.order = "YXZ";
