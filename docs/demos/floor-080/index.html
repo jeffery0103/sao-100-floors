@@ -120,6 +120,7 @@
     <div id="hudBuffs" style="font-size:11px;color:#a8c3de;">防護：無</div>
   </div>
   <div id="windBox">
+    玩家：<span id="hudPlayer">—</span><br>
     齒輪風道週期：<span id="hudWindCycle">順時針 · 20.0 s</span><br>
     聲景狀態：<span id="hudAcoustic">52 Hz 共振（靜音）</span><br>
     <span id="hudRender" style="font-size:11px;color:#8cc8ff;">渲染：—</span><br>
@@ -139,6 +140,26 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
+import { launchLinkStartLogin } from "../../shared/link-start-login.js";
+
+// TD-3h：LINK START 進場流程（帶自動化參數時跳過）
+const _tdIntroQs = new URLSearchParams(location.search);
+const skipIntro = _tdIntroQs.has("tdShot") || _tdIntroQs.has("tdDebug") || _tdIntroQs.has("tdQ") || _tdIntroQs.get("linkstart") === "0";
+const introDone = skipIntro
+  ? Promise.resolve({ playerId: null, skipped: true })
+  : launchLinkStartLogin({ floorNumber: 80, floorTitle: "雲層穿破點", allowCustomId: true, muted: false });
+
+let _resolveWorldReady = null;
+const worldReady = new Promise((r) => { _resolveWorldReady = r; });
+let _glbLoaded = false;
+let _yamlLoaded = false;
+function checkWorldReady() {
+  if (_glbLoaded && _yamlLoaded && _resolveWorldReady) {
+    const fn = _resolveWorldReady;
+    _resolveWorldReady = null;
+    fn();
+  }
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
@@ -2102,8 +2123,12 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
   });
   tdAttachLight(pbrMats.f81Ceiling);
   window.__loaded = true;
-  if (window.__td?.shot) window.__td.shot("H1");
-  if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
+  _glbLoaded = true;
+  checkWorldReady();
+  if (skipIntro) {
+    if (window.__td?.shot) window.__td.shot("H1");
+    if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
+  }
 });
 
 function bakeRoofMap() {
@@ -4429,6 +4454,8 @@ async function fetchFirstYaml(paths) {
     hudSrc.textContent = "資料來源：使用內建預設值（YAML 讀取／驗證失敗）";
     hudSrc.style.color = "#ffb347";
   }
+  _yamlLoaded = true;
+  checkWorldReady();
 })();
 
 // 全數改由 runtime（來自 map.yaml）判定子區域
@@ -5024,7 +5051,7 @@ function initAudioGraph() {
 
   audioCtx = ctx;
   audioNodes = {
-    domeFilter, domeGain,
+    master, domeFilter, domeGain,
     humGain, chimeOsc, chimeFilter, chimeGain, whistleOsc, whistleGain,
     rumbleGain, windFilter, windGain,
     cableFilters, cableGain,
@@ -5060,12 +5087,18 @@ document.getElementById("btnFalconAlert").onclick = () => {
   showToast("⚠ 星鐵掠風隼逼近！220 Hz 預警管上移 +1 半音至 233.1 Hz", "rgba(180, 95, 24, 0.92)");
 };
 
-document.getElementById("btnAudio").onclick = async () => {
+async function setSoundscape(enable, fadeIn = false) {
   const btn = document.getElementById("btnAudio");
   if (!audioCtx) initAudioGraph();
   if (!audioCtx) return;
-  audioEnabled = !audioEnabled;
+  audioEnabled = Boolean(enable);
   if (audioEnabled) {
+    if (fadeIn && audioNodes?.master) {
+      audioNodes.master.gain.setValueAtTime(0.0, audioCtx.currentTime);
+      audioNodes.master.gain.linearRampToValueAtTime(0.35, audioCtx.currentTime + 2.5);
+    } else if (audioNodes?.master) {
+      audioNodes.master.gain.setValueAtTime(0.35, audioCtx.currentTime);
+    }
     await audioCtx.resume();
     btn.textContent = "🔊 聲景：開啟 (WebAudio)";
     btn.classList.add("active");
@@ -5074,6 +5107,10 @@ document.getElementById("btnAudio").onclick = async () => {
     btn.textContent = "🔇 聲景：關閉";
     btn.classList.remove("active");
   }
+}
+
+document.getElementById("btnAudio").onclick = async () => {
+  await setSoundscape(!audioEnabled, false);
 };
 
 function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
@@ -5385,6 +5422,9 @@ renderer.setAnimationLoop((now) => {
     } else if (inBlind) {
       interactPrompt.textContent = "按 [E] 沿維修爬梯返回「星穹觀測懸橋」";
       interactPrompt.style.display = "block";
+    } else if (Math.hypot(mx - 0.0, my - (-1218.0)) <= 4.0) {
+      interactPrompt.textContent = "未完名冊青銅鉚釘名板（懸橋盡頭）";
+      interactPrompt.style.display = "block";
     } else {
       interactPrompt.style.display = "none";
     }
@@ -5554,6 +5594,62 @@ renderer.setAnimationLoop((now) => {
   }
   lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
+});
+
+// TD-3h：遮罩期間暖機（compileAsync + H1 預熱 8 幀），完成後進入 H1
+const _tdWarmupDone = worldReady.then(async () => {
+  if (skipIntro) return;
+  if (window.__td?.shot) window.__td.shot("H1");
+  try {
+    if (typeof renderer.compileAsync === "function") {
+      await renderer.compileAsync(scene, camera);
+    }
+  } catch (e) { /* 忽略不支援情況 */ }
+  for (let i = 0; i < 8; i++) {
+    camera.position.copy(player.pos);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
+    camera.rotation.z = 0;
+    camera.updateMatrixWorld();
+    renderer.setRenderTarget(sceneRT);
+    renderer.render(scene, camera);
+    if (compositeMat.uniforms.uBloomOn.value > 0.5) {
+      renderer.setRenderTarget(bloomRT);
+      renderer.render(bloomQuadScene, postCam);
+    }
+    if (cloudQuality !== "off") {
+      cloudFrame += 1;
+      cloudRayMat.uniforms.uTemporalBlend.value = 0.42;
+      cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+      cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+      cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
+      cloudRayMat.uniforms.uFrame.value = cloudFrame;
+      cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      renderer.setRenderTarget(cloudRT);
+      renderer.render(cloudQuadScene, postCam);
+      compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
+      const tmpRT = cloudPrevRT;
+      cloudPrevRT = cloudRT;
+      cloudRT = tmpRT;
+    }
+    renderer.setRenderTarget(null);
+    renderer.render(compositeScene, postCam);
+  }
+});
+
+Promise.all([introDone, worldReady, _tdWarmupDone]).then(([introRes]) => {
+  const hudPlayerEl = document.getElementById("hudPlayer");
+  if (hudPlayerEl) {
+    hudPlayerEl.textContent = (introRes && introRes.playerId) ? String(introRes.playerId) : "—";
+  }
+  if (!skipIntro) {
+    if (window.__td?.shot) window.__td.shot("H1");
+    if (!_heroInputDone) _heroBreathing = true;
+    if (navigator.userActivation?.hasBeenActive) {
+      setSoundscape(true, true);
+    }
+  }
 });
 </script>
 </body>
