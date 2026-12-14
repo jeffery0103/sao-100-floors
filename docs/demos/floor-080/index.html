@@ -205,6 +205,7 @@ const GROUND_REGIONS = {
 
 // 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
 // 統一表面 shader（TD-1c）：一個共用 shader，靠 uniform 切換 M1～M7 模式
+const allSurfaceMats = [];
 function makeSurfaceMat(opts) {
   const {
     key = "plaster",
@@ -253,6 +254,7 @@ function makeSurfaceMat(opts) {
     snowBase = 0.06,
     frostAmt = 0.10,
     enableFrostSector = 1,
+    upAlbedoScale = 1.0,
   } = opts;
 
   const suite = loadPBRSuite(key);
@@ -335,7 +337,10 @@ function makeSurfaceMat(opts) {
     uIronRough: { value: ironSuite.rough },
     uIronScale: { value: 1.0 / TEX_REAL_SIZE.dark_iron.tileM },
     uIronMeanLum: { value: TEX_REAL_SIZE.dark_iron.meanLum },
+    uUpAlbedoScale: { value: upAlbedoScale },
+    uTdDebug: { value: 0.0 },
   };
+  allSurfaceMats.push(mat);
   mat.userData.tdParams = {
     key, tileM: useTileM, uTriScale: uTriScaleVal, meanLum: realSpec.meanLum,
     metalness, roughMin, roughMax, detailStrength, normalStrength, fadeNear, fadeFar,
@@ -394,7 +399,7 @@ function makeSurfaceMat(opts) {
       uniform vec3 uRustColor;
       uniform vec2 uGratingPitch;
       uniform sampler2D uIronMap, uIronNor, uIronRough;
-      uniform float uIronScale, uIronMeanLum;
+      uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
 
@@ -499,6 +504,18 @@ function makeSurfaceMat(opts) {
         }
         return tdLine((f2 - f1) * 2.5, 0.004) * tdFade(camDist, 15.0, 40.0);
       }
+
+      // tdFbm2 的分位數表（TD 以 40 萬點實測；T(c) = 讓面積等於 c 的門檻）
+      float tdSnowThreshold(float c) {
+        if (c < 0.02) return mix(1.000, 0.813, c / 0.02);
+        if (c < 0.05) return mix(0.813, 0.761, (c - 0.02) / 0.03);
+        if (c < 0.10) return mix(0.761, 0.710, (c - 0.05) / 0.05);
+        if (c < 0.20) return mix(0.710, 0.642, (c - 0.10) / 0.10);
+        if (c < 0.35) return mix(0.642, 0.565, (c - 0.20) / 0.15);
+        if (c < 0.50) return mix(0.565, 0.497, (c - 0.35) / 0.15);
+        if (c < 0.70) return mix(0.497, 0.407, (c - 0.50) / 0.20);
+        return mix(0.407, 0.0, (c - 0.70) / 0.30);
+      }
     `;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${triFn}`)
@@ -514,7 +531,7 @@ function makeSurfaceMat(opts) {
         float caravanW = tdCaravanMask(vTriPos) * upMix;
 
         float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
-        float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0;
+        float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0, streakOut = 0.0;
         vec2 rivetGrad = vec2(0.0);
         float m1Up = (effModeUp < 0.5) ? upMix : 0.0;
         float ironW = max(caravanW, m1Up);
@@ -559,6 +576,7 @@ function makeSurfaceMat(opts) {
               detail = mix(detail, detailI, ironW);
             }
             diffuseColor.rgb *= detail;
+            diffuseColor.rgb *= mix(1.0, uUpAlbedoScale, upMix);
 
             vec2 pcUp = vTriPos.xz;
             if (uPolarPlateUp > 0.5) {
@@ -618,8 +636,8 @@ function makeSurfaceMat(opts) {
             if (abs(vTriNorm.y) < 0.3 && uStreakAmt * uQStreak > 0.01) {
               float below = uPlateSizeSide.y - fract(pcSide.y / uPlateSizeSide.y) * uPlateSizeSide.y;
               float streak = tdNoise(vec2(pcSide.x * 9.0, pcSide.y * 0.35)) * tdNoise(vec2(pcSide.x * 2.3 + 3.1, 0.0));
-              streak = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * uStreakAmt * uQStreak;
-              diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, streak * 0.7);
+              streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * uStreakAmt * uQStreak;
+              diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, streakOut * 0.85);
             }
 
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
@@ -646,7 +664,8 @@ function makeSurfaceMat(opts) {
               drift = max(drift, 1.0 - smoothstep(0.0, drRing.w, dr));
             }
             float cov = uSnowBase + frostSec * 0.35 + drift * 0.85;
-            snow = upSnow * smoothstep(1.0 - cov, 1.0 - cov + 0.18, snowNoise) * (1.0 - worn);
+            float snowT = tdSnowThreshold(clamp(cov, 0.0, 1.0));
+            snow = upSnow * smoothstep(snowT - 0.015, snowT + 0.015, snowNoise) * (1.0 - worn);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.88), snow);
             float effFrost = mix(uFrostAmt, 0.35, frostSec);
             dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
@@ -716,6 +735,17 @@ function makeSurfaceMat(opts) {
           normal = normalize(mix(normal, viewPerturb, nStr));
         }
         #endif`
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `#ifdef USE_MAP
+        if (uTdDebug > 0.5) {
+          if (uTdDebug < 1.5)      outgoingLight = diffuseColor.rgb;
+          else if (uTdDebug < 2.5) outgoingLight = vec3(snow);
+          else                     outgoingLight = vec3(clamp(rustMask + streakOut, 0.0, 1.0));
+        }
+        #endif
+        #include <opaque_fragment>`
       );
   };
   return mat;
@@ -728,6 +758,7 @@ const pbrMats = {
     modeUp: 0, modeSide: 1, plateSizeUp: [2.44, 1.22], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
     polarPlateUp: 1, rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80, walkArcR: 1035.0, walkHalfW: 3.0,
+    upAlbedoScale: 0.65,
   }),
   checkerPlateRoute: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
@@ -735,28 +766,33 @@ const pbrMats = {
     modeUp: 0, modeSide: 1, plateSizeUp: [1.22, 2.44], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
     rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80,
+    upAlbedoScale: 0.65,
   }),
   hullSlab: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, caravanOverlay: 1,
     rustAmt: 0.45, grimeAmt: 0.40, rustColor: 0x7a4325, streakAmt: 0.80, walkHalfW: 4.0,
+    upAlbedoScale: 0.65,
   }),
   hullTown: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
     snowBase: 0.02, frostAmt: 0.03, enableFrostSector: 0,
+    upAlbedoScale: 0.65,
   }),
   hullGearwork: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, cylCenter: [0.0, -680.0], cylR: 160.0,
+    upAlbedoScale: 0.65,
   }),
   hullDefault: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1,
+    upAlbedoScale: 0.65,
   }),
   instancedSteel: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
@@ -768,6 +804,7 @@ const pbrMats = {
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 1.0,
+    upAlbedoScale: 0.65,
   }),
   ice: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.48, roughMax: 0.70,
@@ -841,7 +878,7 @@ window.__td = {
       player.pos.set(ww.startX, ww.floorZ + EYE_H, -ww.startY);
       player.velY = 0; player.yaw = spW.yaw; player.pitch = -1.016;
     } else if (name === "S2") {
-      lookAtMap(0, 516.5, 0, 0, 400, -1.016);
+      lookAtMap(36.0, 470.0, 0, 36.0, 360.0, -1.016);
     } else if (name === "S3") {
       setMode("walk");
       player.pos.set(ww.startX, ww.floorZ + EYE_H, -ww.startY);
@@ -862,9 +899,58 @@ window.__td = {
     } else if (name === "S8") {
       setMode("walk");
       player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
-      player.velY = 0; player.yaw = 0; player.pitch = 0.60;
+      player.velY = 0; player.yaw = 0.26; player.pitch = 0.60;
     }
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch };
+  },
+  debugMode: null,
+  _debugSaved: null,
+  setDebug(dbgMode) {
+    const map = { albedo: 1.0, snow: 2.0, rust: 3.0 };
+    const val = map[dbgMode] || 0.0;
+    if (val > 0.0) {
+      if (!this._debugSaved) {
+        this._debugSaved = {
+          toneMapping: renderer.toneMapping,
+          compositeToneMapped: compositeMat.toneMapped,
+          fog: scene.fog,
+          cloudQuality,
+          windVisible: windLines.visible,
+        };
+      }
+      renderer.toneMapping = THREE.NoToneMapping;
+      compositeMat.toneMapped = false;
+      compositeMat.needsUpdate = true;
+      scene.fog = null;
+      cloudQuality = "off";
+      const selCQ = document.getElementById("selCloudQuality");
+      if (selCQ) selCQ.value = "off";
+      syncSceneRTQuality();
+      resizeCloudTargets();
+      windLines.visible = false;
+      this.debugMode = dbgMode;
+    } else {
+      if (this._debugSaved) {
+        renderer.toneMapping = this._debugSaved.toneMapping;
+        compositeMat.toneMapped = this._debugSaved.compositeToneMapped;
+        compositeMat.needsUpdate = true;
+        scene.fog = this._debugSaved.fog;
+        const selCQ = document.getElementById("selCloudQuality");
+        if (selCQ) {
+          selCQ.value = this._debugSaved.cloudQuality;
+          selCQ.dispatchEvent(new Event("change"));
+        } else {
+          cloudQuality = this._debugSaved.cloudQuality;
+        }
+        windLines.visible = this._debugSaved.windVisible;
+        this._debugSaved = null;
+      }
+      this.debugMode = null;
+    }
+    for (const m of allSurfaceMats) {
+      if (m.userData?.tdUniforms?.uTdDebug) m.userData.tdUniforms.uTdDebug.value = val;
+    }
+    return this.debugMode;
   },
 };
 
@@ -1513,7 +1599,8 @@ function tryApplyTdUrlParams() {
   const qs = new URLSearchParams(location.search);
   const tdQ = qs.get("tdQ");
   const tdShot = qs.get("tdShot");
-  if (!tdQ && !tdShot) { _tdUrlApplied = true; return; }
+  const tdDebug = qs.get("tdDebug");
+  if (!tdQ && !tdShot && !tdDebug) { _tdUrlApplied = true; return; }
   _tdUrlApplied = true;
   if (tdShot && window.__td?.shot) {
     window.__td.shot(tdShot);
@@ -1524,6 +1611,9 @@ function tryApplyTdUrlParams() {
       selCQ.value = tdQ;
       selCQ.dispatchEvent(new Event("change"));
     }
+  }
+  if (tdDebug && window.__td?.setDebug) {
+    window.__td.setDebug(tdDebug);
   }
 }
 
