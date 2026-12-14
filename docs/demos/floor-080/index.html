@@ -4626,6 +4626,7 @@ function tryLadderInteract() {
 }
 
 addEventListener("keydown", (e) => {
+  if (document.querySelector(".sao-ls-overlay") || e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA") return;
   stopHeroBreathing();
   if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
     resetShotFovOnUserMove();
@@ -5644,8 +5645,9 @@ Promise.all([introDone, worldReady, _tdWarmupDone]).then(([introRes]) => {
     hudPlayerEl.textContent = (introRes && introRes.playerId) ? String(introRes.playerId) : "—";
   }
   if (!skipIntro) {
+    _heroInputDone = false;
     if (window.__td?.shot) window.__td.shot("H1");
-    if (!_heroInputDone) _heroBreathing = true;
+    _heroBreathing = true;
     if (navigator.userActivation?.hasBeenActive) {
       setSoundscape(true, true);
     }
