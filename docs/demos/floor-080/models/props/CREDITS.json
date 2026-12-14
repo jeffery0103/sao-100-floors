@@ -1,0 +1,112 @@
+[
+  {
+    "slug": "street_lamp_01",
+    "name": "Street Lamp 01",
+    "authors": [
+      "Josh Dean"
+    ],
+    "source_url": "https://polyhaven.com/a/street_lamp_01",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.22), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "barrel_stove",
+    "name": "Barrel Stove",
+    "authors": [
+      "MP"
+    ],
+    "source_url": "https://polyhaven.com/a/barrel_stove",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.35), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "Barrel_01",
+    "name": "Barrel_01",
+    "authors": [
+      "Jorge Camacho"
+    ],
+    "source_url": "https://polyhaven.com/a/Barrel_01",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.85), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "wooden_crate_01",
+    "name": "Wooden Crate 01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "source_url": "https://polyhaven.com/a/wooden_crate_01",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.50), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "wooden_military_crate",
+    "name": "Wooden Military Crate",
+    "authors": [
+      "Prabhjinder Singh"
+    ],
+    "source_url": "https://polyhaven.com/a/wooden_military_crate",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.20), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "Lantern_01",
+    "name": "Lantern 01",
+    "authors": [
+      "Rajil Jose Macatangay"
+    ],
+    "source_url": "https://polyhaven.com/a/Lantern_01",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.14), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "hanging_industrial_lamp",
+    "name": "Hanging Industrial Lamp",
+    "authors": [
+      "Kuutti Siitonen"
+    ],
+    "source_url": "https://polyhaven.com/a/hanging_industrial_lamp",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.35), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "modular_industrial_pipes_01",
+    "name": "Modular Industrial Pipes 01",
+    "authors": [
+      "Jorge Camacho"
+    ],
+    "source_url": "https://polyhaven.com/a/modular_industrial_pipes_01",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.35), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "metal_toolbox",
+    "name": "Metal Toolbox",
+    "authors": [
+      "Mateusz Sadek"
+    ],
+    "source_url": "https://polyhaven.com/a/metal_toolbox",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.30), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "painted_wooden_bench",
+    "name": "Painted Wooden Bench",
+    "authors": [
+      "Kirill Sannikov"
+    ],
+    "source_url": "https://polyhaven.com/a/painted_wooden_bench",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=1.0), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  },
+  {
+    "slug": "WoodenTable_03",
+    "name": "Wooden Table 03",
+    "authors": [
+      "Gabriel Radić"
+    ],
+    "source_url": "https://polyhaven.com/a/WoodenTable_03",
+    "license": "CC0",
+    "modifications": "Simplified (ratio=0.90), resized textures to <= 1024px WebP, and compressed with EXT_meshopt_compression."
+  }
+]
