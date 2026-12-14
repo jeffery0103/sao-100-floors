@@ -2438,6 +2438,451 @@ function buildInstancedDetails() {
     girderMesh.instanceMatrix.needsUpdate = true;
     f81Node.add(girderMesh);
   }
+  buildTownProps();
+}
+
+// TD-3d：主城微景觀批次化（InstancedMesh，「有人住」的感覺）
+let townPropsGroup = null;
+let townAwningMat = null;
+let townWarnLightsMesh = null;
+let townWarnRedIndices = [];
+const TOWN_RED_ON_COLOR = new THREE.Color(0xff3a20).multiplyScalar(3.0);
+const TOWN_RED_OFF_COLOR = new THREE.Color(0x2a0804);
+
+function buildTownProps() {
+  if (townPropsGroup) {
+    scene.remove(townPropsGroup);
+    townPropsGroup.traverse((o) => {
+      if (o.isInstancedMesh) o.geometry?.dispose();
+    });
+    townPropsGroup = null;
+  }
+  townWarnLightsMesh = null;
+  townWarnRedIndices = [];
+
+  const townY = 0.4;
+  const helios = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
+  const layout = helios.townLayout || {};
+  const blocks = Array.isArray(layout.blocks) ? layout.blocks : [];
+  const gatePlaza = layout.gate_plaza || { center: { x: 0, y: -1017.5 }, size_m: { x: 60, y: 45 } };
+  const guideSpacing = Number(runtime.groundDetails?.anchor_rings_and_guide_posts?.spacing_m) || 24.0;
+
+  let seed = 80080;
+  const rand = () => {
+    seed = (seed * 48271) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const inCentralAvenue = (mx, my, pad = 0.8) =>
+    Math.abs(mx) < 4.0 + pad || Math.abs(my + 740.0) < 4.0 + pad;
+  const inTownRim = (mx, my, margin = 3.0) => {
+    const dx = mx - helios.x;
+    const dy = my - helios.y;
+    return Math.hypot(dx, dy) <= (helios.r - margin);
+  };
+
+  townPropsGroup = new THREE.Group();
+  townPropsGroup.name = "TD3d_TownProps";
+  scene.add(townPropsGroup);
+
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+
+  // 收集各類實例資料
+  const steelCyls = []; // { x, y, z, r, h, rx, ry, rz }
+  const steelBoxes = []; // { x, y, z, sx, sy, sz, rx, ry, rz }
+  const awnings = []; // { x, y, z, w, ry, color }
+  const warnLights = []; // { x, y, z, isRed }
+  const halos = []; // { x, y, z, size }
+  const stringBulbs = []; // { x, y, z }
+  const crates = []; // { x, y, z, ry, color }
+  const barrels = []; // { x, y, z, color }
+
+  // 1. 英雄前景組（H1 專用）
+  steelCyls.push({ x: -14.2, y: townY + 1.5, z: 1006.7, r: 0.07, h: 3.0, rx: 0, ry: 0, rz: 0 });
+  halos.push({ x: -14.2, y: townY + 2.6, z: 1006.7, size: 2.0 });
+  steelBoxes.push({ x: -9.6, y: townY + 2.1, z: 1005.0, sx: 0.18, sy: 4.2, sz: 0.18, rx: 0, ry: 0, rz: 0 });
+  steelBoxes.push({ x: -8.4, y: townY + 2.1, z: 1007.9, sx: 0.18, sy: 4.2, sz: 0.18, rx: 0, ry: 0, rz: 0 });
+  const beamYaw = Math.atan2(1007.9 - 1005.0, -8.4 - (-9.6));
+  steelBoxes.push({ x: -9.0, y: townY + 4.1, z: 1006.45, sx: 3.2, sy: 0.22, sz: 0.18, rx: 0, ry: -beamYaw, rz: 0 });
+
+  // 2 & 3. 建築物衍生：防風帆布棚、桁架斜撐、窗帶光暈、店門口貨箱
+  const awningPalette = [0x6e2f26, 0x8a6a2e, 0x3d4a55, 0x4f5a3a];
+  const cratePalette = [0x4a4e3a, 0x5c4632];
+  const barrelPalette = [0x37404a, 0x6b3a1e];
+  let awningIdx = 0;
+
+  for (const b of blocks) {
+    const bx = Number(b.center?.x);
+    const by = Number(b.center?.y);
+    const sx = Number(b.size_m?.x);
+    const sy = Number(b.size_m?.y);
+    const bh = Number(b.height_m) || 10.0;
+    if (!Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(sx) || !Number.isFinite(sy)) continue;
+
+    // 判斷面向最近大道（x=0 或 my=-740）的那一面
+    const distNS = Math.abs(bx);
+    const distEW = Math.abs(by + 740.0);
+    const faceNS = distNS <= distEW;
+    const faceDir = faceNS ? (bx >= 0 ? -1 : 1) : (by >= -740.0 ? -1 : 1);
+    const faceWidth = faceNS ? sy : sx;
+    const faceDepth = faceNS ? sx : sy;
+
+    // 防風帆布棚（面向大道的建築／商店，以及碼頭 2 個）
+    const isDock = /dock|pier|berth|wharf|碼頭|泊/i.test(`${b.id || ""} ${b.name_zh || ""} ${b.role || ""}`);
+    const awningCount = isDock ? 2 : 1;
+    const aw = Math.min(8.0, faceWidth * 0.5);
+    for (let ai = 0; ai < awningCount; ai++) {
+      const alongOff = awningCount === 2 ? (ai === 0 ? -faceWidth * 0.22 : faceWidth * 0.22) : 0;
+      const mx = faceNS ? (bx + faceDir * (sx * 0.5 + 1.05)) : (bx + alongOff);
+      const my = faceNS ? (by + alongOff) : (by + faceDir * (sy * 0.5 + 1.05));
+      if (!inCentralAvenue(mx, my, 1.0)) {
+        const ry = faceNS ? (faceDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5) : (faceDir > 0 ? Math.PI : 0);
+        awnings.push({
+          x: mx, y: townY + 3.2, z: -my, w: isDock ? Math.min(6.0, aw) : aw, ry,
+          color: awningPalette[awningIdx++ % awningPalette.length],
+        });
+      }
+    }
+
+    // 桁架斜撐（每棟建築兩個短邊牆面各 1 組 X，共 2 根/面）
+    const xShort = sx <= sy;
+    const shortSpan = xShort ? sx : sy;
+    const longHalf = (xShort ? sy : sx) * 0.5 + 0.12;
+    const braceH = Math.min(bh - 0.4, 8.0);
+    const diagLen = Math.hypot(shortSpan * 0.85, braceH);
+    const tilt = Math.atan2(shortSpan * 0.85, braceH);
+    for (const endSign of [-1, 1]) {
+      const mx = xShort ? bx : (bx + endSign * longHalf);
+      const my = xShort ? (by + endSign * longHalf) : by;
+      const baseRy = xShort ? 0 : Math.PI * 0.5;
+      steelBoxes.push({ x: mx, y: townY + braceH * 0.5, z: -my, sx: 0.22, sy: diagLen, sz: 0.22, rx: 0, ry: baseRy, rz: tilt });
+      steelBoxes.push({ x: mx, y: townY + braceH * 0.5, z: -my, sx: 0.22, sy: diagLen, sz: 0.22, rx: 0, ry: baseRy, rz: -tilt });
+    }
+
+    // 窗帶中心每 12 m 一個光暈
+    const nWin = Math.max(1, Math.floor(faceWidth / 12.0));
+    for (let wi = 0; wi < nWin; wi++) {
+      const u = (wi + 0.5) / nWin - 0.5;
+      const mx = faceNS ? (bx + faceDir * (sx * 0.5 + 0.35)) : (bx + u * faceWidth * 0.8);
+      const my = faceNS ? (by + u * faceWidth * 0.8) : (by + faceDir * (sy * 0.5 + 0.35));
+      halos.push({ x: mx, y: townY + Math.min(bh * 0.5, 4.2), z: -my, size: 1.4 });
+    }
+
+    // 每間門口 2～3 個貨箱／油桶
+    const frontCount = 2 + Math.floor(rand() * 2);
+    for (let ci = 0; ci < frontCount; ci++) {
+      const along = (rand() - 0.5) * Math.max(2.0, faceWidth - 4.0);
+      const out = faceDepth * 0.5 + 0.9 + rand() * 0.9;
+      const mx = faceNS ? (bx + faceDir * out) : (bx + along);
+      const my = faceNS ? (by + along) : (by + faceDir * out);
+      if (inCentralAvenue(mx, my, 1.2) || !inTownRim(mx, my, 4.0)) continue;
+      if (rand() < 0.72) {
+        crates.push({
+          x: mx, y: townY + 0.4, z: -my, ry: rand() * Math.PI,
+          color: cratePalette[Math.floor(rand() * cratePalette.length)],
+        });
+      } else {
+        barrels.push({
+          x: mx, y: townY + 0.45, z: -my,
+          color: barrelPalette[Math.floor(rand() * barrelPalette.length)],
+        });
+      }
+    }
+  }
+
+  // 4. 警示燈柱（大道兩側每 24 m 距離邊緣 1.0 m = ±9.0 m；轉移門廣場四角各 1 根）
+  const addWarnPost = (mx, my) => {
+    if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 2.0)) return;
+    steelCyls.push({ x: mx, y: townY + 2.0, z: -my, r: 0.07, h: 4.0, rx: 0, ry: 0, rz: 0 });
+    const isRed = (warnLights.length % 4) === 0;
+    warnLights.push({ x: mx, y: townY + 4.1, z: -my, isRed });
+    halos.push({ x: mx, y: townY + 4.1, z: -my, size: 1.2 });
+  };
+  for (let my = -1020; my <= -460; my += guideSpacing) {
+    if (Math.abs(my + 740.0) < 11.0) continue; // 避開十字路口
+    addWarnPost(-9.0, my);
+    addWarnPost(9.0, my);
+  }
+  for (let mx = -276; mx <= 276; mx += guideSpacing) {
+    if (Math.abs(mx) < 11.0) continue;
+    addWarnPost(mx, -740.0 - 9.0);
+    addWarnPost(mx, -740.0 + 9.0);
+  }
+  const gpCx = Number(gatePlaza.center?.x) || 0;
+  const gpCy = Number(gatePlaza.center?.y) || -1017.5;
+  const gpHx = (Number(gatePlaza.size_m?.x) || 60) * 0.5 - 3.0;
+  const gpHy = (Number(gatePlaza.size_m?.y) || 45) * 0.5 - 2.0;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      addWarnPost(gpCx + sx * gpHx, gpCy + sy * gpHy);
+    }
+  }
+
+  // 6. 纜繩＋燈串（橫跨兩條大道，每 36 m 一條，8 段垂度 = 跨距 × 0.04，每 1.5 m 一顆燈泡）
+  const addCatenary = (x1, y1, z1, x2, y2, z2) => {
+    const span = Math.hypot(x2 - x1, z2 - z1);
+    const sag = span * 0.04;
+    const segs = 8;
+    const up = new THREE.Vector3(0, 1, 0);
+    const dir = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const ax = x1 + (x2 - x1) * t0;
+      const az = z1 + (z2 - z1) * t0;
+      const ay = y1 + (y2 - y1) * t0 - 4.0 * sag * t0 * (1.0 - t0);
+      const bx = x1 + (x2 - x1) * t1;
+      const bz = z1 + (z2 - z1) * t1;
+      const by = y1 + (y2 - y1) * t1 - 4.0 * sag * t1 * (1.0 - t1);
+      dir.set(bx - ax, by - ay, bz - az);
+      const len = dir.length();
+      if (len < 1e-4) continue;
+      dir.divideScalar(len);
+      q.setFromUnitVectors(up, dir);
+      e.setFromQuaternion(q, "XYZ");
+      steelCyls.push({
+        x: (ax + bx) * 0.5, y: (ay + by) * 0.5, z: (az + bz) * 0.5,
+        r: 0.015, h: len, rx: e.x, ry: e.y, rz: e.z,
+      });
+    }
+    const nBulbs = Math.max(2, Math.floor(span / 1.5));
+    for (let bi = 1; bi < nBulbs; bi++) {
+      const t = bi / nBulbs;
+      stringBulbs.push({
+        x: x1 + (x2 - x1) * t,
+        y: y1 + (y2 - y1) * t - 4.0 * sag * t * (1.0 - t) - 0.06,
+        z: z1 + (z2 - z1) * t,
+      });
+    }
+  };
+  for (let my = -990; my <= -480; my += 36.0) {
+    if (Math.abs(my + 740.0) < 12.0) continue;
+    addCatenary(-9.0, townY + 4.0, -my, 9.0, townY + 4.0, -my);
+  }
+  for (let mx = -252; mx <= 252; mx += 36.0) {
+    if (Math.abs(mx) < 12.0) continue;
+    addCatenary(mx, townY + 4.0, 740.0 - 9.0, mx, townY + 4.0, 740.0 + 9.0);
+  }
+
+  // 7. 碼頭周圍 40 個貨箱／油桶（2～3 層堆疊，避開中央 8 m）
+  const dockCenters = [{ mx: -28, my: -660 }, { mx: 28, my: -660 }, { mx: -24, my: -820 }, { mx: 24, my: -820 }];
+  for (let i = 0; i < 40; i++) {
+    const dc = dockCenters[i % dockCenters.length];
+    const cluster = Math.floor(i / 4);
+    const layer = (i % 3);
+    const mx = dc.mx + ((cluster % 3) - 1) * 1.45 + (rand() - 0.5) * 0.25;
+    const my = dc.my + (Math.floor(cluster / 3) - 1) * 1.15 + (rand() - 0.5) * 0.25;
+    if (inCentralAvenue(mx, my, 1.0) || !inTownRim(mx, my, 4.0)) continue;
+    if (rand() < 0.68) {
+      crates.push({
+        x: mx, y: townY + 0.4 + layer * 0.8, z: -my, ry: (rand() - 0.5) * 0.25,
+        color: cratePalette[Math.floor(rand() * cratePalette.length)],
+      });
+    } else {
+      barrels.push({
+        x: mx, y: townY + 0.45 + (layer % 2) * 0.9, z: -my,
+        color: barrelPalette[Math.floor(rand() * barrelPalette.length)],
+      });
+    }
+  }
+
+  // 建立 InstancedMesh（總計 <= 9 個 draw calls，全 castShadow=false, receiveShadow=true）
+  if (steelCyls.length > 0) {
+    const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), pbrMats.instancedSteel, steelCyls.length);
+    m.castShadow = false;
+    m.receiveShadow = true;
+    steelCyls.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(s.rx, s.ry, s.rz);
+      dummy.scale.set(s.r, s.h, s.r);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
+
+  if (steelBoxes.length > 0) {
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedSteel, steelBoxes.length);
+    m.castShadow = false;
+    m.receiveShadow = true;
+    steelBoxes.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(s.rx, s.ry, s.rz);
+      dummy.scale.set(s.sx, s.sy, s.sz);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
+
+  if (awnings.length > 0) {
+    if (!townAwningMat) {
+      townAwningMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide });
+      tdAttachLight(townAwningMat);
+    }
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 2.2), townAwningMat, awnings.length);
+    m.castShadow = false;
+    m.receiveShadow = true;
+    awnings.forEach((a, i) => {
+      dummy.position.set(a.x, a.y, a.z);
+      dummy.rotation.order = "YXZ";
+      dummy.rotation.set(-Math.PI * 0.5 + (15 * Math.PI) / 180, a.ry, 0);
+      dummy.scale.set(a.w, 1, 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      m.setColorAt(i, cTmp.setHex(a.color));
+    });
+    dummy.rotation.order = "XYZ";
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
+
+  // 英雄燈籠（1 個，0xffb060 * 4.0）
+  {
+    const lm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.45, 0.32), lm, 1);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    dummy.position.set(-14.2, townY + 2.6, 1006.7);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    m.setMatrixAt(0, dummy.matrix);
+    m.setColorAt(0, new THREE.Color(0xffb060).multiplyScalar(4.0));
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
+
+  if (warnLights.length > 0) {
+    const wm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), wm, warnLights.length);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    const amber = new THREE.Color(0xffa030).multiplyScalar(3.0);
+    warnLights.forEach((w, i) => {
+      dummy.position.set(w.x, w.y, w.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      if (w.isRed) {
+        townWarnRedIndices.push(i);
+        m.setColorAt(i, TOWN_RED_ON_COLOR);
+      } else {
+        m.setColorAt(i, amber);
+      }
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    townWarnLightsMesh = m;
+    townPropsGroup.add(m);
+  }
+
+  if (halos.length > 0) {
+    const haloMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uDusk: moodUniforms.uDusk },
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec4 centerView = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float sx = length(vec3(instanceMatrix[0].xyz));
+          float sy = length(vec3(instanceMatrix[1].xyz));
+          centerView.xy += position.xy * vec2(sx, sy);
+          gl_Position = projectionMatrix * centerView;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uDusk;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          if (r >= 1.0) discard;
+          float a = pow(1.0 - r, 2.2) * (0.25 + 0.55 * uDusk);
+          gl_FragColor = vec4(1.0, 0.70, 0.40, a);
+        }
+      `,
+    });
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), haloMat, halos.length);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.frustumCulled = false;
+    halos.forEach((h, i) => {
+      dummy.position.set(h.x, h.y, h.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(h.size, h.size, 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
+
+  if (stringBulbs.length > 0) {
+    const bm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 6, 4), bm, stringBulbs.length);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    const warm = new THREE.Color(0xffc070).multiplyScalar(2.5);
+    stringBulbs.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      m.setColorAt(i, warm);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
+
+  if (crates.length > 0) {
+    const cm = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.05 });
+    tdAttachLight(cm);
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 0.8, 0.8), cm, crates.length);
+    m.castShadow = false;
+    m.receiveShadow = true;
+    crates.forEach((c, i) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(0, c.ry, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      m.setColorAt(i, cTmp.setHex(c.color));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
+
+  if (barrels.length > 0) {
+    const brm = new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.45 });
+    tdAttachLight(brm);
+    const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 10), brm, barrels.length);
+    m.castShadow = false;
+    m.receiveShadow = true;
+    barrels.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      m.setColorAt(i, cTmp.setHex(b.color));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    townPropsGroup.add(m);
+  }
 }
 
 // T-29（S-5）：150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
@@ -2624,7 +3069,7 @@ let isDayMode = true;
 const runtime = {
   rimRadius: 1050.0,
   zones: {
-    helios:    { x: 0, y: -740, r: 300, gateY: -1040, subId: "floor-080-helios-dome", name: "赫利奧斯破雲站" },
+    helios:    { x: 0, y: -740, r: 300, gateY: -1040, subId: "floor-080-helios-dome", name: "赫利奧斯破雲站", townLayout: null },
     catwalk:   { yStart: -1040, yEnd: -1220, w: 6, subId: "floor-080-starvault-catwalk", name: "星穹觀測懸橋" },
     blindspot: { x: 0, y: -1059, sx: 25, sy: 18, floorZ: -15, topZ: -9, ladderX: 3.3, ladderY: -1055, subId: "floor-080-hull-rivet-blindspot", name: "外殼鉚釘盲區" },
     walkway:   { arcR: 1035, arcLen: 700, w: 15, startX: 976.4, startY: -343.4, floorZ: 6, subId: "floor-080-outer-truss-walkway", name: "外殼桁架棧道" },
@@ -2773,7 +3218,7 @@ async function fetchFirstYaml(paths) {
     const nextRuntime = {
       rimRadius: mustNum(mapDoc.dimensions?.radius_m, "dimensions.radius_m"),
       zones: {
-        helios:    { x: mustNum(h.center.x, "h.x"), y: mustNum(h.center.y, "h.y"), r: mustNum(h.radius_m, "h.r"), gateY, subId: h.sub_zone_id, name: h.name_zh },
+        helios:    { x: mustNum(h.center.x, "h.x"), y: mustNum(h.center.y, "h.y"), r: mustNum(h.radius_m, "h.r"), gateY, subId: h.sub_zone_id, name: h.name_zh, townLayout: h.town_layout || null },
         catwalk:   { yStart: mustNum(s.start.y, "s.y0"), yEnd: mustNum(s.end.y, "s.y1"), w: mustNum(s.width_m, "s.w"), subId: s.sub_zone_id, name: s.name_zh },
         blindspot: {
           x: mustNum(b.center.x, "b.x"), y: mustNum(b.center.y, "b.y"),
@@ -2815,6 +3260,7 @@ async function fetchFirstYaml(paths) {
     syncSpawnPointsFromRuntime();
     syncRuntimeSurfaceUniforms();
     rebuildDistrictLabels();
+    if (window.__loaded) buildTownProps();
     if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
     lastLodX = 1e9;
     updateGroundDetailLOD(controls.target.x, controls.target.z);
@@ -3582,6 +4028,14 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
+  if (townWarnLightsMesh && townWarnRedIndices.length > 0 && townWarnLightsMesh.instanceColor) {
+    const redOn = (cloudUniforms.uTime.value % 1.0) < 0.5;
+    const col = redOn ? TOWN_RED_ON_COLOR : TOWN_RED_OFF_COLOR;
+    for (let k = 0; k < townWarnRedIndices.length; k++) {
+      townWarnLightsMesh.setColorAt(townWarnRedIndices[k], col);
+    }
+    townWarnLightsMesh.instanceColor.needsUpdate = true;
+  }
   windClock = (windClock + dt) % 40.0;
   const revSign = (windClock < 20.0) ? 1.0 : -1.0;
   const curWindSpd = (window.__audioState && window.__audioState.windSpeed) ? window.__audioState.windSpeed : 20.0;
@@ -3868,6 +4322,7 @@ renderer.setAnimationLoop((now) => {
   };
 
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
+  if (townPropsGroup) townPropsGroup.visible = (window.__td?.post?.props !== false);
   if (isDbgRender) {
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
