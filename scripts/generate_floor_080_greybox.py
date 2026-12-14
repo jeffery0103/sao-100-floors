@@ -650,7 +650,17 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
             if r["id"] != "route-town-to-catwalk":
                 p0_lifted = (p0[0], p0[1], p0[2] + 0.15)
                 p1_lifted = (p1[0], p1[1], p1[2] + 0.15)
-                m_routes.add_beam(p0_lifted, p1_lifted, rw, 1.4, "#586473", "#778596")
+                m_routes.add_beam(p0_lifted, p1_lifted, rw, 1.4, "#586473", "#6e7b8a")
+                # T-29：道路雙側黃銅反光漆導輪護緣
+                dx_r, dy_r = p1[0] - p0[0], p1[1] - p0[1]
+                horiz_len = math.hypot(dx_r, dy_r)
+                if horiz_len > 1e-3:
+                    nx_r, ny_r = -dy_r / horiz_len, dx_r / horiz_len
+                    off = rw / 2.0 + 0.2
+                    for sgn_c in (-1.0, 1.0):
+                        c0 = (p0[0] + nx_r * off * sgn_c, p0[1] + ny_r * off * sgn_c, p0[2] + 0.32)
+                        c1 = (p1[0] + nx_r * off * sgn_c, p1[1] + ny_r * off * sgn_c, p1[2] + 0.32)
+                        m_routes.add_beam(c0, c1, 0.38, 0.35, "#8f773d", "#b0934c")
         print(f"  {r['id']}: {total_len:.1f} m ({len(wps)} waypoints)")
 
     # 11. field_districts_v03（T-8：6 大高空鋼鐵野外區灰盒量體）
@@ -712,6 +722,49 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         m_fields.add_box(f6x - 30.0, f6y + sy, 0.35, 160.0, 48.0, 9.0, "#5c6670", "#828c96")
     ow_inner_x = float(ow["arc_radius_m"]) - float(ow["width_m"]) / 2.0 + 1.0
     m_fields.add_beam((f6x + 180.0, f6y, 0.4), (ow_inner_x, f6y, float(ow["floor_z"])), 10.0, 1.5, "#5a6675", "#7a8899")
+
+    # T-29（S-5）：區間微地標 L-01..L-10 量體模型（座標與尺寸全讀自 map.yaml）
+    for lm in cfg.get("landmarks", []):
+        lid = lm["id"]
+        lx, ly, lz = float(lm["pos"]["x"]), float(lm["pos"]["y"]), float(lm["pos"]["floor_z"])
+        sx, sy, sz = float(lm["size_m"]["x"]), float(lm["size_m"]["y"]), float(lm["size_m"]["z"])
+        if lid == "L-01":
+            m_fields.add_box(lx, ly, lz, sx * 0.6, sy * 0.6, lz + sz * 0.45, "#5c534a", "#786c60")
+            m_fields.add_beam((lx, ly, lz + sz * 0.4), (lx + sx * 0.45, ly + sy * 0.2, lz + sz), 2.2, 1.8, "#8f7138", "#b89348")
+        elif lid == "L-07":
+            m_fields.add_box(lx - sx * 0.38, ly, lz, 2.4, sy * 0.6, lz + sz, "#4c5a69", "#6a798a")
+            m_fields.add_box(lx + sx * 0.38, ly, lz, 2.4, sy * 0.6, lz + sz, "#4c5a69", "#6a798a")
+            m_fields.add_box(lx, ly, lz + sz - 1.8, sx, sy * 0.65, lz + sz, "#5d6c7d", "#8292a3")
+        elif lid == "L-05":
+            m_fields.add_box(lx, ly, lz, sx, sy, lz + 0.35, "#9ec0d9", "#c8e0f2")
+            m_fields.add_box(lx, ly - sy * 0.4, lz, sx, 1.4, lz + sz, "#556475", "#768699")
+            m_fields.add_box(lx, ly + sy * 0.4, lz, sx, 1.4, lz + sz, "#556475", "#768699")
+        elif lid == "L-04":
+            m_fields.add_box(lx, ly, lz, sx, sy, lz + sz * 0.72, "#556270", "#738294")
+            m_fields.add_cylinder(lx, ly, lz + sz * 0.72, lz + sz, 1.2, 8, "#8f7138", "#b89348")
+        elif lid == "L-10":
+            m_fields.add_box(lx, ly, lz, sx, 0.8, lz + sz, "#526070", "#8293a6")
+            m_fields.add_box(lx, ly - 1.8, lz, sx, 0.8, lz + sz * 0.65, "#526070", "#738394")
+        else:
+            m_fields.add_box(lx, ly, lz, sx, sy, lz + sz, "#59636e", "#7a8591")
+
+    # T-29（S-5）：區間地表視覺分區（霜斑結冰帶、斜置防風擋板陣列、退役施工機具散落區）
+    for ix, iy, isx, isy, iang in [
+        (-740, 260, 140, 85, 0.25), (-810, 110, 120, 75, -0.18), (-365, 220, 110, 70, 0.12),
+        (-795, -175, 130, 80, -0.22), (-360, -175, 105, 65, 0.30), (-710, -290, 115, 70, 0.15),
+    ]:
+        m_fields.add_box(ix, iy, 0.0, isx, isy, 0.18, "#8fb2cc", "#c4ddf0", yaw_rad=iang)
+    for k in range(6):
+        ang = math.radians(296.0 + k * 6.5)
+        bx, by = 855.0 * math.cos(ang), 855.0 * math.sin(ang)
+        m_fields.add_box(bx, by, 0.0, 14.0, 1.6, 3.5, "#4c5a69", "#728294", yaw_rad=ang + 0.45)
+    for by in (150.0, 210.0, 270.0, 330.0):
+        m_fields.add_box(-168.0, by, 0.0, 14.0, 1.8, 3.5, "#4c5a69", "#728294", yaw_rad=0.25)
+    for rx, ry, rsx, rsy, rang in [
+        (-310, -405, 16, 4, 0.4), (-435, -335, 18, 5, -0.5), (-585, -635, 14, 4, 0.8),
+        (255, -265, 15, 4, -0.35), (325, -365, 14, 5, 0.6),
+    ]:
+        m_fields.add_box(rx, ry, 0.0, rsx, rsy, 0.55, "#4f4b48", "#6b6560", yaw_rad=rang)
 
     return [
         m_slab, m_f81, m_town, m_cat, m_walk,
