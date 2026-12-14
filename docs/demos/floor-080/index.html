@@ -3283,6 +3283,8 @@ function updateMotion(dt) {
   // TD-3f：棧道冰晶氣流粒子 + 遠空掠風隼剪影
   updateIceMotes(dt, w);
   updateFalcons(dt, w);
+  // TD-3i：主城與懸橋的人物剪影
+  updateNPCs(dt, w);
 }
 
 // TD-3f：棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
@@ -3541,6 +3543,449 @@ function updateFalcons(dt, w) {
   }
   falconDummy.rotation.order = "XYZ";
   falconMesh.instanceMatrix.needsUpdate = true;
+}
+
+// TD-3i：主城與懸橋的人物剪影（程序化 6 draw calls，vertex shader 步態）
+// 改寫自 floor-001 glb-rig-loader.js updatePose()（LICENSE-CODE / MIT）：雙峰髖部彈跳、膝蓋只往後彎、對側擺臂
+let npcGroup = null;
+let npcSpecs = [];
+let npcMeshes = null;
+let npcBodyStateAttr = null; // vec4(phase, move, poseType, heightScale) for 19-inst meshes
+let npcLimbStateAttr = null; // vec4(phase, move, sideAndPose, heightScale) for 38-inst leg/arm meshes
+let npcUniforms = {
+  uNpcTime: { value: 0 },
+  uWindDirX: { value: 0.92 },
+  uWindDirZ: { value: 0.38 },
+  uCloakAmp: { value: 0.08 },
+};
+const npcDummy = new THREE.Object3D();
+
+function sampleNpcGroundY(x, z, fallback = 0.4) {
+  if (!walkColliders || walkColliders.length === 0) return fallback;
+  raycaster.set(new THREE.Vector3(x, 12.0, z), new THREE.Vector3(0, -1, 0));
+  raycaster.far = 25.0;
+  const hits = raycaster.intersectObjects(walkColliders, false);
+  return hits.length > 0 ? hits[0].point.y : fallback;
+}
+
+function buildNPCs() {
+  if (npcGroup) {
+    scene.remove(npcGroup);
+    npcGroup.traverse((o) => {
+      if (o.isInstancedMesh) o.geometry?.dispose();
+    });
+    npcGroup = null;
+  }
+  npcSpecs = [];
+  npcMeshes = null;
+
+  let seed = 80080;
+  const rand = () => {
+    seed = (seed * 48271) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // 19 人配置：8 大道行人 + 5 餘燼亭烤火 + 4 碼頭（2 搬貨 + 2 站立） + 1 鍛造坊 + 1 星穹懸橋盡頭
+  const addNpc = (cfg) => {
+    const h = 1.62 + rand() * 0.20;
+    const gy = sampleNpcGroundY(cfg.x, cfg.z, cfg.fallbackY ?? 0.4);
+    npcSpecs.push({
+      x: cfg.x, y: gy, z: cfg.z,
+      yaw: cfg.yaw ?? 0,
+      baseYaw: cfg.yaw ?? 0,
+      heightScale: h / 1.72,
+      phase: rand() * Math.PI * 2,
+      poseType: cfg.poseType ?? 0, // 0=normal, 1=warmHands, 2=carry
+      walker: Boolean(cfg.walker),
+      minZ: cfg.minZ ?? cfg.z,
+      maxZ: cfg.maxZ ?? cfg.z,
+      dir: cfg.dir ?? 1,
+      speed: cfg.walker ? 1.25 : 0.0,
+      turnRem: 0.0,
+      cloakHex: [0x2a2f36, 0x3b3029, 0x45392c, 0x30363a][npcSpecs.length % 4],
+      scarfHex: (npcSpecs.length % 2 === 0) ? 0x8a3a22 : 0xa0702a,
+    });
+  };
+
+  // 1. 主城大道兩側（x = ±5.5 m，map y = -1000..-460 -> z = 460..1000）8 人
+  for (let i = 0; i < 8; i++) {
+    const side = (i % 2 === 0) ? -5.5 : 5.5;
+    const seg = Math.floor(i / 2);
+    const z0 = 500 + seg * 125;
+    const z1 = z0 + 90;
+    const startZ = z0 + rand() * 70;
+    const dir = (i % 4 < 2) ? 1 : -1;
+    addNpc({
+      x: side, z: startZ, yaw: dir > 0 ? 0 : Math.PI,
+      walker: true, minZ: z0, maxZ: z1, dir,
+    });
+  }
+  // 確保 H1（z ≈ 1012, x = -14）視角可見至少 4 人、其中 >= 1 人走路：前兩名放在南段 910..995
+  npcSpecs[0].z = 965; npcSpecs[0].minZ = 920; npcSpecs[0].maxZ = 995;
+  npcSpecs[1].z = 945; npcSpecs[1].minZ = 910; npcSpecs[1].maxZ = 990;
+
+  // 2. 餘燼亭頂棚下 5 人（面向暖爐 (40, -840) 烤火，半徑 2.8..3.4 m）
+  for (let i = 0; i < 5; i++) {
+    const a = -0.8 + i * 0.55;
+    const r = 2.9 + (i % 2) * 0.45;
+    const px = 40.0 + Math.cos(a) * r;
+    const pz = 840.0 + Math.sin(a) * r;
+    addNpc({
+      x: px, z: pz, yaw: Math.atan2(40.0 - px, 840.0 - pz),
+      poseType: 1, walker: false,
+    });
+  }
+
+  // 3. 商隊貨運碼頭 4 人（2 人來回 6 m 搬貨，2 人站立）
+  for (let i = 0; i < 2; i++) {
+    const px = -24.0 + i * 48.0;
+    addNpc({
+      x: px, z: 660.0 + i * 3.0, yaw: 0,
+      poseType: 2, walker: true, minZ: 657.0, maxZ: 663.0, dir: 1,
+    });
+  }
+  addNpc({ x: -26.5, z: 664.0, yaw: 0.4, walker: false });
+  addNpc({ x: 26.5, z: 658.0, yaw: -0.6, walker: false });
+
+  // 4. 鍛造坊門口 1 人
+  addNpc({ x: -41.5, z: 526.0, yaw: 1.2, walker: false });
+
+  // 5. 星穹懸橋盡頭、名板旁（地圖 (1.2, -1214) -> (1.2, z=1214)）1 人，背對主城面向雲海
+  addNpc({ x: 1.2, z: 1214.0, yaw: 0.0, walker: false });
+
+  const N = npcSpecs.length;
+  const bodyData = new Float32Array(N * 4);
+  const limbData = new Float32Array(N * 2 * 4);
+  for (let i = 0; i < N; i++) {
+    const s = npcSpecs[i];
+    bodyData[i * 4] = s.phase;
+    bodyData[i * 4 + 1] = s.walker ? 1.0 : 0.0;
+    bodyData[i * 4 + 2] = s.poseType;
+    bodyData[i * 4 + 3] = s.heightScale;
+    for (let side = 0; side < 2; side++) {
+      const li = (i * 2 + side) * 4;
+      limbData[li] = s.phase;
+      limbData[li + 1] = s.walker ? 1.0 : 0.0;
+      limbData[li + 2] = side + s.poseType * 4.0;
+      limbData[li + 3] = s.heightScale;
+    }
+  }
+  npcBodyStateAttr = new THREE.InstancedBufferAttribute(bodyData, 4);
+  npcLimbStateAttr = new THREE.InstancedBufferAttribute(limbData, 4);
+
+  const attachNpcShader = (mat, mode) => {
+    tdAttachLight(mat);
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, rRef) => {
+      if (prev) prev(shader, rRef);
+      shader.uniforms.uNpcTime = npcUniforms.uNpcTime;
+      shader.uniforms.uWindDirX = npcUniforms.uWindDirX;
+      shader.uniforms.uWindDirZ = npcUniforms.uWindDirZ;
+      shader.uniforms.uCloakAmp = npcUniforms.uCloakAmp;
+      shader.vertexShader =
+        `attribute vec4 ${mode === "limb" ? "aNpcLimb" : "aNpcBody"};\n` +
+        `uniform float uNpcTime;\nuniform float uWindDirX;\nuniform float uWindDirZ;\nuniform float uCloakAmp;\n` +
+        `varying float vNpcLocalY;\nvarying float vNpcScarf;\n` +
+        shader.vertexShader;
+
+      let vBlock = "";
+      if (mode === "body" || mode === "cloak") {
+        vBlock = `
+          float phi = aNpcBody.x;
+          float mv = aNpcBody.y;
+          float H = aNpcBody.w;
+          float hipY = (cos(2.0 * phi) * 0.018 - 0.012) * H * mv + sin(uNpcTime * 2.1 + float(gl_InstanceID)) * 0.008;
+          transformed.y += hipY;
+          vNpcLocalY = position.y;
+          vNpcScarf = (position.y > 1.24) ? 1.0 : 0.0;
+        `;
+        if (mode === "cloak") {
+          vBlock += `
+            float hem = clamp((1.38 - position.y) / 0.86, 0.0, 1.0);
+            vec4 wDirLocal = vec4(uWindDirX, 0.0, uWindDirZ, 0.0) * modelMatrix * instanceMatrix;
+            vec2 wd = length(wDirLocal.xz) > 1e-4 ? normalize(wDirLocal.xz) : vec2(0.0, -1.0);
+            float flutter = sin(uNpcTime * 5.0 + float(gl_InstanceID) * 1.3 + position.y * 3.0) * 0.35 + 1.0;
+            transformed.xz += wd * (uCloakAmp * hem * hem * flutter);
+          `;
+        }
+      } else if (mode === "limb") {
+        vBlock = `
+          float phi = aNpcLimb.x;
+          float mv = aNpcLimb.y;
+          float packed = aNpcLimb.z;
+          float side = mod(packed, 2.0);
+          float poseType = floor(packed / 4.0 + 0.5);
+          float H = aNpcLimb.w;
+          float hipY = (cos(2.0 * phi) * 0.018 - 0.012) * H * mv + sin(uNpcTime * 2.1 + float(gl_InstanceID)) * 0.008;
+          vNpcLocalY = position.y;
+          vNpcScarf = 0.0;
+        `;
+      }
+
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + vBlock);
+      shader.fragmentShader = "varying float vNpcLocalY;\nvarying float vNpcScarf;\n" + shader.fragmentShader;
+    };
+  };
+
+  // 分別為腿與手臂建立專用 vertex shader（清楚且無分支誤差）
+  const makeLimbMat = (isLeg, colorHex) => {
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.88, metalness: 0.02 });
+    tdAttachLight(mat);
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, rRef) => {
+      if (prev) prev(shader, rRef);
+      shader.uniforms.uNpcTime = npcUniforms.uNpcTime;
+      shader.vertexShader =
+        "attribute vec4 aNpcLimb;\nuniform float uNpcTime;\n" + shader.vertexShader;
+      const pivotY = isLeg ? 0.86 : 1.34;
+      const limbCode = isLeg ? `
+        float phi = aNpcLimb.x + mod(aNpcLimb.z, 2.0) * 3.14159265;
+        float mv = aNpcLimb.y;
+        float H = aNpcLimb.w;
+        float hipBounce = (cos(2.0 * aNpcLimb.x) * 0.018 - 0.012) * H * mv;
+        float thighA = -0.42 * mv * sin(phi);
+        float kneeA = max(0.0, cos(phi - 0.38)) * 0.62 * mv;
+        vec3 p = transformed - vec3(0.0, ${pivotY.toFixed(2)}, 0.0);
+        if (transformed.y < 0.43) {
+          vec3 pk = p - vec3(0.0, -0.43, 0.0);
+          float ck = cos(kneeA), sk = sin(kneeA);
+          p = vec3(pk.x, pk.y * ck - pk.z * sk, pk.y * sk + pk.z * ck) + vec3(0.0, -0.43, 0.0);
+        }
+        float ct = cos(thighA), st = sin(thighA);
+        transformed = vec3(p.x, p.y * ct - p.z * st, p.y * st + p.z * ct) + vec3(0.0, ${pivotY.toFixed(2)} + hipBounce, 0.0);
+      ` : `
+        float phi = aNpcLimb.x + mod(aNpcLimb.z, 2.0) * 3.14159265;
+        float mv = aNpcLimb.y;
+        float poseType = floor(aNpcLimb.z / 4.0 + 0.5);
+        float H = aNpcLimb.w;
+        float hipBounce = (cos(2.0 * aNpcLimb.x) * 0.018 - 0.012) * H * mv + sin(uNpcTime * 2.1 + float(gl_InstanceID)) * 0.008;
+        float armA = (poseType > 0.5) ? -0.60 : (0.42 * mv * sin(phi));
+        vec3 p = transformed - vec3(0.0, ${pivotY.toFixed(2)}, 0.0);
+        float ca = cos(armA), sa = sin(armA);
+        transformed = vec3(p.x, p.y * ca - p.z * sa, p.y * sa + p.z * ca) + vec3(0.0, ${pivotY.toFixed(2)} + hipBounce, 0.0);
+      `;
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + limbCode);
+    };
+    return mat;
+  };
+
+  npcGroup = new THREE.Group();
+  npcGroup.name = "TD3i_NPCs";
+  scene.add(npcGroup);
+
+  const castSh = (cloudQuality === "high");
+
+  // 1. 頭 (y = 1.56)
+  const headGeo = new THREE.CapsuleGeometry(0.11, 0.08, 4, 8);
+  headGeo.translate(0, 1.56, 0);
+  headGeo.setAttribute("aNpcBody", npcBodyStateAttr);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.0 });
+  attachNpcShader(headMat, "body");
+  const headMesh = new THREE.InstancedMesh(headGeo, headMat, N);
+
+  // 2. 軀幹（含圍巾）(y = 1.12)
+  const torsoGeo = new THREE.CylinderGeometry(0.19, 0.16, 0.52, 8, 2);
+  torsoGeo.translate(0, 1.12, 0);
+  torsoGeo.setAttribute("aNpcBody", npcBodyStateAttr);
+  const torsoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.02 });
+  tdAttachLight(torsoMat);
+  const prevTorso = torsoMat.onBeforeCompile;
+  torsoMat.onBeforeCompile = (shader, rRef) => {
+    if (prevTorso) prevTorso(shader, rRef);
+    shader.uniforms.uNpcTime = npcUniforms.uNpcTime;
+    shader.vertexShader =
+      "attribute vec4 aNpcBody;\nuniform float uNpcTime;\nvarying float vScarfMask;\n" + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      float phi = aNpcBody.x;
+      float mv = aNpcBody.y;
+      float H = aNpcBody.w;
+      transformed.y += (cos(2.0 * phi) * 0.018 - 0.012) * H * mv + sin(uNpcTime * 2.1 + float(gl_InstanceID)) * 0.008;
+      vScarfMask = smoothstep(1.24, 1.32, position.y);`
+    );
+    shader.fragmentShader = "varying float vScarfMask;\n" + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      vec3 scarfCol = mix(vec3(0.54, 0.23, 0.13), vec3(0.63, 0.44, 0.16), mod(float(gl_InstanceID), 2.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, scarfCol, vScarfMask);`
+    );
+  };
+  const torsoMesh = new THREE.InstancedMesh(torsoGeo, torsoMat, N);
+
+  // 3. 防寒斗篷（受風吹動）(y = 0.96)
+  const cloakGeo = new THREE.CylinderGeometry(0.20, 0.34, 0.86, 8, 4, true);
+  cloakGeo.translate(0, 0.96, 0);
+  cloakGeo.setAttribute("aNpcBody", npcBodyStateAttr);
+  const cloakMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide });
+  attachNpcShader(cloakMat, "cloak");
+  const cloakMesh = new THREE.InstancedMesh(cloakGeo, cloakMat, N);
+
+  // 4. 背包 (y = 1.15, z = -0.22)
+  const packGeo = new THREE.BoxGeometry(0.26, 0.36, 0.15);
+  packGeo.translate(0, 1.15, -0.22);
+  packGeo.setAttribute("aNpcBody", npcBodyStateAttr);
+  const packMat = new THREE.MeshStandardMaterial({ color: 0x3b3126, roughness: 0.90, metalness: 0.04 });
+  attachNpcShader(packMat, "body");
+  const packMesh = new THREE.InstancedMesh(packGeo, packMat, N);
+
+  // 5. 腿（38 實例：0..0.86 m）
+  const legGeo = new THREE.CylinderGeometry(0.075, 0.055, 0.84, 6, 3);
+  legGeo.translate(0, 0.43, 0);
+  legGeo.setAttribute("aNpcLimb", npcLimbStateAttr);
+  const legMat = makeLimbMat(true, 0x262a30);
+  const legMesh = new THREE.InstancedMesh(legGeo, legMat, N * 2);
+
+  // 6. 手臂（38 實例：0.82..1.34 m）
+  const armGeo = new THREE.CapsuleGeometry(0.055, 0.40, 3, 6);
+  armGeo.translate(0, 1.08, 0);
+  armGeo.setAttribute("aNpcLimb", npcLimbStateAttr);
+  const armMat = makeLimbMat(false, 0x32383e);
+  const armMesh = new THREE.InstancedMesh(armGeo, armMat, N * 2);
+
+  const cTmp = new THREE.Color();
+  for (const m of [headMesh, torsoMesh, cloakMesh, packMesh, legMesh, armMesh]) {
+    m.castShadow = castSh;
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    npcGroup.add(m);
+  }
+
+  for (let i = 0; i < N; i++) {
+    const s = npcSpecs[i];
+    headMesh.setColorAt(i, cTmp.setHex(0x9a7a62));
+    torsoMesh.setColorAt(i, cTmp.setHex(s.cloakHex));
+    cloakMesh.setColorAt(i, cTmp.setHex(s.cloakHex));
+  }
+  headMesh.instanceColor.needsUpdate = true;
+  torsoMesh.instanceColor.needsUpdate = true;
+  cloakMesh.instanceColor.needsUpdate = true;
+
+  npcMeshes = { headMesh, torsoMesh, cloakMesh, packMesh, legMesh, armMesh };
+  syncAllNpcMatrices();
+}
+
+function syncNpcInstanceMatrix(i) {
+  const s = npcSpecs[i];
+  const sc = s.heightScale;
+  npcDummy.position.set(s.x, s.y, s.z);
+  npcDummy.rotation.set(0, s.yaw, 0);
+  npcDummy.scale.set(sc, sc, sc);
+  npcDummy.updateMatrix();
+  npcMeshes.headMesh.setMatrixAt(i, npcDummy.matrix);
+  npcMeshes.torsoMesh.setMatrixAt(i, npcDummy.matrix);
+  npcMeshes.cloakMesh.setMatrixAt(i, npcDummy.matrix);
+  npcMeshes.packMesh.setMatrixAt(i, npcDummy.matrix);
+
+  const cosY = Math.cos(s.yaw);
+  const sinY = Math.sin(s.yaw);
+  for (let side = 0; side < 2; side++) {
+    const lx = (side === 0 ? -0.10 : 0.10) * sc;
+    npcDummy.position.set(s.x + lx * cosY, s.y, s.z - lx * sinY);
+    npcDummy.rotation.set(0, s.yaw, 0);
+    npcDummy.scale.set(sc, sc, sc);
+    npcDummy.updateMatrix();
+    npcMeshes.legMesh.setMatrixAt(i * 2 + side, npcDummy.matrix);
+
+    const ax = (side === 0 ? -0.24 : 0.24) * sc;
+    npcDummy.position.set(s.x + ax * cosY, s.y, s.z - ax * sinY);
+    npcDummy.updateMatrix();
+    npcMeshes.armMesh.setMatrixAt(i * 2 + side, npcDummy.matrix);
+  }
+}
+
+function syncAllNpcMatrices() {
+  if (!npcMeshes) return;
+  for (let i = 0; i < npcSpecs.length; i++) syncNpcInstanceMatrix(i);
+  for (const m of Object.values(npcMeshes)) m.instanceMatrix.needsUpdate = true;
+}
+
+function updateNPCs(dt, w) {
+  if (!npcMeshes) buildNPCs();
+  npcUniforms.uNpcTime.value = cloudUniforms.uTime.value;
+  npcUniforms.uWindDirX.value = w.dirX;
+  npcUniforms.uWindDirZ.value = w.dirZ;
+  npcUniforms.uCloakAmp.value = (0.03 + 0.004 * w.speed) * (w.gust > 0.5 ? 2.0 : 1.0);
+
+  const castSh = (cloudQuality === "high");
+  if (npcMeshes.headMesh.castShadow !== castSh) {
+    for (const m of Object.values(npcMeshes)) m.castShadow = castSh;
+  }
+
+  let dirtyMatrix = false;
+  let dirtyAttr = false;
+  const bodyArr = npcBodyStateAttr.array;
+  const limbArr = npcLimbStateAttr.array;
+
+  for (let i = 0; i < npcSpecs.length; i++) {
+    const s = npcSpecs[i];
+    const dxP = camera.position.x - s.x;
+    const dzP = camera.position.z - s.z;
+    const nearPlayer = (dxP * dxP + dzP * dzP) < 0.64; // 0.8 m 內
+
+    if (nearPlayer) {
+      const targetYaw = Math.atan2(dxP, dzP);
+      if (Math.abs(targetYaw - s.yaw) > 0.01) {
+        s.yaw = targetYaw;
+        dirtyMatrix = true;
+      }
+      if (bodyArr[i * 4 + 1] !== 0.0) {
+        bodyArr[i * 4 + 1] = 0.0;
+        limbArr[(i * 2) * 4 + 1] = 0.0;
+        limbArr[(i * 2 + 1) * 4 + 1] = 0.0;
+        dirtyAttr = true;
+      }
+      if (dirtyMatrix) syncNpcInstanceMatrix(i);
+      continue;
+    }
+
+    if (!s.walker) continue;
+
+    if (s.turnRem > 0.0) {
+      s.turnRem = Math.max(0.0, s.turnRem - dt);
+      const u = 1.0 - s.turnRem / 0.8;
+      const fromYaw = s.dir > 0 ? Math.PI : 0.0;
+      const toYaw = s.dir > 0 ? 0.0 : Math.PI;
+      s.yaw = fromYaw + (toYaw - fromYaw) * u;
+      bodyArr[i * 4 + 1] = 0.0;
+      limbArr[(i * 2) * 4 + 1] = 0.0;
+      limbArr[(i * 2 + 1) * 4 + 1] = 0.0;
+      syncNpcInstanceMatrix(i);
+      dirtyMatrix = true;
+      dirtyAttr = true;
+      continue;
+    }
+
+    s.z += s.dir * s.speed * dt;
+    if (s.z >= s.maxZ) {
+      s.z = s.maxZ;
+      s.dir = -1;
+      s.turnRem = 0.8;
+    } else if (s.z <= s.minZ) {
+      s.z = s.minZ;
+      s.dir = 1;
+      s.turnRem = 0.8;
+    }
+    s.phase = (s.phase + (Math.PI * 2.0 * s.speed / 1.40) * dt) % (Math.PI * 2.0);
+    bodyArr[i * 4] = s.phase;
+    bodyArr[i * 4 + 1] = 1.0;
+    limbArr[(i * 2) * 4] = s.phase;
+    limbArr[(i * 2) * 4 + 1] = 1.0;
+    limbArr[(i * 2 + 1) * 4] = s.phase;
+    limbArr[(i * 2 + 1) * 4 + 1] = 1.0;
+    syncNpcInstanceMatrix(i);
+    dirtyMatrix = true;
+    dirtyAttr = true;
+  }
+
+  if (dirtyMatrix) {
+    for (const m of Object.values(npcMeshes)) m.instanceMatrix.needsUpdate = true;
+  }
+  if (dirtyAttr) {
+    npcBodyStateAttr.needsUpdate = true;
+    npcLimbStateAttr.needsUpdate = true;
+  }
 }
 
 // T-29（S-5）：150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
