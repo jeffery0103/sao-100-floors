@@ -164,7 +164,7 @@ function loadPBRSuite(key) {
 }
 
 // GLB 無 UV，於 MeshStandardMaterial.onBeforeCompile 注入世界座標 Triplanar 投影
-function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texMix = 0.85) {
+function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texMix = 0.85, useVertexColors = true) {
   const suite = loadPBRSuite(key);
   const mat = new THREE.MeshStandardMaterial({
     map: suite.diff,
@@ -172,9 +172,10 @@ function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texM
     roughnessMap: suite.rough,
     metalness,
     roughness,
-    vertexColors: true,
+    vertexColors: useVertexColors,
+    color: useVertexColors ? 0xffffff : 0x98a6b8,
   });
-  mat.customProgramCacheKey = () => `triplanar-v2-${key}-${scale}-${texBoost}-${texMix}`;
+  mat.customProgramCacheKey = () => `triplanar-v3-${key}-${scale}-${texBoost}-${texMix}-${useVertexColors}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTriScale = { value: scale };
     shader.uniforms.uTexBoost = { value: texBoost };
@@ -191,21 +192,33 @@ function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texM
       uniform float uTexMix;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
+      // AJ-1：略過權重 <= 0.01 軸向取樣，減少水平底板約 60% 紋理頻寬
       vec4 triSample(sampler2D tex, vec3 p, vec3 n, float s) {
         vec3 w = pow(abs(n), vec3(4.0));
         w /= max(w.x + w.y + w.z, 0.0001);
-        return texture2D(tex, p.yz * s) * w.x + texture2D(tex, p.xz * s) * w.y + texture2D(tex, p.xy * s) * w.z;
+        vec4 acc = vec4(0.0);
+        if (w.x > 0.01) acc += texture2D(tex, p.yz * s) * w.x;
+        if (w.y > 0.01) acc += texture2D(tex, p.xz * s) * w.y;
+        if (w.z > 0.01) acc += texture2D(tex, p.xy * s) * w.z;
+        return acc;
       }
       vec3 triWorldNormal(sampler2D nTex, vec3 p, vec3 n, float s) {
         vec3 w = pow(abs(n), vec3(4.0));
         w /= max(w.x + w.y + w.z, 0.0001);
-        vec3 tnx = texture2D(nTex, p.yz * s).xyz * 2.0 - 1.0;
-        vec3 tny = texture2D(nTex, p.xz * s).xyz * 2.0 - 1.0;
-        vec3 tnz = texture2D(nTex, p.xy * s).xyz * 2.0 - 1.0;
-        vec3 nx = vec3(n.x, tnx.y, tnx.x * (n.x >= 0.0 ? 1.0 : -1.0));
-        vec3 ny = vec3(tny.x, n.y, tny.y * (n.y >= 0.0 ? 1.0 : -1.0));
-        vec3 nz = vec3(tnz.x * (n.z >= 0.0 ? 1.0 : -1.0), tnz.y, n.z);
-        return normalize(nx * w.x + ny * w.y + nz * w.z);
+        vec3 acc = vec3(0.0);
+        if (w.x > 0.01) {
+          vec3 tnx = texture2D(nTex, p.yz * s).xyz * 2.0 - 1.0;
+          acc += vec3(n.x, tnx.y, tnx.x * (n.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+        }
+        if (w.y > 0.01) {
+          vec3 tny = texture2D(nTex, p.xz * s).xyz * 2.0 - 1.0;
+          acc += vec3(tny.x, n.y, tny.y * (n.y >= 0.0 ? 1.0 : -1.0)) * w.y;
+        }
+        if (w.z > 0.01) {
+          vec3 tnz = texture2D(nTex, p.xy * s).xyz * 2.0 - 1.0;
+          acc += vec3(tnz.x * (n.z >= 0.0 ? 1.0 : -1.0), tnz.y, n.z) * w.z;
+        }
+        return normalize(acc);
       }
     `;
     shader.fragmentShader = shader.fragmentShader
@@ -227,10 +240,11 @@ function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texM
 }
 
 const pbrMats = {
-  steel: makeTriplanarPBR("dark_iron", 0.07, 0.38, 0.62, 2.9, 0.72),
-  stone: makeTriplanarPBR("castle_stone", 0.08, 0.05, 0.90, 1.35, 0.85),
-  wood: makeTriplanarPBR("oak_wood", 0.14, 0.04, 0.85, 1.65, 0.85),
-  ice: makeTriplanarPBR("dark_iron", 0.06, 0.15, 0.32, 2.2, 0.55),
+  steel: makeTriplanarPBR("dark_iron", 0.07, 0.38, 0.62, 2.9, 0.72, true),
+  instancedSteel: makeTriplanarPBR("dark_iron", 0.07, 0.42, 0.58, 2.9, 0.72, false),
+  stone: makeTriplanarPBR("castle_stone", 0.08, 0.05, 0.90, 1.35, 0.85, true),
+  wood: makeTriplanarPBR("oak_wood", 0.14, 0.04, 0.85, 1.65, 0.85, true),
+  ice: makeTriplanarPBR("dark_iron", 0.06, 0.15, 0.32, 2.2, 0.55, true),
 };
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
@@ -411,8 +425,10 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
           roughness: 0.4,
         });
       } else {
-        o.castShadow = true;
-        o.receiveShadow = true;
+        // AJ-1：僅對主城與近處懸橋開啟 castShadow，其餘遠端節點關閉以節省陰影 Pass
+        const nearShadow = (o.name === "helios_outpost" || o.name === "starvault_catwalk_and_blindspot");
+        o.castShadow = nearShadow;
+        o.receiveShadow = nearShadow || o.name === "slab_and_rim" || o.name === "field_districts_v03";
         if (o.name === "helios_outpost") {
           o.material = pbrMats.stone;
         } else if (o.name === "outer_truss_walkway") {
@@ -447,8 +463,79 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       }
     }
   });
+  buildInstancedDetails();
   window.__loaded = true;
 });
+
+// T-27：重複結構物件（外殼桁架斜撐、棧道/懸橋欄杆柱、甲板鉚釘帶）於 JS 使用 InstancedMesh
+function buildInstancedDetails() {
+  const dummy = new THREE.Object3D();
+
+  // 1. 外殼桁架斜撐（沿圓盤外緣 R-3 m 分布 72 組交叉斜撐）
+  const trussCount = 144;
+  const trussMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 24.0, 1.4), pbrMats.instancedSteel, trussCount);
+  let idx = 0;
+  const rimR = runtime.R - 3.0;
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const tx = rimR * Math.cos(a), tz = rimR * Math.sin(a);
+    for (const sgn of [-1, 1]) {
+      dummy.position.set(tx, -12.0, tz);
+      dummy.rotation.set(0, -a, sgn * 0.65);
+      dummy.updateMatrix();
+      trussMesh.setMatrixAt(idx++, dummy.matrix);
+    }
+  }
+  trussMesh.instanceMatrix.needsUpdate = true;
+  root.add(trussMesh);
+
+  // 2. 懸橋與東側棧道欄杆柱
+  const cw = runtime.zones.catwalk;
+  const ww = runtime.zones.walkway;
+  const postPositions = [];
+  const halfCatW = (cw.w || 6.0) / 2.0 - 0.25;
+  for (let my = cw.yStart - 4; my >= cw.yEnd + 4; my -= 6.0) {
+    postPositions.push([-halfCatW, 0.7, -my], [halfCatW, 0.7, -my]);
+  }
+  const halfAng = (ww.arcLen / 2.0) / ww.arcR;
+  const outerPostR = ww.arcR + ww.w / 2.0 - 0.25;
+  for (let k = 0; k <= 64; k++) {
+    const ang = -halfAng + (2.0 * halfAng) * (k / 64);
+    postPositions.push([outerPostR * Math.cos(ang), ww.floorZ + 0.7, -outerPostR * Math.sin(ang)]);
+  }
+  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1.25, 0.24), pbrMats.instancedSteel, postPositions.length);
+  postPositions.forEach((p, i) => {
+    dummy.position.set(p[0], p[1], p[2]);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    postMesh.setMatrixAt(i, dummy.matrix);
+  });
+  postMesh.instanceMatrix.needsUpdate = true;
+  root.add(postMesh);
+
+  // 3. 甲板與懸橋鉚釘帶（懸橋兩側＋南緣廣場＋Boss 破雲外甲板八角緣）
+  const rivetPositions = [];
+  for (let my = cw.yStart - 2; my >= cw.yEnd + 2; my -= 6.0) {
+    rivetPositions.push([-halfCatW + 0.55, 0.25, -my], [halfCatW - 0.55, 0.25, -my]);
+  }
+  for (let rx = -28; rx <= 28; rx += 4) {
+    rivetPositions.push([rx, 0.75, 1039.5]);
+  }
+  const gw = runtime.zones.gearwork;
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    rivetPositions.push([gw.x + 23.0 * Math.cos(a), 68.1, -(gw.y + 23.0 * Math.sin(a))]);
+  }
+  const rivetMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 6), pbrMats.instancedSteel, rivetPositions.length);
+  rivetPositions.forEach((p, i) => {
+    dummy.position.set(p[0], p[1], p[2]);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    rivetMesh.setMatrixAt(i, dummy.matrix);
+  });
+  rivetMesh.instanceMatrix.needsUpdate = true;
+  root.add(rivetMesh);
+}
 
 function showToast(msg, bg = "rgba(180,45,35,0.92)") {
   const toast = document.getElementById("toast");
