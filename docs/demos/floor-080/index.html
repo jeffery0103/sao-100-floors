@@ -163,15 +163,25 @@ new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
   pmrem.dispose();
 });
 
+// 貼圖真實尺寸：TECH.md §1.1（由凸紋／磚皮／紋理線距實測推算）
+const TEX_REAL_SIZE = {
+  dark_iron:    { tileM: 0.60, meanLum: 0.036 }, // 凸紋 42 px = 25 mm
+  plaster:      { tileM: 1.50, meanLum: 0.273 }, // 只借法線當鋼板微凹坑
+  castle_stone: { tileM: 2.00, meanLum: 0.208 }, // F80 不使用
+  oak_wood:     { tileM: 0.50, meanLum: 0.043 }, // F80 不使用
+};
+
 const texLoader = new THREE.TextureLoader();
 const pbrSuites = {};
 function loadPBRSuite(key) {
   if (pbrSuites[key]) return pbrSuites[key];
   const base = `../floor-001/textures/pbr/${key}`;
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const prep = (url, srgb) => {
     const t = texLoader.load(url);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = maxAniso;
     return t;
   };
   pbrSuites[key] = {
@@ -182,23 +192,51 @@ function loadPBRSuite(key) {
   return pbrSuites[key];
 }
 
+// 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
 // GLB 無 UV，於 MeshStandardMaterial.onBeforeCompile 注入世界座標 Triplanar 投影
-function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texMix = 0.85, useVertexColors = true) {
+function makeTriplanarPBR({
+  key,
+  tileM,
+  metalness = 0.55,
+  roughMin = 0.42,
+  roughMax = 0.78,
+  detailStrength = 0.85,
+  normalStrength = 0.80,
+  fadeNear = 8.0,
+  fadeFar = 22.0,
+  useVertexColors = true,
+}) {
   const suite = loadPBRSuite(key);
+  const realSpec = TEX_REAL_SIZE[key] || { tileM: 1.0, meanLum: 0.15 };
+  const useTileM = tileM || realSpec.tileM;
+  const uTriScaleVal = 1.0 / useTileM;
   const mat = new THREE.MeshStandardMaterial({
     map: suite.diff,
     normalMap: suite.nor,
     roughnessMap: suite.rough,
     metalness,
-    roughness,
+    roughness: 1.0,
     vertexColors: useVertexColors,
     color: useVertexColors ? 0xffffff : 0x98a6b8,
   });
-  mat.customProgramCacheKey = () => `triplanar-v3-${key}-${scale}-${texBoost}-${texMix}-${useVertexColors}`;
+  const tdUniforms = {
+    uTriScale: { value: uTriScaleVal },
+    uTexMeanLum: { value: realSpec.meanLum },
+    uDetailStrength: { value: detailStrength },
+    uRoughMin: { value: roughMin },
+    uRoughMax: { value: roughMax },
+    uNormalStrength: { value: normalStrength },
+    uFadeNear: { value: fadeNear },
+    uFadeFar: { value: fadeFar },
+  };
+  mat.userData.tdParams = {
+    key, tileM: useTileM, uTriScale: uTriScaleVal, meanLum: realSpec.meanLum,
+    metalness, roughMin, roughMax, detailStrength, normalStrength, fadeNear, fadeFar,
+  };
+  mat.userData.tdUniforms = tdUniforms;
+  mat.customProgramCacheKey = () => `tdv1-${key}-${useVertexColors}`;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTriScale = { value: scale };
-    shader.uniforms.uTexBoost = { value: texBoost };
-    shader.uniforms.uTexMix = { value: texMix };
+    Object.assign(shader.uniforms, tdUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;")
       .replace(
@@ -214,9 +252,34 @@ function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texM
         vTriNorm = normalize(mat3(modelMatrix) * triLocalNorm);`
       );
     const triFn = `
+      const vec3 TD_LUMA = vec3(0.2126, 0.7152, 0.0722);
+      float tdHash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float tdNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(tdHash(i), tdHash(i + vec2(1.0, 0.0)), u.x),
+                   mix(tdHash(i + vec2(0.0, 1.0)), tdHash(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      float tdFbm2(vec2 p) { return 0.65 * tdNoise(p) + 0.35 * tdNoise(p * 2.13 + 17.1); }
+      float tdLine(float d, float w) {
+        float px = max(fwidth(d), 1e-5);
+        float ww = max(w, px);
+        return (1.0 - smoothstep(ww - px, ww + px, abs(d))) * (w / ww);
+      }
+      float tdFade(float dist, float near, float far) { return 1.0 - smoothstep(near, far, dist); }
+
       uniform float uTriScale;
-      uniform float uTexBoost;
-      uniform float uTexMix;
+      uniform float uTexMeanLum;
+      uniform float uDetailStrength;
+      uniform float uRoughMin;
+      uniform float uRoughMax;
+      uniform float uNormalStrength;
+      uniform float uFadeNear;
+      uniform float uFadeFar;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
       // AJ-1：略過權重 <= 0.01 軸向取樣，減少水平底板約 60% 紋理頻寬
@@ -252,26 +315,101 @@ function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texM
       .replace("#include <common>", `#include <common>\n${triFn}`)
       .replace(
         "#include <map_fragment>",
-        "#ifdef USE_MAP\nvec4 sampledDiffuseColor = triSample(map, vTriPos, vTriNorm, uTriScale);\nvec3 texMod = mix(vec3(1.0), clamp(sampledDiffuseColor.rgb * uTexBoost, 0.0, 1.35), uTexMix);\ndiffuseColor.rgb *= texMod;\n#endif"
+        `#ifdef USE_MAP
+        vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
+        float camDist = length(vTriPos - cameraPosition);
+        float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
+        float ratio = clamp(dot(texD.rgb, TD_LUMA) / uTexMeanLum, 0.35, 1.80);
+        float detail = mix(1.0, ratio, uDetailStrength * mix(0.30, 1.0, fadeD));
+        diffuseColor.rgb *= detail;
+        #endif`
       )
       .replace(
         "#include <roughnessmap_fragment>",
-        "float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\nvec4 texelRoughness = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);\nroughnessFactor *= texelRoughness.g;\n#endif"
+        `float roughnessFactor = roughness;
+        #ifdef USE_ROUGHNESSMAP
+        vec4 texR = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);
+        roughnessFactor = mix(uRoughMin, uRoughMax, texR.g);
+        #endif`
       )
       .replace(
         "#include <normal_fragment_maps>",
-        "#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);\nvec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);\nnormal = normalize(mix(normal, viewPerturb, 0.55));\n#endif"
+        `#ifdef USE_NORMALMAP_TANGENTSPACE
+        float camDistN = length(vTriPos - cameraPosition);
+        float fadeDN = tdFade(camDistN, uFadeNear, uFadeFar);
+        vec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);
+        vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
+        normal = normalize(mix(normal, viewPerturb, uNormalStrength * fadeDN));
+        #endif`
       );
   };
   return mat;
 }
 
 const pbrMats = {
-  steel: makeTriplanarPBR("dark_iron", 0.07, 0.38, 0.62, 2.9, 0.72, true),
-  instancedSteel: makeTriplanarPBR("dark_iron", 0.07, 0.42, 0.58, 2.9, 0.72, false),
-  stone: makeTriplanarPBR("castle_stone", 0.08, 0.05, 0.90, 1.35, 0.85, true),
-  wood: makeTriplanarPBR("oak_wood", 0.48, 0.05, 0.78, 2.05, 0.96, true),
-  ice: makeTriplanarPBR("dark_iron", 0.06, 0.15, 0.32, 2.2, 0.55, true),
+  steel: makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78, detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: true }),
+  instancedSteel: makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78, detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: false }),
+  stone: makeTriplanarPBR({ key: "castle_stone", tileM: 2.00, metalness: 0.05, roughMin: 0.72, roughMax: 0.94, detailStrength: 0.70, normalStrength: 0.65, fadeNear: 10.0, fadeFar: 28.0, useVertexColors: true }),
+  wood: makeTriplanarPBR({ key: "oak_wood", tileM: 0.50, metalness: 0.05, roughMin: 0.58, roughMax: 0.86, detailStrength: 0.80, normalStrength: 0.75, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: true }),
+  ice: makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.15, roughMin: 0.20, roughMax: 0.48, detailStrength: 0.45, normalStrength: 0.35, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: true }),
+};
+
+const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
+window.__td = {
+  mats: TD_MATS,
+  shot(name) {
+    if (typeof applySunElevation === "function") applySunElevation(28);
+    const selCQ = document.getElementById("selCloudQuality");
+    if (selCQ && selCQ.value !== "medium") {
+      selCQ.value = "medium";
+      selCQ.dispatchEvent(new Event("change"));
+    }
+    const chkL = document.getElementById("chkLabels");
+    if (chkL && chkL.checked) {
+      chkL.checked = false;
+      chkL.dispatchEvent(new Event("change"));
+    }
+    const lookAtMap = (mx0, my0, mz0, mx1, my1, pitch) => {
+      setMode("walk");
+      player.pos.set(mx0, mz0 + EYE_H, -my0);
+      player.velY = 0;
+      const dx = mx1 - mx0, dz = (-my1) - (-my0);
+      player.yaw = Math.atan2(-dx, -dz);
+      player.pitch = pitch;
+    };
+    const ww = runtime.zones.walkway;
+    const spW = spawnPoints.walkway;
+    const spG = spawnPoints.gate;
+    if (name === "S1") {
+      setMode("walk");
+      player.pos.set(ww.startX, ww.floorZ + EYE_H, -ww.startY);
+      player.velY = 0; player.yaw = spW.yaw; player.pitch = -1.016;
+    } else if (name === "S2") {
+      lookAtMap(0, 516.5, 0, 0, 400, -1.016);
+    } else if (name === "S3") {
+      setMode("walk");
+      player.pos.set(ww.startX, ww.floorZ + EYE_H, -ww.startY);
+      player.velY = 0; player.yaw = spW.yaw; player.pitch = -0.12;
+    } else if (name === "S4") {
+      lookAtMap(0, 500, 0, 0, 680, 0.05);
+    } else if (name === "S5") {
+      setMode("walk");
+      player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
+      player.velY = 0; player.yaw = spG.yaw; player.pitch = -0.25;
+    } else if (name === "S6") {
+      lookAtMap(-520, 160, 0, -520, 300, -0.35);
+    } else if (name === "S7") {
+      setMode("orbit");
+      camera.position.set(180, 60, 1000);
+      controls.target.set(0, 0, 800);
+      controls.update();
+    } else if (name === "S8") {
+      setMode("walk");
+      player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
+      player.velY = 0; player.yaw = spG.yaw; player.pitch = 0.60;
+    }
+    return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch };
+  },
 };
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
