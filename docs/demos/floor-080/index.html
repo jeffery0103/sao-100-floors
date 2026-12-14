@@ -130,7 +130,7 @@ import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -263,7 +263,7 @@ const pbrMats = {
   steel: makeTriplanarPBR("dark_iron", 0.07, 0.38, 0.62, 2.9, 0.72, true),
   instancedSteel: makeTriplanarPBR("dark_iron", 0.07, 0.42, 0.58, 2.9, 0.72, false),
   stone: makeTriplanarPBR("castle_stone", 0.08, 0.05, 0.90, 1.35, 0.85, true),
-  wood: makeTriplanarPBR("oak_wood", 0.14, 0.04, 0.85, 1.65, 0.85, true),
+  wood: makeTriplanarPBR("oak_wood", 0.48, 0.05, 0.78, 2.05, 0.96, true),
   ice: makeTriplanarPBR("dark_iron", 0.06, 0.15, 0.32, 2.2, 0.55, true),
 };
 
@@ -362,8 +362,8 @@ const cloudMat = new THREE.ShaderMaterial({
                  mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
     }
     float fbm(vec2 p) {
-      float v = 0.0, a = 0.55;
-      for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.05; a *= 0.48; }
+      float v = 0.0, a = 0.62;
+      for (int i = 0; i < 2; i++) { v += a * noise(p); p *= 2.1; a *= 0.45; }
       return v;
     }
     void main() {
@@ -518,11 +518,15 @@ function buildInstancedDetails() {
   }
   const halfAng = (ww.arcLen / 2.0) / ww.arcR;
   const outerPostR = ww.arcR + ww.w / 2.0 - 0.25;
-  for (let k = 0; k <= 64; k++) {
-    const ang = -halfAng + (2.0 * halfAng) * (k / 64);
-    postPositions.push([outerPostR * Math.cos(ang), ww.floorZ + 0.7, -outerPostR * Math.sin(ang)]);
+  const WALK_SEGS = 96;
+  const walkOuterPts = [];
+  for (let k = 0; k <= WALK_SEGS; k++) {
+    const ang = -halfAng + (2.0 * halfAng) * (k / WALK_SEGS);
+    const px = outerPostR * Math.cos(ang), pz = -outerPostR * Math.sin(ang);
+    postPositions.push([px, ww.floorZ + 0.72, pz]);
+    walkOuterPts.push([px, pz]);
   }
-  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1.25, 0.24), pbrMats.instancedSteel, postPositions.length);
+  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), pbrMats.instancedSteel, postPositions.length);
   postPositions.forEach((p, i) => {
     dummy.position.set(p[0], p[1], p[2]);
     dummy.rotation.set(0, 0, 0);
@@ -531,6 +535,28 @@ function buildInstancedDetails() {
   });
   postMesh.instanceMatrix.needsUpdate = true;
   root.add(postMesh);
+
+  // 2b. 外殼棧道雙層扶手鋼索（InstancedMesh）
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0xaab8c7, metalness: 0.78, roughness: 0.35 });
+  const segLen = Math.hypot(walkOuterPts[1][0] - walkOuterPts[0][0], walkOuterPts[1][1] - walkOuterPts[0][1]) + 0.08;
+  const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, segLen, 6), cableMat, WALK_SEGS * 2);
+  let cIdx = 0;
+  for (let k = 0; k < WALK_SEGS; k++) {
+    const [x0, z0] = walkOuterPts[k];
+    const [x1, z1] = walkOuterPts[k + 1];
+    const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+    const yaw = Math.atan2(x1 - x0, z1 - z0);
+    for (const hOff of [0.78, 1.28]) {
+      dummy.position.set(mx, ww.floorZ + hOff, mz);
+      dummy.rotation.order = "YXZ";
+      dummy.rotation.set(Math.PI / 2, yaw, 0);
+      dummy.updateMatrix();
+      cableMesh.setMatrixAt(cIdx++, dummy.matrix);
+    }
+  }
+  cableMesh.instanceMatrix.needsUpdate = true;
+  root.add(cableMesh);
+  dummy.rotation.order = "XYZ";
 
   // 3. 甲板與懸橋鉚釘帶（懸橋兩側＋南緣廣場＋Boss 破雲外甲板八角緣）
   const rivetPositions = [];
@@ -560,7 +586,7 @@ function buildInstancedDetails() {
 let lodPools = null;
 let lastLodX = 1e9;
 let lastLodZ = 1e9;
-const LOD_RADIUS = 150.0;
+const LOD_RADIUS = 100.0;
 
 function ensureGroundDetailLOD() {
   if (lodPools) return lodPools;

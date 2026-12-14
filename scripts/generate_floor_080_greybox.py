@@ -493,8 +493,8 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     m_walk.add_hollow_ring(0.0, 0.0, az - 1.5, az, ar - aw / 2.0, ar + aw / 2.0, 48,
                            color_hex="#4e5968", top_color="#6e7c8c",
                            start_angle=-half_ang, end_angle=half_ang, closed=False)
-    # 棧道外側 1.1 m 護欄與底部鋼柱支撐
-    m_walk.add_hollow_ring(0.0, 0.0, az, az + 1.1, ar + aw / 2.0 - 0.5, ar + aw / 2.0, 48,
+    # 棧道外側 0.22 m 踢腳護緣（上方由 viewer InstancedMesh 繪製開放式欄杆柱與扶手鋼索）與底部鋼柱支撐
+    m_walk.add_hollow_ring(0.0, 0.0, az, az + 0.22, ar + aw / 2.0 - 0.5, ar + aw / 2.0, 48,
                            color_hex="#3f4a57", start_angle=-half_ang, end_angle=half_ang, closed=False)
     for k in range(13):
         ang = -half_ang + (2.0 * half_ang) * (k / 12.0)
