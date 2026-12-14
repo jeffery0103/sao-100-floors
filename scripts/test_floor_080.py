@@ -354,6 +354,15 @@ class TestFloor080Consistency(unittest.TestCase):
             "Walk mode must reset camera.rotation.z = 0 to prevent horizon roll",
         )
 
+        # D-29 / T-26：確認 index.html 引用的共用 CC0 PBR 材質、HDRI 與 GLB 路徑皆存在於磁碟上
+        for rel in re.findall(r"\.\./floor-001/textures/pbr/[A-Za-z0-9_.\-]+", html):
+            self.assertTrue((DEMO_DIR / rel).is_file(), f"Missing referenced PBR asset: {rel}")
+        for key in ("dark_iron", "castle_stone", "oak_wood"):
+            self.assertIn(key, html, f"Missing PBR suite reference: {key}")
+            for suf in ("diff", "nor", "rough"):
+                p = DEMO_DIR / f"../floor-001/textures/pbr/{key}_{suf}.webp"
+                self.assertTrue(p.is_file(), f"Missing PBR texture map: {p}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
