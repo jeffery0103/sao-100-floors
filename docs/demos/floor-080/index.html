@@ -150,6 +150,89 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+// TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
+const TD_LIGHT = {
+  uTdF81On:     { value: 0.0 },
+  uTdRoofOn:    { value: 0.0 },
+  uTdRoofTex:   { value: null },
+  uTdIndoorAmb: { value: 0.22 },
+  uTdDbgLight:  { value: 0 },
+};
+function tdAttachLight(mat) {
+  if (!mat || mat.userData.tdLight) return;
+  mat.userData.tdLight = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, r) => {
+    if (prev) prev.call(mat, s, r);
+    Object.assign(s.uniforms, TD_LIGHT);
+  };
+}
+THREE.ShaderChunk.common += `
+uniform float uTdF81On;
+uniform float uTdRoofOn;
+uniform sampler2D uTdRoofTex;
+uniform float uTdIndoorAmb;
+uniform int uTdDbgLight;
+float tdSunVisOut = 1.0;
+float tdAmbVisOut = 1.0;
+float tdF81SunVis(vec3 wp, vec3 L) {
+  if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
+  float t = (246.0 - wp.y) / L.y;
+  float r = length(wp.xz + L.xz * t);
+  float pen = max(1.5, t * 0.0047);
+  return smoothstep(996.0 - pen, 996.0 + pen, r);
+}
+float tdRoofCover(vec2 xz, float y) {
+  vec2 uv = vec2(xz.x + 1060.0, 1060.0 - xz.y) / 2120.0;
+  return step(y + 0.4, texture2D(uTdRoofTex, uv).r - 1000.0);
+}
+float tdAmbVis(vec3 wp, vec3 nW) {
+  if (uTdRoofOn < 0.5) return 1.0;
+  vec2 p = wp.xz + nW.xz * 1.5;
+  float y = wp.y;
+  float c = 0.40 * tdRoofCover(p, y)
+          + 0.15 * (tdRoofCover(p + vec2( 4.0, 0.0), y) + tdRoofCover(p + vec2(-4.0, 0.0), y)
+                  + tdRoofCover(p + vec2( 0.0, 4.0), y) + tdRoofCover(p + vec2( 0.0,-4.0), y));
+  return mix(1.0, uTdIndoorAmb, c);
+}
+`;
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin
+  .replace(
+    /vec3\s+geometryNormal\s*=\s*normal\s*;/,
+    `vec3 geometryNormal = normal;
+    {
+      mat3 tdV2W0 = transpose(mat3(viewMatrix));
+      tdAmbVisOut = tdAmbVis(cameraPosition + tdV2W0 * geometryPosition, normalize(tdV2W0 * geometryNormal));
+    }`
+  )
+  .replace(
+    "getDirectionalLightInfo( directionalLight, directLight );",
+    `getDirectionalLightInfo( directionalLight, directLight );
+    {
+      mat3 tdV2W = transpose(mat3(viewMatrix));
+      vec3 tdWp = cameraPosition + tdV2W * geometryPosition;
+      if (UNROLLED_LOOP_INDEX == 0) {
+        float sv = tdF81SunVis(tdWp, normalize(tdV2W * directionalLight.direction));
+        directLight.color *= sv;
+        tdSunVisOut = sv;
+      } else {
+        directLight.color *= tdAmbVisOut;
+      }
+    }`
+  )
+  .replace(
+    /directLight\.color\s*\*=\s*([^;]+getShadow\([^;]+);/,
+    (_, expr) => `float tdSh = (${expr});\n\tdirectLight.color *= tdSh;\n\t#if UNROLLED_LOOP_INDEX == 0\n\t\ttdSunVisOut *= tdSh;\n\t#endif`
+  );
+THREE.ShaderChunk.lights_fragment_end = `
+{
+  irradiance *= tdAmbVisOut;
+  #if defined( RE_IndirectSpecular )
+    iblIrradiance *= tdAmbVisOut;
+    radiance *= mix(tdAmbVisOut, 1.0, 0.15);
+  #endif
+}
+` + THREE.ShaderChunk.lights_fragment_end;
 const DAY_BG = new THREE.Color(0x0b172a);
 const NIGHT_BG = new THREE.Color(0x03060d);
 scene.background = DAY_BG.clone();
@@ -914,6 +997,8 @@ function makeSurfaceMat(opts) {
           else                     outgoingLight = vec3(ageW);
         }
         #endif
+        if (uTdDbgLight == 1) outgoingLight = vec3(tdSunVisOut);
+        else if (uTdDbgLight == 2) outgoingLight = vec3(tdAmbVisOut);
         #include <opaque_fragment>`
       );
   };
@@ -1173,8 +1258,10 @@ window.__td = {
   _debugSaved: null,
   setDebug(dbgMode) {
     const map = { albedo: 1.0, snow: 2.0, rust: 3.0, wear: 4.0, age: 5.0 };
+    const lMap = { sunvis: 1, ambvis: 2 };
     const val = map[dbgMode] || 0.0;
-    if (val > 0.0) {
+    const lVal = lMap[dbgMode] || 0;
+    if (val > 0.0 || lVal > 0) {
       if (!this._debugSaved) {
         this._debugSaved = {
           toneMapping: renderer.toneMapping,
@@ -1216,7 +1303,13 @@ window.__td = {
     for (const m of allSurfaceMats) {
       if (m.userData?.tdUniforms?.uTdDebug) m.userData.tdUniforms.uTdDebug.value = val;
     }
+    TD_LIGHT.uTdDbgLight.value = lVal;
     return this.debugMode;
+  },
+  lightOrder() {
+    return scene.children
+      .filter((c) => c.isDirectionalLight)
+      .map((c) => (c === sunLight ? "sunLight" : (c === cloudBounceLight ? "cloudBounceLight" : (c.name || "dirLight"))));
   },
 };
 
@@ -1817,6 +1910,13 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     }
 });
   buildInstancedDetails();
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach(tdAttachLight);
+      else tdAttachLight(obj.material);
+    }
+  });
+  tdAttachLight(pbrMats.f81Ceiling);
   window.__loaded = true;
   if (window.__td?.shot) window.__td.shot("H1");
   if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
@@ -1999,6 +2099,12 @@ function buildInstancedDetails() {
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.12, iceBead);`
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `if (uTdDbgLight == 1) outgoingLight = vec3(tdSunVisOut);
+        else if (uTdDbgLight == 2) outgoingLight = vec3(tdAmbVisOut);
+        #include <opaque_fragment>`
       );
   };
   const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), cableMat, railSpans.length * 2);
@@ -2053,7 +2159,7 @@ function buildInstancedDetails() {
     );
     f81Deck.rotation.x = Math.PI / 2;
     f81Deck.position.y = 246.0;
-    f81Deck.castShadow = true;
+    f81Deck.castShadow = false;
     f81Deck.receiveShadow = true;
     f81Node.add(f81Deck);
 
@@ -2096,6 +2202,8 @@ function ensureGroundDetailLOD() {
     age: 0.60, ageRimBoost: 0.0, vertexSat: 0.40, railPolish: 1, brassVerdi: 1,
   });
   brassMat.color.setHex(0xc9a45c);
+  tdAttachLight(brassMat);
+  Object.values(pbrMats).forEach(tdAttachLight);
   const makePool = (geo, mat, maxCount) => {
     const im = new THREE.InstancedMesh(geo, mat, maxCount);
     im.count = 0;
@@ -2751,7 +2859,7 @@ function setDayNight(isDay) {
   renderer.toneMappingExposure = isDay ? 1.05 : 0.95;
   hemiLight.intensity = isDay ? 0.80 : 0.30;
   cloudBounceLight.intensity = isDay ? 0.45 : 0.14;
-  sunLight.intensity = isDay ? 2.2 : 0.45;
+  sunLight.intensity = isDay ? 2.3 : 0.45;
   skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   stars.visible = !isDay;
@@ -3455,17 +3563,9 @@ renderer.setAnimationLoop((now) => {
     sunLight.target.updateMatrixWorld();
     sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirNow, 1800);
   }
+  TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
   if (isDayMode) {
-    if (mode === "walk" && f81Node && f81Node.visible) {
-      const elRad = (sunElevationDeg * Math.PI) / 180.0;
-      const penDepth = 240.0 / Math.max(0.08, Math.tan(elRad));
-      const litInnerR = Math.max(0.0, 1000.0 - penDepth);
-      const rPlayer = Math.hypot(player.pos.x, player.pos.z);
-      const directFactor = Math.max(0.18, Math.min(1.0, (rPlayer - litInnerR + 80.0) / 120.0));
-      sunLight.intensity = 2.3 * directFactor;
-    } else {
-      sunLight.intensity = 2.2;
-    }
+    sunLight.intensity = 2.3;
   }
 
   const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
@@ -3512,8 +3612,15 @@ renderer.setAnimationLoop((now) => {
 
     _sunProj.copy(cloudUniforms.uSunDir.value).multiplyScalar(5000).add(camera.position).project(camera);
     const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
+    let sunVisF81 = 1.0;
+    if (TD_LIGHT.uTdF81On.value > 0.5 && camera.position.y <= 245.5 && cloudUniforms.uSunDir.value.y >= 0.01) {
+      const t81 = (246.0 - camera.position.y) / cloudUniforms.uSunDir.value.y;
+      const r81 = Math.hypot(camera.position.x + cloudUniforms.uSunDir.value.x * t81, camera.position.z + cloudUniforms.uSunDir.value.z * t81);
+      const s81 = Math.max(0.0, Math.min(1.0, (r81 - 976.0) / 40.0));
+      sunVisF81 = s81 * s81 * (3.0 - 2.0 * s81);
+    }
     compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
-    compositeMat.uniforms.uSunVisible.value = sunVis;
+    compositeMat.uniforms.uSunVisible.value = sunVis * sunVisF81;
     compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
 
     renderer.setRenderTarget(null);
