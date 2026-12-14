@@ -1512,6 +1512,9 @@ function applySurfaceQuality(tier) {
     if (u.uQRustTail) u.uQRustTail.value = sp.rustTail;
     if (u.uQFlake) u.uQFlake.value = sp.flake;
   }
+  const railCast = (tier === "medium" || tier === "high");
+  if (typeof tdPostMesh !== "undefined" && tdPostMesh) tdPostMesh.castShadow = railCast;
+  if (typeof tdTopRailMesh !== "undefined" && tdTopRailMesh) tdTopRailMesh.castShadow = railCast;
   window.__td.anisotropy = maxA;
   window.__td.surfaceQuality = tier;
 }
@@ -1860,9 +1863,8 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
 });
       } else {
         // AJ-1：僅對主城與近處懸橋開啟 castShadow，其餘遠端節點關閉以節省陰影 Pass
-        const nearShadow = (o.name === "helios_outpost" || o.name === "starvault_catwalk_and_blindspot");
-        o.castShadow = nearShadow;
-        o.receiveShadow = nearShadow || o.name === "slab_and_rim" || o.name === "field_districts_v03";
+        o.castShadow = true;
+        o.receiveShadow = true;
         if (o.name === "slab_and_rim") {
           o.material = pbrMats.hullSlab;
         } else if (o.name === "helios_outpost") {
@@ -1994,6 +1996,8 @@ function buildInstancedDetails() {
   // 1. 外殼桁架斜撐（沿圓盤外緣 rimRadius + 0.3 m 分布 72 組切線向交叉斜撐）
   const trussCount = 144;
   const trussMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 24.0, 1.4), pbrMats.instancedTruss, trussCount);
+  trussMesh.castShadow = true;
+  trussMesh.receiveShadow = true;
   let idx = 0;
   const rimR = (runtime.rimRadius || 1050.0) + 0.3;
   for (let i = 0; i < 72; i++) {
@@ -2043,6 +2047,9 @@ function buildInstancedDetails() {
     }
   }
   const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedPost, postPositions.length);
+  tdPostMesh = postMesh;
+  postMesh.castShadow = (cloudQuality === "medium" || cloudQuality === "high");
+  postMesh.receiveShadow = true;
   postPositions.forEach((p, i) => {
     dummy.position.set(p[0], p[1], p[2]);
     dummy.rotation.set(0, 0, 0);
@@ -2055,6 +2062,9 @@ function buildInstancedDetails() {
 
   // 2b. 頂端扶手管（h = 1.10 m, 半徑 0.024 m）與雙層扶手鋼索（h = 0.55 / 0.85 m, 半徑 0.014 m）
   const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedRail, railSpans.length);
+  tdTopRailMesh = topRailMesh;
+  topRailMesh.castShadow = (cloudQuality === "medium" || cloudQuality === "high");
+  topRailMesh.receiveShadow = true;
   const cableMat = new THREE.MeshStandardMaterial({ color: 0x8a9199, metalness: 0.85, roughness: 0.45 });
   cableMat.onBeforeCompile = (shader) => {
     shader.uniforms.uSegLen = { value: 1.80 };
@@ -2108,6 +2118,8 @@ function buildInstancedDetails() {
       );
   };
   const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), cableMat, railSpans.length * 2);
+  cableMesh.castShadow = false;
+  cableMesh.receiveShadow = true;
   let cIdx = 0;
   railSpans.forEach((sp, idxR) => {
     const mx = (sp.x0 + sp.x1) * 0.5, mz = (sp.z0 + sp.z1) * 0.5;
@@ -2140,6 +2152,8 @@ function buildInstancedDetails() {
     rivetPositions.push([gw.x + 46.5 * Math.cos(a), 68.02, -(gw.y + 46.5 * Math.sin(a))]);
   }
   const rivetMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 6), pbrMats.instancedSteel, rivetPositions.length);
+  rivetMesh.castShadow = false;
+  rivetMesh.receiveShadow = true;
   rivetPositions.forEach((p, i) => {
     dummy.position.set(p[0], p[1], p[2]);
     dummy.rotation.set(0, 0, 0);
@@ -2187,6 +2201,8 @@ function buildInstancedDetails() {
 }
 
 // T-29（S-5）：150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
+let tdPostMesh = null;
+let tdTopRailMesh = null;
 let lodPools = null;
 let lastLodX = 1e9;
 let lastLodZ = 1e9;
@@ -2204,21 +2220,23 @@ function ensureGroundDetailLOD() {
   brassMat.color.setHex(0xc9a45c);
   tdAttachLight(brassMat);
   Object.values(pbrMats).forEach(tdAttachLight);
-  const makePool = (geo, mat, maxCount) => {
+  const makePool = (geo, mat, maxCount, cast = false) => {
     const im = new THREE.InstancedMesh(geo, mat, maxCount);
     im.count = 0;
     im.frustumCulled = false;
+    im.castShadow = cast;
+    im.receiveShadow = true;
     root.add(im);
     return im;
   };
   lodPools = {
-    rivetStrip: makePool(new THREE.BoxGeometry(12.0, 0.015, 0.28), pbrMats.rivetStrip, 520),
-    expJoint: makePool(new THREE.BoxGeometry(12.0, 0.03, 0.36), brassMat, 96),
-    ventGrate: makePool(new THREE.BoxGeometry(3.2, 0.04, 1.6), pbrMats.gratingVent, 32),
-    manhole: makePool(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 8), pbrMats.instancedSteel, 64),
-    trenchPlate: makePool(new THREE.BoxGeometry(0.85, 0.05, 1.9), pbrMats.checkerInstanced, 220),
-    anchorRing: makePool(new THREE.BoxGeometry(0.45, 0.08, 0.45), brassMat, 96),
-    guidePost: makePool(new THREE.CylinderGeometry(0.12, 0.12, 0.65, 8), brassMat, 96),
+    rivetStrip: makePool(new THREE.BoxGeometry(12.0, 0.015, 0.28), pbrMats.rivetStrip, 520, false),
+    expJoint: makePool(new THREE.BoxGeometry(12.0, 0.03, 0.36), brassMat, 96, false),
+    ventGrate: makePool(new THREE.BoxGeometry(3.2, 0.04, 1.6), pbrMats.gratingVent, 32, false),
+    manhole: makePool(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 8), pbrMats.instancedSteel, 64, false),
+    trenchPlate: makePool(new THREE.BoxGeometry(0.85, 0.05, 1.9), pbrMats.checkerInstanced, 220, false),
+    anchorRing: makePool(new THREE.BoxGeometry(0.45, 0.08, 0.45), brassMat, 96, false),
+    guidePost: makePool(new THREE.CylinderGeometry(0.12, 0.12, 0.65, 8), brassMat, 96, true),
   };
   return lodPools;
 }
@@ -3552,17 +3570,43 @@ renderer.setAnimationLoop((now) => {
   const refLod = (mode === "walk") ? player.pos : controls.target;
   updateGroundDetailLOD(refLod.x, refLod.z);
 
-  // D-37：步行模式下依據太陽高度角與距外緣距離，模擬第 81 層遮蔽與外緣斜射光柱，並讓陰影目標跟隨玩家
+  // TD-1Sb：以相機／目標為中心、品質分級與 texel 對齊的陰影貼圖
   const sunDirNow = computeSunDir(sunElevationDeg);
-  if (mode === "walk") {
-    sunLight.target.position.set(player.pos.x, 0, player.pos.z);
-    sunLight.target.updateMatrixWorld();
-    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirNow, 1800);
-  } else {
-    sunLight.target.position.set(0, 0, 740);
-    sunLight.target.updateMatrixWorld();
-    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirNow, 1800);
+  const elRadSh = (sunElevationDeg * Math.PI) / 180.0;
+  const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
+  const isWalkSh = (mode === "walk");
+  const shCast = isWalkSh ? (cloudQuality === "medium" || cloudQuality === "high") : true;
+  const shHalf = isWalkSh ? (cloudQuality === "high" ? 200.0 : 140.0) : 450.0;
+  const shMapSize = (isWalkSh && cloudQuality === "high") ? 2048 : 1024;
+  sunLight.castShadow = shCast;
+  if (sunLight.shadow.mapSize.x !== shMapSize) {
+    sunLight.shadow.mapSize.set(shMapSize, shMapSize);
+    if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
   }
+  const shCenter = isWalkSh
+    ? new THREE.Vector3(player.pos.x, 0, player.pos.z)
+    : controls.target.clone();
+  const shTexel = (2.0 * shHalf) / shMapSize;
+  const shUp = Math.abs(sunDirNow.y) > 0.99 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+  const shZ = sunDirNow.clone().normalize();
+  const shX = new THREE.Vector3().crossVectors(shUp, shZ).normalize();
+  const shY = new THREE.Vector3().crossVectors(shZ, shX);
+  const shU = Math.round(shCenter.dot(shX) / shTexel) * shTexel;
+  const shV = Math.round(shCenter.dot(shY) / shTexel) * shTexel;
+  const shW = shCenter.dot(shZ);
+  shCenter.copy(shX).multiplyScalar(shU).addScaledVector(shY, shV).addScaledVector(shZ, shW);
+  sunLight.target.position.copy(shCenter);
+  sunLight.target.updateMatrixWorld();
+  sunLight.position.copy(shCenter).addScaledVector(sunDirNow, shDist);
+  const shFar = shDist + 300.0;
+  const sc = sunLight.shadow.camera;
+  if (sc.left !== -shHalf || sc.far !== shFar) {
+    sc.left = -shHalf; sc.right = shHalf; sc.top = shHalf; sc.bottom = -shHalf;
+    sc.near = 1.0; sc.far = shFar;
+    sc.updateProjectionMatrix();
+  }
+  sunLight.shadow.bias = -0.04 / (shFar - 1.0);
+  sunLight.shadow.normalBias = 0.6 * shTexel;
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
   if (isDayMode) {
     sunLight.intensity = 2.3;
