@@ -357,6 +357,9 @@ const pbrMats = {
 const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
 window.__td = {
   mats: TD_MATS,
+  maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
+  anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+  sceneSamples: 0,
   shot(name) {
     if (typeof applySunElevation === "function") applySunElevation(28);
     const selCQ = document.getElementById("selCloudQuality");
@@ -600,16 +603,38 @@ window.__cloudState = {
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const postGeo = new THREE.PlaneGeometry(2, 2);
 
-const sceneRT = new THREE.WebGLRenderTarget(Math.max(1, innerWidth), Math.max(1, innerHeight), {
-  minFilter: THREE.LinearFilter,
-  magFilter: THREE.LinearFilter,
-  type: THREE.HalfFloatType,
-});
-sceneRT.depthTexture = new THREE.DepthTexture(Math.max(1, innerWidth), Math.max(1, innerHeight), THREE.UnsignedIntType);
-sceneRT.depthTexture.format = THREE.DepthFormat;
+function createSceneRT(samples) {
+  const pr = renderer.getPixelRatio();
+  const w = Math.max(1, Math.floor(innerWidth * pr));
+  const h = Math.max(1, Math.floor(innerHeight * pr));
+  const rt = new THREE.WebGLRenderTarget(w, h, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    type: THREE.HalfFloatType,
+    samples,
+  });
+  rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+  rt.depthTexture.format = THREE.DepthFormat;
+  return rt;
+}
+let sceneRT = createSceneRT(0);
+window.__td.sceneSamples = sceneRT.samples;
 
 let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType });
 let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType });
+
+function syncSceneRTQuality() {
+  const wantSamples = (cloudQuality === "high") ? 4 : 0;
+  if (sceneRT.samples !== wantSamples) {
+    if (sceneRT.depthTexture) sceneRT.depthTexture.dispose();
+    sceneRT.dispose();
+    sceneRT = createSceneRT(wantSamples);
+    cloudRayMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
+    compositeMat.uniforms.uSceneTex.value = sceneRT.texture;
+    compositeMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
+    window.__td.sceneSamples = sceneRT.samples;
+  }
+}
 
 function resizeCloudTargets() {
   const pr = renderer.getPixelRatio();
@@ -838,6 +863,7 @@ resizeCloudTargets();
 
 document.getElementById("selCloudQuality").onchange = (e) => {
   cloudQuality = e.target.value;
+  syncSceneRTQuality();
   resizeCloudTargets();
   const p = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
   cloudRayMat.uniforms.uSteps.value = p.steps;
@@ -1045,7 +1071,7 @@ function buildInstancedDetails() {
 
   // 4. D-37：第 81 層底部鋼骨與桁架（R = 1000 m, z = 240 m，保留外圍 50 m 環帶直視天空）
   if (f81Node) {
-    const f81DeckMat = pbrMats.instancedSteel.clone();
+    const f81DeckMat = makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.50, roughMax: 0.78, detailStrength: 0.0, normalStrength: 0.0, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: false });
     f81DeckMat.shadowSide = THREE.DoubleSide;
     const f81Deck = new THREE.Mesh(
       new THREE.CircleGeometry(996, 48),
@@ -1062,7 +1088,7 @@ function buildInstancedDetails() {
       const a = (i / 24) * Math.PI * 2;
       girderSpecs.push({ x: 520 * Math.cos(a), z: 520 * Math.sin(a), len: 880, rotY: -a });
     }
-    const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), pbrMats.instancedSteel, girderSpecs.length);
+    const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), f81DeckMat, girderSpecs.length);
     girderMesh.castShadow = true;
     girderMesh.receiveShadow = true;
     girderSpecs.forEach((g, i) => {
