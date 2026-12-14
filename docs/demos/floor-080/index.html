@@ -3158,6 +3158,143 @@ function buildTownSilhouettes() {
     chMesh.instanceMatrix.needsUpdate = true;
     townSilhouetteGroup.add(chMesh);
   }
+  buildHeliosDome();
+}
+
+// TD-4g：赫利奧斯防風穹頂（半徑 300 m、頂高 42 m、36 經線×8 緯線鋼肋 + 磨砂玻璃 + 南端 24×18 m 防風門框）
+let heliosDomeGroup = null;
+function buildHeliosDome() {
+  if (heliosDomeGroup) {
+    scene.remove(heliosDomeGroup);
+    heliosDomeGroup.traverse((o) => {
+      if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose();
+    });
+    heliosDomeGroup = null;
+  }
+  heliosDomeGroup = new THREE.Group();
+  heliosDomeGroup.name = "TD4g_HeliosDome";
+  scene.add(heliosDomeGroup);
+
+  const helios = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
+  const cx = helios.x;
+  const cz = -helios.y; // +740
+  const baseR = helios.r || 300.0;
+  const topZ = 42.0;
+  const sphR = (baseR * baseR + topZ * topZ) / (2.0 * topZ); // 1092.4286 m
+  const sphYc = topZ - sphR; // -1050.4286 m
+  const thetaMax = Math.asin(baseR / sphR);
+
+  const ptOnDome = (r, azRad) => {
+    const y = sphYc + Math.sqrt(Math.max(0.0, sphR * sphR - r * r));
+    return new THREE.Vector3(cx + r * Math.sin(azRad), y, cz + r * Math.cos(azRad));
+  };
+
+  // 1. 鋼肋（36 經線 × 8 緯線，約 1,600 實例，1 draw call，castShadow=true，參與 bakeRoofMap）
+  const ribSegs = [];
+  const nMeridians = 36;
+  const nRings = 8;
+  const subPerMeridian = 24;
+  const southOpenRad = THREE.MathUtils.degToRad(4.0);
+
+  for (let mi = 0; mi < nMeridians; mi++) {
+    const az = (mi / nMeridians) * Math.PI * 2.0; // az=0 為正南 (+Z)
+    const azNorm = Math.atan2(Math.sin(az), Math.cos(az));
+    if (Math.abs(azNorm) < southOpenRad) continue; // 拿掉南端開口處兩根經線
+    for (let si = 0; si < subPerMeridian; si++) {
+      const r0 = (si / subPerMeridian) * baseR;
+      const r1 = ((si + 1) / subPerMeridian) * baseR;
+      const p0 = ptOnDome(r0, az);
+      const p1 = ptOnDome(r1, az);
+      if (p0.z > cz + 250 && Math.abs(p0.x - cx) < 12.0 && p0.y < 18.0) continue;
+      ribSegs.push({ p0, p1 });
+    }
+  }
+  const ringSegs = 72;
+  for (let ri = 1; ri <= nRings; ri++) {
+    const r = (ri / nRings) * baseR;
+    for (let si = 0; si < ringSegs; si++) {
+      const az0 = (si / ringSegs) * Math.PI * 2.0;
+      const az1 = ((si + 1) / ringSegs) * Math.PI * 2.0;
+      const p0 = ptOnDome(r, az0);
+      const p1 = ptOnDome(r, az1);
+      const midZ = (p0.z + p1.z) * 0.5;
+      const midX = (p0.x + p1.x) * 0.5;
+      const midY = (p0.y + p1.y) * 0.5;
+      if (midZ > cz + 250 && Math.abs(midX - cx) < 12.0 && midY < 18.0) continue;
+      ribSegs.push({ p0, p1 });
+    }
+  }
+
+  // 加上南端 24 × 18 m 鋼製防風門框（左右門柱 + 門楣）
+  ribSegs.push({ p0: new THREE.Vector3(cx - 12.0, 0.0, cz + baseR - 1.0), p1: new THREE.Vector3(cx - 12.0, 18.0, cz + baseR - 1.0), thick: 1.8 });
+  ribSegs.push({ p0: new THREE.Vector3(cx + 12.0, 0.0, cz + baseR - 1.0), p1: new THREE.Vector3(cx + 12.0, 18.0, cz + baseR - 1.0), thick: 1.8 });
+  ribSegs.push({ p0: new THREE.Vector3(cx - 13.0, 18.0, cz + baseR - 1.0), p1: new THREE.Vector3(cx + 13.0, 18.0, cz + baseR - 1.0), thick: 2.2 });
+
+  if (ribSegs.length > 0) {
+    const ribMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 1.6, 1.0), pbrMats.instancedSteel, ribSegs.length);
+    ribMesh.castShadow = true;
+    ribMesh.receiveShadow = true;
+    const d = new THREE.Object3D();
+    const dir = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    ribSegs.forEach((s, i) => {
+      dir.subVectors(s.p1, s.p0);
+      const len = dir.length();
+      if (len < 1e-4) return;
+      dir.divideScalar(len);
+      q.setFromUnitVectors(zAxis, dir);
+      d.position.copy(s.p0).add(s.p1).multiplyScalar(0.5);
+      d.quaternion.copy(q);
+      const wScale = s.thick || 1.0;
+      d.scale.set(wScale, wScale, len + 0.2);
+      d.updateMatrix();
+      ribMesh.setMatrixAt(i, d.matrix);
+    });
+    ribMesh.instanceMatrix.needsUpdate = true;
+    heliosDomeGroup.add(ribMesh);
+  }
+
+  // 2. 磨砂玻璃球冠（64 × 16 段，opacity 0.10, roughness 0.9, depthWrite:false, castShadow:false，不進 bakeRoofMap）
+  const glassGeo = new THREE.SphereGeometry(sphR, 64, 16, 0, Math.PI * 2, 0, thetaMax);
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0.80, 0.84, 0.88),
+    transparent: true,
+    opacity: 0.10,
+    roughness: 0.90,
+    metalness: 0.05,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  glassMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uDomeCenter = { value: new THREE.Vector2(cx, cz) };
+    shader.vertexShader =
+      "varying vec3 vDomeWp;\nvarying vec3 vDomeWn;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvDomeWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvDomeWn = normalize(mat3(modelMatrix) * normal);"
+      );
+    shader.fragmentShader =
+      "uniform vec2 uDomeCenter;\nvarying vec3 vDomeWp;\nvarying vec3 vDomeWn;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+          // 南端 24 × 18 m 防風門開口移除玻璃
+          if (vDomeWp.z > uDomeCenter.y + 250.0 && abs(vDomeWp.x - uDomeCenter.x) < 12.0 && vDomeWp.y < 18.0) discard;
+          float rDome = length(vDomeWp.xz - uDomeCenter);
+          float rimFrost = smoothstep(295.0, 300.0, rDome) * 0.20;
+          float topSnow = smoothstep(0.60, 0.80, vDomeWn.y) * 0.18;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.78, 0.82), clamp(rimFrost + topSnow, 0.0, 1.0));
+          diffuseColor.a = clamp(0.10 + rimFrost + topSnow * 0.5, 0.10, 0.35);`
+        );
+  };
+  const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+  glassMesh.position.set(cx, sphYc, cz);
+  glassMesh.castShadow = false;
+  glassMesh.receiveShadow = false;
+  glassMesh.userData.tdSkipRoofBake = true;
+  heliosDomeGroup.add(glassMesh);
 }
 
 // TD-3d：主城微景觀批次化（InstancedMesh，「有人住」的感覺）
