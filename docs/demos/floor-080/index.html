@@ -606,6 +606,7 @@ function makeSurfaceMat(opts) {
           // M7 薄冰鋼面（Voronoi 2.5 m 裂紋）
           float crack = tdEvalIceVoronoi(vTriPos.xz, camDist);
           vec3 under = diffuseColor.rgb * 0.35;
+          under = mix(under, vec3(0.06, 0.03, 0.015), 0.35 * ageW);
           vec3 iceCol = mix(under, vec3(0.55, 0.70, 0.80), 0.55 + 0.25 * tdNoise(vTriPos.xz / 6.0));
           diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
           dryFrost = uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
@@ -635,6 +636,7 @@ function makeSurfaceMat(opts) {
         } else {
           bool isGrating = (activeMode > 1.5 && activeMode < 2.5);
           float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0;
+          vec2 pcSide = vec2(0.0);
           if (isGrating) {
             // M6 鏤空鋼格柵：解析式盒狀濾波 + 斜視遮擋 + 鍍鋅斑駁
             vec3 Vgr = normalize(cameraPosition - vTriPos);
@@ -692,7 +694,7 @@ function makeSurfaceMat(opts) {
             float uSide = (uCylR > 1.0)
               ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
               : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
-            vec2 pcSide = vec2(uSide, vTriPos.y);
+            pcSide = vec2(uSide, vTriPos.y);
             float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0; vec2 rgSide = vec2(0.0);
             if (effModeSide < 1.5) {
               evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide);
@@ -908,7 +910,7 @@ function makeSurfaceMat(opts) {
           if (uTdDebug < 1.5)      outgoingLight = diffuseColor.rgb;
           else if (uTdDebug < 2.5) outgoingLight = vec3(snow);
           else if (uTdDebug < 3.5) outgoingLight = vec3(clamp(rustMask + streakOut, 0.0, 1.0));
-          else if (uTdDebug < 4.5) outgoingLight = vec3(abrasionOut, polishOut, 0.0);
+          else if (uTdDebug < 4.5) outgoingLight = vec3(abrasionOut, clamp(max(polishOut, max(worn, lugTop)), 0.0, 1.0), 0.0);
           else                     outgoingLight = vec3(ageW);
         }
         #endif
@@ -974,6 +976,30 @@ const pbrMats = {
     rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
     age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
     rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1,
+  }),
+  instancedTruss: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 12.0,
+  }),
+  instancedPost: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 0.55,
+  }),
+  instancedGirder: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 2.75,
   }),
   instancedRail: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
@@ -1867,7 +1893,7 @@ function buildInstancedDetails() {
 
   // 1. 外殼桁架斜撐（沿圓盤外緣 rimRadius + 0.3 m 分布 72 組切線向交叉斜撐）
   const trussCount = 144;
-  const trussMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 24.0, 1.4), pbrMats.instancedSteel, trussCount);
+  const trussMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 24.0, 1.4), pbrMats.instancedTruss, trussCount);
   let idx = 0;
   const rimR = (runtime.rimRadius || 1050.0) + 0.3;
   for (let i = 0; i < 72; i++) {
@@ -1916,7 +1942,7 @@ function buildInstancedDetails() {
       railSpans.push({ x0: px0, z0: pz0, x1: px, z1: pz, baseY: ww.floorZ});
     }
   }
-  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedSteel, postPositions.length);
+  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedPost, postPositions.length);
   postPositions.forEach((p, i) => {
     dummy.position.set(p[0], p[1], p[2]);
     dummy.rotation.set(0, 0, 0);
@@ -2036,7 +2062,7 @@ function buildInstancedDetails() {
       const a = (i / 24) * Math.PI * 2;
       girderSpecs.push({ x: 520 * Math.cos(a), z: 520 * Math.sin(a), len: 880, rotY: -a});
     }
-    const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), pbrMats.instancedSteel, girderSpecs.length);
+    const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), pbrMats.instancedGirder, girderSpecs.length);
     girderMesh.castShadow = true;
     girderMesh.receiveShadow = true;
     girderSpecs.forEach((g, i) => {
