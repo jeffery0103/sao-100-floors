@@ -266,7 +266,7 @@ THREE.ShaderChunk.lights_fragment_end = `
 const DAY_BG = new THREE.Color(0.46, 0.52, 0.60);
 const NIGHT_BG = new THREE.Color(0x03060d);
 scene.background = DAY_BG.clone();
-scene.fog = new THREE.FogExp2(0x132640, 0.00014);
+scene.fog = null; // TD-4b：改由 compositeMat 以深度重建世界座標計算解析高度霧
 
 // 共用 CC0 HDRI 環境反射（僅作 IBL 反射，天空背景維持平流層深色）
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -1937,6 +1937,15 @@ const compositeMat = new THREE.ShaderMaterial({
     uIsDay: cloudUniforms.uIsDay,
     uGodRaySamples: { value: CLOUD_PRESETS.medium.godSamples },
     uGodRayStrength: { value: 0.42 },
+    uInvView: { value: new THREE.Matrix4() },
+    uCamPos: { value: new THREE.Vector3() },
+    uSunDir: cloudUniforms.uSunDir,
+    uHazeCol: { value: new THREE.Vector3(0.46 * 0.85, 0.52 * 0.85, 0.60 * 0.85) },
+    uHazeSunCol: { value: new THREE.Vector3(1.0 * 1.4, 0.86 * 1.4, 0.66 * 1.4) },
+    uHazeSigma: { value: 1.0 / 1400.0 },
+    uHazeH: { value: 180.0 },
+    uHazeY0: { value: 0.0 },
+    uGroundSigma: { value: 1.0 / 9000.0 },
     ...moodUniforms,
   },
   vertexShader: `
@@ -1963,6 +1972,9 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform float uIsDay;
     uniform int uGodRaySamples;
     uniform float uGodRayStrength;
+    uniform mat4 uInvView;
+    uniform vec3 uCamPos, uSunDir, uHazeCol, uHazeSunCol;
+    uniform float uHazeSigma, uHazeH, uHazeY0, uGroundSigma;
     uniform float uDusk, uDawn, uWarning, uSCurve, uSat, uVignette;
 
     #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
@@ -1976,6 +1988,22 @@ const compositeMat = new THREE.ShaderMaterial({
         float ao = aincradContactAO(vUv, uAoTaps, 88.0, 0.55);
         vec3 aoTint = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.82, 0.84), uWarning);
         sc *= mix(aoTint, vec3(1.0), ao) * ao;
+      }
+      // TD-4b：空氣透視與解析高度霧（在 AO 之後、雲合成之前，天空不加霧）
+      float dHaze = texture2D(uDepthTex, vUv).r;
+      if (dHaze < 0.99995) {
+        vec3 eyeP = aincradEyePos(vUv);
+        vec3 wp = (uInvView * vec4(eyeP, 1.0)).xyz;
+        float dist = length(eyeP);
+        float hy0 = uCamPos.y - uHazeY0, hy1 = wp.y - uHazeY0;
+        float k = 1.0 / uHazeH;
+        float dy = hy1 - hy0;
+        float od = uHazeSigma * dist * exp(-k * hy0) * ((abs(dy) > 0.01) ? (1.0 - exp(-k * dy)) / (k * dy) : 1.0);
+        od += uGroundSigma * dist * exp(-max(min(hy0, hy1), 0.0) / 6.0);
+        float T = exp(-od);
+        float mu = max(dot(normalize(wp - uCamPos), uSunDir), 0.0);
+        vec3 inscat = mix(uHazeCol, uHazeSunCol, pow(mu, 8.0) * 0.6);
+        sc = sc * T + inscat * (1.0 - T);
       }
       if (uBloomOn > 0.5) {
         vec3 bloom = aincradBloomGather(uBloomTex, vUv, uTexel);
@@ -4769,7 +4797,14 @@ function setDayNight(isDay) {
   document.getElementById("btnDay").classList.toggle("active", isDay);
   document.getElementById("btnNight").classList.toggle("active", !isDay);
   scene.background = (isDay ? DAY_BG : NIGHT_BG).clone();
-  if (scene.fog) scene.fog.color.setHex(isDay ? 0x132640 : 0x050912);
+  compositeMat.uniforms.uHazeSigma.value = isDay ? (1.0 / 1400.0) : (1.0 / 2600.0);
+  if (isDay) {
+    compositeMat.uniforms.uHazeCol.value.set(0.46 * 0.85, 0.52 * 0.85, 0.60 * 0.85);
+    compositeMat.uniforms.uHazeSunCol.value.set(1.0 * 1.4, 0.86 * 1.4, 0.66 * 1.4);
+  } else {
+    compositeMat.uniforms.uHazeCol.value.set(0.020, 0.026, 0.040);
+    compositeMat.uniforms.uHazeSunCol.value.set(0.020, 0.026, 0.040);
+  }
   scene.environmentIntensity = isDay ? 0.40 : 0.26;
   renderer.toneMappingExposure = isDay ? 0.90 : 1.25;
   hemiLight.color.setHex(isDay ? 0xb9c1c9 : 0x46546a);
@@ -5696,6 +5731,8 @@ renderer.setAnimationLoop((now) => {
       compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
     }
 
+    compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
+    compositeMat.uniforms.uCamPos.value.copy(camera.position);
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
 
@@ -5750,6 +5787,8 @@ const _tdWarmupDone = worldReady.then(async () => {
       cloudPrevRT = cloudRT;
       cloudRT = tmpRT;
     }
+    compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
+    compositeMat.uniforms.uCamPos.value.copy(camera.position);
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
   }
