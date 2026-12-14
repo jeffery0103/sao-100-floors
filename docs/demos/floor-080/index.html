@@ -893,7 +893,7 @@ function buildInstancedDetails() {
   const gw = runtime.zones.gearwork;
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * Math.PI * 2;
-    rivetPositions.push([gw.x + 23.0 * Math.cos(a), 68.1, -(gw.y + 23.0 * Math.sin(a))]);
+    rivetPositions.push([gw.x + 46.5 * Math.cos(a), 68.1, -(gw.y + 46.5 * Math.sin(a))]);
   }
   const rivetMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 6), pbrMats.instancedSteel, rivetPositions.length);
   rivetPositions.forEach((p, i) => {

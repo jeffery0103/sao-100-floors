@@ -606,33 +606,36 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     p_arena_edge = (gx + 22.0 * math.cos(top_ang), gy + 22.0 * math.sin(top_ang), g_top)
     m_gw.add_beam(p_ramp_top, p_arena_edge, 8.0, 1.5, "#677688", "#8897a8")
 
-    # Boss Phase 1 破雲外甲板（Ø48 m, z=68 m）＋ Ø12 m 中央檢修圓蓋＋外傾維修鋼網
+    # Boss Phase 1 破雲外甲板（Ø96 m, z=68 m）＋ Ø24 m 中央檢修圓蓋＋5 m 外傾維修鋼網（北側開缺口）
     b1 = gw["boss_arena_phase1"]
     b1_r = float(b1["diameter_m"]) / 2.0
     b1_z = float(b1["floor_z"])
     hatch_r = float(b1["hatch_diameter_m"]) / 2.0
     m_gw.add_hollow_ring(gx, gy, b1_z - 2.0, b1_z, hatch_r, b1_r, 8, "#566373", "#7d8b9c")
     m_gw.add_cylinder(gx, gy, b1_z - 0.8, b1_z, hatch_r, 12, "#9c7a3c", "#c49c4f")  # 中央黃銅檢修圓蓋
-    for bx_off in (-10.0, 10.0):
+    for bx_off in (-22.0, 22.0):
         m_gw.add_cylinder(gx + bx_off, gy, b1_z, b1_z + 2.2, 1.5, 10, "#464342", "#c4682b")  # 甲板雙暖爐
-    m_gw.add_hollow_ring(gx, gy, b1_z - 2.5, b1_z - 1.5, b1_r, b1_r + 4.0, 8, "#3c4652", "#596675")  # 4 m 維修鋼網
-    # Boss Phase 1 → 2 檢修斜坡滑道（B-4：z=68 → 58 → 36 m）
+    m_gw.add_hollow_ring(
+        gx, gy, b1_z - 2.5, b1_z - 1.5, b1_r, b1_r + 5.0, 8, "#3c4652", "#596675",
+        start_angle=math.pi / 2.0 + 0.14, end_angle=2.5 * math.pi - 0.14, closed=False,
+    )  # 5 m 維修鋼網（北側開缺口避開樓梯井）
+    # Boss Phase 1 → 2 檢修斜坡滑道（6 m 導流頸 z=68 → 62 → 36 m）
     b2 = gw["boss_arena_phase2_3"]
     b2_r = float(b2["diameter_m"]) / 2.0
     b2_z0 = float(b2["floor_z"])
     b2_z1 = float(b2["top_z"])
-    m_gw.add_beam((gx, gy - 2.0, b1_z - 0.5), (gx, gy + 14.0, b2_z1), 6.0, 1.0, "#756547", "#9e895f")
-    m_gw.add_beam((gx, gy + 14.0, b2_z1), (gx, gy - 10.0, b2_z0), 6.0, 1.0, "#756547", "#9e895f")
-    # Boss Phase 2–3 齒輪風道圓筒中樞（Ø42 m, floor_z=36..top_z=58 m）
+    m_gw.add_beam((gx, gy - 2.0, b1_z - 0.5), (gx, gy + 16.0, b2_z1), 8.0, 1.2, "#756547", "#9e895f")
+    m_gw.add_beam((gx, gy + 16.0, b2_z1), (gx, gy - 14.0, b2_z0), 8.0, 1.2, "#756547", "#9e895f")
+    # Boss Phase 2–3 齒輪風道圓筒中樞（Ø84 m, floor_z=36..top_z=62 m）
     m_gw.add_cylinder(gx, gy, b2_z0 - 2.0, b2_z0, b2_r, 24, "#3b4450", "#5b6878")
     m_gw.add_hollow_ring(gx, gy, b2_z0, b2_z1, b2_r - 2.0, b2_r, 24, "#4b5563", "#b89348")
-    # 通往第 81 層之樓梯井（B-4：(0, 716), z=68 → 260 m）
+    # 通往第 81 層之樓梯井（S-7：(0, 740), z=68 → 260 m）與 4 m 寬連接鋼橋
     st = gw["floor_81_stairwell"]
     stx, sty = float(st["center"]["x"]), float(st["center"]["y"])
     st_r = float(st["radius_m"])
     st_z0, st_z1 = float(st["floor_z"]), float(st["top_z"])
     m_gw.add_cylinder(stx, sty, st_z0, st_z1, st_r, 16, "#4f5e70", "#7b8c9e")
-    m_gw.add_beam((gx, gy + b1_r - 2.0, b1_z), (stx, sty - st_r + 1.0, b1_z), 6.0, 1.2, "#677688", "#8897a8")
+    m_gw.add_beam((gx, gy + b1_r - 1.5, b1_z), (stx, sty - st_r + 1.0, b1_z), 4.0, 1.2, "#677688", "#8897a8")
 
     # 10. connecting_routes（依 map.yaml waypoints 折線自動建構通道）
     m_routes = MeshBuilder("connecting_routes")

@@ -193,16 +193,16 @@ zones:
       center: { x: 0.0, y: 680.0 }
       floor_z: 68.0
       top_z: 70.0
-      diameter_m: 48.0
-      hatch_diameter_m: 12.0        # Phase 1 → 2 中央檢修圓蓋
+      diameter_m: 96.0
+      hatch_diameter_m: 24.0        # Phase 1 → 2 中央檢修圓蓋
     boss_arena_phase2_3:
       name: "齒輪風道圓筒中樞"
       center: { x: 0.0, y: 680.0 }
       floor_z: 36.0
-      top_z: 58.0                   # 圓筒淨高 22 m；與 z=68 m 之間為 10 m 檢修斜坡滑道落差
-      diameter_m: 42.0
+      top_z: 62.0                   # 圓筒淨高 26 m；與 z=68 m 之間為 6 m 檢修斜坡滑道頸部落差，Phase 3 天窗 Ø56 m
+      diameter_m: 84.0
     floor_81_stairwell:
-      center: { x: 0.0, y: 716.0 }  # 位於破雲外甲板北緣，通往第 81 層
+      center: { x: 0.0, y: 740.0 }  # 位於破雲外甲板北緣缺口外，以 4 m 連接鋼橋銜接，通往第 81 層
       floor_z: 68.0
       top_z: 260.0
       radius_m: 8.0
@@ -210,7 +210,7 @@ zones:
       - { level: "L1", name: "進風整備廳", floor_z: 0.0, corridor_width_m: 10.0, note: "南入口寬 14 m、環形外廊與 4 根內承重柱" }
       - { level: "L2", name: "雙葉輪配重迴廊", floor_z: 12.0, corridor_width_m: 8.0, note: "十字鋼格柵橋跨越中央 18 m 黃銅葉輪井，兩側各設 28×20 m 整備室" }
       - { level: "L3", name: "四向風閘機關層", floor_z: 24.0, corridor_width_m: 8.0, note: "東南西北四座黃銅配重風閘室與四角手動配重拉桿" }
-      - { level: "L4", name: "齒輪風道圓筒中樞", floor_z: 36.0, corridor_width_m: 8.0, note: "Boss Phase 2–3 戰場（Ø42 m，淨高 22 m 至 top_z=58 m）" }
+      - { level: "L4", name: "齒輪風道圓筒中樞", floor_z: 36.0, corridor_width_m: 8.0, note: "Boss Phase 2–3 戰場（Ø84 m，淨高 26 m 至 top_z=62 m）" }
 
   - id: "se-rigging-yard"
     recommended_level: "97-99"
