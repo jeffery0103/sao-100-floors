@@ -851,7 +851,7 @@ window.__td = {
     } else if (name === "S5") {
       setMode("walk");
       player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
-      player.velY = 0; player.yaw = spG.yaw; player.pitch = -0.25;
+      player.velY = 0; player.yaw = 0; player.pitch = -0.25;
     } else if (name === "S6") {
       lookAtMap(-520, 160, 0, -520, 300, -0.35);
     } else if (name === "S7") {
@@ -862,7 +862,7 @@ window.__td = {
     } else if (name === "S8") {
       setMode("walk");
       player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
-      player.velY = 0; player.yaw = spG.yaw; player.pitch = 0.60;
+      player.velY = 0; player.yaw = 0; player.pitch = 0.60;
     }
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch };
   },
@@ -1515,15 +1515,15 @@ function tryApplyTdUrlParams() {
   const tdShot = qs.get("tdShot");
   if (!tdQ && !tdShot) { _tdUrlApplied = true; return; }
   _tdUrlApplied = true;
+  if (tdShot && window.__td?.shot) {
+    window.__td.shot(tdShot);
+  }
   if (tdQ && CLOUD_PRESETS[tdQ]) {
     const selCQ = document.getElementById("selCloudQuality");
     if (selCQ) {
       selCQ.value = tdQ;
       selCQ.dispatchEvent(new Event("change"));
     }
-  }
-  if (tdShot && window.__td?.shot) {
-    window.__td.shot(tdShot);
   }
 }
 
@@ -2892,6 +2892,7 @@ let lowFpsAccum = 0;
 const hudFps = document.getElementById("hudFps");
 const hudRender = document.getElementById("hudRender");
 const _sunProj = new THREE.Vector3();
+let lastSceneRenderInfo = { calls: 0, triangles: 0 };
 
 renderer.setAnimationLoop((now) => {
   const rawDt = Math.min((now - lastT) / 1000, 1.0);
@@ -2903,7 +2904,7 @@ renderer.setAnimationLoop((now) => {
     hudFps.textContent = `${fps} fps`;
     hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
     if (hudRender) {
-      const ri = renderer.info.render;
+      const ri = lastSceneRenderInfo;
       hudRender.textContent = `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`;
     }
     if (fps < 40 && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000) {
@@ -3040,10 +3041,12 @@ renderer.setAnimationLoop((now) => {
   if (cloudQuality === "off") {
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
+    lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   } else {
     camera.updateMatrixWorld();
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
+    lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 
     cloudFrame += 1;
     const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
@@ -3078,7 +3081,7 @@ renderer.setAnimationLoop((now) => {
     cloudPrevRT = cloudRT;
     cloudRT = tmpRT;
   }
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+  window.__td.renderInfo = lastSceneRenderInfo;
 });
 </script>
 </body>
