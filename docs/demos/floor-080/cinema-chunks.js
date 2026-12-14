@@ -63,7 +63,9 @@ void main() {
 
   grade: `vec3 aincradGrade(vec3 srgb, vec2 uv) {
   vec3 g = mix(srgb, srgb * srgb * (3.0 - 2.0 * srgb), uSCurve);
-  g += vec3(0.010, 0.016, 0.040) * (1.0 - g) * (1.0 - 0.5 * uDusk) * (1.0 - uWarning);
+  float lg = dot(g, vec3(0.2126, 0.7152, 0.0722));
+  g = mix(vec3(lg), g, mix(uSat, 1.0, uWarning));
+  g += vec3(0.004, 0.006, 0.012) * (1.0 - g) * (1.0 - 0.5 * uDusk) * (1.0 - uWarning);
   g *= mix(vec3(1.0), vec3(1.020, 1.0, 0.965), smoothstep(0.55, 0.95, dot(g, vec3(0.333))));
   g = mix(g, g * vec3(1.06, 0.92, 0.90), uWarning);
   vec2 rr = uv - 0.5;
@@ -78,7 +80,8 @@ export function createAincradMoodUniforms() {
     uDusk: { value: 0.0 },
     uDawn: { value: 0.0 },
     uWarning: { value: 0.0 },
-    uSCurve: { value: 0.12 },
+    uSCurve: { value: 0.18 },
+    uSat: { value: 0.78 },
     uVignette: { value: 0.30 },
   };
 }

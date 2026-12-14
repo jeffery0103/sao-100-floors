@@ -170,7 +170,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.90;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -263,7 +263,7 @@ THREE.ShaderChunk.lights_fragment_end = `
   #endif
 }
 ` + THREE.ShaderChunk.lights_fragment_end;
-const DAY_BG = new THREE.Color(0x0b172a);
+const DAY_BG = new THREE.Color(0.46, 0.52, 0.60);
 const NIGHT_BG = new THREE.Color(0x03060d);
 scene.background = DAY_BG.clone();
 scene.fog = new THREE.FogExp2(0x132640, 0.00014);
@@ -274,7 +274,7 @@ pmrem.compileEquirectangularShader();
 new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
   const envRT = pmrem.fromEquirectangular(hdr);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = isDayMode ? 0.85 : 0.26;
+  scene.environmentIntensity = isDayMode ? 0.40 : 0.26;
   hdr.dispose();
   pmrem.dispose();
 });
@@ -737,7 +737,7 @@ function makeSurfaceMat(opts) {
           vec3 iceCol = mix(under, vec3(0.55, 0.70, 0.80), 0.55 + 0.25 * tdNoise(vTriPos.xz / 6.0));
           diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
           dryFrost = uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.74), dryFrost * 0.45);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
         } else if (activeMode > 3.5) {
           // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
           vec2 pcF81 = vTriPos.xz;
@@ -980,10 +980,10 @@ function makeSurfaceMat(opts) {
           float cov = uSnowBase + frostSec * 0.35 + drift * 0.85;
           float snowT = tdSnowThreshold(clamp(cov, 0.0, 1.0));
           snow = upSnow * smoothstep(snowT - 0.015, snowT + 0.015, snowNoise) * (1.0 - worn);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.88), snow);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.73, 0.76), snow);
           float effFrost = mix(uFrostAmt, 0.35, frostSec);
           dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.74), dryFrost * 0.45);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
         }
         #endif`
       )
@@ -1478,9 +1478,9 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
 
-const hemiLight = new THREE.HemisphereLight(0xd2dce8, 0x263242, 0.80);
+const hemiLight = new THREE.HemisphereLight(0xb9c1c9, 0x2a2c30, 0.34);
 scene.add(hemiLight);
-const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.2);
+const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.6);
 sunLight.position.set(-900, 1400, 800);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
@@ -1496,7 +1496,7 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 
 // D-37：雲海與外緣反射上來的間接補光（照亮第 81 層鋼骨底部）
-const cloudBounceLight = new THREE.DirectionalLight(0x9ac4ec, 0.45);
+const cloudBounceLight = new THREE.DirectionalLight(0xb4c0cc, 0.22);
 cloudBounceLight.position.set(0, -350, 0);
 cloudBounceLight.target.position.set(0, 240, 0);
 scene.add(cloudBounceLight);
@@ -1538,17 +1538,17 @@ const skyDome = new THREE.Mesh(
       varying vec3 vWorldDir;
       void main() {
         float h = clamp(vWorldDir.y, -0.2, 1.0);
-        vec3 dayZenith = vec3(0.015, 0.035, 0.085);
-        vec3 dayHorizon = vec3(0.11, 0.23, 0.42);
+        vec3 dayZenith = vec3(0.06, 0.10, 0.18);
+        vec3 dayHorizon = vec3(0.46, 0.52, 0.60);
         vec3 nightZenith = vec3(0.005, 0.009, 0.022);
         vec3 nightHorizon = vec3(0.025, 0.045, 0.09);
         vec3 col = mix(
           mix(nightHorizon, nightZenith, smoothstep(0.0, 0.65, h)),
-          mix(dayHorizon, dayZenith, smoothstep(0.0, 0.65, h)),
+          mix(dayHorizon, dayZenith, smoothstep(-0.05, 0.45, h)),
           uIsDay
         );
         float sunDot = max(dot(normalize(vWorldDir), uSunDir), 0.0);
-        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 2.2 + vec3(0.35, 0.55, 0.85) * pow(sunDot, 14.0) * 0.35);
+        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 2.2 + vec3(1.0, 0.86, 0.66) * pow(sunDot, 6.0) * 0.55);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -1863,8 +1863,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
 
       float cosTheta = dot(rayDir, uSunDir);
       float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
-      vec3 sunCol = mix(vec3(0.22, 0.28, 0.42), vec3(1.0, 0.94, 0.84), uIsDay);
-      vec3 ambCol = mix(vec3(0.05, 0.08, 0.14), vec3(0.42, 0.54, 0.72), uIsDay);
+      vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.0, vec3(1.0, 0.94, 0.84), uIsDay);
+      vec3 ambCol = mix(vec3(0.10, 0.12, 0.16), vec3(0.42, 0.54, 0.72), uIsDay);
 
       vec3 accum = vec3(0.0);
       float trans = 1.0;
@@ -1963,7 +1963,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform float uIsDay;
     uniform int uGodRaySamples;
     uniform float uGodRayStrength;
-    uniform float uDusk, uDawn, uWarning, uSCurve, uVignette;
+    uniform float uDusk, uDawn, uWarning, uSCurve, uSat, uVignette;
 
     #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
     ${AINCRAD_CINEMA_GLSL.contactAO}
@@ -4770,11 +4770,17 @@ function setDayNight(isDay) {
   document.getElementById("btnNight").classList.toggle("active", !isDay);
   scene.background = (isDay ? DAY_BG : NIGHT_BG).clone();
   if (scene.fog) scene.fog.color.setHex(isDay ? 0x132640 : 0x050912);
-  scene.environmentIntensity = isDay ? 0.85 : 0.26;
-  renderer.toneMappingExposure = isDay ? 1.05 : 0.95;
-  hemiLight.intensity = isDay ? 0.80 : 0.30;
-  cloudBounceLight.intensity = isDay ? 0.45 : 0.14;
-  sunLight.intensity = isDay ? 2.3 : 0.45;
+  scene.environmentIntensity = isDay ? 0.40 : 0.26;
+  renderer.toneMappingExposure = isDay ? 0.90 : 1.25;
+  hemiLight.color.setHex(isDay ? 0xb9c1c9 : 0x46546a);
+  hemiLight.groundColor.setHex(isDay ? 0x2a2c30 : 0x101418);
+  hemiLight.intensity = isDay ? 0.34 : 0.42;
+  cloudBounceLight.color.setHex(isDay ? 0xb4c0cc : 0x8090a8);
+  cloudBounceLight.intensity = isDay ? 0.22 : 0.30;
+  sunLight.color.setHex(isDay ? 0xfff4e6 : 0xb8c4d8);
+  sunLight.intensity = isDay ? 2.6 : 0.70;
+  if (isDay) applySunElevation(sunElevationDeg);
+  if (moodUniforms.uSat) moodUniforms.uSat.value = isDay ? 0.78 : 0.85;
   skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   stars.visible = !isDay;
@@ -5602,7 +5608,7 @@ renderer.setAnimationLoop((now) => {
   sunLight.shadow.normalBias = 0.6 * shTexel;
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
   if (isDayMode) {
-    sunLight.intensity = 2.3;
+    sunLight.intensity = 2.6;
   }
 
   const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
