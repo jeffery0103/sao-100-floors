@@ -241,6 +241,8 @@ function makeSurfaceMat(opts) {
     cylR = 0.0,
     caravanOverlay = 0,
     catwalkMask = 0,
+    gratingPitch = [0.030, 0.100],
+    f81Split = 0,
   } = opts;
 
   const suite = loadPBRSuite(key);
@@ -293,6 +295,8 @@ function makeSurfaceMat(opts) {
     uCylR: { value: cylR },
     uCaravanOverlay: { value: caravanOverlay },
     uCatwalkMask: { value: catwalkMask },
+    uGratingPitch: { value: new THREE.Vector2(gratingPitch[0], gratingPitch[1]) },
+    uF81Split: { value: f81Split },
     uIronMap: { value: ironSuite.diff },
     uIronNor: { value: ironSuite.nor },
     uIronRough: { value: ironSuite.rough },
@@ -349,7 +353,8 @@ function makeSurfaceMat(opts) {
       uniform vec2 uPlateSizeUp, uSecPlateSizeUp, uPlateSizeSide, uCylCenter;
       uniform float uSeamHalfWUp, uSecSeamHalfWUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, uRivetsUp;
       uniform float uSeamHalfWSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, uRivetsSide;
-      uniform float uPolarPlateUp, uCylR, uCaravanOverlay, uCatwalkMask;
+      uniform float uPolarPlateUp, uCylR, uCaravanOverlay, uCatwalkMask, uF81Split;
+      uniform vec2 uGratingPitch;
       uniform sampler2D uIronMap, uIronNor, uIronRough;
       uniform float uIronScale, uIronMeanLum;
       varying vec3 vTriPos;
@@ -414,6 +419,31 @@ function makeSurfaceMat(opts) {
           rivetOut *= tdFade(camDist, fNear, fFar);
         }
       }
+      float tdCatwalkBridgeMask(vec3 wp3) {
+        if (uCatwalkMask < 0.5) return 1.0;
+        return step(abs(wp3.x), 3.0) * step(1040.0, wp3.z) * step(wp3.z, 1400.0) * step(-1.0, wp3.y);
+      }
+
+      float tdEvalGrating(vec2 pc, vec2 pitch, float camDist) {
+        float px = abs(fract(pc.x / pitch.x) - 0.5) * pitch.x;
+        float py = abs(fract(pc.y / pitch.y) - 0.5) * pitch.y;
+        float bar = max(1.0 - smoothstep(0.002, 0.004, px), 1.0 - smoothstep(0.002, 0.004, py));
+        return mix(0.55, mix(0.08, 1.0, bar), tdFade(camDist, 4.0, 11.0));
+      }
+
+      float tdEvalIceVoronoi(vec2 wp, float camDist) {
+        vec2 g = floor(wp / 2.5), f = fract(wp / 2.5);
+        float f1 = 8.0, f2 = 8.0;
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 h = vec2(tdHash(g + o), tdHash(g + o + 19.7));
+            float d = length(o + h - f);
+            if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+          }
+        }
+        return tdLine((f2 - f1) * 2.5, 0.004) * tdFade(camDist, 15.0, 40.0);
+      }
     `;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${triFn}`)
@@ -422,69 +452,106 @@ function makeSurfaceMat(opts) {
         `#ifdef USE_MAP
         float camDist = length(vTriPos - cameraPosition);
         float upMix = smoothstep(0.65, 0.75, vTriNorm.y);
+        float effModeUp = (uModeUp > 1.5 && uModeUp < 2.5 && tdCatwalkBridgeMask(vTriPos) < 0.5) ? 1.0 : uModeUp;
+        if (uF81Split > 0.5 && vTriPos.y > 200.0) effModeUp = 4.0;
+        float effModeSide = (uF81Split > 0.5 && vTriPos.y > 200.0) ? 4.0 : uModeSide;
+        float activeMode = mix(effModeSide, effModeUp, upMix);
         float caravanW = tdCaravanMask(vTriPos) * upMix;
 
-        vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
-        float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
-        float ratio = clamp(dot(texD.rgb, TD_LUMA) / uTexMeanLum, 0.35, 1.80);
-        float detail = mix(1.0, ratio, uDetailStrength * mix(0.30, 1.0, fadeD));
+        if (activeMode < 3.5 && activeMode > 2.5) {
+          // M7 薄冰鋼面（Voronoi 2.5 m 裂紋）
+          float crack = tdEvalIceVoronoi(vTriPos.xz, camDist);
+          vec3 under = diffuseColor.rgb * 0.35;
+          vec3 iceCol = mix(under, vec3(0.55, 0.70, 0.80), 0.55 + 0.25 * tdNoise(vTriPos.xz / 6.0));
+          diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
+          float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
+          float tdIceFlag = 1.0;
+          float tdIceCrack = crack;
+        } else if (activeMode > 3.5) {
+          // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶，不取樣貼圖
+          vec2 pcF81 = vTriPos.xz;
+          float s12, r12, sn12;
+          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, s12, r12, sn12);
+          vec2 gCell = abs(fract(pcF81 / 48.0) - 0.5) * 48.0;
+          float girderBand = max(1.0 - smoothstep(2.0, 2.5, gCell.x), 1.0 - smoothstep(2.0, 2.5, gCell.y));
+          diffuseColor.rgb *= mix(1.0, 0.55, girderBand);
+          diffuseColor.rgb *= mix(1.0, 0.55, s12);
+          float seam = s12, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
+          float tdIceFlag = 0.0, tdIceCrack = 0.0;
+        } else {
+          float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
+          float tdIceFlag = 0.0, tdIceCrack = 0.0;
+          if (activeMode > 1.5 && activeMode < 2.5) {
+            // M6 鏤空鋼格柵
+            diffuseColor.rgb *= tdEvalGrating(vTriPos.xz, uGratingPitch, camDist);
+          } else {
+            vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
+            float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
+            float ratio = clamp(dot(texD.rgb, TD_LUMA) / uTexMeanLum, 0.35, 1.80);
+            float detail = mix(1.0, ratio, uDetailStrength * mix(0.30, 1.0, fadeD));
+            if (caravanW > 0.01) {
+              vec4 ironD = triSample(uIronMap, vTriPos, vTriNorm, uIronScale);
+              float fadeI = tdFade(camDist, 8.0, 22.0);
+              float ratioI = clamp(dot(ironD.rgb, TD_LUMA) / uIronMeanLum, 0.35, 1.80);
+              float detailI = mix(1.0, ratioI, 0.85 * mix(0.30, 1.0, fadeI));
+              detail = mix(detail, detailI, caravanW);
+            }
+            diffuseColor.rgb *= detail;
 
-        if (caravanW > 0.01) {
-          vec4 ironD = triSample(uIronMap, vTriPos, vTriNorm, uIronScale);
-          float fadeI = tdFade(camDist, 8.0, 22.0);
-          float ratioI = clamp(dot(ironD.rgb, TD_LUMA) / uIronMeanLum, 0.35, 1.80);
-          float detailI = mix(1.0, ratioI, 0.85 * mix(0.30, 1.0, fadeI));
-          detail = mix(detail, detailI, caravanW);
-        }
-        diffuseColor.rgb *= detail;
-
-        vec2 pcUp = vTriPos.xz;
-        if (uPolarPlateUp > 0.5) {
-          float rad = length(vTriPos.xz);
-          float ang = atan(vTriPos.z, vTriPos.x);
-          pcUp = vec2(rad * ang, rad);
-        }
-        float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0;
-        if (uModeUp < 1.5) {
-          evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, seamUp, rivetUp, seamNearUp);
-          if (uSecPlateSizeUp.x > 0.5) {
-            float s2, r2, sn2;
-            evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, s2, r2, sn2);
-            seamUp = max(seamUp, s2 * 0.75);
-            seamNearUp = max(seamNearUp, sn2 * 0.5);
+            vec2 pcUp = vTriPos.xz;
+            if (uPolarPlateUp > 0.5) {
+              float rad = length(vTriPos.xz);
+              float ang = atan(vTriPos.z, vTriPos.x);
+              pcUp = vec2(rad * ang, rad);
+            }
+            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0;
+            if (effModeUp < 1.5) {
+              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, seamUp, rivetUp, seamNearUp);
+              if (uSecPlateSizeUp.x > 0.5) {
+                float s2, r2, sn2;
+                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, s2, r2, sn2);
+                seamUp = max(seamUp, s2 * 0.75);
+                seamNearUp = max(seamNearUp, sn2 * 0.5);
+              }
+            }
+            float uSide = (uCylR > 1.0)
+              ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
+              : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
+            vec2 pcSide = vec2(uSide, vTriPos.y);
+            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0;
+            if (effModeSide < 1.5) {
+              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, seamSide, rivetSide, seamNearSide);
+            }
+            seam = mix(seamSide, seamUp, upMix);
+            rivet = mix(rivetSide, rivetUp, upMix);
+            seamNear = mix(seamNearSide, seamNearUp, upMix);
+            edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
+            diffuseColor.rgb *= mix(1.0, 0.45, seam);
+            diffuseColor.rgb *= mix(1.0, 1.18, rivet);
           }
         }
-
-        float uSide = (uCylR > 1.0)
-          ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
-          : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
-        vec2 pcSide = vec2(uSide, vTriPos.y);
-        float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0;
-        if (uModeSide < 1.5) {
-          evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, seamSide, rivetSide, seamNearSide);
-        }
-
-        float seam = mix(seamSide, seamUp, upMix);
-        float rivet = mix(rivetSide, rivetUp, upMix);
-        float seamNear = mix(seamNearSide, seamNearUp, upMix);
-        float edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
-        diffuseColor.rgb *= mix(1.0, 0.45, seam);
-        diffuseColor.rgb *= mix(1.0, 1.18, rivet);
         #endif`
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `float roughnessFactor = roughness;
         #ifdef USE_ROUGHNESSMAP
-        vec4 texR = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);
-        roughnessFactor = mix(uRoughMin, uRoughMax, texR.g);
-        if (caravanW > 0.01) {
-          vec4 ironR = triSample(uIronRough, vTriPos, vTriNorm, uIronScale);
-          roughnessFactor = mix(roughnessFactor, mix(0.42, 0.78, ironR.g), caravanW);
+        if (activeMode > 2.5 && activeMode < 3.5) {
+          float crk = tdEvalIceVoronoi(vTriPos.xz, camDist);
+          roughnessFactor = mix(0.08, 0.45, crk);
+        } else if (activeMode > 3.5) {
+          roughnessFactor = 0.70;
+        } else {
+          vec4 texR = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);
+          roughnessFactor = mix(uRoughMin, uRoughMax, texR.g);
+          if (caravanW > 0.01) {
+            vec4 ironR = triSample(uIronRough, vTriPos, vTriNorm, uIronScale);
+            roughnessFactor = mix(roughnessFactor, mix(0.42, 0.78, ironR.g), caravanW);
+          }
+          roughnessFactor = mix(roughnessFactor, 0.35, edgeWear);
+          roughnessFactor = mix(roughnessFactor, 0.85, seam);
         }
-        roughnessFactor = mix(roughnessFactor, 0.35, edgeWear);
-        roughnessFactor = mix(roughnessFactor, 0.85, seam);
         #endif`
       )
       .replace(
@@ -492,17 +559,22 @@ function makeSurfaceMat(opts) {
         `#ifdef USE_NORMALMAP_TANGENTSPACE
         float camDistN = length(vTriPos - cameraPosition);
         float fadeDN = tdFade(camDistN, uFadeNear, uFadeFar);
-        vec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);
-        float nStr = uNormalStrength * fadeDN;
         float upMixN = smoothstep(0.65, 0.75, vTriNorm.y);
-        float carN = tdCaravanMask(vTriPos) * upMixN;
-        if (carN > 0.01) {
-          vec3 worldNI = triWorldNormal(uIronNor, vTriPos, normalize(vTriNorm), uIronScale);
-          worldN = normalize(mix(worldN, worldNI, carN));
-          nStr = mix(nStr, 0.80 * tdFade(camDistN, 8.0, 22.0), carN);
+        float effUpN = (uModeUp > 1.5 && uModeUp < 2.5 && tdCatwalkBridgeMask(vTriPos) < 0.5) ? 1.0 : uModeUp;
+        if (uF81Split > 0.5 && vTriPos.y > 200.0) effUpN = 4.0;
+        float actN = mix(uModeSide, effUpN, upMixN);
+        if (actN < 1.5) {
+          vec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);
+          float nStr = uNormalStrength * fadeDN;
+          float carN = tdCaravanMask(vTriPos) * upMixN;
+          if (carN > 0.01) {
+            vec3 worldNI = triWorldNormal(uIronNor, vTriPos, normalize(vTriNorm), uIronScale);
+            worldN = normalize(mix(worldN, worldNI, carN));
+            nStr = mix(nStr, 0.80 * tdFade(camDistN, 8.0, 22.0), carN);
+          }
+          vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
+          normal = normalize(mix(normal, viewPerturb, nStr));
         }
-        vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
-        normal = normalize(mix(normal, viewPerturb, nStr));
         #endif`
       );
   };
@@ -546,9 +618,39 @@ const pbrMats = {
     useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
   }),
   ice: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.15, roughMin: 0.12, roughMax: 0.45,
+    key: "plaster", tileM: 1.50, metalness: 0.0, roughMin: 0.08, roughMax: 0.45,
     detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 3, modeSide: 1,
+  }),
+  gratingCatwalk: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 2, modeSide: 1, catwalkMask: 1, gratingPitch: [0.030, 0.100],
+  }),
+  gratingVent: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
+    detailStrength: 0.30, normalStrength: 0.20, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 2, modeSide: 2, gratingPitch: [0.080, 0.160],
+  }),
+  checkerInstanced: makeSurfaceMat({
+    key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78,
+    detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0,
+    useVertexColors: false, modeUp: 0, modeSide: 0, plateSizeUp: [2.0, 2.0], secPlateSizeUp: [0, 0], rivetsUp: 0, rivetsSide: 0,
+  }),
+  rivetStrip: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.48, roughMax: 0.72,
+    detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, secPlateSizeUp: [0, 0], rivetsUp: 1, rivetsSide: 0,
+  }),
+  hullPillarsF81: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 1, modeSide: 1, f81Split: 1,
+  }),
+  f81Ceiling: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.60, roughMax: 0.75,
+    detailStrength: 0.0, normalStrength: 0.0, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 4, modeSide: 4, rivetsUp: 0, rivetsSide: 0,
   }),
 };
 
@@ -1145,6 +1247,10 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
           o.material = pbrMats.hullGearwork;
         } else if (o.name === "froststeel_cistern") {
           o.material = pbrMats.ice;
+        } else if (o.name === "starvault_catwalk_and_blindspot") {
+          o.material = pbrMats.gratingCatwalk;
+        } else if (o.name === "central_pillars_and_f81_truss") {
+          o.material = pbrMats.hullPillarsF81;
         } else {
           o.material = pbrMats.hullDefault;
         }
@@ -1275,11 +1381,7 @@ function buildInstancedDetails() {
 
   // 4. D-37：第 81 層底部鋼骨與桁架（R = 1000 m, z = 240 m，保留外圍 50 m 環帶直視天空）
   if (f81Node) {
-    const f81DeckMat = makeSurfaceMat({
-      key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
-      detailStrength: 0.0, normalStrength: 0.0, fadeNear: 6.0, fadeFar: 18.0,
-      useVertexColors: false, modeUp: 4, modeSide: 4, rivetsUp: 0, rivetsSide: 0,
-    });
+    const f81DeckMat = pbrMats.f81Ceiling;
     f81DeckMat.shadowSide = THREE.DoubleSide;
     const f81Deck = new THREE.Mesh(
       new THREE.CircleGeometry(996, 48),
@@ -1296,7 +1398,7 @@ function buildInstancedDetails() {
       const a = (i / 24) * Math.PI * 2;
       girderSpecs.push({ x: 520 * Math.cos(a), z: 520 * Math.sin(a), len: 880, rotY: -a });
     }
-    const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), f81DeckMat, girderSpecs.length);
+    const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), pbrMats.instancedSteel, girderSpecs.length);
     girderMesh.castShadow = true;
     girderMesh.receiveShadow = true;
     girderSpecs.forEach((g, i) => {
@@ -1322,8 +1424,7 @@ const LOD_RADIUS = 100.0;
 
 function ensureGroundDetailLOD() {
   if (lodPools) return lodPools;
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb89348, metalness: 0.65, roughness: 0.42 });
-  const grateMat = new THREE.MeshStandardMaterial({ color: 0x2a333d, metalness: 0.5, roughness: 0.7 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 1.0, roughness: 0.38 });
   const makePool = (geo, mat, maxCount) => {
     const im = new THREE.InstancedMesh(geo, mat, maxCount);
     im.count = 0;
@@ -1332,11 +1433,11 @@ function ensureGroundDetailLOD() {
     return im;
   };
   lodPools = {
-    rivetStrip: makePool(new THREE.BoxGeometry(12.0, 0.02, 0.28), pbrMats.instancedSteel, 520),
+    rivetStrip: makePool(new THREE.BoxGeometry(12.0, 0.015, 0.28), pbrMats.rivetStrip, 520),
     expJoint: makePool(new THREE.BoxGeometry(12.0, 0.03, 0.36), brassMat, 96),
-    ventGrate: makePool(new THREE.BoxGeometry(3.2, 0.04, 1.6), grateMat, 32),
+    ventGrate: makePool(new THREE.BoxGeometry(3.2, 0.04, 1.6), pbrMats.gratingVent, 32),
     manhole: makePool(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 8), pbrMats.instancedSteel, 64),
-    trenchPlate: makePool(new THREE.BoxGeometry(0.85, 0.05, 1.9), grateMat, 220),
+    trenchPlate: makePool(new THREE.BoxGeometry(0.85, 0.05, 1.9), pbrMats.checkerInstanced, 220),
     anchorRing: makePool(new THREE.BoxGeometry(0.45, 0.08, 0.45), brassMat, 96),
     guidePost: makePool(new THREE.CylinderGeometry(0.12, 0.12, 0.65, 8), brassMat, 96),
   };
