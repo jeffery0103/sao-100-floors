@@ -5131,7 +5131,9 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
+  const _tM0 = performance.now();
   updateMotion(dt);
+  if (window.__td) window.__td.motionMs = performance.now() - _tM0;
   if (townWarnLightsMesh && townWarnRedIndices.length > 0 && townWarnLightsMesh.instanceColor) {
     const redOn = (cloudUniforms.uTime.value % 1.0) < 0.5;
     const col = redOn ? TOWN_RED_ON_COLOR : TOWN_RED_OFF_COLOR;
