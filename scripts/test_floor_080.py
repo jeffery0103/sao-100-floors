@@ -21,7 +21,10 @@ from __future__ import annotations
 import json
 import math
 import re
+import shutil
 import struct
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -459,6 +462,22 @@ class TestFloor080Consistency(unittest.TestCase):
             txt = (F80 / doc).read_text(encoding="utf-8")
             for val in re.findall(r"前搖\s*`?(\d+(?:\.\d+)?)\s*(?:秒|s)`?", txt):
                 self.assertGreaterEqual(float(val), 0.8, f"Telegraph < 0.8s in {doc}: {val}")
+
+    def test_viewer_module_script_syntax_with_node(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node executable not available")
+        html = (DEMO_DIR / "index.html").read_text(encoding="utf-8")
+        m = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+        self.assertIsNotNone(m, "Missing <script type=\"module\"> in index.html")
+        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as tmp:
+            tmp.write(m.group(1))
+            tmp_path = Path(tmp.name)
+        try:
+            proc = subprocess.run([node, "--check", str(tmp_path)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, f"node --check failed:\n{proc.stderr}")
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
