@@ -83,3 +83,28 @@ Full 3D meter-scale coordinates are defined in [`map.yaml`](./map.yaml) and boun
 
 - **Floor Boss — Altair, the Stratos Truss Warden** ([`boss.md`](./boss.md)): 9 HP bars, 48-player raid, pure clockwork/counterweight mechanical colossus (zero magic). Three-phase arena transition from Outer Deck → Gearwork Core (-6°C) → Shattered Sky-Truss Apex (-12°C), with an explicit overload trigger below 35% HP (>2 lever pulls within 10 s); includes the L1–L3 labyrinth push script and live raid callouts with the post-victory climb back to `z = 68 m` for Floor 81 in [`boss.md`](./boss.md) (*§6–7*).
 - **Last Attack Bonus**: [`Starsteel Galecleaver`](./items/starsteel-galecleaver.md) — One-handed sword with pure physical counterweight traits (no exclusive unique sword skill).
+
+---
+
+## Field Leveling Guide
+
+> Strictly aligned with Act VIII (`Lv.94–108`); recommended levels assume a 4–6 player party accounting for wind shear, ice friction, and cold accumulation.
+
+| Order & Zone | Rec. Level | Monster Mix (`monsters.md`) | Density (`100×100 m`) | Respawn | Key Materials |
+| :--- | :---: | :--- | :---: | :---: | :--- |
+| **1. F6 Caravan Loading Deck** | **Lv.96–98** | Starsteel Shear-Falcon | `2.0–3.0` | `180s` | High-Altitude Steel Feather, Wind-Crystal Shard |
+| **2. F1 Wind-Counterweight Rigging Yard** | **Lv.97–99** | Falcon 70%, Piston Automaton 30% | `2.5–3.5` | `210s` | Steel Feather, Precision Gear Core, High-Pressure Starsteel |
+| **3. F4 Retired Truss Scrapyard** | **Lv.98–100** | Girder Stalker 65%, Piston Automaton 35% | `3.0–4.0` | `240s` | High-Pressure Resin, Rime Carapace (crampon boots) |
+| **4. Froststeel Cistern** | **Lv.99–101** | Rime-Plated Girder Stalker | `3.5–4.5` | `210s` | Sky-Vault Wind-Crystal, Rime Carapace, Resin |
+| **5. F5 North-Central Spine Plaza** | **Lv.100–101** | Rim Falcons + North-Gate Automatons | `1.5–2.0` | `300s` | Precision Gear Core, High-Pressure Starsteel |
+| **6. Outer Truss Walkway** | Unlit **101–103**<br>Lit **99–101** | Falcons (air) + Stalkers (under-beam) | `4.0–5.0` | `180s` | High-Pressure Starsteel, Steel Feather, Resin |
+| **7. F3 Windbreak Louver Forest** | **Lv.101–102** | Falcon 50% + Stalker 50% | `4.5–5.5` | `180s` | Wind-Crystal, Steel Feather, Resin |
+| **8. F2 Slanted Starsteel Quarry** | Outer **101–102**<br>+8m **103–104** | Outer: Stalkers; +8m: **Truss Sentinel (Elite)** | Outer `4.0–5.0`<br>Elite `1/tier` | `210s` / `600s` | High-Pressure Starsteel, Sky-Vault Starsteel Ingot, Gear Core ×2 |
+
+### 4-Stage Progression (`Lv.96` → `Lv.103–104`, ~18–22 hrs)
+1. **Stage 1 (`Lv.96 → 98`, ~4h)**: Grab hot broth + standard windproof cloak (`×0.5`), grind **F6 ↔ F1** Falcons and **F4 East** Stalkers to craft **crampon boots** (`6,500 Col`).
+2. **Stage 2 (`Lv.98 → 100`, ~5h)**: Complete ***Three Braziers on the Outer Shell*** (halving east-side cold + 12% supply discount) and ***First Glance Above the Clouds***; farm **Cistern** & **Walkway** to craft ***Stratosphere Weave Cloak*** (`×0.25`).
+3. **Stage 3 (`Lv.100 → 102`, ~5.5h)**: Complete ***Low Hum of the Steel Ribs***; farm **F3 Louver Forest** for rapid EXP/Col and form 6–10 player parties for weekly regional bosses **RB-01 / RB-02**.
+4. **Stage 4 (`Lv.102 → 103–104`, ~5.5h)**: Practice leeward turbine-stalling vs **Truss Sentinels** on **F2 +8 m** tiers, clear **RB-03** (10–12 players), rehearse 20 s wind-reversal Switches in **L1–L2**, and muster a 48-player raid for Altair.
+
+- Weekly regional bosses (**RB-01**–**RB-03**) and their unique drops are detailed in [`monsters.md`](./monsters.md).
