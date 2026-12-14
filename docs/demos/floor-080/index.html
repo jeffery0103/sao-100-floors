@@ -74,6 +74,12 @@
   <label><input id="chkF81" type="checkbox"> 顯示第 81 層頭頂鋼架（R=1000 m）</label><br>
   <label><input id="chkLabels" type="checkbox" checked> 顯示 3D 區名標籤</label><br>
   <label><input id="chkWind" type="checkbox" checked> 顯示高空切風風線（WNW→ESE）</label><br>
+  雲海品質：<select id="selCloudQuality">
+    <option value="off">關</option>
+    <option value="low">低</option>
+    <option value="medium" selected>中（預設）</option>
+    <option value="high">高</option>
+  </select><br>
   垂直誇大：<input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">1.0×</span><br>
   鏡頭：
   <button data-v="top">俯視全圖</button>
@@ -333,55 +339,354 @@ const skyDome = new THREE.Mesh(
 );
 scene.add(skyDome);
 
-// 下方動態程序化雲海層（y = -140 m，WNW → ESE 緩慢流動）
+// ───────────────────────── T-34：程序化 3D Worley-Perlin FBM 體積雲紋理（WebGL2） ─────────────────────────
+function buildCloud3DNoiseTexture(size = 64) {
+  const data = new Uint8Array(size * size * size * 4);
+  const hash3 = (ix, iy, iz, period) => {
+    const x = ((ix % period) + period) % period;
+    const y = ((iy % period) + period) % period;
+    const z = ((iz % period) + period) % period;
+    let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+    h = (h ^ (h >> 13)) * 1274126177;
+    return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+  };
+  const vnoise3 = (px, py, pz, period) => {
+    const fx = px * period, fy = py * period, fz = pz * period;
+    const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+    const tx = fx - ix, ty = fy - iy, tz = fz - iz;
+    const ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty), uz = tz * tz * (3 - 2 * tz);
+    const c000 = hash3(ix, iy, iz, period), c100 = hash3(ix + 1, iy, iz, period);
+    const c010 = hash3(ix, iy + 1, iz, period), c110 = hash3(ix + 1, iy + 1, iz, period);
+    const c001 = hash3(ix, iy, iz + 1, period), c101 = hash3(ix + 1, iy, iz + 1, period);
+    const c011 = hash3(ix, iy + 1, iz + 1, period), c111 = hash3(ix + 1, iy + 1, iz + 1, period);
+    const x00 = c000 + (c100 - c000) * ux, x10 = c010 + (c110 - c010) * ux;
+    const x01 = c001 + (c101 - c001) * ux, x11 = c011 + (c111 - c011) * ux;
+    const y0 = x00 + (x10 - x00) * uy, y1 = x01 + (x11 - x01) * uy;
+    return y0 + (y1 - y0) * uz;
+  };
+  const worley3 = (px, py, pz, cells) => {
+    const fx = px * cells, fy = py * cells, fz = pz * cells;
+    const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+    let minD2 = 9.0;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const cx = ix + dx, cy = iy + dy, cz = iz + dz;
+          const jx = cx + hash3(cx, cy, cz, cells);
+          const jy = cy + hash3(cx + 17, cy + 31, cz + 47, cells);
+          const jz = cz + hash3(cx + 59, cy + 71, cz + 83, cells);
+          const ddx = fx - jx, ddy = fy - jy, ddz = fz - jz;
+          const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+          if (d2 < minD2) minD2 = d2;
+        }
+      }
+    }
+    return 1.0 - Math.min(1.0, Math.sqrt(minD2));
+  };
+  let ptr = 0;
+  for (let z = 0; z < size; z++) {
+    const pz = z / size;
+    for (let y = 0; y < size; y++) {
+      const py = y / size;
+      for (let x = 0; x < size; x++) {
+        const px = x / size;
+        const pFbm = 0.625 * vnoise3(px, py, pz, 4) + 0.25 * vnoise3(px, py, pz, 8) + 0.125 * vnoise3(px, py, pz, 16);
+        const w1 = worley3(px, py, pz, 4);
+        const w2 = worley3(px, py, pz, 8);
+        const w3 = worley3(px, py, pz, 16);
+        const base = Math.max(0, Math.min(1, pFbm * 0.65 + w1 * 0.35));
+        data[ptr++] = Math.round(base * 255);
+        data[ptr++] = Math.round(w2 * 255);
+        data[ptr++] = Math.round(w3 * 255);
+        data[ptr++] = 255;
+      }
+    }
+  }
+  const tex = new THREE.Data3DTexture(data, size, size, size);
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = tex.wrapR = THREE.RepeatWrapping;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const cloudNoise3D = buildCloud3DNoiseTexture(64);
 const cloudUniforms = {
   uTime: { value: 0.0 },
   uIsDay: { value: 1.0 },
+  uCloudOffset: { value: new THREE.Vector2(0.0, 0.0) },
+  uWindDir: { value: new THREE.Vector2(0.92, 0.38) },
+  uSunDir: { value: sunLight.position.clone().normalize() },
 };
-const cloudMat = new THREE.ShaderMaterial({
-  transparent: true,
+
+const CLOUD_PRESETS = {
+  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0 },
+  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 6 },
+  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 10 },
+  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 14 },
+};
+let cloudQuality = "medium";
+let cloudFrame = 0;
+let cloudAutoDowngraded = false;
+window.__cloudState = {
+  quality: cloudQuality,
+  steps: CLOUD_PRESETS.medium.steps,
+  resScale: CLOUD_PRESETS.medium.resScale,
+  windDir: [0.92, 0.38],
+  cloudOffset: [0, 0],
+  autoDowngraded: false,
+};
+
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postGeo = new THREE.PlaneGeometry(2, 2);
+
+const sceneRT = new THREE.WebGLRenderTarget(Math.max(1, innerWidth), Math.max(1, innerHeight), {
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  type: THREE.HalfFloatType,
+});
+sceneRT.depthTexture = new THREE.DepthTexture(Math.max(1, innerWidth), Math.max(1, innerHeight), THREE.UnsignedIntType);
+sceneRT.depthTexture.format = THREE.DepthFormat;
+
+let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+
+function resizeCloudTargets() {
+  const pr = renderer.getPixelRatio();
+  const w = Math.max(1, Math.floor(innerWidth * pr));
+  const h = Math.max(1, Math.floor(innerHeight * pr));
+  sceneRT.setSize(w, h);
+  const preset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  const sc = Math.max(0.25, preset.resScale || 0.5);
+  const cw = Math.max(160, Math.floor(innerWidth * sc));
+  const ch = Math.max(90, Math.floor(innerHeight * sc));
+  cloudRT.setSize(cw, ch);
+  cloudPrevRT.setSize(cw, ch);
+}
+
+const cloudRayMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  depthTest: false,
   depthWrite: false,
-  uniforms: cloudUniforms,
+  uniforms: {
+    uNoise3D: { value: cloudNoise3D },
+    uDepthTex: { value: sceneRT.depthTexture },
+    uPrevCloudTex: { value: cloudPrevRT.texture },
+    uInvProj: { value: new THREE.Matrix4() },
+    uCamWorld: { value: new THREE.Matrix4() },
+    uCamPos: { value: new THREE.Vector3() },
+    uSunDir: cloudUniforms.uSunDir,
+    uCloudOffset: cloudUniforms.uCloudOffset,
+    uIsDay: cloudUniforms.uIsDay,
+    uFar: { value: camera.far },
+    uFrame: { value: 0.0 },
+    uSteps: { value: CLOUD_PRESETS.medium.steps },
+    uLightSteps: { value: CLOUD_PRESETS.medium.lightSteps },
+    uTemporalBlend: { value: 0.45 },
+  },
   vertexShader: `
-    varying vec2 vXZ;
+    out vec2 vUv;
     void main() {
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vXZ = wp.xz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
     }
   `,
   fragmentShader: `
-    uniform float uTime;
+    precision highp float;
+    precision highp sampler3D;
+    in vec2 vUv;
+    out vec4 fragColor;
+
+    uniform sampler3D uNoise3D;
+    uniform sampler2D uDepthTex;
+    uniform sampler2D uPrevCloudTex;
+    uniform mat4 uInvProj;
+    uniform mat4 uCamWorld;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec2 uCloudOffset;
     uniform float uIsDay;
-    varying vec2 vXZ;
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p), f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    uniform float uFar;
+    uniform float uFrame;
+    uniform int uSteps;
+    uniform int uLightSteps;
+    uniform float uTemporalBlend;
+
+    float ign(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
     }
-    float fbm(vec2 p) {
-      float v = 0.0, a = 0.62;
-      for (int i = 0; i < 2; i++) { v += a * noise(p); p *= 2.1; a *= 0.45; }
-      return v;
+
+    float hgPhase(float cosTheta, float g) {
+      float g2 = g * g;
+      return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(0.001, 1.0 + g2 - 2.0 * g * cosTheta), 1.5));
     }
+
+    float sampleCloudDensity(vec3 p) {
+      float hNorm = clamp((p.y + 400.0) / 250.0, 0.0, 1.0);
+      float heightMask = smoothstep(0.0, 0.22, hNorm) * (1.0 - smoothstep(0.58, 1.0, hNorm));
+      if (heightMask <= 0.001) return 0.0;
+      vec3 uvw = vec3(p.x * 0.00055 + uCloudOffset.x, hNorm * 0.85, p.z * 0.00055 + uCloudOffset.y);
+      vec4 n = texture(uNoise3D, uvw);
+      float detail = texture(uNoise3D, uvw * 2.4 + vec3(0.17, 0.0, 0.31)).g;
+      float d = n.r * 0.72 + n.g * 0.28 - (1.0 - detail) * 0.22;
+      float radialFade = 1.0 - smoothstep(4500.0, 12500.0, length(p.xz));
+      return clamp((d - 0.34) * 2.1, 0.0, 1.0) * heightMask * radialFade;
+    }
+
+    float marchLight(vec3 p) {
+      float optical = 0.0;
+      float stepL = 42.0;
+      for (int i = 0; i < 5; i++) {
+        if (i >= uLightSteps) break;
+        vec3 lp = p + uSunDir * (float(i) + 0.5) * stepL;
+        if (lp.y > -145.0) break;
+        optical += sampleCloudDensity(lp) * stepL;
+      }
+      return exp(-optical * 0.018);
+    }
+
     void main() {
-      vec2 uv = vXZ * 0.0012 - vec2(0.92, 0.38) * uTime * 0.015;
-      float d = clamp(fbm(uv), 0.0, 1.0);
-      vec3 dayBase = mix(vec3(0.56, 0.67, 0.80), vec3(0.96, 0.98, 1.0), smoothstep(0.32, 0.78, d));
-      vec3 nightBase = mix(vec3(0.06, 0.10, 0.17), vec3(0.26, 0.34, 0.46), smoothstep(0.35, 0.80, d));
-      vec3 col = mix(nightBase, dayBase, uIsDay);
-      float rimFade = 1.0 - smoothstep(4500.0, 13500.0, length(vXZ));
-      float alpha = smoothstep(0.20, 0.65, d) * 0.92 * rimFade;
-      gl_FragColor = vec4(col, alpha);
+      vec4 clip = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+      vec4 viewPos = uInvProj * clip;
+      vec3 rayView = normalize(viewPos.xyz / viewPos.w);
+      vec3 rayDir = normalize((uCamWorld * vec4(rayView, 0.0)).xyz);
+
+      float rawD = texture(uDepthTex, vUv).r;
+      float sceneMaxT = 22000.0;
+      if (rawD < 0.99995) {
+        float viewZ = pow(uFar + 1.0, rawD) - 1.0;
+        sceneMaxT = viewZ / max(0.001, -rayView.z);
+      }
+
+      if (abs(rayDir.y) < 0.0005) {
+        fragColor = vec4(0.0);
+        return;
+      }
+      float tTop = (-150.0 - uCamPos.y) / rayDir.y;
+      float tBot = (-400.0 - uCamPos.y) / rayDir.y;
+      float tMin = max(0.0, min(tTop, tBot));
+      float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
+      if (tMax <= tMin) {
+        fragColor = vec4(0.0);
+        return;
+      }
+
+      float stepLen = (tMax - tMin) / float(uSteps);
+      float jitter = ign(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 64.0);
+      float t = tMin + jitter * stepLen;
+
+      float cosTheta = dot(rayDir, uSunDir);
+      float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
+      vec3 sunCol = mix(vec3(0.22, 0.28, 0.42), vec3(1.0, 0.94, 0.84), uIsDay);
+      vec3 ambCol = mix(vec3(0.05, 0.08, 0.14), vec3(0.42, 0.54, 0.72), uIsDay);
+
+      vec3 accum = vec3(0.0);
+      float trans = 1.0;
+      for (int i = 0; i < 64; i++) {
+        if (i >= uSteps || trans < 0.02) break;
+        vec3 p = uCamPos + rayDir * t;
+        float dens = sampleCloudDensity(p);
+        if (dens > 0.003) {
+          float lightT = marchLight(p);
+          float powder = 1.0 - exp(-dens * 2.2);
+          vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
+          float alpha = 1.0 - exp(-dens * stepLen * 0.022);
+          accum += trans * sampleCol * alpha;
+          trans *= (1.0 - alpha);
+        }
+        t += stepLen;
+      }
+
+      vec4 cur = vec4(accum, 1.0 - trans);
+      vec4 prev = texture(uPrevCloudTex, vUv);
+      fragColor = mix(cur, prev, uTemporalBlend);
     }
   `,
 });
-const cloud = new THREE.Mesh(new THREE.CircleGeometry(14000, 64), cloudMat);
-cloud.rotation.x = -Math.PI / 2;
-cloud.position.y = -140;
-scene.add(cloud);
+
+const cloudQuadScene = new THREE.Scene();
+cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
+
+const compositeMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSceneTex: { value: sceneRT.texture },
+    uCloudTex: { value: cloudRT.texture },
+    uDepthTex: { value: sceneRT.depthTexture },
+    uSunUV: { value: new THREE.Vector2(0.5, 0.5) },
+    uSunVisible: { value: 0.0 },
+    uIsDay: cloudUniforms.uIsDay,
+    uGodRaySamples: { value: CLOUD_PRESETS.medium.godSamples },
+  },
+  vertexShader: `
+    out vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: `
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+
+    uniform sampler2D uSceneTex;
+    uniform sampler2D uCloudTex;
+    uniform sampler2D uDepthTex;
+    uniform vec2 uSunUV;
+    uniform float uSunVisible;
+    uniform float uIsDay;
+    uniform int uGodRaySamples;
+
+    void main() {
+      vec4 sc = texture(uSceneTex, vUv);
+      vec4 cl = texture(uCloudTex, vUv);
+      vec3 col = sc.rgb * (1.0 - cl.a) + cl.rgb;
+
+      if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
+        vec2 delta = (uSunUV - vUv) / float(uGodRaySamples);
+        vec2 uv = vUv;
+        float illum = 0.0;
+        float decay = 1.0;
+        for (int i = 0; i < 16; i++) {
+          if (i >= uGodRaySamples) break;
+          uv += delta;
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+          float d = texture(uDepthTex, uv).r;
+          float skyOpen = step(0.9999, d);
+          float cloudGap = 1.0 - texture(uCloudTex, uv).a * 0.78;
+          illum += skyOpen * cloudGap * decay;
+          decay *= 0.88;
+        }
+        float sunDist = length(vUv - uSunUV);
+        float radialMask = smoothstep(0.95, 0.05, sunDist);
+        col += vec3(1.0, 0.90, 0.72) * (illum / float(uGodRaySamples)) * 0.34 * radialMask * uSunVisible;
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `,
+});
+
+const compositeScene = new THREE.Scene();
+compositeScene.add(new THREE.Mesh(postGeo, compositeMat));
+resizeCloudTargets();
+
+document.getElementById("selCloudQuality").onchange = (e) => {
+  cloudQuality = e.target.value;
+  resizeCloudTargets();
+  const p = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  cloudRayMat.uniforms.uSteps.value = p.steps;
+  cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+  compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
+};
 
 // 夜間星點（確定性分布）
 const starPositions = [];
@@ -1223,6 +1528,7 @@ addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  resizeCloudTargets();
 });
 
 const hudPos = document.getElementById("hudPos");
@@ -1656,6 +1962,12 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
   windClock = (windClock + dt) % 40.0;
+  const revSign = (windClock < 20.0) ? 1.0 : -1.0;
+  const curWindSpd = (window.__audioState && window.__audioState.windSpeed) ? window.__audioState.windSpeed : 20.0;
+  const driftRate = (curWindSpd * 0.0011) * dt * revSign;
+  cloudUniforms.uCloudOffset.value.x += 0.92 * driftRate;
+  cloudUniforms.uCloudOffset.value.y += 0.38 * driftRate;
+  cloudUniforms.uWindDir.value.set(0.92 * revSign, 0.38 * revSign);
   if (falconAlertRem > 0) falconAlertRem = Math.max(0, falconAlertRem - dt);
   if (manualGustRem > 0) manualGustRem = Math.max(0, manualGustRem - dt);
   if (gustPrecursorRem > 0) gustPrecursorRem = Math.max(0, gustPrecursorRem - dt);
@@ -1760,7 +2072,9 @@ function stepSimulation(dt) {
 
 let fpsFrames = 0;
 let fpsAccum = 0;
+let lowFpsAccum = 0;
 const hudFps = document.getElementById("hudFps");
+const _sunProj = new THREE.Vector3();
 
 renderer.setAnimationLoop((now) => {
   const rawDt = Math.min((now - lastT) / 1000, 1.0);
@@ -1771,6 +2085,27 @@ renderer.setAnimationLoop((now) => {
     const fps = Math.round(fpsFrames / fpsAccum);
     hudFps.textContent = `${fps} fps`;
     hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
+    if (fps < 40 && document.visibilityState === "visible" && cloudQuality !== "off") {
+      lowFpsAccum += fpsAccum;
+      if (lowFpsAccum >= 5.0) {
+        const order = ["high", "medium", "low", "off"];
+        const nextIdx = Math.min(order.length - 1, order.indexOf(cloudQuality) + 1);
+        if (order[nextIdx] !== cloudQuality) {
+          cloudQuality = order[nextIdx];
+          cloudAutoDowngraded = true;
+          document.getElementById("selCloudQuality").value = cloudQuality;
+          resizeCloudTargets();
+          const p = CLOUD_PRESETS[cloudQuality];
+          cloudRayMat.uniforms.uSteps.value = p.steps;
+          cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+          compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
+          showToast(`偵測到 FPS < 40 持續 5 秒，已自動將雲海品質降為「${cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
+        }
+        lowFpsAccum = 0;
+      }
+    } else {
+      lowFpsAccum = 0;
+    }
     fpsFrames = 0;
     fpsAccum = 0;
   }
@@ -1842,7 +2177,47 @@ renderer.setAnimationLoop((now) => {
   }
   const refLod = (mode === "walk") ? player.pos : controls.target;
   updateGroundDetailLOD(refLod.x, refLod.z);
-  renderer.render(scene, camera);
+
+  const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  window.__cloudState = {
+    quality: cloudQuality,
+    steps: curPreset.steps,
+    resScale: curPreset.resScale,
+    windDir: [Number(cloudUniforms.uWindDir.value.x.toFixed(3)), Number(cloudUniforms.uWindDir.value.y.toFixed(3))],
+    cloudOffset: [Number(cloudUniforms.uCloudOffset.value.x.toFixed(4)), Number(cloudUniforms.uCloudOffset.value.y.toFixed(4))],
+    autoDowngraded: cloudAutoDowngraded,
+  };
+
+  if (cloudQuality === "off") {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  } else {
+    camera.updateMatrixWorld();
+    renderer.setRenderTarget(sceneRT);
+    renderer.render(scene, camera);
+
+    cloudFrame += 1;
+    cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+    cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+    cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
+    cloudRayMat.uniforms.uFrame.value = cloudFrame;
+    cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+    renderer.setRenderTarget(cloudRT);
+    renderer.render(cloudQuadScene, postCam);
+
+    _sunProj.copy(cloudUniforms.uSunDir.value).multiplyScalar(5000).add(camera.position).project(camera);
+    const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
+    compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
+    compositeMat.uniforms.uSunVisible.value = sunVis;
+    compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
+
+    renderer.setRenderTarget(null);
+    renderer.render(compositeScene, postCam);
+
+    const tmpRT = cloudPrevRT;
+    cloudPrevRT = cloudRT;
+    cloudRT = tmpRT;
+  }
 });
 </script>
 </body>
