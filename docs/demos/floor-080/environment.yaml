@@ -60,7 +60,7 @@ sensory_details:
   tactile_surfaces:
     - material: "赫利奧斯站防滑鉚接鋼板"
       friction: 0.74
-      temperature_feel: "冰冷堅硬，僅在餘燼亭暖爐半徑 12 公尺內帶微溫（地表體感描述，不等同 map.yaml 的抗寒安全圈半徑：主城 300 m／外殼暖爐 10 m／Boss 甲板 8 m）；鞋底持續傳來整座浮游城外殼的低頻震動"
+      temperature_feel: "冰冷堅硬，僅在餘燼亭暖爐半徑 12 公尺內帶微溫（地表體感描述，不等同 map.yaml 的抗寒安全圈半徑：主城 300 m／外殼暖爐 10 m／Boss 甲板 10 m）；鞋底持續傳來整座浮游城外殼的低頻震動"
       footstep_feedback: "厚重沉悶的金屬回響，靴跟鐵釘敲擊鉚釘頭時發出清脆喀響"
     - material: "星穹觀測懸橋鏤空鋼格柵"
       friction: 0.62

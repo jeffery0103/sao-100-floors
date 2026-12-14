@@ -600,17 +600,17 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         if prev_pt is not None:
             m_gw.add_beam(prev_pt, pt, sr_w, 1.2, "#5c6978", "#7e8d9e")
         prev_pt = pt
-    # 螺旋坡道頂端接回 Boss 外甲板之水平連橋
-    top_ang = -math.pi / 2.0 + sr_turns * 2.0 * math.pi
-    p_ramp_top = (gx + sr_rad * math.cos(top_ang), gy + sr_rad * math.sin(top_ang), g_top)
-    p_arena_edge = (gx + 22.0 * math.cos(top_ang), gy + 22.0 * math.sin(top_ang), g_top)
-    m_gw.add_beam(p_ramp_top, p_arena_edge, 8.0, 1.5, "#677688", "#8897a8")
-
-    # Boss Phase 1 破雲外甲板（Ø96 m, z=68 m）＋ Ø24 m 中央檢修圓蓋＋5 m 外傾維修鋼網（北側開缺口）
+    # 螺旋坡道頂端接回 Boss 外甲板之水平連橋（頂面齊平 g_top=68 m）
     b1 = gw["boss_arena_phase1"]
     b1_r = float(b1["diameter_m"]) / 2.0
     b1_z = float(b1["floor_z"])
     hatch_r = float(b1["hatch_diameter_m"]) / 2.0
+    top_ang = -math.pi / 2.0 + sr_turns * 2.0 * math.pi
+    p_ramp_top = (gx + sr_rad * math.cos(top_ang), gy + sr_rad * math.sin(top_ang), g_top - 0.75)
+    p_arena_edge = (gx + (b1_r - 2.0) * math.cos(top_ang), gy + (b1_r - 2.0) * math.sin(top_ang), g_top - 0.75)
+    m_gw.add_beam(p_ramp_top, p_arena_edge, 8.0, 1.5, "#677688", "#8897a8")
+
+    # Boss Phase 1 破雲外甲板（Ø96 m, z=68 m）＋ Ø24 m 中央檢修圓蓋＋5 m 外傾維修鋼網（北側開缺口）
     m_gw.add_hollow_ring(gx, gy, b1_z - 2.0, b1_z, hatch_r, b1_r, 8, "#566373", "#7d8b9c")
     m_gw.add_cylinder(gx, gy, b1_z - 0.8, b1_z, hatch_r, 12, "#9c7a3c", "#c49c4f")  # 中央黃銅檢修圓蓋
     for bx_off in (-22.0, 22.0):

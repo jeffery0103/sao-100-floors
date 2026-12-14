@@ -418,13 +418,22 @@ class TestFloor080Consistency(unittest.TestCase):
         self.assertLessEqual(float(b1["diameter_m"]) / 2.0, gw_r)
         self.assertLessEqual(float(b2["diameter_m"]) / 2.0, gw_r)
 
-        # 樓梯井 (0, 740, R=8 m) 不與 Ø96 m 外甲板 (y <= 728 m) 重疊
+        # 樓梯井 (0, 740, R=8 m) 不與 Ø96 m 外甲板 (y <= 728 m) 或北側 5 m 鋼網缺口端點重疊
         dy_st = float(st["center"]["y"]) - float(b1["center"]["y"])
         self.assertGreater(
             dy_st - float(st["radius_m"]),
             float(b1["diameter_m"]) / 2.0,
             "floor_81_stairwell overlaps Phase 1 deck",
         )
+        mesh_outer_r = float(b1["diameter_m"]) / 2.0 + 5.0
+        for sgn in (-1.0, 1.0):
+            mx = float(b1["center"]["x"]) + sgn * mesh_outer_r * math.sin(0.14)
+            my = float(b1["center"]["y"]) + mesh_outer_r * math.cos(0.14)
+            self.assertGreater(
+                math.hypot(mx - float(st["center"]["x"]), my - float(st["center"]["y"])),
+                float(st["radius_m"]),
+                "floor_81_stairwell overlaps north safety-mesh gap edge",
+            )
 
         # boss.md 與 monsters.md 所有技能前搖皆須 >= 0.8 秒
         for doc in ("boss.md", "monsters.md"):
