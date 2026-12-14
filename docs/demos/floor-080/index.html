@@ -257,6 +257,9 @@ function makeSurfaceMat(opts) {
     frostAmt = 0.10,
     enableFrostSector = 1,
     upAlbedoScale = 1.0,
+    age = 0.70,
+    ageRimBoost = 0.0,
+    vertexSat = 0.40,
   } = opts;
 
   const suite = loadPBRSuite(key);
@@ -341,12 +344,15 @@ function makeSurfaceMat(opts) {
     uIronMeanLum: { value: TEX_REAL_SIZE.dark_iron.meanLum },
     uUpAlbedoScale: { value: upAlbedoScale },
     uTdDebug: { value: 0.0 },
+    uAge: { value: age },
+    uAgeRimBoost: { value: ageRimBoost },
+    uVertexSat: { value: vertexSat },
   };
   allSurfaceMats.push(mat);
   mat.userData.tdParams = {
     key, tileM: useTileM, uTriScale: uTriScaleVal, meanLum: realSpec.meanLum,
     metalness, roughMin, roughMax, detailStrength, normalStrength, fadeNear, fadeFar,
-    modeUp, modeSide,
+    modeUp, modeSide, age, ageRimBoost, vertexSat,
   };
   mat.userData.tdUniforms = tdUniforms;
   mat.customProgramCacheKey = () => `td-surf-v1-${key}-${useVertexColors}`;
@@ -402,6 +408,7 @@ function makeSurfaceMat(opts) {
       uniform vec2 uGratingPitch;
       uniform sampler2D uIronMap, uIronNor, uIronRough;
       uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
+      uniform float uAge, uAgeRimBoost, uVertexSat;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
 
@@ -518,12 +525,20 @@ function makeSurfaceMat(opts) {
         if (c < 0.70) return mix(0.497, 0.407, (c - 0.50) / 0.20);
         return mix(0.407, 0.0, (c - 0.70) / 0.30);
       }
+      float tdAge() {
+        float R = length(vTriPos.xz);
+        return clamp(uAge + uAgeRimBoost * smoothstep(700.0, 1050.0, R), 0.0, 1.0);
+      }
     `;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${triFn}`)
       .replace(
         "#include <map_fragment>",
         `#ifdef USE_MAP
+        float ageW = tdAge();
+        float lumV = dot(diffuseColor.rgb, TD_LUMA);
+        diffuseColor.rgb = mix(vec3(lumV), diffuseColor.rgb, uVertexSat);
+        diffuseColor.rgb *= mix(1.0, 0.70, ageW);
         float camDist = length(vTriPos - cameraPosition);
         float upMix = smoothstep(0.65, 0.75, vTriNorm.y);
         float effModeUp = (uModeUp > 1.5 && uModeUp < 2.5 && tdCatwalkBridgeMask(vTriPos) < 0.5) ? 1.0 : uModeUp;
@@ -534,6 +549,7 @@ function makeSurfaceMat(opts) {
 
         float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
         float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0, streakOut = 0.0;
+        float abrasionOut = 0.0, polishOut = 0.0;
         vec2 rivetGrad = vec2(0.0);
         float m1Up = (effModeUp < 0.5) ? upMix : 0.0;
         float ironW = max(caravanW, m1Up);
@@ -744,7 +760,9 @@ function makeSurfaceMat(opts) {
         if (uTdDebug > 0.5) {
           if (uTdDebug < 1.5)      outgoingLight = diffuseColor.rgb;
           else if (uTdDebug < 2.5) outgoingLight = vec3(snow);
-          else                     outgoingLight = vec3(clamp(rustMask + streakOut, 0.0, 1.0));
+          else if (uTdDebug < 3.5) outgoingLight = vec3(clamp(rustMask + streakOut, 0.0, 1.0));
+          else if (uTdDebug < 4.5) outgoingLight = vec3(abrasionOut, polishOut, 0.0);
+          else                     outgoingLight = vec3(ageW);
         }
         #endif
         #include <opaque_fragment>`
@@ -760,7 +778,7 @@ const pbrMats = {
     modeUp: 0, modeSide: 1, plateSizeUp: [2.44, 1.22], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
     polarPlateUp: 1, rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80, walkArcR: 1035.0, walkHalfW: 3.0,
-    upAlbedoScale: 0.65,
+    upAlbedoScale: 0.65, age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   checkerPlateRoute: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
@@ -768,81 +786,89 @@ const pbrMats = {
     modeUp: 0, modeSide: 1, plateSizeUp: [1.22, 2.44], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
     rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80,
-    upAlbedoScale: 0.65,
+    upAlbedoScale: 0.65, age: 0.55, ageRimBoost: 0.20, vertexSat: 0.40,
   }),
   hullSlab: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, caravanOverlay: 1,
     rustAmt: 0.45, grimeAmt: 0.40, rustColor: 0x7a4325, streakAmt: 0.80, walkHalfW: 4.0,
-    upAlbedoScale: 0.65,
+    upAlbedoScale: 0.65, age: 0.50, ageRimBoost: 0.30, vertexSat: 0.40,
   }),
   hullTown: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
     snowBase: 0.02, frostAmt: 0.03, enableFrostSector: 0,
-    upAlbedoScale: 0.65,
+    upAlbedoScale: 0.65, age: 0.30, ageRimBoost: 0.0, vertexSat: 0.55,
   }),
   hullGearwork: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, cylCenter: [0.0, -680.0], cylR: 160.0,
-    upAlbedoScale: 0.65,
+    upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   hullDefault: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1,
-    upAlbedoScale: 0.65,
+    upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.60,
   }),
   instancedSteel: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
     detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
     rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   hullF079: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 1.0,
-    upAlbedoScale: 0.65,
+    upAlbedoScale: 0.65, age: 1.00, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   ice: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.48, roughMax: 0.70,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 3, modeSide: 1, snowBase: 0.06, frostAmt: 0.20, enableFrostSector: 0,
+    age: 0.70, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   gratingCatwalk: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 2, modeSide: 1, catwalkMask: 1, gratingPitch: [0.030, 0.100],
+    age: 0.90, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   gratingVent: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
     detailStrength: 0.30, normalStrength: 0.20, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 2, modeSide: 2, gratingPitch: [0.080, 0.160],
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   checkerInstanced: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 0, modeSide: 0, plateSizeUp: [2.0, 2.0], secPlateSizeUp: [0, 0],
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0, rivetsSide: 0,
+    age: 0.75, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   rivetStrip: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.48, roughMax: 0.72,
     detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, secPlateSizeUp: [0, 0], rivetsUp: 1, rivetsSide: 0,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   hullPillarsF81: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, f81Split: 1,
+    age: 0.85, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
   f81Ceiling: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.60, roughMax: 0.75,
     detailStrength: 0.0, normalStrength: 0.0, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 4, modeSide: 4, rivetsUp: 0, rivetsSide: 0,
+    age: 0.85, ageRimBoost: 0.0, vertexSat: 0.40,
   }),
 };
 
@@ -940,12 +966,21 @@ window.__td = {
       const w1x = b0.x + (dxS / dS) * 15.0, w1y = b0.y + (dyS / dS) * 15.0;
       lookAtMap(w1x, w1y, b0.z, b0.x, b0.y, 0.0, b0.z + 2.0);
       if (typeof applySunElevation === "function") applySunElevation(14);
+    } else if (name === "C1") {
+      lookAtMap(0, -1070, 0.15, 0, -1140, -0.055, -2.0);
+    } else if (name === "C2") {
+      lookAtMap(0, -1070, 0.15, 0, -1072.5, -0.60);
+    } else if (name && name.startsWith("C3")) {
+      const stepIdx = Number(name.split("_")[1] || 0);
+      lookAtMap(0, -1070.0 - 0.5 * stepIdx, 0.15, 0, -1140, -0.055, -2.0);
+    } else if (name === "S4W") {
+      lookAtMap(-180, 760, 0, 0, 680, 0.0, 20.0);
     }
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
   _debugSaved: null,
   setDebug(dbgMode) {
-    const map = { albedo: 1.0, snow: 2.0, rust: 3.0 };
+    const map = { albedo: 1.0, snow: 2.0, rust: 3.0, wear: 4.0, age: 5.0 };
     const val = map[dbgMode] || 0.0;
     if (val > 0.0) {
       if (!this._debugSaved) {
@@ -999,7 +1034,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
 
-const hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x263242, 1.0);
+const hemiLight = new THREE.HemisphereLight(0xd2dce8, 0x263242, 0.80);
 scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.2);
 sunLight.position.set(-900, 1400, 800);
@@ -1017,7 +1052,7 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 
 // D-37：雲海與外緣反射上來的間接補光（照亮第 81 層鋼骨底部）
-const cloudBounceLight = new THREE.DirectionalLight(0x9ac4ec, 0.55);
+const cloudBounceLight = new THREE.DirectionalLight(0x9ac4ec, 0.45);
 cloudBounceLight.position.set(0, -350, 0);
 cloudBounceLight.target.position.set(0, 240, 0);
 scene.add(cloudBounceLight);
@@ -1819,6 +1854,7 @@ function ensureGroundDetailLOD() {
     detailStrength: 0.15, normalStrength: 0.15, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, secPlateSizeUp: [0, 0],
     rivetsUp: 0, rivetsSide: 0, rustAmt: 0.35, grimeAmt: 0.20, rustColor: 0x4a5236, streakAmt: 0.0,
+    age: 0.60, ageRimBoost: 0.0, vertexSat: 0.40,
   });
   brassMat.color.setHex(0xc9a45c);
   const makePool = (geo, mat, maxCount) => {
@@ -2474,8 +2510,8 @@ function setDayNight(isDay) {
   if (scene.fog) scene.fog.color.setHex(isDay ? 0x132640 : 0x050912);
   scene.environmentIntensity = isDay ? 0.85 : 0.26;
   renderer.toneMappingExposure = isDay ? 1.05 : 0.95;
-  hemiLight.intensity = isDay ? 0.82 : 0.30;
-  cloudBounceLight.intensity = isDay ? 0.58 : 0.14;
+  hemiLight.intensity = isDay ? 0.80 : 0.30;
+  cloudBounceLight.intensity = isDay ? 0.45 : 0.14;
   sunLight.intensity = isDay ? 2.2 : 0.45;
   skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
