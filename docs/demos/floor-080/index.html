@@ -260,6 +260,11 @@ function makeSurfaceMat(opts) {
     age = 0.70,
     ageRimBoost = 0.0,
     vertexSat = 0.40,
+    rustWet = 1.0,
+    rustMacro = 0.20,
+    abrasionAmt = 0.50,
+    flakeAmt = 0.0,
+    baseY = 0.0,
   } = opts;
 
   const suite = loadPBRSuite(key);
@@ -347,6 +352,13 @@ function makeSurfaceMat(opts) {
     uAge: { value: age },
     uAgeRimBoost: { value: ageRimBoost },
     uVertexSat: { value: vertexSat },
+    uRustWet: { value: rustWet },
+    uRustMacro: { value: rustMacro },
+    uAbrasionAmt: { value: abrasionAmt },
+    uFlakeAmt: { value: flakeAmt },
+    uBaseY: { value: baseY },
+    uQRustTail: { value: 1.0 },
+    uQFlake: { value: 1.0 },
   };
   allSurfaceMats.push(mat);
   mat.userData.tdParams = {
@@ -409,6 +421,7 @@ function makeSurfaceMat(opts) {
       uniform sampler2D uIronMap, uIronNor, uIronRough;
       uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
       uniform float uAge, uAgeRimBoost, uVertexSat;
+      uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
 
@@ -529,6 +542,28 @@ function makeSurfaceMat(opts) {
         float R = length(vTriPos.xz);
         return clamp(uAge + uAgeRimBoost * smoothstep(700.0, 1050.0, R), 0.0, 1.0);
       }
+      const vec3 TD_WIND = vec3(0.924, 0.0, 0.382);
+      struct TdWeatherMasks {
+        float windward;
+        float lee;
+        float wet;
+        float curv;
+        float bottom;
+        float scour;
+      };
+      TdWeatherMasks tdWeatherMasks(vec3 n, vec3 wp, float seamNear, float rivet, float h) {
+        TdWeatherMasks m;
+        float wd = dot(n, -TD_WIND);
+        m.windward = smoothstep(0.15, 0.70, wd) * (1.0 - smoothstep(0.6, 0.9, n.y));
+        m.lee      = smoothstep(0.10, 0.60, -wd) * (1.0 - smoothstep(0.6, 0.9, n.y));
+        float c = length(fwidth(n)) / max(length(fwidth(wp)), 1e-4);
+        m.curv = clamp(c * 0.05, 0.0, 1.0);
+        m.bottom = 1.0 - smoothstep(0.0, 0.6, h);
+        m.wet = clamp(0.65 * seamNear + 0.55 * rivet + 0.35 * m.bottom + 0.30 * m.lee, 0.0, 1.0);
+        vec3 wPerp = vec3(-TD_WIND.z, 0.0, TD_WIND.x);
+        m.scour = tdNoise(vec2(dot(wp, wPerp) * 38.0, dot(wp, TD_WIND) * 1.6));
+        return m;
+      }
     `;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${triFn}`)
@@ -549,7 +584,7 @@ function makeSurfaceMat(opts) {
 
         float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
         float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0, streakOut = 0.0;
-        float abrasionOut = 0.0, polishOut = 0.0;
+        float abrasionOut = 0.0, polishOut = 0.0, lugTop = 0.0;
         vec2 rivetGrad = vec2(0.0);
         float m1Up = (effModeUp < 0.5) ? upMix : 0.0;
         float ironW = max(caravanW, m1Up);
@@ -570,9 +605,15 @@ function makeSurfaceMat(opts) {
           float girderBand = max(1.0 - smoothstep(2.0, 2.5, gCell.x), 1.0 - smoothstep(2.0, 2.5, gCell.y));
           float mA5 = tdFbm2(pcF81 / 150.0);
           float mB5 = tdNoise(pcF81 / 61.0 + 7.7);
-          rustMask = smoothstep(0.58, 0.82, 0.70 * mA5 + 0.30 * mB5) * 0.30;
+          float drip5 = sn12 * smoothstep(0.5, 0.8, tdNoise(pcF81 / 1.8));
+          TdWeatherMasks m5 = tdWeatherMasks(normalize(vTriNorm), vTriPos, sn12, 0.0, 10.0);
+          m5.wet = max(m5.wet, drip5);
+          float rustN5 = tdNoise(vTriPos.xz * 4.0 + vTriPos.y * 3.0);
+          rustMask = smoothstep(0.30, 0.60, pow(ageW, 1.3) * (m5.wet * 0.80 + mA5 * 0.35) * (0.55 + 0.9 * rustN5));
           float gM5 = smoothstep(0.35, 0.80, tdNoise(pcF81 / 95.0 + 5.3)) * 0.60;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor * (0.80 + 0.40 * mB5), rustMask);
+          vec3 rustCol5 = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * m5.wet);
+          diffuseColor.rgb *= 0.80;
+          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol5, rustMask);
           diffuseColor.rgb *= mix(1.0, 0.72, gM5);
           diffuseColor.rgb *= mix(1.0, 0.55, girderBand);
           diffuseColor.rgb *= mix(1.0, 0.55, s12);
@@ -627,14 +668,10 @@ function makeSurfaceMat(opts) {
             seamNear = mix(seamNearSide, seamNearUp, upMix);
             edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
 
-            // §2.3 巨觀層（10-50 m 鏽蝕、髒污、走道磨亮）
+            // TD-1W §W4.1–W4.3 共用風化層（取代 TD-1e 純噪點鏽）
             vec2 wp = vTriPos.xz;
             float macroA = tdFbm2(wp / 37.0);
-            float macroB = tdNoise(wp / 11.3 + 7.7);
-            float macroC = tdNoise(wp / 3.1 + 2.9);
-            rustMask = smoothstep(0.58, 0.82, 0.70 * macroA + 0.30 * macroB) * uRustAmt;
             float grimeMask = smoothstep(0.35, 0.80, tdNoise(wp / 23.0 + 5.3)) * uGrimeAmt;
-            rustMask *= mix(0.85, 1.15, macroC * uQMacroC * tdFade(camDist, 30.0, 60.0));
 
             if (uWalkArcR > 1.0 && upMix > 0.5) {
               float distC = abs(length(wp) - uWalkArcR);
@@ -644,18 +681,56 @@ function makeSurfaceMat(opts) {
               float wb = clamp(caravanW / 0.85, 0.0, 1.0);
               worn = wb * smoothstep(0.30, 0.70, tdNoise(wp / 1.7));
             }
-            rustMask *= (1.0 - worn);
-            vec3 rustCol = uRustColor * (0.80 + 0.40 * macroB);
+
+            vec3 wNorm = normalize(vTriNorm);
+            TdWeatherMasks wm = tdWeatherMasks(wNorm, vTriPos, seamNear, rivet, vTriPos.y - uBaseY);
+            if (ironW > 0.01) {
+              float nIz = triSample(uIronNor, vTriPos, vTriNorm, uIronScale).z * 2.0 - 1.0;
+              float lugEdge = (1.0 - smoothstep(0.86, 0.97, nIz)) * ironW;
+              wm.wet = max(wm.wet, 0.6 * lugEdge);
+              lugTop = smoothstep(0.97, 0.995, nIz) * worn * ironW;
+            }
+            if (uQRustTail > 0.5 && effModeUp > 0.5 && effModeUp < 1.5 && uRivetsUp * uQRivetsUp > 0.5 && upMix > 0.5) {
+              float tail = 0.0;
+              for (int i = 1; i <= 2; i++) {
+                vec2 back = wp - TD_WIND.xz * (0.07 * float(i));
+                float sT, rT, snT; vec2 gT;
+                evalPlateSeamRivets(back, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp,
+                                    uRivetRUp * 1.4, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, 0.0, sT, rT, snT, gT);
+                tail = max(tail, rT * (1.0 - 0.35 * float(i)));
+              }
+              wm.wet = max(wm.wet, 0.8 * tail);
+            }
+
+            float isM3Side = (effModeSide > 0.5 && effModeSide < 1.5) ? (1.0 - upMix) : 0.0;
+            float effRustWet = mix(uRustWet, 1.0, isM3Side);
+            float effRustMacro = mix(uRustMacro, 0.20, isM3Side);
+            float effAbrAmt = mix(uAbrasionAmt, 1.0, isM3Side);
+            float effFlakeAmt = mix(uFlakeAmt, 1.0, isM3Side);
+
+            abrasionOut = wm.windward * ageW * (0.55 + 0.45 * wm.scour) * effAbrAmt;
+            float rustN = tdNoise(wp * 4.0 + vTriPos.y * 3.0);
+            float rustRaw = pow(ageW, 1.3) * (wm.wet * effRustWet + macroA * effRustMacro);
+            rustMask = smoothstep(0.30, 0.60, rustRaw * (0.55 + 0.9 * rustN)) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn);
+            vec3 rustCol = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * wm.wet);
             diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, rustMask);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.107, 0.110), abrasionOut * 0.8);
+            if (uQFlake > 0.5 && effFlakeAmt > 0.01) {
+              float flake = (1.0 - step(0.3, abs(wNorm.y))) * seamNear * smoothstep(0.62, 0.78, tdNoise(pcSide / 0.12)) * ageW * effFlakeAmt;
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.040, 0.036, 0.034), flake);
+            }
             diffuseColor.rgb *= mix(1.0, 0.72, grimeMask);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), worn * 0.45);
+            if (lugTop > 0.01) {
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.33, 0.34) * 0.6, lugTop);
+            }
 
-            // §2.4 垂直面鏽流痕
+            // §2.4 + §W4.3 垂直面鏽流痕（背風面加強）
             if (abs(vTriNorm.y) < 0.3 && uStreakAmt * uQStreak > 0.01) {
               float below = uPlateSizeSide.y - fract(pcSide.y / uPlateSizeSide.y) * uPlateSizeSide.y;
               float streak = tdNoise(vec2(pcSide.x * 9.0, pcSide.y * 0.35)) * tdNoise(vec2(pcSide.x * 2.3 + 3.1, 0.0));
-              streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * uStreakAmt * uQStreak;
-              diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, streakOut * 0.85);
+              streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * uStreakAmt * uQStreak * (0.4 + 0.6 * wm.lee) * (ageW / 0.7);
+              diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, clamp(streakOut * 0.85, 0.0, 1.0));
             }
 
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
@@ -709,7 +784,9 @@ function makeSurfaceMat(opts) {
             roughnessFactor = mix(roughnessFactor, mix(0.42, 0.78, ironR.g), ironW);
           }
           roughnessFactor = mix(roughnessFactor, 0.92, rustMask);
+          roughnessFactor = mix(roughnessFactor, 0.66, abrasionOut);
           roughnessFactor = mix(roughnessFactor, 0.32, worn * 0.6);
+          roughnessFactor = mix(roughnessFactor, 0.30, lugTop);
           roughnessFactor = mix(roughnessFactor, 0.35, edgeWear);
           roughnessFactor = mix(roughnessFactor, 0.85, seam);
           roughnessFactor = mix(roughnessFactor, 0.78, snow);
@@ -721,6 +798,8 @@ function makeSurfaceMat(opts) {
         "#include <metalnessmap_fragment>",
         `#include <metalnessmap_fragment>
         metalnessFactor = mix(metalnessFactor, 0.05, rustMask);
+        metalnessFactor = mix(metalnessFactor, 0.55, abrasionOut);
+        metalnessFactor = mix(metalnessFactor, 0.85, lugTop);
         metalnessFactor = mix(metalnessFactor, 0.0, snow);
         if (activeMode > 2.5 && activeMode < 3.5) metalnessFactor = 0.0;`
       )
@@ -779,6 +858,7 @@ const pbrMats = {
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
     polarPlateUp: 1, rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80, walkArcR: 1035.0, walkHalfW: 3.0,
     upAlbedoScale: 0.65, age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.25, abrasionAmt: 0.6, flakeAmt: 0.0, baseY: 6.0,
   }),
   checkerPlateRoute: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
@@ -787,6 +867,7 @@ const pbrMats = {
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
     rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80,
     upAlbedoScale: 0.65, age: 0.55, ageRimBoost: 0.20, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.25, abrasionAmt: 0.6, flakeAmt: 0.0, baseY: 0.0,
   }),
   hullSlab: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
@@ -794,6 +875,7 @@ const pbrMats = {
     modeUp: 1, modeSide: 1, caravanOverlay: 1,
     rustAmt: 0.45, grimeAmt: 0.40, rustColor: 0x7a4325, streakAmt: 0.80, walkHalfW: 4.0,
     upAlbedoScale: 0.65, age: 0.50, ageRimBoost: 0.30, vertexSat: 0.40,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0,
   }),
   hullTown: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
@@ -801,18 +883,21 @@ const pbrMats = {
     modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
     snowBase: 0.02, frostAmt: 0.03, enableFrostSector: 0,
     upAlbedoScale: 0.65, age: 0.30, ageRimBoost: 0.0, vertexSat: 0.55,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.4,
   }),
   hullGearwork: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, cylCenter: [0.0, -680.0], cylR: 160.0,
     upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0,
   }),
   hullDefault: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1,
     upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.60,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0,
   }),
   instancedSteel: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
@@ -820,12 +905,14 @@ const pbrMats = {
     useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
     rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
     age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0,
   }),
   hullF079: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 1.0,
     upAlbedoScale: 0.65, age: 1.00, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0,
   }),
   ice: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.48, roughMax: 0.70,
@@ -838,12 +925,14 @@ const pbrMats = {
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 2, modeSide: 1, catwalkMask: 1, gratingPitch: [0.030, 0.100],
     age: 0.90, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 1.2, rustMacro: 0.10, abrasionAmt: 0.7, flakeAmt: 0.0, baseY: 0.15,
   }),
   gratingVent: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
     detailStrength: 0.30, normalStrength: 0.20, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 2, modeSide: 2, gratingPitch: [0.080, 0.160],
     age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 1.2, rustMacro: 0.10, abrasionAmt: 0.7, flakeAmt: 0.0, baseY: 0.0,
   }),
   checkerInstanced: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
@@ -851,6 +940,7 @@ const pbrMats = {
     useVertexColors: false, modeUp: 0, modeSide: 0, plateSizeUp: [2.0, 2.0], secPlateSizeUp: [0, 0],
     rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0, rivetsSide: 0,
     age: 0.75, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.25, abrasionAmt: 0.6, flakeAmt: 0.0, baseY: 0.0,
   }),
   rivetStrip: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.48, roughMax: 0.72,
@@ -1202,10 +1292,10 @@ const CLOUD_PRESETS = {
   high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 14 },
 };
 const SURFACE_PRESETS = {
-  off:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0 },
-  low:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0 },
-  medium: { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 0 },
-  high:   { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 4 },
+  off:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0, rustTail: 0, flake: 0 },
+  low:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0, rustTail: 0, flake: 0 },
+  medium: { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 0, rustTail: 1, flake: 1 },
+  high:   { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 4, rustTail: 1, flake: 1 },
 };
 function applySurfaceQuality(tier) {
   const sp = SURFACE_PRESETS[tier] || SURFACE_PRESETS.medium;
@@ -1224,6 +1314,8 @@ function applySurfaceQuality(tier) {
     u.uQVoronoi.value = sp.voronoi;
     u.uQRivetsUp.value = sp.rivetsUp;
     u.uQRivetsSide.value = sp.rivetsSide;
+    if (u.uQRustTail) u.uQRustTail.value = sp.rustTail;
+    if (u.uQFlake) u.uQFlake.value = sp.flake;
   }
   window.__td.anisotropy = maxA;
   window.__td.surfaceQuality = tier;
