@@ -470,8 +470,8 @@ const sceneRT = new THREE.WebGLRenderTarget(Math.max(1, innerWidth), Math.max(1,
 sceneRT.depthTexture = new THREE.DepthTexture(Math.max(1, innerWidth), Math.max(1, innerHeight), THREE.UnsignedIntType);
 sceneRT.depthTexture.format = THREE.DepthFormat;
 
-let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType });
+let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType });
 
 function resizeCloudTargets() {
   const pr = renderer.getPixelRatio();
@@ -630,7 +630,6 @@ const cloudQuadScene = new THREE.Scene();
 cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
 
 const compositeMat = new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3,
   depthTest: false,
   depthWrite: false,
   uniforms: {
@@ -644,7 +643,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uGodRayStrength: { value: 0.42 },
   },
   vertexShader: `
-    out vec2 vUv;
+    varying vec2 vUv;
     void main() {
       vUv = uv;
       gl_Position = vec4(position.xy, 0.0, 1.0);
@@ -652,8 +651,7 @@ const compositeMat = new THREE.ShaderMaterial({
   `,
   fragmentShader: `
     precision highp float;
-    in vec2 vUv;
-    out vec4 fragColor;
+    varying vec2 vUv;
 
     uniform sampler2D uSceneTex;
     uniform sampler2D uCloudTex;
@@ -665,8 +663,8 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform float uGodRayStrength;
 
     void main() {
-      vec4 sc = texture(uSceneTex, vUv);
-      vec4 cl = texture(uCloudTex, vUv);
+      vec4 sc = texture2D(uSceneTex, vUv);
+      vec4 cl = texture2D(uCloudTex, vUv);
       vec3 col = sc.rgb * (1.0 - cl.a) + cl.rgb;
 
       if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
@@ -678,9 +676,9 @@ const compositeMat = new THREE.ShaderMaterial({
           if (i >= uGodRaySamples) break;
           uv += delta;
           if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
-          float d = texture(uDepthTex, uv).r;
+          float d = texture2D(uDepthTex, uv).r;
           float skyOpen = step(0.9999, d);
-          float cloudGap = 1.0 - texture(uCloudTex, uv).a * 0.78;
+          float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
           illum += skyOpen * cloudGap * decay;
           decay *= 0.88;
         }
@@ -909,12 +907,15 @@ function buildInstancedDetails() {
 
   // 4. D-37：第 81 層底部鋼骨與桁架（R = 1000 m, z = 240 m，保留外圍 50 m 環帶直視天空）
   if (f81Node) {
+    const f81DeckMat = pbrMats.instancedSteel.clone();
+    f81DeckMat.shadowSide = THREE.DoubleSide;
     const f81Deck = new THREE.Mesh(
       new THREE.CircleGeometry(996, 48),
-      pbrMats.instancedSteel
+      f81DeckMat
     );
     f81Deck.rotation.x = Math.PI / 2;
     f81Deck.position.y = 246.0;
+    f81Deck.castShadow = true;
     f81Deck.receiveShadow = true;
     f81Node.add(f81Deck);
 
@@ -1557,7 +1558,7 @@ function applySunElevation(deg) {
   const dir = computeSunDir(sunElevationDeg);
   skyUniforms.uSunDir.value.copy(dir);
   cloudUniforms.uSunDir.value.copy(dir);
-  sunLight.position.copy(dir).multiplyScalar(1800);
+  sunLight.position.copy(sunLight.target.position).addScaledVector(dir, 1800);
   const duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
   sunLight.color.setRGB(1.0, 0.96 - 0.24 * duskT, 0.90 - 0.46 * duskT);
   compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * duskT;
@@ -2252,7 +2253,17 @@ renderer.setAnimationLoop((now) => {
   const refLod = (mode === "walk") ? player.pos : controls.target;
   updateGroundDetailLOD(refLod.x, refLod.z);
 
-  // D-37：步行模式下依據太陽高度角與距外緣距離，模擬第 81 層遮蔽與外緣斜射光柱
+  // D-37：步行模式下依據太陽高度角與距外緣距離，模擬第 81 層遮蔽與外緣斜射光柱，並讓陰影目標跟隨玩家
+  const sunDirNow = computeSunDir(sunElevationDeg);
+  if (mode === "walk") {
+    sunLight.target.position.set(player.pos.x, 0, player.pos.z);
+    sunLight.target.updateMatrixWorld();
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirNow, 1800);
+  } else {
+    sunLight.target.position.set(0, 0, 740);
+    sunLight.target.updateMatrixWorld();
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirNow, 1800);
+  }
   if (isDayMode) {
     if (mode === "walk" && f81Node && f81Node.visible) {
       const elRad = (sunElevationDeg * Math.PI) / 180.0;
@@ -2287,6 +2298,17 @@ renderer.setAnimationLoop((now) => {
     renderer.render(scene, camera);
 
     cloudFrame += 1;
+    const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
+    if (!window._prevCamPos) {
+      window._prevCamPos = camera.position.clone();
+      window._prevCamQuat = camera.quaternion.clone();
+      window._prevCamQuatDot = 1.0;
+    } else {
+      window._prevCamPos.copy(camera.position);
+      window._prevCamQuat.copy(camera.quaternion);
+      window._prevCamQuatDot = 1.0;
+    }
+    cloudRayMat.uniforms.uTemporalBlend.value = camMoved ? 0.08 : 0.42;
     cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
     cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
     cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
