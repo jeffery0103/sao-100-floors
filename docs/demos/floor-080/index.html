@@ -192,24 +192,63 @@ function loadPBRSuite(key) {
   return pbrSuites[key];
 }
 
+// 抄自 map.yaml ground_surfaces，YAML 改了要同步
+const GROUND_REGIONS = {
+  caravanEastAz: [80.0, 145.0],
+  caravanEastR: [240.0, 980.0],
+  caravanSouthHalfW: 6.0, // TECH.md TD 決定寬 12 m
+  caravanSouthR: [85.0, 440.0],
+  frostAz: [255.0, 325.0],
+  frostR: [260.0, 900.0],
+};
+
 // 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
-// GLB 無 UV，於 MeshStandardMaterial.onBeforeCompile 注入世界座標 Triplanar 投影
-function makeTriplanarPBR({
-  key,
-  tileM,
-  metalness = 0.55,
-  roughMin = 0.42,
-  roughMax = 0.78,
-  detailStrength = 0.85,
-  normalStrength = 0.80,
-  fadeNear = 8.0,
-  fadeFar = 22.0,
-  useVertexColors = true,
-}) {
+// 統一表面 shader（TD-1c）：一個共用 shader，靠 uniform 切換 M1～M7 模式
+function makeSurfaceMat(opts) {
+  const {
+    key = "plaster",
+    tileM,
+    metalness = 0.30,
+    roughMin = 0.50,
+    roughMax = 0.72,
+    detailStrength = 0.35,
+    normalStrength = 0.35,
+    fadeNear = 6.0,
+    fadeFar = 18.0,
+    useVertexColors = true,
+    modeUp = 1,
+    modeSide = 1,
+    plateSizeUp = [12.0, 12.0],
+    secPlateSizeUp = [4.0, 4.0],
+    seamHalfWUp = 0.006,
+    secSeamHalfWUp = 0.003,
+    rivetRowOffsetUp = 0.08,
+    rivetPitchUp = 0.40,
+    rivetRUp = 0.030,
+    rivetFadeNearUp = 15.0,
+    rivetFadeFarUp = 35.0,
+    rivetsUp = 1,
+    plateSizeSide = [2.40, 1.20],
+    seamHalfWSide = 0.005,
+    rivetInsetSide = 0.050,
+    rivetPitchSide = 0.100,
+    rivetRSide = 0.020,
+    rivetFadeNearSide = 10.0,
+    rivetFadeFarSide = 25.0,
+    rivetsSide = 1,
+    polarPlateUp = 0,
+    cylCenter = [0.0, 0.0],
+    cylR = 0.0,
+    caravanOverlay = 0,
+    catwalkMask = 0,
+  } = opts;
+
   const suite = loadPBRSuite(key);
-  const realSpec = TEX_REAL_SIZE[key] || { tileM: 1.0, meanLum: 0.15 };
+  const ironSuite = loadPBRSuite("dark_iron");
+  const realSpec = TEX_REAL_SIZE[key] || { tileM: 1.50, meanLum: 0.273 };
   const useTileM = tileM || realSpec.tileM;
   const uTriScaleVal = 1.0 / useTileM;
+
   const mat = new THREE.MeshStandardMaterial({
     map: suite.diff,
     normalMap: suite.nor,
@@ -219,6 +258,7 @@ function makeTriplanarPBR({
     vertexColors: useVertexColors,
     color: useVertexColors ? 0xffffff : 0x98a6b8,
   });
+
   const tdUniforms = {
     uTriScale: { value: uTriScaleVal },
     uTexMeanLum: { value: realSpec.meanLum },
@@ -228,13 +268,45 @@ function makeTriplanarPBR({
     uNormalStrength: { value: normalStrength },
     uFadeNear: { value: fadeNear },
     uFadeFar: { value: fadeFar },
+    uModeUp: { value: modeUp },
+    uModeSide: { value: modeSide },
+    uPlateSizeUp: { value: new THREE.Vector2(plateSizeUp[0], plateSizeUp[1]) },
+    uSecPlateSizeUp: { value: new THREE.Vector2(secPlateSizeUp[0], secPlateSizeUp[1]) },
+    uSeamHalfWUp: { value: seamHalfWUp },
+    uSecSeamHalfWUp: { value: secSeamHalfWUp },
+    uRivetRowOffsetUp: { value: rivetRowOffsetUp },
+    uRivetPitchUp: { value: rivetPitchUp },
+    uRivetRUp: { value: rivetRUp },
+    uRivetFadeNearUp: { value: rivetFadeNearUp },
+    uRivetFadeFarUp: { value: rivetFadeFarUp },
+    uRivetsUp: { value: rivetsUp },
+    uPlateSizeSide: { value: new THREE.Vector2(plateSizeSide[0], plateSizeSide[1]) },
+    uSeamHalfWSide: { value: seamHalfWSide },
+    uRivetInsetSide: { value: rivetInsetSide },
+    uRivetPitchSide: { value: rivetPitchSide },
+    uRivetRSide: { value: rivetRSide },
+    uRivetFadeNearSide: { value: rivetFadeNearSide },
+    uRivetFadeFarSide: { value: rivetFadeFarSide },
+    uRivetsSide: { value: rivetsSide },
+    uPolarPlateUp: { value: polarPlateUp },
+    uCylCenter: { value: new THREE.Vector2(cylCenter[0], cylCenter[1]) },
+    uCylR: { value: cylR },
+    uCaravanOverlay: { value: caravanOverlay },
+    uCatwalkMask: { value: catwalkMask },
+    uIronMap: { value: ironSuite.diff },
+    uIronNor: { value: ironSuite.nor },
+    uIronRough: { value: ironSuite.rough },
+    uIronScale: { value: 1.0 / TEX_REAL_SIZE.dark_iron.tileM },
+    uIronMeanLum: { value: TEX_REAL_SIZE.dark_iron.meanLum },
   };
   mat.userData.tdParams = {
     key, tileM: useTileM, uTriScale: uTriScaleVal, meanLum: realSpec.meanLum,
     metalness, roughMin, roughMax, detailStrength, normalStrength, fadeNear, fadeFar,
+    modeUp, modeSide,
   };
   mat.userData.tdUniforms = tdUniforms;
-  mat.customProgramCacheKey = () => `tdv1-${key}-${useVertexColors}`;
+  mat.customProgramCacheKey = () => `td-surf-v1-${key}-${useVertexColors}`;
+
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, tdUniforms);
     shader.vertexShader = shader.vertexShader
@@ -272,17 +344,17 @@ function makeTriplanarPBR({
       }
       float tdFade(float dist, float near, float far) { return 1.0 - smoothstep(near, far, dist); }
 
-      uniform float uTriScale;
-      uniform float uTexMeanLum;
-      uniform float uDetailStrength;
-      uniform float uRoughMin;
-      uniform float uRoughMax;
-      uniform float uNormalStrength;
-      uniform float uFadeNear;
-      uniform float uFadeFar;
+      uniform float uTriScale, uTexMeanLum, uDetailStrength, uRoughMin, uRoughMax, uNormalStrength, uFadeNear, uFadeFar;
+      uniform float uModeUp, uModeSide;
+      uniform vec2 uPlateSizeUp, uSecPlateSizeUp, uPlateSizeSide, uCylCenter;
+      uniform float uSeamHalfWUp, uSecSeamHalfWUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, uRivetsUp;
+      uniform float uSeamHalfWSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, uRivetsSide;
+      uniform float uPolarPlateUp, uCylR, uCaravanOverlay, uCatwalkMask;
+      uniform sampler2D uIronMap, uIronNor, uIronRough;
+      uniform float uIronScale, uIronMeanLum;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
-      // AJ-1：略過權重 <= 0.01 軸向取樣，減少水平底板約 60% 紋理頻寬
+
       vec4 triSample(sampler2D tex, vec3 p, vec3 n, float s) {
         vec3 w = pow(abs(n), vec3(4.0));
         w /= max(w.x + w.y + w.z, 0.0001);
@@ -310,18 +382,95 @@ function makeTriplanarPBR({
         }
         return normalize(acc);
       }
+
+      float tdCaravanMask(vec3 wp3) {
+        if (uCaravanOverlay < 0.5) return 0.0;
+        float R = length(wp3.xz);
+        float az = degrees(atan(wp3.x, -wp3.z));
+        if (az < 0.0) az += 360.0;
+        float eastAz = smoothstep(65.0, 80.0, az) * (1.0 - smoothstep(145.0, 160.0, az));
+        float eastR = smoothstep(200.0, 240.0, R) * (1.0 - smoothstep(980.0, 1020.0, R));
+        float eastMask = eastAz * eastR;
+        float southAxis = (1.0 - smoothstep(5.0, 7.0, abs(wp3.x))) * step(0.0, wp3.z)
+                        * smoothstep(65.0, 85.0, R) * (1.0 - smoothstep(420.0, 460.0, R));
+        return clamp(max(eastMask, southAxis), 0.0, 1.0) * 0.85;
+      }
+
+      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, out float seamOut, out float rivetOut, out float seamNearOut) {
+        vec2 cell = pc / pSize;
+        vec2 local = (fract(cell) - 0.5) * pSize;
+        vec2 toEdge = 0.5 * pSize - abs(local);
+        seamOut = max(tdLine(toEdge.x, seamHW), tdLine(toEdge.y, seamHW));
+        seamNearOut = 1.0 - smoothstep(0.0, 0.030, min(toEdge.x, toEdge.y));
+        rivetOut = 0.0;
+        if (doRivets > 0.5) {
+          for (int k = 0; k < 2; k++) {
+            float along = (k == 0) ? local.y : local.x;
+            float across = (k == 0) ? toEdge.x : toEdge.y;
+            float a = (fract(along / rPitch) - 0.5) * rPitch;
+            float d = (dualRow > 0.5) ? length(vec2(a, abs(across - rOffset))) : length(vec2(a, across - rOffset));
+            rivetOut = max(rivetOut, 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d));
+          }
+          rivetOut *= tdFade(camDist, fNear, fFar);
+        }
+      }
     `;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${triFn}`)
       .replace(
         "#include <map_fragment>",
         `#ifdef USE_MAP
-        vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
         float camDist = length(vTriPos - cameraPosition);
+        float upMix = smoothstep(0.65, 0.75, vTriNorm.y);
+        float caravanW = tdCaravanMask(vTriPos) * upMix;
+
+        vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
         float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
         float ratio = clamp(dot(texD.rgb, TD_LUMA) / uTexMeanLum, 0.35, 1.80);
         float detail = mix(1.0, ratio, uDetailStrength * mix(0.30, 1.0, fadeD));
+
+        if (caravanW > 0.01) {
+          vec4 ironD = triSample(uIronMap, vTriPos, vTriNorm, uIronScale);
+          float fadeI = tdFade(camDist, 8.0, 22.0);
+          float ratioI = clamp(dot(ironD.rgb, TD_LUMA) / uIronMeanLum, 0.35, 1.80);
+          float detailI = mix(1.0, ratioI, 0.85 * mix(0.30, 1.0, fadeI));
+          detail = mix(detail, detailI, caravanW);
+        }
         diffuseColor.rgb *= detail;
+
+        vec2 pcUp = vTriPos.xz;
+        if (uPolarPlateUp > 0.5) {
+          float rad = length(vTriPos.xz);
+          float ang = atan(vTriPos.z, vTriPos.x);
+          pcUp = vec2(rad * ang, rad);
+        }
+        float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0;
+        if (uModeUp < 1.5) {
+          evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, seamUp, rivetUp, seamNearUp);
+          if (uSecPlateSizeUp.x > 0.5) {
+            float s2, r2, sn2;
+            evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, s2, r2, sn2);
+            seamUp = max(seamUp, s2 * 0.75);
+            seamNearUp = max(seamNearUp, sn2 * 0.5);
+          }
+        }
+
+        float uSide = (uCylR > 1.0)
+          ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
+          : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
+        vec2 pcSide = vec2(uSide, vTriPos.y);
+        float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0;
+        if (uModeSide < 1.5) {
+          evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, seamSide, rivetSide, seamNearSide);
+        }
+
+        float seam = mix(seamSide, seamUp, upMix);
+        float rivet = mix(rivetSide, rivetUp, upMix);
+        float seamNear = mix(seamNearSide, seamNearUp, upMix);
+        float edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
+        diffuseColor.rgb *= mix(1.0, 0.45, seam);
+        diffuseColor.rgb *= mix(1.0, 1.18, rivet);
         #endif`
       )
       .replace(
@@ -330,6 +479,12 @@ function makeTriplanarPBR({
         #ifdef USE_ROUGHNESSMAP
         vec4 texR = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);
         roughnessFactor = mix(uRoughMin, uRoughMax, texR.g);
+        if (caravanW > 0.01) {
+          vec4 ironR = triSample(uIronRough, vTriPos, vTriNorm, uIronScale);
+          roughnessFactor = mix(roughnessFactor, mix(0.42, 0.78, ironR.g), caravanW);
+        }
+        roughnessFactor = mix(roughnessFactor, 0.35, edgeWear);
+        roughnessFactor = mix(roughnessFactor, 0.85, seam);
         #endif`
       )
       .replace(
@@ -338,8 +493,16 @@ function makeTriplanarPBR({
         float camDistN = length(vTriPos - cameraPosition);
         float fadeDN = tdFade(camDistN, uFadeNear, uFadeFar);
         vec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);
+        float nStr = uNormalStrength * fadeDN;
+        float upMixN = smoothstep(0.65, 0.75, vTriNorm.y);
+        float carN = tdCaravanMask(vTriPos) * upMixN;
+        if (carN > 0.01) {
+          vec3 worldNI = triWorldNormal(uIronNor, vTriPos, normalize(vTriNorm), uIronScale);
+          worldN = normalize(mix(worldN, worldNI, carN));
+          nStr = mix(nStr, 0.80 * tdFade(camDistN, 8.0, 22.0), carN);
+        }
         vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
-        normal = normalize(mix(normal, viewPerturb, uNormalStrength * fadeDN));
+        normal = normalize(mix(normal, viewPerturb, nStr));
         #endif`
       );
   };
@@ -347,11 +510,46 @@ function makeTriplanarPBR({
 }
 
 const pbrMats = {
-  steel: makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78, detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: true }),
-  instancedSteel: makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78, detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: false }),
-  stone: makeTriplanarPBR({ key: "castle_stone", tileM: 2.00, metalness: 0.05, roughMin: 0.72, roughMax: 0.94, detailStrength: 0.70, normalStrength: 0.65, fadeNear: 10.0, fadeFar: 28.0, useVertexColors: true }),
-  wood: makeTriplanarPBR({ key: "oak_wood", tileM: 0.50, metalness: 0.05, roughMin: 0.58, roughMax: 0.86, detailStrength: 0.80, normalStrength: 0.75, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: true }),
-  ice: makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.15, roughMin: 0.20, roughMax: 0.48, detailStrength: 0.45, normalStrength: 0.35, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: true }),
+  checkerPlateWalkway: makeSurfaceMat({
+    key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78,
+    detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0,
+    modeUp: 0, modeSide: 1, plateSizeUp: [2.44, 1.22], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003, rivetsUp: 0, polarPlateUp: 1,
+  }),
+  checkerPlateRoute: makeSurfaceMat({
+    key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78,
+    detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0,
+    modeUp: 0, modeSide: 1, plateSizeUp: [1.22, 2.44], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003, rivetsUp: 0,
+  }),
+  hullSlab: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 1, modeSide: 1, caravanOverlay: 1,
+  }),
+  hullTown: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
+  }),
+  hullGearwork: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 1, modeSide: 1, cylCenter: [0.0, -680.0], cylR: 160.0,
+  }),
+  hullDefault: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 1, modeSide: 1,
+  }),
+  instancedSteel: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+  }),
+  ice: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.15, roughMin: 0.12, roughMax: 0.45,
+    detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 3, modeSide: 1,
+  }),
 };
 
 const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
@@ -935,14 +1133,20 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
         const nearShadow = (o.name === "helios_outpost" || o.name === "starvault_catwalk_and_blindspot");
         o.castShadow = nearShadow;
         o.receiveShadow = nearShadow || o.name === "slab_and_rim" || o.name === "field_districts_v03";
-        if (o.name === "helios_outpost") {
-          o.material = pbrMats.stone;
+        if (o.name === "slab_and_rim") {
+          o.material = pbrMats.hullSlab;
+        } else if (o.name === "helios_outpost") {
+          o.material = pbrMats.hullTown;
         } else if (o.name === "outer_truss_walkway") {
-          o.material = pbrMats.wood;
+          o.material = pbrMats.checkerPlateWalkway;
+        } else if (o.name === "connecting_routes") {
+          o.material = pbrMats.checkerPlateRoute;
+        } else if (o.name === "gearwork_core_and_boss_arena") {
+          o.material = pbrMats.hullGearwork;
         } else if (o.name === "froststeel_cistern") {
           o.material = pbrMats.ice;
         } else {
-          o.material = pbrMats.steel;
+          o.material = pbrMats.hullDefault;
         }
       }
       walkColliders.push(o);
@@ -1071,7 +1275,11 @@ function buildInstancedDetails() {
 
   // 4. D-37：第 81 層底部鋼骨與桁架（R = 1000 m, z = 240 m，保留外圍 50 m 環帶直視天空）
   if (f81Node) {
-    const f81DeckMat = makeTriplanarPBR({ key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.50, roughMax: 0.78, detailStrength: 0.0, normalStrength: 0.0, fadeNear: 8.0, fadeFar: 22.0, useVertexColors: false });
+    const f81DeckMat = makeSurfaceMat({
+      key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+      detailStrength: 0.0, normalStrength: 0.0, fadeNear: 6.0, fadeFar: 18.0,
+      useVertexColors: false, modeUp: 4, modeSide: 4, rivetsUp: 0, rivetsSide: 0,
+    });
     f81DeckMat.shadowSide = THREE.DoubleSide;
     const f81Deck = new THREE.Mesh(
       new THREE.CircleGeometry(996, 48),
