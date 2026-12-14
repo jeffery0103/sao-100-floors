@@ -544,6 +544,161 @@ function buildInstancedDetails() {
   root.add(rivetMesh);
 }
 
+// T-29（S-5）：150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
+let lodPools = null;
+let lastLodX = 1e9;
+let lastLodZ = 1e9;
+const LOD_RADIUS = 150.0;
+
+function ensureGroundDetailLOD() {
+  if (lodPools) return lodPools;
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb89348, metalness: 0.65, roughness: 0.42 });
+  const grateMat = new THREE.MeshStandardMaterial({ color: 0x2a333d, metalness: 0.5, roughness: 0.7 });
+  const makePool = (geo, mat, maxCount) => {
+    const im = new THREE.InstancedMesh(geo, mat, maxCount);
+    im.count = 0;
+    im.frustumCulled = false;
+    root.add(im);
+    return im;
+  };
+  lodPools = {
+    rivetStrip: makePool(new THREE.BoxGeometry(12.0, 0.02, 0.28), pbrMats.instancedSteel, 360),
+    expJoint: makePool(new THREE.BoxGeometry(12.0, 0.03, 0.36), brassMat, 96),
+    ventGrate: makePool(new THREE.BoxGeometry(3.2, 0.04, 1.6), grateMat, 32),
+    manhole: makePool(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 8), pbrMats.instancedSteel, 64),
+    trenchPlate: makePool(new THREE.BoxGeometry(0.85, 0.05, 1.9), grateMat, 220),
+    anchorRing: makePool(new THREE.BoxGeometry(0.45, 0.08, 0.45), brassMat, 96),
+    guidePost: makePool(new THREE.CylinderGeometry(0.12, 0.12, 0.65, 8), brassMat, 96),
+  };
+  return lodPools;
+}
+
+function updateGroundDetailLOD(refX, refZ) {
+  if (Math.hypot(refX - lastLodX, refZ - lastLodZ) <= 6.0) return;
+  lastLodX = refX;
+  lastLodZ = refZ;
+  const pools = ensureGroundDetailLOD();
+  const gd = runtime.groundDetails || {
+    rivet_bands: { grid_m: 12.0 },
+    expansion_joints: { grid_m: 48.0 },
+    pressure_vent_grates: { spacing_m: 96.0 },
+    hull_manholes: { road_spacing_m: 60.0 },
+    pneumatic_cable_trenches: { cover_plate_m: 2.0 },
+    anchor_rings_and_guide_posts: { spacing_m: 24.0 },
+  };
+  const d = new THREE.Object3D();
+  const R2 = LOD_RADIUS * LOD_RADIUS;
+  const rimR2 = (runtime.rimRadius - 8.0) * (runtime.rimRadius - 8.0);
+  const inDiscAndLod = (x, z) => {
+    const dx = x - refX, dz = z - refZ;
+    return (dx * dx + dz * dz) <= R2 && (x * x + z * z) <= rimR2;
+  };
+
+  // 1. 雙排鉚釘帶（12 m 正交格網）
+  const rg = gd.rivet_bands?.grid_m || 12.0;
+  let cRivet = 0;
+  const x0 = Math.floor((refX - LOD_RADIUS) / rg) * rg;
+  const z0 = Math.floor((refZ - LOD_RADIUS) / rg) * rg;
+  for (let x = x0; x <= refX + LOD_RADIUS && cRivet < 358; x += rg) {
+    for (let z = z0; z <= refZ + LOD_RADIUS && cRivet < 358; z += rg) {
+      if (!inDiscAndLod(x, z)) continue;
+      d.position.set(x, 0.02, z);
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      pools.rivetStrip.setMatrixAt(cRivet++, d.matrix);
+    }
+  }
+  pools.rivetStrip.count = cRivet;
+  pools.rivetStrip.instanceMatrix.needsUpdate = true;
+
+  // 2. 熱脹冷縮伸縮縫（48 m 格網）
+  const eg = gd.expansion_joints?.grid_m || 48.0;
+  let cExp = 0;
+  const ex0 = Math.floor((refX - LOD_RADIUS) / eg) * eg;
+  const ez0 = Math.floor((refZ - LOD_RADIUS) / eg) * eg;
+  for (let x = ex0; x <= refX + LOD_RADIUS && cExp < 94; x += eg) {
+    for (let z = ez0; z <= refZ + LOD_RADIUS && cExp < 94; z += eg) {
+      if (!inDiscAndLod(x, z)) continue;
+      d.position.set(x, 0.03, z);
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      pools.expJoint.setMatrixAt(cExp++, d.matrix);
+    }
+  }
+  pools.expJoint.count = cExp;
+  pools.expJoint.instanceMatrix.needsUpdate = true;
+
+  // 3. 壓差通風格柵（96 m 間距）
+  const vg = gd.pressure_vent_grates?.spacing_m || 96.0;
+  let cVent = 0;
+  const vx0 = Math.floor((refX - LOD_RADIUS) / vg) * vg;
+  const vz0 = Math.floor((refZ - LOD_RADIUS) / vg) * vg;
+  for (let x = vx0; x <= refX + LOD_RADIUS && cVent < 32; x += vg) {
+    for (let z = vz0; z <= refZ + LOD_RADIUS && cVent < 32; z += vg) {
+      if (!inDiscAndLod(x, z)) continue;
+      d.position.set(x, 0.03, z);
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      pools.ventGrate.setMatrixAt(cVent++, d.matrix);
+    }
+  }
+  pools.ventGrate.count = cVent;
+  pools.ventGrate.instanceMatrix.needsUpdate = true;
+
+  // 4–6. 沿路網配置的檢修孔、管線溝蓋板、錨環與導輪樁（僅在 150 m 內生成）
+  let cMan = 0, cTrench = 0, cAnc = 0, cPost = 0;
+  const routes = runtime.routes || [];
+  for (const r of routes) {
+    if (r.id === "route-town-to-catwalk") continue;
+    const wps = r.waypoints || [];
+    const rw = Number(r.width_m || 6.0);
+    for (let i = 0; i < wps.length - 1; i++) {
+      const ax = wps[i][0], ay = -wps[i][1], az = wps[i][2];
+      const bx = wps[i + 1][0], by = -wps[i + 1][1], bz = wps[i + 1][2];
+      const segLen = Math.hypot(bx - ax, by - ay);
+      if (segLen < 1) continue;
+      const ux = (bx - ax) / segLen, uz = (by - ay) / segLen;
+      const nx = -uz, nz = ux;
+      const yaw = Math.atan2(ux, uz);
+      // 快速 AABB 排除距離超過 160 m 的路段
+      const minX = Math.min(ax, bx) - 160, maxX = Math.max(ax, bx) + 160;
+      const minZ = Math.min(ay, by) - 160, maxZ = Math.max(ay, by) + 160;
+      if (refX < minX || refX > maxX || refZ < minZ || refZ > maxZ) continue;
+      for (let s = 12; s < segLen; s += 12) {
+        const px = ax + ux * s, pz = ay + uz * s;
+        const py = az + (bz - az) * (s / segLen) + 0.16;
+        if ((px - refX) ** 2 + (pz - refZ) ** 2 > R2) continue;
+        if (s % 24 === 0 && cAnc < 94) {
+          d.position.set(px + nx * (rw / 2 + 0.8), py + 0.04, pz + nz * (rw / 2 + 0.8));
+          d.rotation.set(0, yaw, 0); d.updateMatrix();
+          pools.anchorRing.setMatrixAt(cAnc++, d.matrix);
+          if (cPost < 94) {
+            d.position.set(px - nx * (rw / 2 + 0.8), py + 0.32, pz - nz * (rw / 2 + 0.8));
+            d.updateMatrix();
+            pools.guidePost.setMatrixAt(cPost++, d.matrix);
+          }
+        }
+        if (s % 60 === 0 && cMan < 64) {
+          d.position.set(px + nx * (rw / 2 + 1.5), py + 0.03, pz + nz * (rw / 2 + 1.5));
+          d.rotation.set(0, 0, 0); d.updateMatrix();
+          pools.manhole.setMatrixAt(cMan++, d.matrix);
+        }
+        if (cTrench < 216) {
+          for (let ts = 0; ts < 10 && cTrench < 216; ts += 2.2) {
+            d.position.set(px + ux * ts - nx * (rw / 2 + 1.1), py + 0.03, pz + uz * ts - nz * (rw / 2 + 1.1));
+            d.rotation.set(0, yaw, 0); d.updateMatrix();
+            pools.trenchPlate.setMatrixAt(cTrench++, d.matrix);
+          }
+        }
+      }
+    }
+  }
+  pools.manhole.count = cMan; pools.manhole.instanceMatrix.needsUpdate = true;
+  pools.trenchPlate.count = cTrench; pools.trenchPlate.instanceMatrix.needsUpdate = true;
+  pools.anchorRing.count = cAnc; pools.anchorRing.instanceMatrix.needsUpdate = true;
+  pools.guidePost.count = cPost; pools.guidePost.instanceMatrix.needsUpdate = true;
+}
+
 function showToast(msg, bg = "rgba(180,45,35,0.92)") {
   const toast = document.getElementById("toast");
   toast.textContent = msg;
@@ -730,6 +885,8 @@ async function fetchFirstYaml(paths) {
         gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), subId: g.sub_zone_id, name: g.name_zh },
       },
       fieldZones: nextFieldZones,
+      routes: Array.isArray(mapDoc.routes) ? mapDoc.routes : [],
+      groundDetails: mapDoc.ground_details || null,
       warm: nextWarm,
       env: {
         dayTemp: mustNum(baseTemp.day, "climate.day"),
@@ -741,6 +898,8 @@ async function fetchFirstYaml(paths) {
     Object.assign(runtime, nextRuntime);
     syncSpawnPointsFromRuntime();
     rebuildDistrictLabels();
+    lastLodX = 1e9;
+    updateGroundDetailLOD(controls.target.x, controls.target.z);
     window.__mapYamlLoaded = true;
     window.__envYamlLoaded = true;
     hudSrc.textContent = "資料來源：map.yaml + environment.yaml";
@@ -1365,6 +1524,8 @@ renderer.setAnimationLoop((now) => {
     hudWeather.textContent = formatWeather(zInfo.id);
     updateAcousticState(zInfo.id, rem);
   }
+  const refLod = (mode === "walk") ? player.pos : controls.target;
+  updateGroundDetailLOD(refLod.x, refLod.z);
   renderer.render(scene, camera);
 });
 </script>
