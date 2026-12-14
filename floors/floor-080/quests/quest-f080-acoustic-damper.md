@@ -54,6 +54,7 @@ human_curator: "@jeffery0103"
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
 - **寫入狀態旗標**：`flag_f080_acoustic_damper_choice`（`"locked"` 或 `"tuned_chime"`），直接聯動 [`environment.yaml`](../environment.yaml) 的 `world_flag_hooks` 與 [`npcs/reinhart.md`](../npcs/reinhart.md) 對話反應。
+- **MMO 任務唯一性與週結規則**：本任務每位玩家限完成一次（不可重置）；單機模式直接寫入個人旗標，MMO 伺服器則依每 168 小時前線與商隊插銷工單多數決結算並鎖定當週全服 `locked`／`tuned_chime` 模式。
 - **合規獎勵**（對齊第 VIII 幕數值曲線）：
   - 共同獎勵：EXP 14,500、9,000 Col、**精密齒輪核心 ×2**。
   - `locked` 額外獎勵：斥候組贈予「風道聽音測繪圖」（標出齒輪風道 3 處低殘響安全角）。

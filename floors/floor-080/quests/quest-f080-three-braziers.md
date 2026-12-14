@@ -49,6 +49,7 @@ human_curator: "@jeffery0103"
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
 - **寫入狀態旗標**：`flag_f080_brazier_network_lit`，聯動 [`environment.yaml`](../environment.yaml) 與 [`npcs/reinhart.md`](../npcs/reinhart.md)。
+- **MMO 全服設施與個人委託規則**：三座暖爐設施屬全服共享，一旦先鋒隊點亮全服三爐，後續抵達的玩家每人仍可接取一次不可重置的個人委託「炭油續添護送」（完成分支 A 獲個人 12% 折扣與報酬；棄護者維持個人補給 +15% 價格）。
 - **合規獎勵**（對齊第 VIII 幕數值曲線）：
   - 完成分支 A：EXP 16,000、11,000 Col、**雲海高壓星鐵 ×3**、餘燼亭永久 12% 折扣。
   - 分支 B：無商隊物資獎勵，但提前獲得齒輪風道前段測繪進度。
