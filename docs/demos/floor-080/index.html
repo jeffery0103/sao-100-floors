@@ -265,6 +265,10 @@ function makeSurfaceMat(opts) {
     abrasionAmt = 0.50,
     flakeAmt = 0.0,
     baseY = 0.0,
+    zincPatina = 0,
+    railPolish = 0,
+    brassVerdi = 0,
+    instHalfH = 0.0,
   } = opts;
 
   const suite = loadPBRSuite(key);
@@ -359,6 +363,10 @@ function makeSurfaceMat(opts) {
     uBaseY: { value: baseY },
     uQRustTail: { value: 1.0 },
     uQFlake: { value: 1.0 },
+    uZincPatina: { value: zincPatina },
+    uRailPolish: { value: railPolish },
+    uBrassVerdi: { value: brassVerdi },
+    uInstHalfH: { value: instHalfH },
   };
   allSurfaceMats.push(mat);
   mat.userData.tdParams = {
@@ -372,7 +380,7 @@ function makeSurfaceMat(opts) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, tdUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;")
+      .replace("#include <common>", "#include <common>\nuniform float uBaseY, uInstHalfH;\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;\nvarying float vInstBaseY;")
       .replace(
         "#include <worldpos_vertex>",
         `#include <worldpos_vertex>
@@ -381,6 +389,9 @@ function makeSurfaceMat(opts) {
         #ifdef USE_INSTANCING
           triLocalPos = instanceMatrix * triLocalPos;
           triLocalNorm = mat3(instanceMatrix) * triLocalNorm;
+          vInstBaseY = (modelMatrix * instanceMatrix * vec4(0.0, -uInstHalfH, 0.0, 1.0)).y;
+        #else
+          vInstBaseY = uBaseY;
         #endif
         vTriPos = (modelMatrix * triLocalPos).xyz;
         vTriNorm = normalize(mat3(modelMatrix) * triLocalNorm);`
@@ -422,8 +433,10 @@ function makeSurfaceMat(opts) {
       uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
       uniform float uAge, uAgeRimBoost, uVertexSat;
       uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
+      uniform float uZincPatina, uRailPolish, uBrassVerdi;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
+      varying float vInstBaseY;
 
       vec4 triSample(sampler2D tex, vec3 p, vec3 n, float s) {
         vec3 w = pow(abs(n), vec3(4.0));
@@ -708,7 +721,15 @@ function makeSurfaceMat(opts) {
           }
 
           vec3 wNorm = normalize(vTriNorm);
-          TdWeatherMasks wm = tdWeatherMasks(wNorm, vTriPos, seamNear, rivet, vTriPos.y - uBaseY);
+          TdWeatherMasks wm = tdWeatherMasks(wNorm, vTriPos, seamNear, rivet, vTriPos.y - vInstBaseY);
+          if (uZincPatina > 0.5 && !isGrating) {
+            float zincM4 = tdFbm2(wp / 0.35 + vTriPos.y * 1.7);
+            zLossOut = smoothstep(1.0 - ageW - 0.08, 1.0 - ageW + 0.08, zincM4);
+            isZincOut = 1.0;
+            vec3 zincPatina4 = vec3(0.265, 0.275, 0.270);
+            vec3 bareSteel4  = vec3(0.043, 0.041, 0.039);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zincPatina4, bareSteel4, zLossOut), 0.6);
+          }
           if (isGrating) {
             wm.wet = max(wm.wet, 0.9 * grInter);
           }
@@ -751,6 +772,16 @@ function makeSurfaceMat(opts) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), worn * 0.45);
           if (lugTop > 0.01) {
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.33, 0.34) * 0.6, lugTop);
+          }
+          if (uBrassVerdi > 0.5) {
+            float verdiA = clamp((0.35 + 0.45 * ageW) * (0.55 + 0.45 * tdNoise(wp * 4.0 + vTriPos.y * 2.0)), 0.0, 1.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, verdiA);
+          }
+          if (uRailPolish > 0.5 && !isGrating) {
+            polishOut = smoothstep(0.55, 0.85, wNorm.y) * (0.7 + 0.3 * tdNoise(wp * 3.0));
+            vec3 polCol = (uBrassVerdi > 0.5) ? vec3(0.55, 0.40, 0.18) : vec3(0.30, 0.31, 0.32);
+            diffuseColor.rgb = mix(diffuseColor.rgb, polCol, polishOut);
+            rustMask *= (1.0 - polishOut);
           }
 
           if (!isGrating && abs(vTriNorm.y) < 0.3 && uStreakAmt * uQStreak > 0.01) {
@@ -821,6 +852,7 @@ function makeSurfaceMat(opts) {
           roughnessFactor = mix(roughnessFactor, 0.66, abrasionOut);
           roughnessFactor = mix(roughnessFactor, 0.32, worn * 0.6);
           roughnessFactor = mix(roughnessFactor, 0.30, lugTop);
+          if (polishOut > 0.01) roughnessFactor = mix(roughnessFactor, (uBrassVerdi > 0.5) ? 0.28 : 0.25, polishOut);
           roughnessFactor = mix(roughnessFactor, 0.35, edgeWear);
           roughnessFactor = mix(roughnessFactor, 0.85, seam);
           roughnessFactor = mix(roughnessFactor, 0.78, snow);
@@ -835,6 +867,7 @@ function makeSurfaceMat(opts) {
         metalnessFactor = mix(metalnessFactor, 0.05, rustMask);
         metalnessFactor = mix(metalnessFactor, 0.55, abrasionOut);
         metalnessFactor = mix(metalnessFactor, 0.85, lugTop);
+        if (polishOut > 0.01) metalnessFactor = mix(metalnessFactor, (uBrassVerdi > 0.5) ? 1.0 : 0.90, polishOut);
         metalnessFactor = mix(metalnessFactor, 0.0, snow);
         if (activeMode > 2.5 && activeMode < 3.5) metalnessFactor = 0.0;`
       )
@@ -940,7 +973,15 @@ const pbrMats = {
     useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
     rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
     age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1,
+  }),
+  instancedRail: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, railPolish: 1,
   }),
   hullF079: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
@@ -960,7 +1001,7 @@ const pbrMats = {
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 2, modeSide: 1, catwalkMask: 1, gratingPitch: [0.030, 0.100],
     age: 0.90, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 1.2, rustMacro: 0.10, abrasionAmt: 0.7, flakeAmt: 0.0, baseY: 0.15,
+    rustWet: 1.2, rustMacro: 0.10, abrasionAmt: 0.7, flakeAmt: 0.0, baseY: 0.15, railPolish: 1,
   }),
   gratingVent: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
@@ -1887,8 +1928,53 @@ function buildInstancedDetails() {
   root.add(postMesh);
 
   // 2b. 頂端扶手管（h = 1.10 m, 半徑 0.024 m）與雙層扶手鋼索（h = 0.55 / 0.85 m, 半徑 0.014 m）
-  const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedSteel, railSpans.length);
-  const cableMat = new THREE.MeshStandardMaterial({ color: 0xb5bcc3, metalness: 1.0, roughness: 0.45});
+  const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedRail, railSpans.length);
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x8a9199, metalness: 0.85, roughness: 0.45 });
+  cableMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSegLen = { value: 1.80 };
+    shader.uniforms.uAge = { value: 0.75 };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vCableUv;\nvarying vec3 vCableNormW;")
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>
+        vCableUv = uv;
+        vec3 cNormL = objectNormal;
+        #ifdef USE_INSTANCING
+          cNormL = mat3(instanceMatrix) * cNormL;
+        #endif
+        vCableNormW = normalize(mat3(modelMatrix) * cNormL);`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float uSegLen, uAge;
+        varying vec2 vCableUv;
+        varying vec3 vCableNormW;
+        float tdCableHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float tdCableNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(tdCableHash(i), tdCableHash(i + vec2(1.0, 0.0)), f.x), mix(tdCableHash(i + vec2(0.0, 1.0)), tdCableHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        float lay = fract(vCableUv.x * 6.0 + vCableUv.y * uSegLen / 0.09);
+        float strandRust = smoothstep(0.0, 0.12, lay) * (1.0 - smoothstep(0.18, 0.30, lay))
+                         * smoothstep(0.35, 0.65, tdCableNoise(vec2(vCableUv.y * uSegLen * 2.0, 0.0))) * uAge;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.028, 0.013), strandRust * 0.8);
+        float iceBead = smoothstep(-0.3, -0.7, normalize(vCableNormW).y)
+                      * smoothstep(0.6, 0.8, tdCableNoise(vec2(vCableUv.y * uSegLen * 4.0, 1.7)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.70, 0.78), iceBead);`
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.12, iceBead);`
+      );
+  };
   const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), cableMat, railSpans.length * 2);
   let cIdx = 0;
   railSpans.forEach((sp, idxR) => {
@@ -1981,7 +2067,7 @@ function ensureGroundDetailLOD() {
     detailStrength: 0.15, normalStrength: 0.15, fadeNear: 6.0, fadeFar: 18.0,
     useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, secPlateSizeUp: [0, 0],
     rivetsUp: 0, rivetsSide: 0, rustAmt: 0.35, grimeAmt: 0.20, rustColor: 0x4a5236, streakAmt: 0.0,
-    age: 0.60, ageRimBoost: 0.0, vertexSat: 0.40,
+    age: 0.60, ageRimBoost: 0.0, vertexSat: 0.40, railPolish: 1, brassVerdi: 1,
   });
   brassMat.color.setHex(0xc9a45c);
   const makePool = (geo, mat, maxCount) => {
