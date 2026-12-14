@@ -516,6 +516,7 @@ function makeSurfaceMat(opts) {
     uTdWinPost: { value: 1.0 },
     uDusk: moodUniforms.uDusk,
     uTime: tdSharedTime,
+    uIsDay: cloudUniforms.uIsDay,
   };
   allSurfaceMats.push(mat);
   mat.userData.tdParams = {
@@ -583,7 +584,7 @@ function makeSurfaceMat(opts) {
       uniform float uAge, uAgeRimBoost, uVertexSat;
       uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
       uniform float uZincPatina, uRailPolish, uBrassVerdi;
-      uniform float uWindowOn, uTdWinPost, uDusk, uTime;
+      uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
       varying float vInstBaseY;
@@ -629,18 +630,21 @@ function makeSurfaceMat(opts) {
         return clamp(max(eastMask, southAxis), 0.0, 1.0) * 0.85;
       }
 
-      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut) {
+      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut, out float dSeamOut, out float dRivetOut) {
         vec2 cell = pc / pSize;
         vec2 local = (fract(cell) - 0.5) * pSize;
         vec2 toEdge = 0.5 * pSize - abs(local);
+        dSeamOut = min(toEdge.x, toEdge.y);
         seamOut = max(tdLine(toEdge.x, seamHW), tdLine(toEdge.y, seamHW));
-        seamNearOut = 1.0 - smoothstep(0.0, 0.030, min(toEdge.x, toEdge.y));
+        seamNearOut = 1.0 - smoothstep(0.0, 0.030, dSeamOut);
         rivetOut = 0.0;
+        dRivetOut = 10.0;
         rivetGradOut = vec2(0.0);
         if (doRivets > 0.5) {
           if (cornerMode > 0.5) {
             vec2 cOff = toEdge - vec2(rOffset);
             float d = length(cOff);
+            dRivetOut = d;
             float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
             rivetOut = rv;
             if (rv > 0.01) rivetGradOut = (cOff * sign(local)) / max(rRad, 1e-4);
@@ -652,6 +656,7 @@ function makeSurfaceMat(opts) {
               float dAcross = (dualRow > 0.5) ? (across - rOffset) : (across - rOffset);
               if (dualRow > 0.5 && abs(across - rOffset) > rRad * 1.5) dAcross = across + rOffset;
               float d = (dualRow > 0.5) ? length(vec2(a, abs(across - rOffset))) : length(vec2(a, across - rOffset));
+              dRivetOut = min(dRivetOut, d);
               float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
               if (rv > rivetOut) {
                 rivetOut = rv;
@@ -747,7 +752,7 @@ function makeSurfaceMat(opts) {
         float activeMode = mix(effModeSide, effModeUp, upMix);
         float caravanW = tdCaravanMask(vTriPos) * upMix;
 
-        float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
+        float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0, dSeam = 10.0, dRivet = 10.0, seamDebugOut = 0.0;
         float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0, streakOut = 0.0;
         float abrasionOut = 0.0, polishOut = 0.0, lugTop = 0.0, zLossOut = 0.0, isZincOut = 0.0;
         float winGlass = 0.0, botGrimeOut = 0.0;
@@ -767,8 +772,8 @@ function makeSurfaceMat(opts) {
         } else if (activeMode > 3.5) {
           // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
           vec2 pcF81 = vTriPos.xz;
-          float s12, r12, sn12; vec2 rg12;
-          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s12, r12, sn12, rg12);
+          float s12, r12, sn12, ds12, dr12; vec2 rg12;
+          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s12, r12, sn12, rg12, ds12, dr12);
           vec2 gCell = abs(fract(pcF81 / 48.0) - 0.5) * 48.0;
           float girderBand = max(1.0 - smoothstep(2.0, 2.5, gCell.x), 1.0 - smoothstep(2.0, 2.5, gCell.y));
           float mA5 = tdFbm2(pcF81 / 150.0);
@@ -788,10 +793,10 @@ function makeSurfaceMat(opts) {
           seam = s12;
         } else {
           bool isGrating = (activeMode > 1.5 && activeMode < 2.5);
-          float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0;
+          float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0, grWeld = 0.0, grHoleW = 0.02;
           vec2 pcSide = vec2(0.0);
           if (isGrating) {
-            // M6 鏤空鋼格柵：解析式盒狀濾波 + 斜視遮擋 + 鍍鋅斑駁
+            // TD-4e M6 鏤空鋼格柵：盒狀濾波 + 斜視遮擋 + 三來源鍍鋅流失
             vec3 Vgr = normalize(cameraPosition - vTriPos);
             grCosE = max(Vgr.y, 0.02);
             float barWx = (uCatwalkMask > 0.5) ? 0.003 : 0.005;
@@ -800,18 +805,25 @@ function makeSurfaceMat(opts) {
             float barWz = 0.005;
             float barHz = 0.020;
             float holeWz = max(uGratingPitch.y - barWz, 0.010);
+            grHoleW = min(holeWx, holeWz);
             float holeVisX = clamp(1.0 - barHx * abs(Vgr.x) / grCosE / holeWx, 0.0, 1.0);
             float holeVisZ = clamp(1.0 - barHz * abs(Vgr.z) / grCosE / holeWz, 0.0, 1.0);
             grBarX = tdBarFiltered(vTriPos.x, uGratingPitch.x, barWx);
             grBarZ = tdBarFiltered(vTriPos.z, uGratingPitch.y, barWz);
             grHole = (1.0 - grBarX) * (1.0 - grBarZ) * holeVisX * holeVisZ;
             grInter = grBarX * grBarZ;
-            float zinc = tdFbm2(vTriPos.xz / 0.35 + vTriPos.y * 1.7);
-            zLossOut = smoothstep(1.0 - ageW - 0.08, 1.0 - ageW + 0.08, zinc);
+            float centerWear = (uCatwalkMask > 0.5)
+              ? (1.0 - smoothstep(0.45, 0.65, abs(vTriPos.x)))
+              : (uWalkArcR > 1.0 ? (1.0 - smoothstep(0.45, 0.65, abs(length(vTriPos.xz) - uWalkArcR))) : 0.0);
+            grWeld = (uCatwalkMask > 0.5)
+              ? (1.0 - smoothstep(0.10, 0.15, abs(3.0 - abs(vTriPos.x))))
+              : (uWalkArcR > 1.0 ? (1.0 - smoothstep(0.10, 0.15, abs(uWalkHalfW - abs(length(vTriPos.xz) - uWalkArcR)))) : 0.0);
+            zLossOut = clamp(max(centerWear, max(grWeld, grInter)), 0.0, 1.0);
+            dSeam = min(dSeam, mix(0.5, 0.02, max(grWeld, grInter)));
             isZincOut = 1.0;
             vec3 zincPatina = vec3(0.265, 0.275, 0.270);
             vec3 bareSteel  = vec3(0.043, 0.041, 0.039);
-            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zincPatina, bareSteel, zLossOut), 0.6);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zincPatina, bareSteel, zLossOut), 0.35);
           } else {
             vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
             float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
@@ -833,29 +845,32 @@ function makeSurfaceMat(opts) {
               float ang = atan(vTriPos.z, vTriPos.x);
               pcUp = vec2(rad * ang, rad);
             }
-            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0; vec2 rgUp = vec2(0.0);
+            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0, dSeamUp = 10.0, dRivetUp = 10.0; vec2 rgUp = vec2(0.0);
             if (effModeUp < 1.5) {
               float isCorner = (effModeUp < 0.5) ? 1.0 : 0.0;
-              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, isCorner, seamUp, rivetUp, seamNearUp, rgUp);
+              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, isCorner, seamUp, rivetUp, seamNearUp, rgUp, dSeamUp, dRivetUp);
               if (uSecPlateSizeUp.x > 0.5) {
-                float s2, r2, sn2; vec2 rg2;
-                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s2, r2, sn2, rg2);
+                float s2, r2, sn2, ds2, dr2; vec2 rg2;
+                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s2, r2, sn2, rg2, ds2, dr2);
                 seamUp = max(seamUp, s2 * 0.75);
                 seamNearUp = max(seamNearUp, sn2 * 0.5);
+                dSeamUp = min(dSeamUp, ds2);
               }
             }
             float uSide = (uCylR > 1.0)
               ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
               : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
             pcSide = vec2(uSide, vTriPos.y);
-            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0; vec2 rgSide = vec2(0.0);
+            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0, dSeamSide = 10.0, dRivetSide = 10.0; vec2 rgSide = vec2(0.0);
             if (effModeSide < 1.5) {
-              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide);
+              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide, dSeamSide, dRivetSide);
             }
             seam = mix(seamSide, seamUp, upMix);
             rivet = mix(rivetSide, rivetUp, upMix);
             rivetGrad = mix(rgSide, rgUp, upMix);
             seamNear = mix(seamNearSide, seamNearUp, upMix);
+            dSeam = mix(dSeamSide, dSeamUp, upMix);
+            dRivet = mix(dRivetSide, dRivetUp, upMix);
             edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
           }
 
@@ -898,9 +913,9 @@ function makeSurfaceMat(opts) {
             float tail = 0.0;
             for (int i = 1; i <= 2; i++) {
               vec2 back = wp - TD_WIND.xz * (0.07 * float(i));
-              float sT, rT, snT; vec2 gT;
+              float sT, rT, snT, dsT, drT; vec2 gT;
               evalPlateSeamRivets(back, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp,
-                                  uRivetRUp * 1.4, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, 0.0, sT, rT, snT, gT);
+                                  uRivetRUp * 1.4, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, 0.0, sT, rT, snT, gT, dsT, drT);
               tail = max(tail, rT * (1.0 - 0.35 * float(i)));
             }
             wm.wet = max(wm.wet, 0.8 * tail);
@@ -913,11 +928,25 @@ function makeSurfaceMat(opts) {
           float effFlakeAmt = mix(uFlakeAmt, 1.0, isM3Side);
 
           abrasionOut = wm.windward * ageW * (0.55 + 0.45 * wm.scour) * effAbrAmt;
-          float rustN = tdNoise(wp * 4.0 + vTriPos.y * 3.0);
-          float rustRaw = pow(ageW, 1.3) * (wm.wet * effRustWet + macroA * effRustMacro);
-          rustMask = smoothstep(0.30, 0.60, rustRaw * (0.55 + 0.9 * rustN)) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn);
+          // TD-4e：鏽只從接縫、鉚釘或格柵焊點／交叉點長出來（噪點加在距離上）
+          float wRust = mix(0.015, 0.14, pow(ageW, 1.3)) * (0.6 + 0.8 * macroA);
+          float dNoiseR = tdNoise(wp * 22.0 + vTriPos.y * 7.0) - 0.5;
+          float dN = dSeam + 0.035 * dNoiseR;
+          float rustSeam = 1.0 - smoothstep(0.4 * wRust, wRust, dN);
+          float dRN = dRivet + 0.015 * dNoiseR;
+          float rustRiv = 1.0 - smoothstep(0.02, 0.02 + 0.6 * wRust, dRN);
+          if (isGrating) {
+            float grRustNear = max(grWeld, (camDist < 4.0) ? grInter : 0.0);
+            rustSeam = max(rustSeam, grRustNear * pow(ageW, 1.1));
+          }
+          rustMask = clamp(max(rustSeam, rustRiv) + 0.5 * wm.lee * rustSeam * upMix, 0.0, 1.0) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn);
           vec3 rustCol = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * wm.wet);
+          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.10 * macroA * ageW * effRustMacro);
+          if (isGrating && camDist >= 4.0) {
+            diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.08 * ageW * grInter);
+          }
           diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, rustMask);
+          seamDebugOut = clamp(max(1.0 - dSeam / 0.15, 1.0 - dRivet / 0.15), 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.107, 0.110), abrasionOut * 0.8);
           if (!isGrating && uQFlake > 0.5 && effFlakeAmt > 0.01) {
             float flake = (1.0 - step(0.3, abs(wNorm.y))) * seamNear * smoothstep(0.62, 0.78, tdNoise(pcSide / 0.12)) * ageW * effFlakeAmt;
@@ -942,7 +971,7 @@ function makeSurfaceMat(opts) {
           if (!isGrating && abs(vTriNorm.y) < 0.3 && uStreakAmt * uQStreak > 0.01) {
             float below = uPlateSizeSide.y - fract(pcSide.y / uPlateSizeSide.y) * uPlateSizeSide.y;
             float streak = tdNoise(vec2(pcSide.x * 9.0, pcSide.y * 0.35)) * tdNoise(vec2(pcSide.x * 2.3 + 3.1, 0.0));
-            streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * uStreakAmt * uQStreak * (0.4 + 0.6 * wm.lee) * (ageW / 0.7);
+            streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * smoothstep(0.20, 0.40, rustSeam) * uStreakAmt * uQStreak * (0.4 + 0.6 * wm.lee) * (ageW / 0.7);
             diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, clamp(streakOut * 0.85, 0.0, 1.0));
           }
           if (uWindowOn > 0.5 && abs(vTriNorm.y) < 0.3) {
@@ -980,11 +1009,18 @@ function makeSurfaceMat(opts) {
           if (isGrating) {
             float edgeBand = (uCatwalkMask > 0.5) ? smoothstep(2.0, 2.8, abs(wp.x)) : 0.5;
             grHoleFrost = smoothstep(0.55, 0.75, tdNoise(wp / 0.6)) * (0.25 + 0.75 * edgeBand) * ageW;
-            vec3 holeCol = vec3(mix(0.03, 0.75, grHoleFrost));
+            float bridgeOverCloud = (uCatwalkMask > 0.5 && tdCatwalkBridgeMask(vTriPos) > 0.5) ? 1.0 : 0.0;
+            vec3 belowCol = mix(vec3(0.06, 0.07, 0.10), vec3(0.50, 0.55, 0.62), uIsDay);
+            vec3 holeCol = (bridgeOverCloud > 0.5) ? (belowCol * pow(grCosE, 0.5)) : vec3(0.02);
+            float hxC = abs(fract(vTriPos.x / uGratingPitch.x) - 0.5) * uGratingPitch.x;
+            float hzC = abs(fract(vTriPos.z / uGratingPitch.y) - 0.5) * uGratingPitch.y;
+            float holeEdgeDist = max(0.0, 0.5 * grHoleW - max(hxC, hzC));
+            float frostRim = grHoleFrost * (1.0 - smoothstep(0.0, 0.25, holeEdgeDist / max(grHoleW, 1e-4)));
+            holeCol = mix(holeCol, vec3(0.65), frostRim * 0.5);
             diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.85, 1.0, grCosE), holeCol, grHole);
           }
 
-          // §2.5 積雪與乾霜
+          // TD-4e：雪依風向堆積（背風遮蔽 + 路緣積雪 + 順風條紋 + 柔邊 ±0.07）
           float frostSec = 0.0;
           if (uEnableFrostSector > 0.5) {
             float azS = degrees(atan(vTriPos.x, -vTriPos.z));
@@ -994,7 +1030,32 @@ function makeSurfaceMat(opts) {
                      * smoothstep(220.0, 260.0, radS) * (1.0 - smoothstep(900.0, 940.0, radS));
           }
           float upSnow = smoothstep(0.75, 0.95, vTriNorm.y);
-          float snowNoise = tdFbm2(wp / 2.7);
+          float shelter = 0.0;
+          if (uTdRoofOn > 0.5 && upSnow > 0.01) {
+            for (int si = 0; si < 4; si++) {
+              float dUp = (si == 0) ? 2.0 : ((si == 1) ? 4.0 : ((si == 2) ? 8.0 : 16.0));
+              vec2 pUp = wp - TD_WIND.xz * dUp;
+              vec2 uvR = vec2(pUp.x + 1060.0, 1060.0 - pUp.y) / 2120.0;
+              float hR = texture2D(uTdRoofTex, uvR).r - uTdRoofOff;
+              shelter = max(shelter, smoothstep(0.0, 1.0, (hR - vTriPos.y) / (0.35 * dUp)));
+            }
+          }
+          float kerbDrift = 0.0, kerbPile = 0.0;
+          if (uCatwalkMask > 0.5 && tdCatwalkBridgeMask(vTriPos) > 0.5) {
+            float dK = max(0.0, wp.x - (-3.0));
+            kerbDrift = exp(-dK / 0.9);
+            kerbPile = 1.0 - smoothstep(0.0, 0.3, max(0.0, 3.0 - wp.x));
+          } else if (uWalkArcR > 1.0) {
+            float rW = length(wp);
+            float windDotR = dot(normalize(wp), TD_WIND.xz);
+            float dIn = max(0.0, rW - 1027.5);
+            float dOut = max(0.0, 1042.5 - rW);
+            kerbDrift = (windDotR >= 0.0) ? exp(-dIn / 0.9) : exp(-dOut / 0.9);
+            kerbPile = (windDotR >= 0.0) ? (1.0 - smoothstep(0.0, 0.3, dOut)) : (1.0 - smoothstep(0.0, 0.3, dIn));
+          }
+          float exposed = (1.0 - shelter) * smoothstep(0.25, 0.75, tdNoise(wp * 0.35));
+          vec3 wPerpS = vec3(-TD_WIND.z, 0.0, TD_WIND.x);
+          float snowNoise = tdFbm2(vec2(dot(vTriPos, wPerpS) / 2.2, dot(vTriPos, TD_WIND) / 9.0));
           float drift = 0.0;
           for (int i = 0; i < 6; i++) {
             if (float(i) >= uQDriftCount) break;
@@ -1003,10 +1064,18 @@ function makeSurfaceMat(opts) {
             float dr = abs(length(vTriPos.xz - drRing.xy) - drRing.z);
             drift = max(drift, 1.0 - smoothstep(0.0, drRing.w, dr));
           }
-          float cov = uSnowBase + frostSec * 0.35 + drift * 0.85;
+          float cov = uSnowBase + frostSec * 0.35 + 0.55 * shelter + 0.75 * kerbDrift + 0.60 * kerbPile + drift * 0.85 - 0.35 * exposed;
           float snowT = tdSnowThreshold(clamp(cov, 0.0, 1.0));
-          snow = upSnow * smoothstep(snowT - 0.015, snowT + 0.015, snowNoise) * (1.0 - worn);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.73, 0.76), snow);
+          float snowA = upSnow * smoothstep(snowT - 0.07, snowT + 0.07, snowNoise) * (1.0 - worn);
+          if (isGrating) {
+            float holeFill = smoothstep(0.85, 1.0, cov);
+            snow = mix(snowA * (1.0 - grHole), snowA, holeFill);
+          } else {
+            snow = snowA;
+          }
+          float thinSnow = (1.0 - abs(2.0 * snow - 1.0)) * step(0.02, snow);
+          vec3 snowAlbedo = mix(vec3(0.70, 0.73, 0.76), vec3(0.55, 0.58, 0.62), thinSnow * 0.40);
+          diffuseColor.rgb = mix(diffuseColor.rgb, snowAlbedo, snow);
           float effFrost = mix(uFrostAmt, 0.35, frostSec);
           dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
@@ -1090,6 +1159,12 @@ function makeSurfaceMat(opts) {
           vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
           normal = normalize(mix(normal, viewPerturb, nStr));
         }
+        if (camDistN < 30.0 && snow > 0.01 && snow < 0.99) {
+          vec2 gS = vec2(dFdx(snow), dFdy(snow));
+          vec3 vp = -vViewPosition;
+          vec3 bumpN = normalize(normal - 0.35 * (gS.x * normalize(dFdx(vp)) + gS.y * normalize(dFdy(vp))) / max(length(fwidth(vp)), 1e-3) * 0.02);
+          normal = normalize(mix(normal, bumpN, snow * (1.0 - snow) * 4.0));
+        }
         #endif`
       )
       .replace(
@@ -1100,7 +1175,8 @@ function makeSurfaceMat(opts) {
           else if (uTdDebug < 2.5) outgoingLight = vec3(snow);
           else if (uTdDebug < 3.5) outgoingLight = vec3(clamp(rustMask + streakOut, 0.0, 1.0));
           else if (uTdDebug < 4.5) outgoingLight = vec3(abrasionOut, clamp(max(polishOut, max(worn, lugTop)), 0.0, 1.0), 0.0);
-          else                     outgoingLight = vec3(ageW);
+          else if (uTdDebug < 5.5) outgoingLight = vec3(ageW);
+          else                     outgoingLight = vec3(seamDebugOut);
         }
         #endif
         if (uTdDbgLight == 1) outgoingLight = vec3(tdSunVisOut);
@@ -1391,7 +1467,7 @@ window.__td = {
   },
   _debugSaved: null,
   setDebug(dbgMode) {
-    const map = { albedo: 1.0, snow: 2.0, rust: 3.0, wear: 4.0, age: 5.0 };
+    const map = { albedo: 1.0, snow: 2.0, rust: 3.0, wear: 4.0, age: 5.0, seam: 6.0 };
     const lMap = { sunvis: 1, ambvis: 2 };
     const val = map[dbgMode] || 0.0;
     const lVal = lMap[dbgMode] || 0;
