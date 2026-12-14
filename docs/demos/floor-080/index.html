@@ -249,6 +249,9 @@ function makeSurfaceMat(opts) {
     streakAmt = 0.80,
     walkArcR = 0.0,
     walkHalfW = 3.0,
+    snowBase = 0.06,
+    frostAmt = 0.10,
+    enableFrostSector = 1,
   } = opts;
 
   const suite = loadPBRSuite(key);
@@ -309,6 +312,17 @@ function makeSurfaceMat(opts) {
     uStreakAmt: { value: streakAmt },
     uWalkArcR: { value: walkArcR },
     uWalkHalfW: { value: walkHalfW },
+    uSnowBase: { value: snowBase },
+    uFrostAmt: { value: frostAmt },
+    uEnableFrostSector: { value: enableFrostSector },
+    uDriftRings: { value: [
+      new THREE.Vector4(0, 0, 1048.8, 1.5),
+      new THREE.Vector4(0, 0, 1042.0, 0.8),
+      new THREE.Vector4(0, 0, 1027.5, 0.8),
+      new THREE.Vector4(0, 740.0, 300.0, 1.2),
+      new THREE.Vector4(0, -680.0, 160.0, 1.0),
+      new THREE.Vector4(0, 0, 0, 0.0),
+    ] },
     uIronMap: { value: ironSuite.diff },
     uIronNor: { value: ironSuite.nor },
     uIronRough: { value: ironSuite.rough },
@@ -367,6 +381,8 @@ function makeSurfaceMat(opts) {
       uniform float uSeamHalfWSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, uRivetsSide;
       uniform float uPolarPlateUp, uCylR, uCaravanOverlay, uCatwalkMask, uF81Split;
       uniform float uRustAmt, uGrimeAmt, uStreakAmt, uWalkArcR, uWalkHalfW;
+      uniform float uSnowBase, uFrostAmt, uEnableFrostSector;
+      uniform vec4 uDriftRings[6];
       uniform vec3 uRustColor;
       uniform vec2 uGratingPitch;
       uniform sampler2D uIronMap, uIronNor, uIronRough;
@@ -473,7 +489,7 @@ function makeSurfaceMat(opts) {
         float caravanW = tdCaravanMask(vTriPos) * upMix;
 
         float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
-        float rustMask = 0.0, worn = 0.0;
+        float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0;
         if (activeMode < 3.5 && activeMode > 2.5) {
           // M7 薄冰鋼面（Voronoi 2.5 m 裂紋）
           float crack = tdEvalIceVoronoi(vTriPos.xz, camDist);
@@ -577,6 +593,31 @@ function makeSurfaceMat(opts) {
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
             diffuseColor.rgb *= mix(1.0, 0.45, seam);
             diffuseColor.rgb *= mix(1.0, 1.18, rivet);
+
+            // §2.5 積雪與乾霜
+            float frostSec = 0.0;
+            if (uEnableFrostSector > 0.5) {
+              float azS = degrees(atan(vTriPos.x, -vTriPos.z));
+              if (azS < 0.0) azS += 360.0;
+              float radS = length(vTriPos.xz);
+              frostSec = smoothstep(240.0, 255.0, azS) * (1.0 - smoothstep(325.0, 340.0, azS))
+                       * smoothstep(220.0, 260.0, radS) * (1.0 - smoothstep(900.0, 940.0, radS));
+            }
+            float upSnow = smoothstep(0.75, 0.95, vTriNorm.y);
+            float snowNoise = tdFbm2(wp / 2.7);
+            float drift = 0.0;
+            for (int i = 0; i < 6; i++) {
+              vec4 drRing = uDriftRings[i];
+              if (drRing.w <= 0.0) continue;
+              float dr = abs(length(vTriPos.xz - drRing.xy) - drRing.z);
+              drift = max(drift, 1.0 - smoothstep(0.0, drRing.w, dr));
+            }
+            float cov = uSnowBase + frostSec * 0.35 + drift * 0.85;
+            snow = upSnow * smoothstep(1.0 - cov, 1.0 - cov + 0.18, snowNoise) * (1.0 - worn);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.88), snow);
+            float effFrost = mix(uFrostAmt, 0.35, frostSec);
+            dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.74), dryFrost * 0.45);
           }
         }
         #endif`
@@ -601,13 +642,16 @@ function makeSurfaceMat(opts) {
           roughnessFactor = mix(roughnessFactor, 0.32, worn * 0.6);
           roughnessFactor = mix(roughnessFactor, 0.35, edgeWear);
           roughnessFactor = mix(roughnessFactor, 0.85, seam);
+          roughnessFactor = mix(roughnessFactor, 0.78, snow);
+          roughnessFactor = mix(roughnessFactor, 0.55, dryFrost);
         }
         #endif`
       )
       .replace(
         "#include <metalnessmap_fragment>",
         `#include <metalnessmap_fragment>
-        metalnessFactor = mix(metalnessFactor, 0.05, rustMask);`
+        metalnessFactor = mix(metalnessFactor, 0.05, rustMask);
+        metalnessFactor = mix(metalnessFactor, 0.0, snow);`
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -620,7 +664,7 @@ function makeSurfaceMat(opts) {
         float actN = mix(uModeSide, effUpN, upMixN);
         if (actN < 1.5) {
           vec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);
-          float nStr = uNormalStrength * fadeDN;
+          float nStr = uNormalStrength * fadeDN * (1.0 - snow);
           float carN = tdCaravanMask(vTriPos) * upMixN;
           if (carN > 0.01) {
             vec3 worldNI = triWorldNormal(uIronNor, vTriPos, normalize(vTriNorm), uIronScale);
@@ -659,6 +703,7 @@ const pbrMats = {
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
+    snowBase: 0.02, frostAmt: 0.03, enableFrostSector: 0,
   }),
   hullGearwork: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
@@ -684,7 +729,7 @@ const pbrMats = {
   ice: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.0, roughMin: 0.08, roughMax: 0.45,
     detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 3, modeSide: 1,
+    modeUp: 3, modeSide: 1, snowBase: 0.06, frostAmt: 0.20, enableFrostSector: 0,
   }),
   gratingCatwalk: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
