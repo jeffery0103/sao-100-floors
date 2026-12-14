@@ -5310,6 +5310,13 @@ function stepSimulation(dt) {
     move.normalize().multiplyScalar(speed * dt);
     player.pos.add(move);
     walkTimer += dt;
+    // T-38：星穹懸橋鏤空護欄碰撞擋板（防止步行從 2 m 立柱間掉落）
+    const cwHalf = (runtime.zones?.catwalk?.w || 6.0) * 0.5 - 0.42;
+    const cwEndZ = -(runtime.zones?.catwalk?.yEnd || -1220) - 0.42;
+    if (player.pos.y >= 0.0 && player.pos.z > 1040.5 && player.pos.z <= cwEndZ + 1.5 && Math.abs(player.pos.x) <= cwHalf + 0.8) {
+      player.pos.x = Math.max(-cwHalf, Math.min(cwHalf, player.pos.x));
+      if (player.pos.z > cwEndZ) player.pos.z = cwEndZ;
+    }
   }
 
   if (walkColliders.length > 0) {

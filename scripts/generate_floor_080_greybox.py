@@ -442,10 +442,22 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     cz = float(sc["start"]["floor_z"]) + 0.15  # G-6：抬高 0.15 m 避免與 y=-1040..-1050 底板 z-fighting
     # 橋面（直接由 y=-1040 延伸至 y=-1220）
     m_cat.add_box(0.0, (y_start + y_end) / 2.0, cz - 1.2, cw, abs(y_end - y_start), cz, "#6a7684", "#8694a3")
-    # 左右防風護欄＋尾端 1.1 m 護欄（G-5）
-    for sx in (-cw / 2.0 + 0.25, cw / 2.0 - 0.25):
-        m_cat.add_box(sx, (y_start + y_end) / 2.0, cz, 0.4, abs(y_end - y_start), cz + 1.1, "#55616e")
-    m_cat.add_box(0.0, y_end + 0.25, cz, cw, 0.4, cz + 1.1, "#55616e", "#778596")
+    # 左右鏤空護欄＋尾端鏤空護欄（T-38：立柱 0.12×0.12 m 間距 2.0 m、頂扶手 0.10×0.08 m @ 1.1 m、中橫桿 0.06×0.06 m @ 0.55 m）
+    span_len = abs(y_end - y_start)
+    rail_y_mid = (y_start + y_end) / 2.0
+    for sx in (-cw / 2.0 + 0.16, cw / 2.0 - 0.16):
+        m_cat.add_box(sx, rail_y_mid, cz + 1.02, 0.10, span_len, cz + 1.10, "#55616e", "#778596")
+        m_cat.add_box(sx, rail_y_mid, cz + 0.52, 0.06, span_len, cz + 0.58, "#55616e", "#667484")
+        n_posts = int(span_len // 2.0) + 1
+        for pi in range(n_posts):
+            py = y_start - min(span_len - 0.16, pi * 2.0)
+            m_cat.add_box(sx, py, cz, 0.12, 0.12, cz + 1.10, "#55616e", "#778596")
+    end_ry = y_end + 0.16
+    end_w = cw - 0.24
+    m_cat.add_box(0.0, end_ry, cz + 1.02, end_w, 0.10, cz + 1.10, "#55616e", "#778596")
+    m_cat.add_box(0.0, end_ry, cz + 0.52, end_w, 0.06, cz + 0.58, "#55616e", "#667484")
+    for px in (-1.0, 1.0):
+        m_cat.add_box(px, end_ry, cz, 0.12, 0.12, cz + 1.10, "#55616e", "#778596")
     # 雙側斜拉主塔 (y = -1042) 與斜拉鋼索
     for sx in (-4.5, 4.5):
         m_cat.add_box(sx, y_start - 2.0, cz - 15.0, 2.2, 2.2, cz + 38.0, "#4c5968")
