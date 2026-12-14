@@ -412,6 +412,7 @@ function makeSurfaceMat(opts) {
     zincPatina = 0,
     railPolish = 0,
     brassVerdi = 0,
+    warrenTruss = 0,
     instHalfH = 0.0,
     windowOn = 0,
   } = opts;
@@ -511,6 +512,7 @@ function makeSurfaceMat(opts) {
     uZincPatina: { value: zincPatina },
     uRailPolish: { value: railPolish },
     uBrassVerdi: { value: brassVerdi },
+    uWarrenTruss: { value: warrenTruss },
     uInstHalfH: { value: instHalfH },
     uWindowOn: { value: windowOn },
     uTdWinPost: { value: 1.0 },
@@ -583,7 +585,7 @@ function makeSurfaceMat(opts) {
       uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
       uniform float uAge, uAgeRimBoost, uVertexSat;
       uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
-      uniform float uZincPatina, uRailPolish, uBrassVerdi;
+      uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss;
       uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
@@ -793,6 +795,23 @@ function makeSurfaceMat(opts) {
           seam = s12;
         } else {
           bool isGrating = (activeMode > 1.5 && activeMode < 2.5);
+          if (uWarrenTruss > 0.5 && abs(vTriNorm.y) < 0.3) {
+            // TD-4d：F81 次桁架與吊籠解析式 Warren 桁架鏤空（12 m V 形、上下弦 0.8 m、斜桿 0.5 m）
+            float wu = (abs(vTriNorm.z) > abs(vTriNorm.x)) ? vTriPos.x : vTriPos.z;
+            float wv = mod(max(0.0, vTriPos.y - 235.0), 6.0);
+            float wChord = step(wv, 0.8) + step(6.0 - 0.8, wv);
+            float wPh = fract((wu + wv) / 12.0) * 12.0;
+            float wDiag = 1.0 - smoothstep(0.25, 0.25 + max(fwidth(wPh), 1e-4), min(wPh, 12.0 - wPh) * 0.7071);
+            float wPh2 = fract((wu - wv) / 12.0) * 12.0;
+            wDiag = max(wDiag, 1.0 - smoothstep(0.25, 0.25 + max(fwidth(wPh2), 1e-4), min(wPh2, 12.0 - wPh2) * 0.7071));
+            float wSolid = max(wChord, wDiag);
+            float wFar = smoothstep(250.0, 450.0, camDist);
+            if (wFar < 0.5) {
+              if (wSolid < 0.5) discard;
+            } else {
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.09, 0.11), (1.0 - wSolid) * 0.62 * wFar);
+            }
+          }
           float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0, grWeld = 0.0, grHoleW = 0.02;
           vec2 pcSide = vec2(0.0);
           if (isGrating) {
@@ -1267,6 +1286,14 @@ const pbrMats = {
     rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
     age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
     rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 2.75,
+  }),
+  instancedGirderWarren: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, warrenTruss: 1, instHalfH: 3.0,
   }),
   instancedRail: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
@@ -2667,6 +2694,95 @@ function buildInstancedDetails() {
     dummy.rotation.order = "XYZ";
     girderMesh.instanceMatrix.needsUpdate = true;
     f81Node.add(girderMesh);
+
+    // TD-4d：48 m 正交次桁架網格（R <= 990 m，y = 240..246 m）+ 節點方塊（1 draw call）
+    const trussSpecs = [];
+    for (let gx = -960; gx <= 960; gx += 48) {
+      for (let gz = -960; gz <= 960; gz += 48) {
+        if (Math.hypot(gx, gz) <= 990.0) {
+          trussSpecs.push({ x: gx, y: 243.5, z: gz, sx: 3.0, sy: 7.0, sz: 3.0 });
+        }
+        if (gx < 960 && Math.hypot(gx + 24, gz) <= 966.0) {
+          trussSpecs.push({ x: gx + 24, y: 243.0, z: gz, sx: 48.0, sy: 6.0, sz: 1.2 });
+        }
+        if (gz < 960 && Math.hypot(gx, gz + 24) <= 966.0) {
+          trussSpecs.push({ x: gx, y: 243.0, z: gz + 24, sx: 1.2, sy: 6.0, sz: 48.0 });
+        }
+      }
+    }
+    if (trussSpecs.length > 0) {
+      const tGridMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedGirderWarren, trussSpecs.length);
+      tGridMesh.castShadow = false;
+      tGridMesh.receiveShadow = true;
+      trussSpecs.forEach((t, i) => {
+        dummy.position.set(t.x, t.y, t.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(t.sx, t.sy, t.sz);
+        dummy.updateMatrix();
+        tGridMesh.setMatrixAt(i, dummy.matrix);
+      });
+      dummy.scale.set(1, 1, 1);
+      tGridMesh.instanceMatrix.needsUpdate = true;
+      f81Node.add(tGridMesh);
+    }
+
+    // 懸吊管線（240 根 Ø1.2 m × 48 m，y = 238.0 m）與 36 座檢修吊籠（4×4×3 m，最低點 235.0 >= 232 m）
+    const pipeSpecs = [];
+    const cageSpecs = [];
+    const anchors = [
+      { cx: 0, cz: 740, r: 300 },
+      { cx: 0, cz: -680, r: 220 },
+      { cx: 680, cz: 0, r: 280 },
+    ];
+    for (let k = 0; k < 240; k++) {
+      const a = anchors[k % anchors.length];
+      const ang = ((k * 137.5) % 360) * (Math.PI / 180);
+      const dist = ((k * 31) % 100) / 100 * a.r;
+      const px = a.cx + Math.cos(ang) * dist;
+      const pz = a.cz + Math.sin(ang) * dist;
+      if (Math.hypot(px, pz) > 940.0) continue;
+      pipeSpecs.push({ x: px, y: 238.0 - (k % 2) * 1.4, z: pz, rotY: (k % 2 === 0) ? 0 : Math.PI * 0.5 });
+    }
+    if (pipeSpecs.length > 0) {
+      const pGeo = new THREE.CylinderGeometry(0.6, 0.6, 48.0, 8);
+      pGeo.rotateZ(Math.PI * 0.5);
+      const pMesh = new THREE.InstancedMesh(pGeo, pbrMats.instancedSteel, pipeSpecs.length);
+      pMesh.castShadow = false;
+      pMesh.receiveShadow = true;
+      pipeSpecs.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pMesh.setMatrixAt(i, dummy.matrix);
+      });
+      pMesh.instanceMatrix.needsUpdate = true;
+      f81Node.add(pMesh);
+    }
+    for (let ci = 0; ci < 36; ci++) {
+      const a = anchors[ci % anchors.length];
+      const ang = ((ci * 97.3) % 360) * (Math.PI / 180);
+      const dist = 40.0 + ((ci * 43) % 180);
+      const cx = Math.round((a.cx + Math.cos(ang) * dist) / 48) * 48;
+      const cz = Math.round((a.cz + Math.sin(ang) * dist) / 48) * 48;
+      if (Math.hypot(cx, cz) <= 950.0) {
+        cageSpecs.push({ x: cx, y: 236.5, z: cz });
+      }
+    }
+    if (cageSpecs.length > 0) {
+      const cMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4.0, 3.0, 4.0), pbrMats.instancedGirderWarren, cageSpecs.length);
+      cMesh.castShadow = false;
+      cMesh.receiveShadow = true;
+      cageSpecs.forEach((c, i) => {
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        cMesh.setMatrixAt(i, dummy.matrix);
+      });
+      cMesh.instanceMatrix.needsUpdate = true;
+      f81Node.add(cMesh);
+    }
   }
   buildTownProps();
 }
