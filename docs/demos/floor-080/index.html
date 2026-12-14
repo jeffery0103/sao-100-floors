@@ -118,7 +118,7 @@ import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -184,7 +184,15 @@ function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texM
       .replace("#include <common>", "#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;")
       .replace(
         "#include <worldpos_vertex>",
-        "#include <worldpos_vertex>\nvTriPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTriNorm = normalize(mat3(modelMatrix) * objectNormal);"
+        `#include <worldpos_vertex>
+        vec4 triLocalPos = vec4(transformed, 1.0);
+        vec3 triLocalNorm = objectNormal;
+        #ifdef USE_INSTANCING
+          triLocalPos = instanceMatrix * triLocalPos;
+          triLocalNorm = mat3(instanceMatrix) * triLocalNorm;
+        #endif
+        vTriPos = (modelMatrix * triLocalPos).xyz;
+        vTriNorm = normalize(mat3(modelMatrix) * triLocalNorm);`
       );
     const triFn = `
       uniform float uTriScale;
@@ -342,15 +350,13 @@ const cloudMat = new THREE.ShaderMaterial({
                  mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
     }
     float fbm(vec2 p) {
-      float v = 0.0, a = 0.5;
-      for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+      float v = 0.0, a = 0.55;
+      for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.05; a *= 0.48; }
       return v;
     }
     void main() {
       vec2 uv = vXZ * 0.0012 - vec2(0.92, 0.38) * uTime * 0.015;
-      float n = fbm(uv);
-      float n2 = fbm(uv * 1.9 + vec2(4.2, -2.7));
-      float d = clamp(n * 0.68 + n2 * 0.32, 0.0, 1.0);
+      float d = clamp(fbm(uv), 0.0, 1.0);
       vec3 dayBase = mix(vec3(0.56, 0.67, 0.80), vec3(0.96, 0.98, 1.0), smoothstep(0.32, 0.78, d));
       vec3 nightBase = mix(vec3(0.06, 0.10, 0.17), vec3(0.26, 0.34, 0.46), smoothstep(0.35, 0.80, d));
       vec3 col = mix(nightBase, dayBase, uIsDay);
@@ -471,17 +477,18 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
 function buildInstancedDetails() {
   const dummy = new THREE.Object3D();
 
-  // 1. 外殼桁架斜撐（沿圓盤外緣 R-3 m 分布 72 組交叉斜撐）
+  // 1. 外殼桁架斜撐（沿圓盤外緣 rimRadius + 0.3 m 分布 72 組切線向交叉斜撐）
   const trussCount = 144;
   const trussMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 24.0, 1.4), pbrMats.instancedSteel, trussCount);
   let idx = 0;
-  const rimR = runtime.R - 3.0;
+  const rimR = (runtime.rimRadius || 1050.0) + 0.3;
   for (let i = 0; i < 72; i++) {
     const a = (i / 72) * Math.PI * 2;
     const tx = rimR * Math.cos(a), tz = rimR * Math.sin(a);
     for (const sgn of [-1, 1]) {
       dummy.position.set(tx, -12.0, tz);
-      dummy.rotation.set(0, -a, sgn * 0.65);
+      dummy.rotation.order = "YXZ";
+      dummy.rotation.set(sgn * 0.65, -a, 0);
       dummy.updateMatrix();
       trussMesh.setMatrixAt(idx++, dummy.matrix);
     }
