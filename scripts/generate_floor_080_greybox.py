@@ -390,9 +390,13 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     m_town.add_box(7.5, -1036.0, 0.4, 2.5, 2.5, 13.0, "#8392a3")
     m_town.add_box(0.0, -1036.0, 12.0, 18.0, 3.0, 15.0, "#97a6b8")
     # 餘燼亭（40, -840）與鍛造坊（-35, -530）維持既有錨點（D-7 #1）
-    m_town.add_cylinder(40.0, -840.0, 0.4, 11.0, 22.0, 20, "#6c6864", "#8a7f74")
-    m_town.add_cylinder(40.0, -840.0, 11.0, 18.0, 3.2, 12, "#464342", "#595553")  # 暖爐煙囪
+    m_town.add_cylinder(40.0, -840.0, 0.4, 22.0, 11.0, 20, "#6c6864", "#8a7f74")
+    m_town.add_cylinder(40.0, -840.0, 22.0, 25.0, 12.2, 20, "#5c4a3e", "#785e4c")  # 餘燼亭屋頂簷蓋
+    m_town.add_cylinder(40.0, -840.0, 11.0, 27.5, 3.0, 12, "#464342", "#595553")  # 暖爐主煙囪
     m_town.add_box(-35.0, -530.0, 0.4, 34.0, 24.0, 10.0, "#5c6066", "#737880")
+    m_town.add_box(-35.0, -530.0, 10.0, 35.6, 22.0, 12.2, "#4a4e54", "#626870")  # 鍛造坊雙坡屋頂
+    m_town.add_cylinder(-44.0, -524.0, 10.0, 17.5, 1.8, 10, "#464342", "#595553")  # 加壓鍛爐煙囪
+    m_town.add_box(-35.0, -542.2, 3.0, 18.0, 0.4, 6.0, "#2b3744")  # 鍛造坊窗帶
     # v0.3：主城內部 16 m 防風十字大道、轉移門廣場（y=-1040..-995）與 town_layout 街區建築
     tl = ho.get("town_layout")
     if isinstance(tl, dict):
@@ -411,15 +415,23 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
                                     float(blk["radius_m"]), 16, "#5d6a78", "#8b9bad")
                 m_town.add_cylinder(float(bc["x"]), float(bc["y"]), 0.4 + bh, 0.4 + bh + 4.5,
                                     2.2, 12, "#8f7138", "#b89348")  # 塔頂風向球
+                m_town.add_box(float(bc["x"]), float(bc["y"]), 0.4 + bh + 3.0, 14.0, 0.8, 0.4 + bh + 3.8, "#b89348")
+                m_town.add_box(float(bc["x"]), float(bc["y"]), 0.4 + bh + 3.0, 0.8, 14.0, 0.4 + bh + 3.8, "#b89348")
             else:
-                m_town.add_box(float(bc["x"]), float(bc["y"]), 0.4,
-                               float(blk["size_m"]["x"]), float(blk["size_m"]["y"]), 0.4 + bh,
-                               "#666d75", "#7f868f")
+                bx_c, by_c = float(bc["x"]), float(bc["y"])
+                bsx, bsy = float(blk["size_m"]["x"]), float(blk["size_m"]["y"])
+                m_town.add_box(bx_c, by_c, 0.4, bsx, bsy, 0.4 + bh, "#666d75", "#7f868f")
+                # T-27：主城建築屋頂、窗帶與煙囪外觀
+                m_town.add_box(bx_c, by_c, 0.4 + bh, bsx + 1.4, bsy * 0.84, 0.4 + bh + 2.0, "#4c545e", "#636d7a")
+                m_town.add_box(bx_c, by_c + bsy / 2.0 + 0.15, 3.0, bsx * 0.65, 0.3, min(0.4 + bh - 1.5, 6.2), "#273442")
+                m_town.add_box(bx_c, by_c - bsy / 2.0 - 0.15, 3.0, bsx * 0.65, 0.3, min(0.4 + bh - 1.5, 6.2), "#273442")
+                if blk["id"] in ("inn-cloudperch", "shop-sw-2"):
+                    m_town.add_cylinder(bx_c - bsx * 0.28, by_c, 0.4 + bh + 1.5, 0.4 + bh + 5.8, 1.3, 8, "#464342", "#595553")
                 if blk["id"] == "caravan-dock":
                     # 商隊碼頭雙軌吊臂
-                    m_town.add_box(float(bc["x"]) + 28.0, float(bc["y"]) - 12.0, 0.4, 4.0, 4.0, 22.0, "#4c5968")
-                    m_town.add_beam((float(bc["x"]) + 28.0, float(bc["y"]) - 12.0, 21.0),
-                                    (float(bc["x"]) + 50.0, float(bc["y"]) + 10.0, 23.0), 2.5, 2.0, "#8f7138")
+                    m_town.add_box(bx_c + 28.0, by_c - 12.0, 0.4, 4.0, 4.0, 22.0, "#4c5968")
+                    m_town.add_beam((bx_c + 28.0, by_c - 12.0, 21.0),
+                                    (bx_c + 50.0, by_c + 10.0, 23.0), 2.5, 2.0, "#8f7138")
 
     # 4. starvault_catwalk_and_blindspot（180 m 外懸懸橋＋尾端護欄＋橋下盲區＋15 m 爬梯）
     m_cat = MeshBuilder("starvault_catwalk_and_blindspot")
@@ -498,7 +510,10 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         bx, by, bz = float(b["pos"]["x"]), float(b["pos"]["y"]), float(b["pos"]["floor_z"])
         ang = math.atan2(by, bx)
         m_walk.add_box(bx, by, bz, 8.0, 10.0, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
-        m_walk.add_cylinder(bx, by, bz, bz + 1.2, 2.2, 12, "#3d3f42")
+        # T-27：三座鑄鐵暖爐底座、爐膛外罩與防風煙囪
+        m_walk.add_cylinder(bx, by, bz, bz + 1.2, 2.5, 12, "#3d3f42", "#525559")
+        m_walk.add_cylinder(bx, by, bz + 3.0, bz + 3.8, 2.6, 12, "#4a4d52", "#656970")
+        m_walk.add_cylinder(bx, by, bz + 3.8, bz + 5.2, 0.6, 8, "#383a3d")
         mg = MeshBuilder(f"brazier_glow_{idx_b}")
         mg.add_cylinder(bx, by, bz + 1.2, bz + 3.2, 1.6, 12, "#ff7a29", "#ffb84d")
         glow_meshes.append(mg)
@@ -545,6 +560,14 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         bx = gx + (gr - 10.0) * math.cos(ang)
         by = gy + (gr - 10.0) * math.sin(ang)
         m_gw.add_box(bx, by, 8.0, 14.0, 24.0, g_top - 6.0, "#8f7138", "#b89348", yaw_rad=ang)
+    # T-27：齒輪風道外殼上的黃銅散熱導風葉片（避開四向風閘與外壁螺旋坡道）
+    for k in range(16):
+        if k % 4 == 0:
+            continue
+        ang = k * (math.pi / 8.0)
+        fx_v = gx + (gr - 1.2) * math.cos(ang)
+        fy_v = gy + (gr - 1.2) * math.sin(ang)
+        m_gw.add_box(fx_v, fy_v, 14.0, 6.0, 1.6, g_top - 8.0, "#8f7138", "#b89348", yaw_rad=ang + 0.32)
     # v0.3：迷宮內部 L1-L3 結構（L1 承重柱/外廊、L2 十字格柵橋＋黃銅葉輪、L3 環廊＋手動配重拉桿）
     m_gw.add_hollow_ring(gx, gy, 0.0, 0.8, 115.0, 125.0, 36, "#4c5868", "#6f7d8e")
     for k in range(4):
@@ -590,6 +613,8 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     hatch_r = float(b1["hatch_diameter_m"]) / 2.0
     m_gw.add_hollow_ring(gx, gy, b1_z - 2.0, b1_z, hatch_r, b1_r, 8, "#566373", "#7d8b9c")
     m_gw.add_cylinder(gx, gy, b1_z - 0.8, b1_z, hatch_r, 12, "#9c7a3c", "#c49c4f")  # 中央黃銅檢修圓蓋
+    for bx_off in (-10.0, 10.0):
+        m_gw.add_cylinder(gx + bx_off, gy, b1_z, b1_z + 2.2, 1.5, 10, "#464342", "#c4682b")  # 甲板雙暖爐
     m_gw.add_hollow_ring(gx, gy, b1_z - 2.5, b1_z - 1.5, b1_r, b1_r + 4.0, 8, "#3c4652", "#596675")  # 4 m 維修鋼網
     # Boss Phase 1 → 2 檢修斜坡滑道（B-4：z=68 → 58 → 36 m）
     b2 = gw["boss_arena_phase2_3"]
