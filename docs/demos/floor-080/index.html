@@ -611,8 +611,8 @@ function updateGroundDetailLOD(refX, refZ) {
   let cRivet = 0;
   const x0 = Math.floor((refX - LOD_RADIUS) / rg) * rg;
   const z0 = Math.floor((refZ - LOD_RADIUS) / rg) * rg;
-  for (let x = x0; x <= refX + LOD_RADIUS && cRivet < 358; x += rg) {
-    for (let z = z0; z <= refZ + LOD_RADIUS && cRivet < 358; z += rg) {
+  for (let x = x0; x <= refX + LOD_RADIUS && cRivet < 518; x += rg) {
+    for (let z = z0; z <= refZ + LOD_RADIUS && cRivet < 518; z += rg) {
       if (!inDiscAndLod(x, z)) continue;
       d.position.set(x, 0.02, z);
       d.rotation.set(0, 0, 0);
@@ -1237,8 +1237,10 @@ function computeStructureProximity(mx, my) {
   const rimR = runtime.rimRadius || 1050.0;
   const dRim = Math.abs(Math.hypot(mx, my) - rimR);
   const cw = runtime.zones.catwalk;
-  const dCatwalk = Math.hypot(mx - (cw.x || 0), my - Math.max(cw.yStart, Math.min(cw.yEnd, my)));
-  const dWalkway = Math.abs(Math.hypot(mx, my) - (rimR - 8.0));
+  const cwMin = Math.min(cw.yStart, cw.yEnd), cwMax = Math.max(cw.yStart, cw.yEnd);
+  const dCatwalk = Math.hypot(mx - (cw.x || 0), my - Math.max(cwMin, Math.min(cwMax, my)));
+  const walkR = runtime.zones.walkway?.arcR || 1035.0;
+  const dWalkway = Math.abs(Math.hypot(mx, my) - walkR);
   const minDist = Math.min(dRim, dCatwalk, dWalkway);
   return 0.25 + 0.75 * Math.exp(-minDist / 60.0);
 }
