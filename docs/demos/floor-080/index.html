@@ -2446,6 +2446,7 @@ let townPropsGroup = null;
 let townAwningMat = null;
 let townWarnLightsMesh = null;
 let townWarnRedIndices = [];
+let townWarnPostTops = [];
 const TOWN_RED_ON_COLOR = new THREE.Color(0xff3a20).multiplyScalar(3.0);
 const TOWN_RED_OFF_COLOR = new THREE.Color(0x2a0804);
 
@@ -2459,6 +2460,7 @@ function buildTownProps() {
   }
   townWarnLightsMesh = null;
   townWarnRedIndices = [];
+  townWarnPostTops = [];
 
   const townY = 0.4;
   const helios = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
@@ -2594,6 +2596,7 @@ function buildTownProps() {
   const addWarnPost = (mx, my) => {
     if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 2.0)) return;
     steelCyls.push({ x: mx, y: townY + 2.0, z: -my, r: 0.07, h: 4.0, rx: 0, ry: 0, rz: 0 });
+    townWarnPostTops.push({ x: mx, y: townY + 3.55, z: -my });
     const isRed = (warnLights.length % 4) === 0;
     warnLights.push({ x: mx, y: townY + 4.1, z: -my, isRed });
     halos.push({ x: mx, y: townY + 4.1, z: -my, size: 1.2 });
@@ -2722,9 +2725,23 @@ function buildTownProps() {
   if (awnings.length > 0) {
     if (!townAwningMat) {
       townAwningMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide });
+      townAwningMat.userData.tdMotion = { uAwningTime: { value: 0 }, uAwningAmp: { value: 0.05 } };
       tdAttachLight(townAwningMat);
+      const prevCompile = townAwningMat.onBeforeCompile;
+      townAwningMat.onBeforeCompile = (shader, rendererRef) => {
+        if (prevCompile) prevCompile(shader, rendererRef);
+        shader.uniforms.uAwningTime = townAwningMat.userData.tdMotion.uAwningTime;
+        shader.uniforms.uAwningAmp = townAwningMat.userData.tdMotion.uAwningAmp;
+        shader.vertexShader = "uniform float uAwningTime;\nuniform float uAwningAmp;\n" + shader.vertexShader;
+        shader.vertexShader = shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          float tdEdge = clamp(0.5 - position.y / 2.2, 0.0, 1.0);
+          transformed.z += sin(uAwningTime + float(gl_InstanceID) * 1.7) * uAwningAmp * tdEdge;`
+        );
+      };
     }
-    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 2.2), townAwningMat, awnings.length);
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 2.2, 2, 2), townAwningMat, awnings.length);
     m.castShadow = false;
     m.receiveShadow = true;
     awnings.forEach((a, i) => {
@@ -2882,6 +2899,385 @@ function buildTownProps() {
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     townPropsGroup.add(m);
+  }
+  buildMotionActors();
+}
+
+// TD-3e：微動態（風扇／外牆大齒輪、警戒旗幟、風向袋、暖爐煙、帆布棚擺動）
+function getWindState() {
+  const a = window.__audioState || {};
+  const revSign = (windClock < 20.0) ? 1.0 : -1.0;
+  const speed = a.windSpeed ?? 18.0;
+  const precursor = gustPrecursorRem > 0 ? 1.0 - gustPrecursorRem : 0.0;
+  const gust = Math.max(a.gustActive ? 1.0 : 0.0, manualGustRem > 0 ? 1.0 : 0.0, precursor);
+  return { dirX: 0.92 * revSign, dirZ: 0.38 * revSign, speed, gust, precursor, revSign, falcon: falconAlertRem };
+}
+
+let motionGroup = null;
+let motionGearSpins = [];
+let motionGearBrassMat = null;
+let motionRevPrevSign = 1.0;
+let motionRevTargetSign = 1.0;
+let motionRevBlend = 1.0;
+let motionFlagGroup = null;
+let motionFlagSpecs = [];
+let motionFlagMat = null;
+let motionFlagPhase = 0.0;
+let motionAwningPhase = 0.0;
+let motionWindsocks = [];
+let motionSmokeMesh = null;
+let motionSmokeParticles = [];
+let motionSmokeSources = [];
+const motionDummy = new THREE.Object3D();
+
+function buildMotionActors() {
+  if (motionGroup) {
+    scene.remove(motionGroup);
+    motionGroup.traverse((o) => {
+      if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose();
+    });
+    motionGroup = null;
+  }
+  motionGearSpins = [];
+  motionFlagSpecs = [];
+  motionWindsocks = [];
+  motionSmokeParticles = [];
+  motionSmokeSources = [];
+  motionSmokeMesh = null;
+
+  motionGroup = new THREE.Group();
+  motionGroup.name = "TD3e_MotionActors";
+  scene.add(motionGroup);
+
+  if (!motionGearBrassMat) {
+    motionGearBrassMat = makeSurfaceMat({
+      key: "plaster", tileM: 1.50, metalness: 1.0, roughMin: 0.38, roughMax: 0.52,
+      detailStrength: 0.15, normalStrength: 0.15, fadeNear: 6.0, fadeFar: 18.0,
+      age: 0.60, ageRimBoost: 0.0, vertexSat: 0.40, railPolish: 1, brassVerdi: 1,
+    });
+    motionGearBrassMat.color.setHex(0xc9a45c);
+    tdAttachLight(motionGearBrassMat);
+  }
+
+  // 1. 齒輪風道的外牆大齒輪（4 組，方位角 45/135/225/315°，z = 30 m）
+  const gw = runtime.zones?.gearwork || { x: 0, y: 680, r: 160 };
+  const gwX = gw.x;
+  const gwZ = -gw.y;
+  const gwWallR = (gw.r || 160) + 1.0;
+  const gearAngles = [45, 135, 225, 315];
+  const wheelGeo = new THREE.CylinderGeometry(9, 9, 1.2, 32);
+  const toothGeo = new THREE.BoxGeometry(1.6, 1.2, 2.0);
+  const spokeGeo = new THREE.BoxGeometry(0.7, 1.35, 8.6);
+  const upAxis = new THREE.Vector3(0, 1, 0);
+
+  gearAngles.forEach((deg, gi) => {
+    const rad = THREE.MathUtils.degToRad(deg);
+    const nx = Math.cos(rad);
+    const nz = Math.sin(rad);
+    const mount = new THREE.Group();
+    mount.position.set(gwX + nx * gwWallR, 30.0, gwZ + nz * gwWallR);
+    mount.quaternion.setFromUnitVectors(upAxis, new THREE.Vector3(nx, 0, nz));
+
+    const spin = new THREE.Group();
+    const mat = (gi % 2 === 0) ? pbrMats.instancedSteel : motionGearBrassMat;
+
+    const wheel = new THREE.Mesh(wheelGeo, mat);
+    wheel.castShadow = false;
+    wheel.receiveShadow = true;
+    spin.add(wheel);
+
+    const teeth = new THREE.InstancedMesh(toothGeo, mat, 16);
+    teeth.castShadow = false;
+    teeth.receiveShadow = true;
+    for (let ti = 0; ti < 16; ti++) {
+      const a = (ti / 16) * Math.PI * 2;
+      motionDummy.position.set(Math.sin(a) * 9.7, 0, Math.cos(a) * 9.7);
+      motionDummy.rotation.set(0, a, 0);
+      motionDummy.scale.set(1, 1, 1);
+      motionDummy.updateMatrix();
+      teeth.setMatrixAt(ti, motionDummy.matrix);
+    }
+    teeth.instanceMatrix.needsUpdate = true;
+    spin.add(teeth);
+
+    const spokes = new THREE.InstancedMesh(spokeGeo, mat, 6);
+    spokes.castShadow = false;
+    spokes.receiveShadow = true;
+    for (let si = 0; si < 6; si++) {
+      const a = (si / 6) * Math.PI * 2;
+      motionDummy.position.set(Math.sin(a) * 4.4, 0, Math.cos(a) * 4.4);
+      motionDummy.rotation.set(0, a, 0);
+      motionDummy.scale.set(1, 1, 1);
+      motionDummy.updateMatrix();
+      spokes.setMatrixAt(si, motionDummy.matrix);
+    }
+    spokes.instanceMatrix.needsUpdate = true;
+    spin.add(spokes);
+
+    mount.add(spin);
+    motionGroup.add(mount);
+    motionGearSpins.push({ spin, dirSign: (gi % 2 === 0) ? 1.0 : -1.0 });
+  });
+
+  // 2. 警戒旗幟（每 2 根警示燈柱掛 1 面 + 測風塔頂 4 面）
+  const flagPositions = [];
+  for (let i = 0; i < townWarnPostTops.length; i += 2) {
+    flagPositions.push(townWarnPostTops[i]);
+  }
+  const wtPos = [
+    { x: 65 - 2.4, y: 27.0, z: 550 - 2.4 },
+    { x: 65 + 2.4, y: 27.0, z: 550 - 2.4 },
+    { x: 65 - 2.4, y: 27.0, z: 550 + 2.4 },
+    { x: 65 + 2.4, y: 27.0, z: 550 + 2.4 },
+  ];
+  flagPositions.push(...wtPos);
+
+  if (flagPositions.length > 0) {
+    const flagGeo = new THREE.PlaneGeometry(1.2, 0.8, 10, 4);
+    flagGeo.translate(0.6, 0, 0);
+    if (!motionFlagMat) {
+      motionFlagMat = new THREE.MeshStandardMaterial({
+        color: 0xb83828, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide,
+      });
+      motionFlagMat.userData.tdFlag = { uFlagPhase: { value: 0 }, uFlagAmp: { value: 0.25 } };
+      tdAttachLight(motionFlagMat);
+      const prevCompile = motionFlagMat.onBeforeCompile;
+      motionFlagMat.onBeforeCompile = (shader, rendererRef) => {
+        if (prevCompile) prevCompile(shader, rendererRef);
+        shader.uniforms.uFlagPhase = motionFlagMat.userData.tdFlag.uFlagPhase;
+        shader.uniforms.uFlagAmp = motionFlagMat.userData.tdFlag.uFlagAmp;
+        shader.vertexShader = "uniform float uFlagPhase;\nuniform float uFlagAmp;\n" + shader.vertexShader;
+        shader.vertexShader = shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          transformed.z += sin(transformed.x * 5.0 - uFlagPhase + float(gl_InstanceID) * 1.1) * uFlagAmp * (transformed.x / 1.2);`
+        );
+      };
+    }
+    const flagMesh = new THREE.InstancedMesh(flagGeo, motionFlagMat, flagPositions.length);
+    flagMesh.castShadow = false;
+    flagMesh.receiveShadow = true;
+    motionFlagGroup = flagMesh;
+    motionFlagSpecs = flagPositions;
+    motionGroup.add(flagMesh);
+  }
+
+  // 3. 風向袋（測風塔頂 1 個 + 轉移門廣場 2 個 + 棧道每座暖爐 1 個）
+  const sockCoords = [
+    { x: 65.0, y: 27.6, z: 550.0 },
+    { x: -24.0, y: 4.5, z: 1015.0 },
+    { x: 24.0, y: 4.5, z: 1015.0 },
+  ];
+  const braziers = runtime.zones?.walkway?.braziers || [];
+  for (const bz of braziers) {
+    sockCoords.push({ x: bz.x, y: (Number(bz.z) || 0.4) + 3.2, z: -bz.y });
+  }
+  const sockGeo = new THREE.CylinderGeometry(0.30, 0.12, 1.6, 10, 6, true);
+  sockGeo.translate(0, -0.8, 0);
+  const posAttr = sockGeo.attributes.position;
+  const cols = new Float32Array(posAttr.count * 3);
+  const colOrange = new THREE.Color(0xd96220);
+  const colWhite = new THREE.Color(0xd8dde3);
+  for (let vi = 0; vi < posAttr.count; vi++) {
+    const y = posAttr.getY(vi);
+    const band = Math.min(4, Math.floor((-y / 1.6) * 5.0));
+    const c = (band % 2 === 0) ? colOrange : colWhite;
+    cols[vi * 3] = c.r;
+    cols[vi * 3 + 1] = c.g;
+    cols[vi * 3 + 2] = c.b;
+  }
+  sockGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  const sockMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide,
+  });
+  tdAttachLight(sockMat);
+
+  sockCoords.forEach((sc, si) => {
+    const yawGrp = new THREE.Group();
+    yawGrp.position.set(sc.x, sc.y, sc.z);
+    const sockMesh = new THREE.Mesh(sockGeo, sockMat);
+    sockMesh.castShadow = false;
+    sockMesh.receiveShadow = true;
+    yawGrp.add(sockMesh);
+    motionGroup.add(yawGrp);
+    motionWindsocks.push({ yawGrp, sockMesh, phase: si * 1.37 });
+  });
+
+  // 4. 暖爐煙（7 煙源 × 24 貼片 = 168 個，解析式軟圓 * tdNoise，無貼圖）
+  motionSmokeSources = [
+    { x: 40.0, y: 20.0, z: 840.0 },
+    { x: -44.0, y: 17.5, z: 524.0 },
+    { x: -85.0, y: 17.5, z: 790.0 },
+    { x: -135.0, y: 12.0, z: 860.0 },
+  ];
+  for (const bz of braziers) {
+    motionSmokeSources.push({ x: bz.x, y: (Number(bz.z) || 0.4) + 2.4, z: -bz.y });
+  }
+  const perSource = 24;
+  const totalSmoke = motionSmokeSources.length * perSource;
+  if (totalSmoke > 0) {
+    const smokeMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uDusk: moodUniforms.uDusk },
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        varying float vAlpha;
+        varying float vSeed;
+        void main() {
+          vUv = uv;
+          #ifdef USE_INSTANCING_COLOR
+            vAlpha = instanceColor.r;
+            vSeed = instanceColor.g * 37.0;
+          #else
+            vAlpha = 0.18;
+            vSeed = 0.0;
+          #endif
+          vec4 centerView = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float sx = length(vec3(instanceMatrix[0].xyz));
+          float sy = length(vec3(instanceMatrix[1].xyz));
+          centerView.xy += position.xy * vec2(sx, sy);
+          gl_Position = projectionMatrix * centerView;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uDusk;
+        varying vec2 vUv;
+        varying float vAlpha;
+        varying float vSeed;
+        float tdHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float tdNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(tdHash(i), tdHash(i + vec2(1.0, 0.0)), u.x),
+            mix(tdHash(i + vec2(0.0, 1.0)), tdHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          if (r >= 1.0) discard;
+          float n = tdNoise(vUv * 3.5 + vec2(vSeed, vSeed * 0.7));
+          float a = (1.0 - smoothstep(0.2, 1.0, r)) * (0.55 + 0.45 * n) * vAlpha;
+          vec3 col = vec3(0.55, 0.55, 0.58) * mix(0.95, 0.42, uDusk);
+          gl_FragColor = vec4(col, a);
+        }
+      `,
+    });
+    const sm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), smokeMat, totalSmoke);
+    sm.castShadow = false;
+    sm.receiveShadow = false;
+    sm.frustumCulled = false;
+    for (let si = 0; si < motionSmokeSources.length; si++) {
+      for (let pi = 0; pi < perSource; pi++) {
+        motionSmokeParticles.push({
+          srcIdx: si,
+          age: (pi / perSource) * 6.0,
+          seed: ((si * 31 + pi * 17) % 97) / 97,
+          jitterX: (((si * 13 + pi * 7) % 19) / 19 - 0.5) * 0.4,
+          jitterZ: (((si * 29 + pi * 11) % 23) / 23 - 0.5) * 0.4,
+        });
+      }
+    }
+    motionSmokeMesh = sm;
+    motionGroup.add(sm);
+  }
+}
+
+const motionColorTmp = new THREE.Color();
+function updateMotion(dt) {
+  const enabled = (window.__td?.post?.motion !== false);
+  if (motionGroup) motionGroup.visible = enabled;
+  if (!enabled) return;
+
+  const w = getWindState();
+  const isGust = w.gust > 0.5;
+  const tNow = cloudUniforms.uTime.value;
+
+  // 1. 齒輪風道外牆大齒輪：1.5s smoothstep 反轉
+  if (w.revSign !== motionRevTargetSign) {
+    motionRevPrevSign = motionRevTargetSign;
+    motionRevTargetSign = w.revSign;
+    motionRevBlend = 0.0;
+  }
+  if (motionRevBlend < 1.0) {
+    motionRevBlend = Math.min(1.0, motionRevBlend + dt / 1.5);
+  }
+  const s = motionRevBlend * motionRevBlend * (3.0 - 2.0 * motionRevBlend);
+  const effSign = motionRevPrevSign + (motionRevTargetSign - motionRevPrevSign) * s;
+  const gearOmega = effSign * (0.20 + 0.012 * w.speed);
+  for (let i = 0; i < motionGearSpins.length; i++) {
+    const g = motionGearSpins[i];
+    g.spin.rotation.y += gearOmega * g.dirSign * dt;
+  }
+
+  // 2. 警戒旗幟（含 1 秒 precursor 漸強與 gust 加成）
+  const flagOmega = (4.0 + 0.25 * w.speed) * (isGust ? 1.5 : (1.0 + 0.5 * w.precursor));
+  const flagAmp = (0.06 + 0.012 * w.speed) * (isGust ? 1.8 : (1.0 + 0.8 * w.precursor));
+  motionFlagPhase += dt * flagOmega;
+  if (motionFlagMat?.userData?.tdFlag) {
+    motionFlagMat.userData.tdFlag.uFlagPhase.value = motionFlagPhase;
+    motionFlagMat.userData.tdFlag.uFlagAmp.value = flagAmp;
+  }
+  if (motionFlagGroup && motionFlagSpecs.length > 0) {
+    const flagYaw = Math.atan2(-w.dirZ, w.dirX);
+    for (let i = 0; i < motionFlagSpecs.length; i++) {
+      const p = motionFlagSpecs[i];
+      motionDummy.position.set(p.x, p.y, p.z);
+      motionDummy.rotation.set(0, flagYaw, 0);
+      motionDummy.scale.set(1, 1, 1);
+      motionDummy.updateMatrix();
+      motionFlagGroup.setMatrixAt(i, motionDummy.matrix);
+    }
+    motionFlagGroup.instanceMatrix.needsUpdate = true;
+  }
+
+  // 3. 風向袋
+  const sockYaw = Math.atan2(w.dirX, w.dirZ);
+  const baseTiltDeg = THREE.MathUtils.lerp(35.0, 88.0, THREE.MathUtils.clamp(w.speed / 26.0, 0.0, 1.0));
+  const flutterAmp = isGust ? 8.0 : 4.0;
+  for (let i = 0; i < motionWindsocks.length; i++) {
+    const ws = motionWindsocks[i];
+    ws.yawGrp.rotation.y = sockYaw;
+    const tiltRad = THREE.MathUtils.degToRad(baseTiltDeg + flutterAmp * Math.sin(tNow * 7.0 + ws.phase));
+    ws.sockMesh.rotation.x = -tiltRad;
+  }
+
+  // 4. 暖爐煙
+  if (motionSmokeMesh && motionSmokeParticles.length > 0) {
+    const life = isGust ? 3.6 : 6.0;
+    const driftMult = isGust ? 2.0 : 1.0;
+    for (let i = 0; i < motionSmokeParticles.length; i++) {
+      const p = motionSmokeParticles[i];
+      p.age += dt;
+      if (p.age >= life) p.age = p.age % life;
+      const u = p.age / life;
+      const src = motionSmokeSources[p.srcIdx];
+      const px = src.x + p.jitterX + w.dirX * w.speed * 0.15 * driftMult * p.age;
+      const py = src.y + p.age * 0.8;
+      const pz = src.z + p.jitterZ + w.dirZ * w.speed * 0.15 * driftMult * p.age;
+      const sz = 1.0 + 4.0 * u;
+      motionDummy.position.set(px, py, pz);
+      motionDummy.rotation.set(0, 0, 0);
+      motionDummy.scale.set(sz, sz, 1);
+      motionDummy.updateMatrix();
+      motionSmokeMesh.setMatrixAt(i, motionDummy.matrix);
+      motionColorTmp.setRGB(0.22 * (1.0 - u), p.seed, 0.0);
+      motionSmokeMesh.setColorAt(i, motionColorTmp);
+    }
+    motionSmokeMesh.instanceMatrix.needsUpdate = true;
+    if (motionSmokeMesh.instanceColor) motionSmokeMesh.instanceColor.needsUpdate = true;
+  }
+
+  // 5. 帆布棚擺動
+  if (townAwningMat?.userData?.tdMotion) {
+    motionAwningPhase += dt * flagOmega;
+    townAwningMat.userData.tdMotion.uAwningTime.value = motionAwningPhase;
+    townAwningMat.userData.tdMotion.uAwningAmp.value = 0.05 * (w.speed / 18.0) * (isGust ? 2.0 : 1.0);
   }
 }
 
@@ -4028,6 +4424,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
+  updateMotion(dt);
   if (townWarnLightsMesh && townWarnRedIndices.length > 0 && townWarnLightsMesh.instanceColor) {
     const redOn = (cloudUniforms.uTime.value % 1.0) < 0.5;
     const col = redOn ? TOWN_RED_ON_COLOR : TOWN_RED_OFF_COLOR;
