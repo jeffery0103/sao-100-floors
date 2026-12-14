@@ -1809,10 +1809,10 @@ const cloudUniforms = {
 };
 
 const CLOUD_PRESETS = {
-  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0 },
-  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 6 },
-  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 10 },
-  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 14 },
+  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0, shaftSteps: 0 },
+  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 6, shaftSteps: 0 },
+  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 10, shaftSteps: 8 },
+  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 14, shaftSteps: 16 },
 };
 const SURFACE_PRESETS = {
   off:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0, rustTail: 0, flake: 0 },
@@ -1938,6 +1938,15 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uSteps: { value: CLOUD_PRESETS.medium.steps },
     uLightSteps: { value: CLOUD_PRESETS.medium.lightSteps },
     uTemporalBlend: { value: 0.45 },
+    uShadowMap: { value: null },
+    uShadowMatrix: { value: new THREE.Matrix4() },
+    uHasShadow: { value: 0.0 },
+    uShaftSteps: { value: CLOUD_PRESETS.medium.shaftSteps },
+    uShaftMax: { value: 200.0 },
+    uShaftStrength: { value: 0.035 },
+    uTdF81On: TD_LIGHT.uTdF81On,
+    uHazeH: { value: 180.0 },
+    uHazeY0: { value: 0.0 },
   },
   vertexShader: `
     out vec2 vUv;
@@ -1966,6 +1975,28 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uniform int uSteps;
     uniform int uLightSteps;
     uniform float uTemporalBlend;
+    uniform sampler2D uShadowMap;
+    uniform mat4 uShadowMatrix;
+    uniform float uHasShadow;
+    uniform int uShaftSteps;
+    uniform float uShaftMax, uShaftStrength, uTdF81On, uHazeH, uHazeY0;
+
+    float tdShaftF81Vis(vec3 wp, vec3 L) {
+      if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
+      float t = (246.0 - wp.y) / L.y;
+      float r = length(wp.xz + L.xz * t);
+      float pen = max(1.5, t * 0.0047);
+      return smoothstep(996.0 - pen, 996.0 + pen, r);
+    }
+
+    float evalShaftShadow(vec3 wp) {
+      if (uHasShadow < 0.5) return 1.0;
+      vec4 sc = uShadowMatrix * vec4(wp, 1.0);
+      vec3 p = sc.xyz / sc.w;
+      if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+      float dMap = texture(uShadowMap, p.xy).r;
+      return (p.z - 0.0025 <= dMap) ? 1.0 : 0.0;
+    }
 
     float ign(vec2 p) {
       return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
@@ -2021,35 +2052,50 @@ const cloudRayMat = new THREE.ShaderMaterial({
       float tBot = (-400.0 - uCamPos.y) / rayDir.y;
       float tMin = max(0.0, min(tTop, tBot));
       float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
-      if (tMax <= tMin) {
-        fragColor = vec4(0.0);
-        return;
-      }
-
-      float stepLen = (tMax - tMin) / float(uSteps);
       float jitter = ign(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 64.0);
-      float t = tMin + jitter * stepLen;
-
       float cosTheta = dot(rayDir, uSunDir);
-      float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
-      vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.0, vec3(1.0, 0.94, 0.84), uIsDay);
-      vec3 ambCol = mix(vec3(0.10, 0.12, 0.16), vec3(0.42, 0.54, 0.72), uIsDay);
 
       vec3 accum = vec3(0.0);
       float trans = 1.0;
-      for (int i = 0; i < 64; i++) {
-        if (i >= uSteps || trans < 0.02) break;
-        vec3 p = uCamPos + rayDir * t;
-        float dens = sampleCloudDensity(p);
-        if (dens > 0.003) {
-          float lightT = marchLight(p);
-          float powder = 1.0 - exp(-dens * 2.2);
-          vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
-          float alpha = 1.0 - exp(-dens * stepLen * 0.022);
-          accum += trans * sampleCol * alpha;
-          trans *= (1.0 - alpha);
+      if (tMax > tMin) {
+        float stepLen = (tMax - tMin) / float(uSteps);
+        float t = tMin + jitter * stepLen;
+        float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
+        vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.0, vec3(1.0, 0.94, 0.84), uIsDay);
+        vec3 ambCol = mix(vec3(0.10, 0.12, 0.16), vec3(0.42, 0.54, 0.72), uIsDay);
+
+        for (int i = 0; i < 64; i++) {
+          if (i >= uSteps || trans < 0.02) break;
+          vec3 p = uCamPos + rayDir * t;
+          float dens = sampleCloudDensity(p);
+          if (dens > 0.003) {
+            float lightT = marchLight(p);
+            float powder = 1.0 - exp(-dens * 2.2);
+            vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
+            float alpha = 1.0 - exp(-dens * stepLen * 0.022);
+            accum += trans * sampleCol * alpha;
+            trans *= (1.0 - alpha);
+          }
+          t += stepLen;
         }
-        t += stepLen;
+      }
+
+      // TD-4b2：體積光束（陰影貼圖步進 0..uShaftMax，rgb 疊加、alpha 不變）
+      if (uIsDay > 0.5 && uShaftSteps > 0) {
+        float sEnd = min(sceneMaxT, uShaftMax);
+        float sStep = sEnd / float(uShaftSteps);
+        float st = jitter * sStep;
+        float shaft = 0.0;
+        for (int i = 0; i < 16; i++) {
+          if (i >= uShaftSteps) break;
+          vec3 wp = uCamPos + rayDir * st;
+          float vis = evalShaftShadow(wp) * tdShaftF81Vis(wp, uSunDir);
+          float hDens = exp(-max(0.0, wp.y - uHazeY0) / uHazeH);
+          shaft += vis * hDens;
+          st += sStep;
+        }
+        shaft = (shaft / float(uShaftSteps)) * hgPhase(cosTheta, 0.55) * uShaftStrength * 8.0;
+        accum += vec3(1.0, 0.94, 0.84) * shaft;
       }
 
       vec4 cur = vec4(accum, 1.0 - trans);
@@ -2227,6 +2273,7 @@ document.getElementById("selCloudQuality").onchange = (e) => {
   const p = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
   cloudRayMat.uniforms.uSteps.value = p.steps;
   cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+  cloudRayMat.uniforms.uShaftSteps.value = p.shaftSteps || 0;
   compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
 };
 
@@ -6332,6 +6379,7 @@ renderer.setAnimationLoop((now) => {
           const p = CLOUD_PRESETS[cloudQuality];
           cloudRayMat.uniforms.uSteps.value = p.steps;
           cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+          cloudRayMat.uniforms.uShaftSteps.value = p.shaftSteps || 0;
           compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
           window.__td.perf.downgrades.push({
             t: Number((now / 1000).toFixed(2)),
@@ -6539,6 +6587,9 @@ renderer.setAnimationLoop((now) => {
       cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
       cloudRayMat.uniforms.uFrame.value = cloudFrame;
       cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+      if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+      cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
       renderer.setRenderTarget(cloudRT);
       renderer.render(cloudQuadScene, postCam);
 
@@ -6605,6 +6656,9 @@ const _tdWarmupDone = worldReady.then(async () => {
       cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
       cloudRayMat.uniforms.uFrame.value = cloudFrame;
       cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+      if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+      cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
       renderer.setRenderTarget(cloudRT);
       renderer.render(cloudQuadScene, postCam);
       compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
