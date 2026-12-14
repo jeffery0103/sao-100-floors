@@ -159,6 +159,50 @@ class TestFloor080Consistency(unittest.TestCase):
                 oy = abs(float(a["center"]["y"]) - float(b["center"]["y"])) < (float(a["size_m"]["y"]) + float(b["size_m"]["y"])) / 2.0
                 self.assertFalse(ox and oy, f"Field zones overlap: {a['id']} vs {b['id']}")
 
+        # T-28（S-5）：L-01..L-10 微地標與每個 zone 淨距均 ≥ 20 m；新路網點在圓盤內且不穿過迷宮圓筒
+        lms = self.mp.get("landmarks", [])
+        self.assertEqual(len(lms), 10)
+        rect_zones = [cis] + fzones
+        ow = next(z for z in self.mp["zones"] if z["id"] == "outer-truss-walkway")
+        ow_r = float(ow["arc_radius_m"])
+        ow_hw = float(ow["width_m"]) / 2.0
+        ow_half_ang = (float(ow["arc_length_m"]) / 2.0) / ow_r
+        for lm in lms:
+            lx, ly = float(lm["pos"]["x"]), float(lm["pos"]["y"])
+            lsx, lsy = float(lm["size_m"]["x"]) / 2.0, float(lm["size_m"]["y"]) / 2.0
+            lx0, lx1, ly0, ly1 = lx - lsx, lx + lsx, ly - lsy, ly + lsy
+            for px, py in ((lx0, ly0), (lx0, ly1), (lx1, ly0), (lx1, ly1)):
+                self.assertLessEqual(math.hypot(px, py), R, f"Landmark {lm['id']} corner exceeds rim")
+            for rz in rect_zones:
+                rx0, rx1, ry0, ry1 = box_bounds(rz)
+                dx = max(0.0, max(rx0 - lx1, lx0 - rx1))
+                dy = max(0.0, max(ry0 - ly1, ly0 - ry1))
+                self.assertGreaterEqual(math.hypot(dx, dy), 20.0, f"Landmark {lm['id']} < 20 m from {rz['id']}")
+            for ename, ex, ey, er in existing_circles:
+                nx = max(lx0, min(ex, lx1))
+                ny = max(ly0, min(ey, ly1))
+                self.assertGreaterEqual(math.hypot(ex - nx, ey - ny) - er, 20.0, f"Landmark {lm['id']} < 20 m from {ename}")
+            lr = math.hypot(lx, ly)
+            lang = math.atan2(ly, lx)
+            if abs(lang) <= ow_half_ang:
+                self.assertGreaterEqual(abs(lr - ow_r) - ow_hw - max(lsx, lsy), 20.0, f"Landmark {lm['id']} < 20 m from walkway")
+
+        gx, gy, gr = 0.0, 680.0, 160.0
+        for r in self.mp["routes"]:
+            if r["id"] == "route-town-to-catwalk":
+                continue
+            wps = r["waypoints"]
+            for wx, wy, _wz in wps:
+                self.assertLessEqual(math.hypot(float(wx), float(wy)), R, f"Route {r['id']} waypoint outside rim")
+            for k in range(len(wps) - 1):
+                ax, ay = float(wps[k][0]), float(wps[k][1])
+                bx, by = float(wps[k + 1][0]), float(wps[k + 1][1])
+                vx, vy = bx - ax, by - ay
+                v2 = vx * vx + vy * vy
+                t = max(0.0, min(1.0, ((gx - ax) * vx + (gy - ay) * vy) / v2)) if v2 > 1e-9 else 0.0
+                px, py = ax + t * vx, ay + t * vy
+                self.assertGreaterEqual(math.hypot(px - gx, py - gy), gr - 0.5, f"Route {r['id']} passes through gearwork core")
+
         for z in self.mp["zones"]:
             self.assertIn(z["sub_zone_id"], valid_subs, f"Unknown sub_zone_id: {z['sub_zone_id']}")
             if z.get("outside_rim_allowed"):
