@@ -124,6 +124,7 @@
     齒輪風道週期：<span id="hudWindCycle">順時針 · 20.0 s</span><br>
     聲景狀態：<span id="hudAcoustic">52 Hz 共振（靜音）</span><br>
     <span id="hudRender" style="font-size:11px;color:#8cc8ff;">渲染：—</span><br>
+    <span id="hudPerf" style="display:none;font-size:11px;color:#ffd180;">GPU -- ms</span>
     <span id="hudDataSource" style="font-size:11px;color:#ffb347;">資料來源：載入中…</span>
   </div>
 </div>
@@ -145,6 +146,9 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 // TD-3h：LINK START 進場流程（帶自動化參數時跳過）
 const _tdIntroQs = new URLSearchParams(location.search);
 const skipIntro = _tdIntroQs.has("tdShot") || _tdIntroQs.has("tdDebug") || _tdIntroQs.has("tdQ") || _tdIntroQs.get("linkstart") === "0";
+const _tdGateDisabledByUrl = _tdIntroQs.has("tdShot") || _tdIntroQs.has("tdDebug") || _tdIntroQs.has("tdQ") || _tdIntroQs.has("tdPerf");
+const _tdShowPerfHud = _tdIntroQs.has("tdPerf") && _tdIntroQs.get("tdPerf") !== "0";
+let _tdManualQualityChosen = false;
 const introDone = skipIntro
   ? Promise.resolve({ playerId: null, skipped: true })
   : launchLinkStartLogin({ floorNumber: 80, floorTitle: "雲層穿破點", allowCustomId: true, muted: false });
@@ -1328,6 +1332,30 @@ window.__td = {
       lookAtMap(0, -1070.0 - 0.5 * stepIdx, 0.15, 0, -1140, -0.055, -2.0);
     } else if (name === "S4W") {
       lookAtMap(-180, 760, 0, 0, 680, 0.0, 20.0);
+    } else if (name === "A01") {
+      lookAtMap(-10.0, -985.0, 0.0, 0.0, -1045.0, 0.0, 7.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(10);
+    } else if (name === "A02") {
+      lookAtMap(52.0, -850.0, 0.0, 40.0, -840.0, 0.0, 1.6);
+      camera.fov = 55; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(10);
+    } else if (name === "A03") {
+      lookAtMap(1022.7, -159.4, 6.0, 1031.1, -90.0, 0.0, 7.5);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(10);
+    } else if (name === "A04") {
+      lookAtMap(1.5, -1212.0, 2.0, -1.5, -1100.0, 0.0, 2.5);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false);
+    } else if (name === "A05") {
+      lookAtMap(-30.0, 300.0, 8.0, 0.0, 560.0, 0.0, 30.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(18);
+    } else if (name === "A06") {
+      lookAtMap(0.0, 612.0, 82.0, 0.0, 700.0, 0.0, 74.0);
+      camera.fov = 65; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(14);
     }
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
@@ -1994,6 +2022,7 @@ compositeScene.add(new THREE.Mesh(postGeo, compositeMat));
 resizeCloudTargets();
 
 document.getElementById("selCloudQuality").onchange = (e) => {
+  if (e && e.isTrusted) _tdManualQualityChosen = true;
   cloudQuality = e.target.value;
   applySurfaceQuality(cloudQuality);
   syncSceneRTQuality();
@@ -5342,10 +5371,55 @@ function stepSimulation(dt) {
 let fpsFrames = 0;
 let fpsAccum = 0;
 let lowFpsAccum = 0;
+let lastWallFps = 60;
 const hudFps = document.getElementById("hudFps");
 const hudRender = document.getElementById("hudRender");
+const hudPerf = document.getElementById("hudPerf");
+if (hudPerf && _tdShowPerfHud) {
+  hudPerf.style.display = "block";
+}
 const _sunProj = new THREE.Vector3();
 let lastSceneRenderInfo = { calls: 0, triangles: 0 };
+
+// TD-4h：GPU 計時（EXT_disjoint_timer_query_webgl2，每 4 幀查詢一次，非同步不阻塞）
+const _tdGl = renderer.getContext();
+const _tdGpuExt = (_tdGl && typeof WebGL2RenderingContext !== "undefined" && _tdGl instanceof WebGL2RenderingContext)
+  ? _tdGl.getExtension("EXT_disjoint_timer_query_webgl2")
+  : null;
+const _tdDebugRendererExt = _tdGl ? _tdGl.getExtension("WEBGL_debug_renderer_info") : null;
+const _tdGpuRendererName = (_tdGl && _tdDebugRendererExt)
+  ? String(_tdGl.getParameter(_tdDebugRendererExt.UNMASKED_RENDERER_WEBGL) || "Unknown GPU")
+  : String((_tdGl && _tdGl.getParameter(_tdGl.RENDERER)) || "Unknown GPU");
+const _tdGpuPendingQueries = [];
+const _tdGpuSamples = [];
+let _tdPerfFrameIdx = 0;
+window.__td.perf = {
+  gpuMs: null,
+  wallFps: 60,
+  renderer: _tdGpuRendererName,
+  downgrades: [],
+};
+
+function pollGpuTimerQueries() {
+  if (!_tdGpuExt || !_tdGl) return;
+  while (_tdGpuPendingQueries.length > 0) {
+    const q = _tdGpuPendingQueries[0];
+    const avail = _tdGl.getQueryParameter(q, _tdGl.QUERY_RESULT_AVAILABLE);
+    if (!avail) break;
+    _tdGpuPendingQueries.shift();
+    const disjoint = _tdGl.getParameter(_tdGpuExt.GPU_DISJOINT_EXT);
+    if (!disjoint) {
+      const ns = _tdGl.getQueryParameter(q, _tdGl.QUERY_RESULT);
+      if (Number.isFinite(ns) && ns > 0) {
+        _tdGpuSamples.push(ns / 1e6);
+        if (_tdGpuSamples.length > 30) _tdGpuSamples.shift();
+        const sorted = [..._tdGpuSamples].sort((a, b) => a - b);
+        window.__td.perf.gpuMs = Number(sorted[Math.floor(sorted.length / 2)].toFixed(2));
+      }
+    }
+    _tdGl.deleteQuery(q);
+  }
+}
 
 renderer.setAnimationLoop((now) => {
   const rawDt = Math.min((now - lastT) / 1000, 1.0);
@@ -5354,29 +5428,47 @@ renderer.setAnimationLoop((now) => {
   fpsAccum += rawDt;
   if (fpsAccum >= 0.5) {
     const fps = Math.round(fpsFrames / fpsAccum);
+    lastWallFps = fps;
+    window.__td.perf.wallFps = fps;
     hudFps.textContent = `${fps} fps`;
     hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
     if (hudRender) {
       const ri = lastSceneRenderInfo;
       hudRender.textContent = `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`;
     }
-    if (fps < 40 && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000) {
+    if (hudPerf && _tdShowPerfHud) {
+      const gMs = window.__td.perf.gpuMs;
+      hudPerf.textContent = `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`;
+    }
+    const gateEnabled = !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000;
+    const gpuMsNow = window.__td.perf.gpuMs;
+    const overBudget = (_tdGpuExt && gpuMsNow !== null)
+      ? (gpuMsNow > 22.0)
+      : (fps < 40 && document.hasFocus() && !navigator.webdriver);
+    if (gateEnabled && overBudget) {
       lowFpsAccum += fpsAccum;
       if (lowFpsAccum >= 5.0) {
         const order = ["high", "medium", "low", "off"];
         const nextIdx = Math.min(order.length - 1, order.indexOf(cloudQuality) + 1);
         if (order[nextIdx] !== cloudQuality) {
+          const prevQ = cloudQuality;
           cloudQuality = order[nextIdx];
           cloudAutoDowngraded = true;
           document.getElementById("selCloudQuality").value = cloudQuality;
-          applySurfaceQuality(cloudQuality);
-          syncSceneRTQuality();
           resizeCloudTargets();
           const p = CLOUD_PRESETS[cloudQuality];
           cloudRayMat.uniforms.uSteps.value = p.steps;
           cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
           compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
-          showToast(`偵測到 FPS < 40 持續 5 秒，已自動將雲海品質降為「${cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
+          window.__td.perf.downgrades.push({
+            t: Number((now / 1000).toFixed(2)),
+            from: prevQ,
+            to: cloudQuality,
+            gpuMs: gpuMsNow,
+            wallFps: fps,
+          });
+          const msLabel = gpuMsNow !== null ? `${gpuMsNow.toFixed(1)} ms` : `${fps} fps`;
+          showToast(`GPU 每幀 ${msLabel}，已將雲海品質降為「${cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
         }
         lowFpsAccum = 0;
       }
@@ -5518,6 +5610,13 @@ renderer.setAnimationLoop((now) => {
     f81CeilingVisible: Boolean(f81Node && f81Node.visible),
   };
 
+  pollGpuTimerQueries();
+  _tdPerfFrameIdx++;
+  let _activeGpuQuery = null;
+  if (_tdGpuExt && _tdGl && (_tdPerfFrameIdx % 4 === 0) && _tdGpuPendingQueries.length < 3) {
+    _activeGpuQuery = _tdGl.createQuery();
+    if (_activeGpuQuery) _tdGl.beginQuery(_tdGpuExt.TIME_ELAPSED_EXT, _activeGpuQuery);
+  }
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
   if (townPropsGroup) townPropsGroup.visible = (window.__td?.post?.props !== false);
   if (isDbgRender) {
@@ -5592,6 +5691,10 @@ renderer.setAnimationLoop((now) => {
       cloudPrevRT = cloudRT;
       cloudRT = tmpRT;
     }
+  }
+  if (_activeGpuQuery && _tdGpuExt && _tdGl) {
+    _tdGl.endQuery(_tdGpuExt.TIME_ELAPSED_EXT);
+    _tdGpuPendingQueries.push(_activeGpuQuery);
   }
   lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
