@@ -138,6 +138,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
+import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
@@ -1160,7 +1161,7 @@ window.__td = {
   anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
   sceneSamples: 0,
   debugMode: null,
-  post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true },
+  post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true, warning: 0 },
   shot(name) {
     _heroBreathing = false;
     if (typeof applySunElevation === "function") applySunElevation(28);
@@ -1551,6 +1552,14 @@ const SURFACE_PRESETS = {
   medium: { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 0, rustTail: 1, flake: 1 },
   high:   { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 4, rustTail: 1, flake: 1 },
 };
+const POST_PRESETS = {
+  off:    { aoTaps: 0,  bloom: 1, grade: 1 },
+  low:    { aoTaps: 0,  bloom: 1, grade: 1 },
+  medium: { aoTaps: 8,  bloom: 1, grade: 1 },
+  high:   { aoTaps: 14, bloom: 1, grade: 1 },
+};
+let duskT = 0.0;
+const moodUniforms = createAincradMoodUniforms();
 function applySurfaceQuality(tier) {
   const sp = SURFACE_PRESETS[tier] || SURFACE_PRESETS.medium;
   const maxA = Math.min(sp.anisotropy, renderer.capabilities.getMaxAnisotropy());
@@ -1611,6 +1620,7 @@ window.__td.sceneSamples = sceneRT.samples;
 
 let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
 let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
+let bloomRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType, depthBuffer: false });
 
 function syncSceneRTQuality() {
   const wantSamples = (cloudQuality === "high") ? 4 : 0;
@@ -1619,6 +1629,7 @@ function syncSceneRTQuality() {
     sceneRT.dispose();
     sceneRT = createSceneRT(wantSamples);
     cloudRayMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
+    bloomExtractMat.uniforms.uSceneTex.value = sceneRT.texture;
     compositeMat.uniforms.uSceneTex.value = sceneRT.texture;
     compositeMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
     window.__td.sceneSamples = sceneRT.samples;
@@ -1630,6 +1641,10 @@ function resizeCloudTargets() {
   const w = Math.max(1, Math.floor(innerWidth * pr));
   const h = Math.max(1, Math.floor(innerHeight * pr));
   sceneRT.setSize(w, h);
+  bloomRT.setSize(Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(h / 4)));
+  bloomExtractMat.uniforms.uTexel.value.set(1.0 / w, 1.0 / h);
+  compositeMat.uniforms.uTexel.value.set(1.0 / w, 1.0 / h);
+  compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
   const preset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
   const sc = Math.max(0.25, preset.resScale || 0.5);
   const cw = Math.max(160, Math.floor(innerWidth * sc));
@@ -1781,6 +1796,28 @@ const cloudRayMat = new THREE.ShaderMaterial({
 const cloudQuadScene = new THREE.Scene();
 cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
 
+const bloomExtractMat = new THREE.ShaderMaterial({
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSceneTex: { value: sceneRT.texture },
+    uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
+    uBloomLo: { value: 0.9 },
+    uBloomHi: { value: 2.4 },
+    uBloomClamp: { value: 8.0 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: AINCRAD_CINEMA_GLSL.bloomExtract,
+});
+const bloomQuadScene = new THREE.Scene();
+bloomQuadScene.add(new THREE.Mesh(postGeo, bloomExtractMat));
+
 const compositeMat = new THREE.ShaderMaterial({
   depthTest: false,
   depthWrite: false,
@@ -1788,11 +1825,22 @@ const compositeMat = new THREE.ShaderMaterial({
     uSceneTex: { value: sceneRT.texture },
     uCloudTex: { value: cloudRT.texture },
     uDepthTex: { value: sceneRT.depthTexture },
+    uBloomTex: { value: bloomRT.texture },
+    uNear: { value: 0.25 },
+    uFar: { value: 25000.0 },
+    uStretch: { value: new THREE.Vector2(1.0, 1.0) },
+    uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
+    uAoTaps: { value: POST_PRESETS.medium.aoTaps },
+    uAoOn: { value: 1.0 },
+    uBloomOn: { value: 1.0 },
+    uGradeOn: { value: 1.0 },
+    uCloudOn: { value: 1.0 },
     uSunUV: { value: new THREE.Vector2(0.5, 0.5) },
     uSunVisible: { value: 0.0 },
     uIsDay: cloudUniforms.uIsDay,
     uGodRaySamples: { value: CLOUD_PRESETS.medium.godSamples },
     uGodRayStrength: { value: 0.42 },
+    ...moodUniforms,
   },
   vertexShader: `
     varying vec2 vUv;
@@ -1808,40 +1856,66 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform sampler2D uSceneTex;
     uniform sampler2D uCloudTex;
     uniform sampler2D uDepthTex;
+    uniform sampler2D uBloomTex;
+    uniform float uNear, uFar;
+    uniform vec2 uStretch, uTexel;
+    uniform int uAoTaps;
+    uniform float uAoOn, uBloomOn, uGradeOn, uCloudOn;
     uniform vec2 uSunUV;
     uniform float uSunVisible;
     uniform float uIsDay;
     uniform int uGodRaySamples;
     uniform float uGodRayStrength;
+    uniform float uDusk, uDawn, uWarning, uSCurve, uVignette;
+
+    #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
+    ${AINCRAD_CINEMA_GLSL.contactAO}
+    ${AINCRAD_CINEMA_GLSL.bloomGather}
+    ${AINCRAD_CINEMA_GLSL.grade}
 
     void main() {
-      vec4 sc = texture2D(uSceneTex, vUv);
-      vec4 cl = texture2D(uCloudTex, vUv);
-      vec3 col = sc.rgb * (1.0 - cl.a) + cl.rgb;
+      vec3 sc = texture2D(uSceneTex, vUv).rgb;
+      if (uAoOn > 0.5 && uAoTaps > 0) {
+        float ao = aincradContactAO(vUv, uAoTaps, 88.0, 0.55);
+        vec3 aoTint = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.82, 0.84), uWarning);
+        sc *= mix(aoTint, vec3(1.0), ao) * ao;
+      }
+      if (uBloomOn > 0.5) {
+        vec3 bloom = aincradBloomGather(uBloomTex, vUv, uTexel);
+        sc += bloom * (0.10 + 0.22 * uDusk) * (1.0 - sc * 0.81);
+      }
 
-      if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
-        vec2 delta = (uSunUV - vUv) / float(uGodRaySamples);
-        vec2 uv = vUv;
-        float illum = 0.0;
-        float decay = 1.0;
-        for (int i = 0; i < 16; i++) {
-          if (i >= uGodRaySamples) break;
-          uv += delta;
-          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
-          float d = texture2D(uDepthTex, uv).r;
-          float skyOpen = step(0.9999, d);
-          float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
-          illum += skyOpen * cloudGap * decay;
-          decay *= 0.88;
+      vec3 col = sc;
+      if (uCloudOn > 0.5) {
+        vec4 cl = texture2D(uCloudTex, vUv);
+        col = sc * (1.0 - cl.a) + cl.rgb;
+        if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
+          vec2 delta = (uSunUV - vUv) / float(uGodRaySamples);
+          vec2 uv = vUv;
+          float illum = 0.0;
+          float decay = 1.0;
+          for (int i = 0; i < 16; i++) {
+            if (i >= uGodRaySamples) break;
+            uv += delta;
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+            float d = texture2D(uDepthTex, uv).r;
+            float skyOpen = step(0.9999, d);
+            float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
+            illum += skyOpen * cloudGap * decay;
+            decay *= 0.88;
+          }
+          float sunDist = length(vUv - uSunUV);
+          float radialMask = smoothstep(0.95, 0.05, sunDist);
+          col += vec3(1.0, 0.90, 0.72) * (illum / float(uGodRaySamples)) * uGodRayStrength * radialMask * uSunVisible;
         }
-        float sunDist = length(vUv - uSunUV);
-        float radialMask = smoothstep(0.95, 0.05, sunDist);
-        col += vec3(1.0, 0.90, 0.72) * (illum / float(uGodRaySamples)) * uGodRayStrength * radialMask * uSunVisible;
       }
 
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      if (uGradeOn > 0.5) {
+        gl_FragColor.rgb = aincradGrade(gl_FragColor.rgb, vUv);
+      }
     }
   `,
 });
@@ -2981,9 +3055,10 @@ function applySunElevation(deg) {
   skyUniforms.uSunDir.value.copy(dir);
   cloudUniforms.uSunDir.value.copy(dir);
   sunLight.position.copy(sunLight.target.position).addScaledVector(dir, 1800);
-  const duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
+  duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
   sunLight.color.setRGB(1.0, 0.96 - 0.24 * duskT, 0.90 - 0.46 * duskT);
   compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * duskT;
+  setMoodWeights(moodUniforms, { dusk: isDayMode ? duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
 }
 document.getElementById("sunElev").oninput = (e) => applySunElevation(e.target.value);
 applySunElevation(28);
@@ -3002,6 +3077,7 @@ function setDayNight(isDay) {
   skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   stars.visible = !isDay;
+  setMoodWeights(moodUniforms, { dusk: isDay ? duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
 }
 document.getElementById("btnDay").onclick = () => setDayNight(true);
 document.getElementById("btnNight").onclick = () => setDayNight(false);
@@ -3746,55 +3822,75 @@ renderer.setAnimationLoop((now) => {
     f81CeilingVisible: Boolean(f81Node && f81Node.visible),
   };
 
-  if (cloudQuality === "off") {
+  const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
+  if (isDbgRender) {
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
     lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   } else {
+    const pp = POST_PRESETS[cloudQuality] || POST_PRESETS.medium;
+    const pFlags = window.__td.post || {};
+    compositeMat.uniforms.uAoTaps.value = pp.aoTaps;
+    compositeMat.uniforms.uAoOn.value = (pFlags.ao !== false && pp.aoTaps > 0) ? 1.0 : 0.0;
+    compositeMat.uniforms.uBloomOn.value = (pFlags.bloom !== false && pp.bloom > 0) ? 1.0 : 0.0;
+    compositeMat.uniforms.uGradeOn.value = (pFlags.grade !== false && pp.grade > 0) ? 1.0 : 0.0;
+    compositeMat.uniforms.uCloudOn.value = (cloudQuality !== "off") ? 1.0 : 0.0;
+    compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
+    setMoodWeights(moodUniforms, { dusk: isDayMode ? duskT : 1.0, dawn: 0, warning: Number(pFlags.warning || 0) });
+
     camera.updateMatrixWorld();
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
     lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 
-    cloudFrame += 1;
-    const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
-    if (!window._prevCamPos) {
-      window._prevCamPos = camera.position.clone();
-      window._prevCamQuat = camera.quaternion.clone();
-      window._prevCamQuatDot = 1.0;
-    } else {
-      window._prevCamPos.copy(camera.position);
-      window._prevCamQuat.copy(camera.quaternion);
-      window._prevCamQuatDot = 1.0;
+    if (compositeMat.uniforms.uBloomOn.value > 0.5) {
+      renderer.setRenderTarget(bloomRT);
+      renderer.render(bloomQuadScene, postCam);
     }
-    cloudRayMat.uniforms.uTemporalBlend.value = camMoved ? 0.08 : 0.42;
-    cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
-    cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
-    cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
-    cloudRayMat.uniforms.uFrame.value = cloudFrame;
-    cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
-    renderer.setRenderTarget(cloudRT);
-    renderer.render(cloudQuadScene, postCam);
 
-    _sunProj.copy(cloudUniforms.uSunDir.value).multiplyScalar(5000).add(camera.position).project(camera);
-    const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
-    let sunVisF81 = 1.0;
-    if (TD_LIGHT.uTdF81On.value > 0.5 && camera.position.y <= 245.5 && cloudUniforms.uSunDir.value.y >= 0.01) {
-      const t81 = (246.0 - camera.position.y) / cloudUniforms.uSunDir.value.y;
-      const r81 = Math.hypot(camera.position.x + cloudUniforms.uSunDir.value.x * t81, camera.position.z + cloudUniforms.uSunDir.value.z * t81);
-      const s81 = Math.max(0.0, Math.min(1.0, (r81 - 976.0) / 40.0));
-      sunVisF81 = s81 * s81 * (3.0 - 2.0 * s81);
+    if (cloudQuality !== "off") {
+      cloudFrame += 1;
+      const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
+      if (!window._prevCamPos) {
+        window._prevCamPos = camera.position.clone();
+        window._prevCamQuat = camera.quaternion.clone();
+        window._prevCamQuatDot = 1.0;
+      } else {
+        window._prevCamPos.copy(camera.position);
+        window._prevCamQuat.copy(camera.quaternion);
+        window._prevCamQuatDot = 1.0;
+      }
+      cloudRayMat.uniforms.uTemporalBlend.value = camMoved ? 0.08 : 0.42;
+      cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+      cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+      cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
+      cloudRayMat.uniforms.uFrame.value = cloudFrame;
+      cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      renderer.setRenderTarget(cloudRT);
+      renderer.render(cloudQuadScene, postCam);
+
+      _sunProj.copy(cloudUniforms.uSunDir.value).multiplyScalar(5000).add(camera.position).project(camera);
+      const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
+      let sunVisF81 = 1.0;
+      if (TD_LIGHT.uTdF81On.value > 0.5 && camera.position.y <= 245.5 && cloudUniforms.uSunDir.value.y >= 0.01) {
+        const t81 = (246.0 - camera.position.y) / cloudUniforms.uSunDir.value.y;
+        const r81 = Math.hypot(camera.position.x + cloudUniforms.uSunDir.value.x * t81, camera.position.z + cloudUniforms.uSunDir.value.z * t81);
+        const s81 = Math.max(0.0, Math.min(1.0, (r81 - 976.0) / 40.0));
+        sunVisF81 = s81 * s81 * (3.0 - 2.0 * s81);
+      }
+      compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
+      compositeMat.uniforms.uSunVisible.value = sunVis * sunVisF81;
+      compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
     }
-    compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
-    compositeMat.uniforms.uSunVisible.value = sunVis * sunVisF81;
-    compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
 
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
 
-    const tmpRT = cloudPrevRT;
-    cloudPrevRT = cloudRT;
-    cloudRT = tmpRT;
+    if (cloudQuality !== "off") {
+      const tmpRT = cloudPrevRT;
+      cloudPrevRT = cloudRT;
+      cloudRT = tmpRT;
+    }
   }
   lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
