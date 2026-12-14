@@ -185,6 +185,9 @@ const TD_LIGHT = {
   uTdRoofTol:   { value: 0.4 },
   uTdIndoorAmb: { value: 0.22 },
   uTdDbgLight:  { value: 0 },
+  uTdEmbers:    { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  uTdEmberCol:  { value: new THREE.Vector3(1.0, 0.56, 0.24) },
+  uTdEmberFlicker: { value: 1.0 },
 };
 function tdAttachLight(mat) {
   if (!mat || mat.userData.tdLight) return;
@@ -203,6 +206,9 @@ uniform float uTdRoofOff;
 uniform float uTdRoofTol;
 uniform float uTdIndoorAmb;
 uniform int uTdDbgLight;
+uniform vec4 uTdEmbers[16];
+uniform vec3 uTdEmberCol;
+uniform float uTdEmberFlicker;
 float tdSunVisOut = 1.0;
 float tdAmbVisOut = 1.0;
 float tdF81SunVis(vec3 wp, vec3 L) {
@@ -262,7 +268,27 @@ THREE.ShaderChunk.lights_fragment_end = `
     radiance *= mix(tdAmbVisOut, 1.0, 0.15);
   #endif
 }
-` + THREE.ShaderChunk.lights_fragment_end;
+` + THREE.ShaderChunk.lights_fragment_end + `
+{
+  // TD-4c：炭盆的暖光（物理光源，不投影；4 盞 PointLight 以外的炭盆全部用這個）
+  mat3 tdEmV2W = transpose(mat3(viewMatrix));
+  vec3 tdEmWp = cameraPosition + tdEmV2W * geometryPosition;
+  vec3 tdEmN = normalize(tdEmV2W * normal);
+  vec3 emb = vec3(0.0);
+  for (int i = 0; i < 16; i++) {
+    vec4 e = uTdEmbers[i];
+    if (e.w <= 0.0) continue;
+    vec3 L = e.xyz - tdEmWp;
+    float d2 = dot(L, L);
+    if (d2 > 196.0) continue;
+    float d = sqrt(d2);
+    float win = pow(clamp(1.0 - pow(d / 14.0, 4.0), 0.0, 1.0), 2.0);
+    float ndl = max(dot(tdEmN, L / d), 0.0) * 0.8 + 0.2;
+    emb += e.w * win / (1.0 + d2) * ndl;
+  }
+  reflectedLight.directDiffuse += emb * uTdEmberCol * diffuseColor.rgb * uTdEmberFlicker;
+}
+`;
 const DAY_BG = new THREE.Color(0.46, 0.52, 0.60);
 const NIGHT_BG = new THREE.Color(0x03060d);
 scene.background = DAY_BG.clone();
@@ -1239,6 +1265,7 @@ window.__td = {
   post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true, warning: 0 },
   shot(name) {
     _heroBreathing = false;
+    if (typeof tdEmberFrame !== "undefined") tdEmberFrame = 0;
     if (typeof applySunElevation === "function") applySunElevation(28);
     if (typeof setDayNight === "function") setDayNight(true);
     if (camera.fov !== 50) {
@@ -1337,10 +1364,12 @@ window.__td = {
       camera.fov = 60; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(10);
     } else if (name === "A02") {
+      tdEmberFrame = 0;
       lookAtMap(52.0, -850.0, 0.0, 40.0, -840.0, 0.0, 1.6);
       camera.fov = 55; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(10);
     } else if (name === "A03") {
+      tdEmberFrame = 0;
       lookAtMap(1022.7, -159.4, 6.0, 1031.1, -90.0, 0.0, 7.5);
       camera.fov = 60; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(10);
@@ -1353,6 +1382,7 @@ window.__td = {
       camera.fov = 60; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(18);
     } else if (name === "A06") {
+      tdEmberFrame = 0;
       lookAtMap(0.0, 612.0, 82.0, 0.0, 700.0, 0.0, 74.0);
       camera.fov = 65; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(14);
@@ -2158,13 +2188,41 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       const center = new THREE.Vector3();
       box.getCenter(center);
       const isTown = (o.name === "brazier_glow_town");
-      const pl = new THREE.PointLight(0xff8433, 320, 45, 1.4);
+      const pl = isTown
+        ? new THREE.PointLight(0xff9a50, 90, 18, 2.0)
+        : new THREE.PointLight(0xff8433, 320, 45, 1.4);
       pl.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
       pl.userData.always = isTown;
       pl.userData.baseY = pl.position.y;
       scene.add(pl);
       brazierLights.push(pl);
-      if (!isTown) {
+      if (isTown) {
+        // TD-4c：餘燼亭自發光方塊換成鑄鐵爐（Ø4.0 m × 1.1 m，反照率 0.05，上鍋 Ø1.6 m，僅正面 0.9×0.5 m 爐口自發光）
+        o.visible = false;
+        const stoveGrp = new THREE.Group();
+        stoveGrp.position.set(center.x, 0.4, center.z);
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.78, metalness: 0.65 });
+        tdAttachLight(ironMat);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 1.1, 20), ironMat);
+        body.position.y = 0.55;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        stoveGrp.add(body);
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.72, 0.45, 16), ironMat);
+        pot.position.y = 1.1 + 0.225;
+        pot.castShadow = true;
+        pot.receiveShadow = true;
+        stoveGrp.add(pot);
+        const mouthMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.45, 0.12).multiplyScalar(6.0) });
+        const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), mouthMat);
+        const dxM = 52.0 - center.x;
+        const dzM = 850.0 - center.z;
+        const yawM = Math.atan2(dxM, dzM);
+        mouth.position.set(Math.sin(yawM) * 2.02, 0.48, Math.cos(yawM) * 2.02);
+        mouth.rotation.y = yawM;
+        stoveGrp.add(mouth);
+        scene.add(stoveGrp);
+      } else {
         glowNodes.push(o);
         outerBrazierCenters.push({ mx: center.x, my: -center.z});
       }
@@ -3399,6 +3457,66 @@ function updateMotion(dt) {
   updateFalcons(dt, w);
   // TD-3i：主城與懸橋的人物剪影
   updateNPCs(dt, w);
+  // TD-4c：解析式炭盆光池排序與閃爍同步
+  updateEmberPools(w);
+}
+
+// TD-4c：16 盞解析式炭盆光池清單（轉移門廣場、外殼棧道、破雲外甲板、主城其他炭盆）
+let tdEmberSources = null;
+let tdEmberFrame = 0;
+function buildEmberPoolSources() {
+  tdEmberSources = [
+    // A01 轉移門廣場前景兩座燈籠籃 + 廣場四側
+    { x: -9.0, y: 1.5, z: 1006.5, w: 60.0 },
+    { x: -14.2, y: 2.6, z: 1006.7, w: 60.0 },
+    { x: 11.0, y: 1.4, z: 1016.0, w: 60.0 },
+    { x: -11.0, y: 1.4, z: 1020.0, w: 60.0 },
+    // 主城其他炭盆（餘燼亭以外）
+    { x: -41.5, y: 1.4, z: 528.0, w: 60.0 },
+    { x: -62.0, y: 1.4, z: 790.0, w: 60.0 },
+    { x: 118.0, y: 1.4, z: 670.0, w: 60.0 },
+    // 破雲外甲板兩座炭盆（A06）
+    { x: -12.0, y: 75.2, z: -650.0, w: 60.0 },
+    { x: 12.0, y: 75.2, z: -650.0, w: 60.0 },
+  ];
+  const braziers = runtime.zones?.walkway?.braziers || [];
+  for (const bz of braziers) {
+    tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
+  }
+  // 在破雲外甲板放置兩座可見炭盆幾何（A06）
+  const deckIron = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78, metalness: 0.65 });
+  tdAttachLight(deckIron);
+  const deckCoal = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.14).multiplyScalar(4.0) });
+  for (const bx of [-12.0, 12.0]) {
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.55, 0.85, 10), deckIron);
+    bowl.position.set(bx, 74.42, -650.0);
+    bowl.receiveShadow = true;
+    scene.add(bowl);
+    const coal = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), deckCoal);
+    coal.scale.set(1, 0.45, 1);
+    coal.position.set(bx, 74.85, -650.0);
+    scene.add(coal);
+  }
+}
+
+function updateEmberPools(w) {
+  if (!tdEmberSources) buildEmberPoolSources();
+  const tNow = cloudUniforms.uTime.value;
+  TD_LIGHT.uTdEmberFlicker.value = 0.92 + 0.08 * Math.sin(tNow * (7.0 + w.speed * 0.2));
+  if ((tdEmberFrame++ % 30) !== 0) return;
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  const sorted = tdEmberSources
+    .map((s) => ({ s, d2: (s.x - cx) ** 2 + (s.y - cy) ** 2 + (s.z - cz) ** 2 }))
+    .sort((a, b) => a.d2 - b.d2);
+  const arr = TD_LIGHT.uTdEmbers.value;
+  for (let i = 0; i < 16; i++) {
+    if (i < sorted.length) {
+      const p = sorted[i].s;
+      arr[i].set(p.x, p.y, p.z, p.w);
+    } else {
+      arr[i].set(0, 0, 0, 0);
+    }
+  }
 }
 
 // TD-3f：棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
