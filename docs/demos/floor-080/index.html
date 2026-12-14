@@ -3279,6 +3279,268 @@ function updateMotion(dt) {
     townAwningMat.userData.tdMotion.uAwningTime.value = motionAwningPhase;
     townAwningMat.userData.tdMotion.uAwningAmp.value = 0.05 * (w.speed / 18.0) * (isGust ? 2.0 : 1.0);
   }
+
+  // TD-3f：棧道冰晶氣流粒子 + 遠空掠風隼剪影
+  updateIceMotes(dt, w);
+  updateFalcons(dt, w);
+}
+
+// TD-3f：棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
+let iceMotesPoints = null;
+let iceMotesMat = null;
+let iceMotesPos = null;
+let iceMotesOffsets = null;
+const ICE_COUNT = 1500;
+
+function tdNoise3JS(x, y, z) {
+  return Math.sin(x * 1.13 + y * 0.71) * Math.cos(y * 1.37 - z * 0.89) * Math.sin(z * 1.07 + x * 0.53);
+}
+
+function buildIceMotes() {
+  if (iceMotesPoints) {
+    scene.remove(iceMotesPoints);
+    iceMotesPoints.geometry?.dispose();
+    iceMotesPoints = null;
+  }
+  const geo = new THREE.BufferGeometry();
+  iceMotesPos = new Float32Array(ICE_COUNT * 3);
+  iceMotesOffsets = new Float32Array(ICE_COUNT * 3);
+  const hashes = new Float32Array(ICE_COUNT);
+  let seed = 80306;
+  const rnd = () => {
+    seed = (seed * 48271) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < ICE_COUNT; i++) {
+    iceMotesOffsets[i * 3] = (rnd() - 0.5) * 40.0;
+    iceMotesOffsets[i * 3 + 1] = (rnd() - 0.5) * 12.0;
+    iceMotesOffsets[i * 3 + 2] = (rnd() - 0.5) * 40.0;
+    iceMotesPos[i * 3] = iceMotesOffsets[i * 3];
+    iceMotesPos[i * 3 + 1] = iceMotesOffsets[i * 3 + 1];
+    iceMotesPos[i * 3 + 2] = iceMotesOffsets[i * 3 + 2];
+    hashes[i] = rnd();
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(iceMotesPos, 3));
+  geo.setAttribute("aHash", new THREE.BufferAttribute(hashes, 1));
+  geo.setDrawRange(0, 750);
+
+  if (!iceMotesMat) {
+    iceMotesMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uPixelRatio: { value: renderer.getPixelRatio() },
+        uSunDir: cloudUniforms.uSunDir,
+        uDusk: moodUniforms.uDusk,
+      },
+      vertexShader: /* glsl */`
+        attribute float aHash;
+        uniform float uPixelRatio;
+        uniform vec3 uSunDir;
+        varying float vGlint;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 viewDir = normalize(cameraPosition - wp.xyz);
+          vGlint = 1.0 + 3.0 * pow(max(0.0, dot(viewDir, normalize(uSunDir))), 24.0);
+          gl_PointSize = mix(2.0, 3.0, aHash) * uPixelRatio;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uDusk;
+        varying float vGlint;
+        void main() {
+          vec2 d = gl_PointCoord - 0.5;
+          if (dot(d, d) > 0.25) discard;
+          float nightMult = mix(1.0, 0.4, uDusk);
+          vec3 col = vec3(0.85, 0.92, 1.0) * vGlint * nightMult;
+          gl_FragColor = vec4(col, 0.82 * nightMult);
+        }
+      `,
+    });
+  }
+  iceMotesPoints = new THREE.Points(geo, iceMotesMat);
+  iceMotesPoints.name = "TD3f_IceMotes";
+  iceMotesPoints.frustumCulled = false;
+  iceMotesPoints.visible = false;
+  scene.add(iceMotesPoints);
+}
+
+function updateIceMotes(dt, w) {
+  if (!iceMotesPoints) buildIceMotes();
+  const camR = Math.hypot(camera.position.x, camera.position.z);
+  const show = camR > 980.0;
+  iceMotesPoints.visible = show;
+  if (!show) return;
+
+  const isGust = w.gust > 0.5;
+  iceMotesPoints.geometry.setDrawRange(0, isGust ? ICE_COUNT : 750);
+  iceMotesMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+
+  const speedMult = isGust ? 1.6 : 1.0;
+  const vxBase = w.dirX * w.speed * 0.6 * speedMult;
+  const vzBase = w.dirZ * w.speed * 0.6 * speedMult;
+  const cx = camera.position.x;
+  const cy = camera.position.y;
+  const cz = camera.position.z;
+  const tNow = cloudUniforms.uTime.value;
+
+  const wrap = (v, span) => {
+    const h = span * 0.5;
+    let r = (v + h) % span;
+    if (r < 0) r += span;
+    return r - h;
+  };
+
+  for (let i = 0; i < ICE_COUNT; i++) {
+    const idx = i * 3;
+    const ox = iceMotesOffsets[idx];
+    const oy = iceMotesOffsets[idx + 1];
+    const oz = iceMotesOffsets[idx + 2];
+    const tx = tdNoise3JS(ox * 0.15 + tNow * 0.7, oy * 0.15, oz * 0.15) * 0.8;
+    const ty = tdNoise3JS(oy * 0.15, oz * 0.15 + tNow * 0.6, ox * 0.15) * 0.8;
+    const tz = tdNoise3JS(oz * 0.15, ox * 0.15, oy * 0.15 + tNow * 0.7) * 0.8;
+    const nx = wrap(ox + (vxBase + tx) * dt, 40.0);
+    const ny = wrap(oy + ty * dt, 12.0);
+    const nz = wrap(oz + (vzBase + tz) * dt, 40.0);
+    iceMotesOffsets[idx] = nx;
+    iceMotesOffsets[idx + 1] = ny;
+    iceMotesOffsets[idx + 2] = nz;
+    iceMotesPos[idx] = cx + nx;
+    iceMotesPos[idx + 1] = cy + ny;
+    iceMotesPos[idx + 2] = cz + nz;
+  }
+  iceMotesPoints.geometry.attributes.position.needsUpdate = true;
+}
+
+// TD-3f：遠空掠風隼剪影（1 InstancedMesh，6 隻 × 2 翼 = 12 實例）
+let falconMesh = null;
+let falconSpecs = [];
+const falconDummy = new THREE.Object3D();
+const falconPosTmp = new THREE.Vector3();
+const falconFwdTmp = new THREE.Vector3();
+
+function buildFalcons() {
+  if (falconMesh) {
+    scene.remove(falconMesh);
+    falconMesh.geometry?.dispose();
+    falconMesh = null;
+  }
+  falconSpecs = [];
+
+  // 單翼三角面（翼長 1.4 m，翼展 2.8 m）＋半側細長菱形身體
+  const verts = new Float32Array([
+    0.0, 0.0,  0.14,  1.4, 0.0, -0.22,  0.0, 0.0, -0.36,
+    0.0, 0.0,  0.55,  0.14, 0.0,  0.00,  0.0, 0.0, -0.55,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x1c2229, side: THREE.DoubleSide, fog: true,
+  });
+  falconMesh = new THREE.InstancedMesh(geo, mat, 12);
+  falconMesh.name = "TD3f_Falcons";
+  falconMesh.castShadow = false;
+  falconMesh.receiveShadow = false;
+  falconMesh.frustumCulled = false;
+  scene.add(falconMesh);
+
+  // 群 1：棧道中段外側（R = 1150 m, y = 40 m）；群 2：懸橋外側（地圖 (0, -1300), y = 25 m）
+  const braziers = runtime.zones?.walkway?.braziers || [];
+  const midBz = braziers[Math.floor(braziers.length / 2)] || { x: -740, y: -740 };
+  const dirLen = Math.hypot(midBz.x, -midBz.y) || 1.0;
+  const f1x = (midBz.x / dirLen) * 1150.0;
+  const f1z = (-midBz.y / dirLen) * 1150.0;
+  const centers = [
+    { x: f1x, y: 40.0, z: f1z },
+    { x: 0.0, y: 25.0, z: 1300.0 },
+  ];
+  for (let fi = 0; fi < 2; fi++) {
+    for (let bi = 0; bi < 3; bi++) {
+      const idx = fi * 3 + bi;
+      falconSpecs.push({
+        cx: centers[fi].x,
+        cy: centers[fi].y + (bi - 1) * 5.0,
+        cz: centers[fi].z,
+        radius: 120.0 + ((idx * 47) % 140),
+        omega: 0.08 + ((idx * 13) % 40) * 0.001,
+        angle: idx * 1.05,
+        glideOffset: idx * 0.7,
+      });
+    }
+  }
+}
+
+function updateFalcons(dt, w) {
+  if (!falconMesh) buildFalcons();
+  const tNow = cloudUniforms.uTime.value;
+
+  // 找出預警音期間要俯衝的最近一隻
+  let swoopIdx = -1;
+  let swoopWeight = 0.0;
+  if (w.falcon > 1.0) {
+    let bestD2 = Infinity;
+    for (let i = 0; i < falconSpecs.length; i++) {
+      const f = falconSpecs[i];
+      const ox = f.cx + Math.cos(f.angle) * f.radius;
+      const oz = f.cz + Math.sin(f.angle) * f.radius;
+      const d2 = (ox - camera.position.x) ** 2 + (oz - camera.position.z) ** 2;
+      if (d2 < bestD2) { bestD2 = d2; swoopIdx = i; }
+    }
+    const u = THREE.MathUtils.clamp((5.0 - w.falcon) / 4.0, 0.0, 1.0);
+    swoopWeight = Math.sin(u * Math.PI);
+  }
+
+  camera.getWorldDirection(falconFwdTmp);
+  const targetX = camera.position.x + falconFwdTmp.x * 25.0;
+  const targetY = camera.position.y + 6.0;
+  const targetZ = camera.position.z + falconFwdTmp.z * 25.0;
+
+  for (let i = 0; i < falconSpecs.length; i++) {
+    const f = falconSpecs[i];
+    f.angle += f.omega * dt;
+    let px = f.cx + Math.cos(f.angle) * f.radius;
+    let py = f.cy + Math.sin(f.angle * 2.0) * 4.0;
+    let pz = f.cz + Math.sin(f.angle) * f.radius;
+    let yaw = -f.angle;
+
+    if (i === swoopIdx && swoopWeight > 0.001) {
+      px = THREE.MathUtils.lerp(px, targetX, swoopWeight);
+      py = THREE.MathUtils.lerp(py, targetY, swoopWeight);
+      pz = THREE.MathUtils.lerp(pz, targetZ, swoopWeight);
+      yaw = Math.atan2(targetX - px, targetZ - pz);
+    } else {
+      // 非俯衝時保持離玩家 >= 80 m
+      const dx = px - camera.position.x;
+      const dz = pz - camera.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 80.0 && dist > 1e-3) {
+        px = camera.position.x + (dx / dist) * 80.0;
+        pz = camera.position.z + (dz / dist) * 80.0;
+      }
+    }
+
+    // 每 3 秒滑翔 1.5 秒（週期 4.5 s）
+    const cycle = (tNow + f.glideOffset) % 4.5;
+    const flap = (cycle < 3.0) ? (0.5 * Math.sin(tNow * 5.0 + i)) : 0.0;
+
+    // 左翼與右翼（2 個實例）
+    for (let side = 0; side < 2; side++) {
+      const sign = side === 0 ? 1.0 : -1.0;
+      falconPosTmp.set(px, py, pz);
+      falconDummy.position.copy(falconPosTmp);
+      falconDummy.rotation.order = "YXZ";
+      falconDummy.rotation.set(0, yaw, sign * flap);
+      falconDummy.scale.set(sign, 1, 1);
+      falconDummy.updateMatrix();
+      falconMesh.setMatrixAt(i * 2 + side, falconDummy.matrix);
+    }
+  }
+  falconDummy.rotation.order = "XYZ";
+  falconMesh.instanceMatrix.needsUpdate = true;
 }
 
 // T-29（S-5）：150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
