@@ -1394,8 +1394,29 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
   window.__loaded = true;
 });
 
-// T-27：重複結構物件（外殼桁架斜撐、棧道/懸橋欄杆柱、甲板鉚釘帶）於 JS 使用 InstancedMesh
+function syncDriftRings() {
+  const rRim = runtime.rimRadius || 1050.0;
+  const ww = runtime.zones.walkway;
+  const ho = runtime.zones.helios;
+  const gw = runtime.zones.gearwork;
+  const rings = [
+    new THREE.Vector4(0, 0, rRim - 1.2, 1.5),
+    new THREE.Vector4(0, 0, ww.arcR + ww.w / 2.0 - 0.5, 0.8),
+    new THREE.Vector4(0, 0, ww.arcR - ww.w / 2.0, 0.8),
+    new THREE.Vector4(ho.x, -ho.y, ho.r, 1.2),
+    new THREE.Vector4(gw.x, -gw.y, gw.r, 1.0),
+    new THREE.Vector4(0, 0, 0, 0.0),
+  ];
+  for (const m of Object.values(pbrMats)) {
+    if (m.userData?.tdUniforms?.uDriftRings) {
+      m.userData.tdUniforms.uDriftRings.value = rings;
+    }
+  }
+}
+
+// T-27 + TD-1g：重複結構物件（外殼桁架斜撐、真實尺寸欄杆柱／扶手管／鋼索、Boss 緣螺栓）
 function buildInstancedDetails() {
+  syncDriftRings();
   const dummy = new THREE.Object3D();
 
   // 1. 外殼桁架斜撐（沿圓盤外緣 rimRadius + 0.3 m 分布 72 組切線向交叉斜撐）
@@ -1417,70 +1438,85 @@ function buildInstancedDetails() {
   trussMesh.instanceMatrix.needsUpdate = true;
   root.add(trussMesh);
 
-  // 2. 懸橋與東側棧道欄杆柱
+  // 2. 懸橋與東側棧道欄杆柱（柱距 1.8 m、直徑 70 mm、高 1.10 m）＋頂端扶手管＋雙層 28 mm 鋼索
   const cw = runtime.zones.catwalk;
   const ww = runtime.zones.walkway;
   const postPositions = [];
+  const railSpans = [];
   const halfCatW = (cw.w || 6.0) / 2.0 - 0.25;
-  for (let my = cw.yStart - 4; my >= cw.yEnd + 4; my -= 6.0) {
-    postPositions.push([-halfCatW, 0.7, -my], [halfCatW, 0.7, -my]);
+  const catMinY = Math.min(cw.yStart, cw.yEnd) + 4.0;
+  const catMaxY = Math.max(cw.yStart, cw.yEnd) - 4.0;
+  const catSegs = Math.max(1, Math.round((catMaxY - catMinY) / 1.8));
+  for (let k = 0; k <= catSegs; k++) {
+    const my = catMinY + (catMaxY - catMinY) * (k / catSegs);
+    postPositions.push([-halfCatW, 0.55, -my], [halfCatW, 0.55, -my]);
+    if (k < catSegs) {
+      const myNext = catMinY + (catMaxY - catMinY) * ((k + 1) / catSegs);
+      railSpans.push({ x0: -halfCatW, z0: -my, x1: -halfCatW, z1: -myNext, baseY: 0.0 });
+      railSpans.push({ x0: halfCatW, z0: -my, x1: halfCatW, z1: -myNext, baseY: 0.0 });
+    }
   }
   const halfAng = (ww.arcLen / 2.0) / ww.arcR;
   const outerPostR = ww.arcR + ww.w / 2.0 - 0.25;
-  const WALK_SEGS = 96;
+  const WALK_SEGS = Math.round(ww.arcLen / 1.8);
   const walkOuterPts = [];
   for (let k = 0; k <= WALK_SEGS; k++) {
     const ang = -halfAng + (2.0 * halfAng) * (k / WALK_SEGS);
     const px = outerPostR * Math.cos(ang), pz = -outerPostR * Math.sin(ang);
-    postPositions.push([px, ww.floorZ + 0.72, pz]);
+    postPositions.push([px, ww.floorZ + 0.55, pz]);
     walkOuterPts.push([px, pz]);
+    if (k > 0) {
+      const [px0, pz0] = walkOuterPts[k - 1];
+      railSpans.push({ x0: px0, z0: pz0, x1: px, z1: pz, baseY: ww.floorZ });
+    }
   }
-  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), pbrMats.instancedSteel, postPositions.length);
+  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedSteel, postPositions.length);
   postPositions.forEach((p, i) => {
     dummy.position.set(p[0], p[1], p[2]);
     dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     postMesh.setMatrixAt(i, dummy.matrix);
   });
   postMesh.instanceMatrix.needsUpdate = true;
   root.add(postMesh);
 
-  // 2b. 外殼棧道雙層扶手鋼索（InstancedMesh）
-  const cableMat = new THREE.MeshStandardMaterial({ color: 0xaab8c7, metalness: 0.78, roughness: 0.35 });
-  const segLen = Math.hypot(walkOuterPts[1][0] - walkOuterPts[0][0], walkOuterPts[1][1] - walkOuterPts[0][1]) + 0.08;
-  const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, segLen, 6), cableMat, WALK_SEGS * 2);
+  // 2b. 頂端扶手管（h = 1.10 m, 半徑 0.024 m）與雙層扶手鋼索（h = 0.55 / 0.85 m, 半徑 0.014 m）
+  const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedSteel, railSpans.length);
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0xb5bcc3, metalness: 1.0, roughness: 0.45 });
+  const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), cableMat, railSpans.length * 2);
   let cIdx = 0;
-  for (let k = 0; k < WALK_SEGS; k++) {
-    const [x0, z0] = walkOuterPts[k];
-    const [x1, z1] = walkOuterPts[k + 1];
-    const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
-    const yaw = Math.atan2(x1 - x0, z1 - z0);
-    for (const hOff of [0.78, 1.28]) {
-      dummy.position.set(mx, ww.floorZ + hOff, mz);
-      dummy.rotation.order = "YXZ";
-      dummy.rotation.set(Math.PI / 2, yaw, 0);
+  railSpans.forEach((sp, idxR) => {
+    const mx = (sp.x0 + sp.x1) * 0.5, mz = (sp.z0 + sp.z1) * 0.5;
+    const len = Math.hypot(sp.x1 - sp.x0, sp.z1 - sp.z0) + 0.02;
+    const yaw = Math.atan2(sp.x1 - sp.x0, sp.z1 - sp.z0);
+    dummy.rotation.order = "YXZ";
+    dummy.rotation.set(Math.PI / 2, yaw, 0);
+    dummy.scale.set(1, len, 1);
+    dummy.position.set(mx, sp.baseY + 1.10, mz);
+    dummy.updateMatrix();
+    topRailMesh.setMatrixAt(idxR, dummy.matrix);
+    for (const hOff of [0.55, 0.85]) {
+      dummy.position.set(mx, sp.baseY + hOff, mz);
       dummy.updateMatrix();
       cableMesh.setMatrixAt(cIdx++, dummy.matrix);
     }
-  }
+  });
+  topRailMesh.instanceMatrix.needsUpdate = true;
   cableMesh.instanceMatrix.needsUpdate = true;
+  root.add(topRailMesh);
   root.add(cableMesh);
+  dummy.scale.set(1, 1, 1);
   dummy.rotation.order = "XYZ";
 
-  // 3. 甲板與懸橋鉚釘帶（懸橋兩側＋南緣廣場＋Boss 破雲外甲板八角緣）
+  // 3. Boss 破雲外甲板八角緣 64 顆螺栓頭（懸橋與南緣廣場鉚釘已由 TD-1c 程序化鉚釘取代）
   const rivetPositions = [];
-  for (let my = cw.yStart - 2; my >= cw.yEnd + 2; my -= 6.0) {
-    rivetPositions.push([-halfCatW + 0.55, 0.25, -my], [halfCatW - 0.55, 0.25, -my]);
-  }
-  for (let rx = -28; rx <= 28; rx += 4) {
-    rivetPositions.push([rx, 0.75, 1039.5]);
-  }
   const gw = runtime.zones.gearwork;
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * Math.PI * 2;
-    rivetPositions.push([gw.x + 46.5 * Math.cos(a), 68.1, -(gw.y + 46.5 * Math.sin(a))]);
+    rivetPositions.push([gw.x + 46.5 * Math.cos(a), 68.02, -(gw.y + 46.5 * Math.sin(a))]);
   }
-  const rivetMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 6), pbrMats.instancedSteel, rivetPositions.length);
+  const rivetMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 6), pbrMats.instancedSteel, rivetPositions.length);
   rivetPositions.forEach((p, i) => {
     dummy.position.set(p[0], p[1], p[2]);
     dummy.rotation.set(0, 0, 0);

@@ -339,8 +339,8 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
                            color_hex="#465260", top_color="#7b8896",
                            start_angle=-math.pi / 2.0 + gap_half,
                            end_angle=1.5 * math.pi - gap_half, closed=False)
-    # 圓盤底板同心裝飾鋼環（微凸 0.15 m 讓灰盒底板具鋼鐵尺度感）
-    for ring_r in (350.0, 700.0, 995.0):
+    # 圓盤底板同心裝飾鋼環（對齊 map.yaml ground_details.rivet_bands.concentric_rings_m）
+    for ring_r in (320.0, 640.0, 960.0):
         m_slab.add_hollow_ring(0.0, 0.0, 0.0, 0.15, ring_r - 1.5, ring_r + 1.5, 64,
                                color_hex="#475361", top_color="#677585")
 
