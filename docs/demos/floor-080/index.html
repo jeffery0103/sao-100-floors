@@ -120,6 +120,7 @@
   <div id="windBox">
     齒輪風道週期：<span id="hudWindCycle">順時針 · 20.0 s</span><br>
     聲景狀態：<span id="hudAcoustic">52 Hz 共振（靜音）</span><br>
+    <span id="hudRender" style="font-size:11px;color:#8cc8ff;">渲染：—</span><br>
     <span id="hudDataSource" style="font-size:11px;color:#ffb347;">資料來源：載入中…</span>
   </div>
 </div>
@@ -136,8 +137,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -162,7 +162,6 @@ new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
   scene.environmentIntensity = isDayMode ? 0.85 : 0.26;
   hdr.dispose();
   pmrem.dispose();
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
 // 貼圖真實尺寸：TECH.md §1.1（由凸紋／磚皮／紋理線距實測推算）
@@ -270,7 +269,6 @@ function makeSurfaceMat(opts) {
     roughness: 1.0,
     vertexColors: useVertexColors,
     color: useVertexColors ? 0xffffff : 0x98a6b8,
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
   const tdUniforms = {
@@ -441,20 +439,36 @@ function makeSurfaceMat(opts) {
         return clamp(max(eastMask, southAxis), 0.0, 1.0) * 0.85;
       }
 
-      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, out float seamOut, out float rivetOut, out float seamNearOut) {
+      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut) {
         vec2 cell = pc / pSize;
         vec2 local = (fract(cell) - 0.5) * pSize;
         vec2 toEdge = 0.5 * pSize - abs(local);
         seamOut = max(tdLine(toEdge.x, seamHW), tdLine(toEdge.y, seamHW));
         seamNearOut = 1.0 - smoothstep(0.0, 0.030, min(toEdge.x, toEdge.y));
         rivetOut = 0.0;
+        rivetGradOut = vec2(0.0);
         if (doRivets > 0.5) {
-          for (int k = 0; k < 2; k++) {
-            float along = (k == 0) ? local.y : local.x;
-            float across = (k == 0) ? toEdge.x : toEdge.y;
-            float a = (fract(along / rPitch) - 0.5) * rPitch;
-            float d = (dualRow > 0.5) ? length(vec2(a, abs(across - rOffset))) : length(vec2(a, across - rOffset));
-            rivetOut = max(rivetOut, 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d));
+          if (cornerMode > 0.5) {
+            vec2 cOff = toEdge - vec2(rOffset);
+            float d = length(cOff);
+            float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
+            rivetOut = rv;
+            if (rv > 0.01) rivetGradOut = (cOff * sign(local)) / max(rRad, 1e-4);
+          } else {
+            for (int k = 0; k < 2; k++) {
+              float along = (k == 0) ? local.y : local.x;
+              float across = (k == 0) ? toEdge.x : toEdge.y;
+              float a = (fract(along / rPitch) - 0.5) * rPitch;
+              float dAcross = (dualRow > 0.5) ? (across - rOffset) : (across - rOffset);
+              if (dualRow > 0.5 && abs(across - rOffset) > rRad * 1.5) dAcross = across + rOffset;
+              float d = (dualRow > 0.5) ? length(vec2(a, abs(across - rOffset))) : length(vec2(a, across - rOffset));
+              float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
+              if (rv > rivetOut) {
+                rivetOut = rv;
+                vec2 g = (k == 0) ? vec2(dAcross * sign(local.x), a) : vec2(a, dAcross * sign(local.y));
+                rivetGradOut = g / max(rRad, 1e-4);
+              }
+            }
           }
           rivetOut *= tdFade(camDist, fNear, fFar);
         }
@@ -501,17 +515,22 @@ function makeSurfaceMat(opts) {
 
         float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
         float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0;
+        vec2 rivetGrad = vec2(0.0);
+        float m1Up = (effModeUp < 0.5) ? upMix : 0.0;
+        float ironW = max(caravanW, m1Up);
         if (activeMode < 3.5 && activeMode > 2.5) {
           // M7 薄冰鋼面（Voronoi 2.5 m 裂紋）
           float crack = tdEvalIceVoronoi(vTriPos.xz, camDist);
           vec3 under = diffuseColor.rgb * 0.35;
           vec3 iceCol = mix(under, vec3(0.55, 0.70, 0.80), 0.55 + 0.25 * tdNoise(vTriPos.xz / 6.0));
           diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
+          dryFrost = uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.74), dryFrost * 0.45);
         } else if (activeMode > 3.5) {
           // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
           vec2 pcF81 = vTriPos.xz;
-          float s12, r12, sn12;
-          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, s12, r12, sn12);
+          float s12, r12, sn12; vec2 rg12;
+          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s12, r12, sn12, rg12);
           vec2 gCell = abs(fract(pcF81 / 48.0) - 0.5) * 48.0;
           float girderBand = max(1.0 - smoothstep(2.0, 2.5, gCell.x), 1.0 - smoothstep(2.0, 2.5, gCell.y));
           float mA5 = tdFbm2(pcF81 / 150.0);
@@ -532,12 +551,12 @@ function makeSurfaceMat(opts) {
             float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
             float ratio = clamp(dot(texD.rgb, TD_LUMA) / uTexMeanLum, 0.35, 1.80);
             float detail = mix(1.0, ratio, uDetailStrength * mix(0.30, 1.0, fadeD));
-            if (caravanW > 0.01) {
+            if (ironW > 0.01) {
               vec4 ironD = triSample(uIronMap, vTriPos, vTriNorm, uIronScale);
               float fadeI = tdFade(camDist, 8.0, 22.0);
               float ratioI = clamp(dot(ironD.rgb, TD_LUMA) / uIronMeanLum, 0.35, 1.80);
               float detailI = mix(1.0, ratioI, 0.85 * mix(0.30, 1.0, fadeI));
-              detail = mix(detail, detailI, caravanW);
+              detail = mix(detail, detailI, ironW);
             }
             diffuseColor.rgb *= detail;
 
@@ -547,12 +566,13 @@ function makeSurfaceMat(opts) {
               float ang = atan(vTriPos.z, vTriPos.x);
               pcUp = vec2(rad * ang, rad);
             }
-            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0;
+            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0; vec2 rgUp = vec2(0.0);
             if (effModeUp < 1.5) {
-              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, seamUp, rivetUp, seamNearUp);
+              float isCorner = (effModeUp < 0.5) ? 1.0 : 0.0;
+              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, isCorner, seamUp, rivetUp, seamNearUp, rgUp);
               if (uSecPlateSizeUp.x > 0.5) {
-                float s2, r2, sn2;
-                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, s2, r2, sn2);
+                float s2, r2, sn2; vec2 rg2;
+                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s2, r2, sn2, rg2);
                 seamUp = max(seamUp, s2 * 0.75);
                 seamNearUp = max(seamNearUp, sn2 * 0.5);
               }
@@ -561,12 +581,13 @@ function makeSurfaceMat(opts) {
               ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
               : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
             vec2 pcSide = vec2(uSide, vTriPos.y);
-            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0;
+            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0; vec2 rgSide = vec2(0.0);
             if (effModeSide < 1.5) {
-              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, seamSide, rivetSide, seamNearSide);
+              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide);
             }
             seam = mix(seamSide, seamUp, upMix);
             rivet = mix(rivetSide, rivetUp, upMix);
+            rivetGrad = mix(rgSide, rgUp, upMix);
             seamNear = mix(seamNearSide, seamNearUp, upMix);
             edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
 
@@ -640,15 +661,15 @@ function makeSurfaceMat(opts) {
         #ifdef USE_ROUGHNESSMAP
         if (activeMode > 2.5 && activeMode < 3.5) {
           float crk = tdEvalIceVoronoi(vTriPos.xz, camDist);
-          roughnessFactor = mix(0.08, 0.45, crk);
+          roughnessFactor = mix(0.08, 0.45, clamp(crk + dryFrost, 0.0, 1.0));
         } else if (activeMode > 3.5) {
           roughnessFactor = 0.70;
         } else {
           vec4 texR = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);
           roughnessFactor = mix(uRoughMin, uRoughMax, texR.g);
-          if (caravanW > 0.01) {
+          if (ironW > 0.01) {
             vec4 ironR = triSample(uIronRough, vTriPos, vTriNorm, uIronScale);
-            roughnessFactor = mix(roughnessFactor, mix(0.42, 0.78, ironR.g), caravanW);
+            roughnessFactor = mix(roughnessFactor, mix(0.42, 0.78, ironR.g), ironW);
           }
           roughnessFactor = mix(roughnessFactor, 0.92, rustMask);
           roughnessFactor = mix(roughnessFactor, 0.32, worn * 0.6);
@@ -663,7 +684,8 @@ function makeSurfaceMat(opts) {
         "#include <metalnessmap_fragment>",
         `#include <metalnessmap_fragment>
         metalnessFactor = mix(metalnessFactor, 0.05, rustMask);
-        metalnessFactor = mix(metalnessFactor, 0.0, snow);`
+        metalnessFactor = mix(metalnessFactor, 0.0, snow);
+        if (activeMode > 2.5 && activeMode < 3.5) metalnessFactor = 0.0;`
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -673,15 +695,22 @@ function makeSurfaceMat(opts) {
         float upMixN = smoothstep(0.65, 0.75, vTriNorm.y);
         float effUpN = (uModeUp > 1.5 && uModeUp < 2.5 && tdCatwalkBridgeMask(vTriPos) < 0.5) ? 1.0 : uModeUp;
         if (uF81Split > 0.5 && vTriPos.y > 200.0) effUpN = 4.0;
-        float actN = mix(uModeSide, effUpN, upMixN);
+        float effSideN = (uF81Split > 0.5 && vTriPos.y > 200.0) ? 4.0 : uModeSide;
+        float actN = mix(effSideN, effUpN, upMixN);
         if (actN < 1.5) {
           vec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);
           float nStr = uNormalStrength * fadeDN * (1.0 - snow);
-          float carN = tdCaravanMask(vTriPos) * upMixN;
-          if (carN > 0.01) {
+          float ironWN = max(caravanW, (effUpN < 0.5) ? upMixN : 0.0);
+          if (ironWN > 0.01) {
             vec3 worldNI = triWorldNormal(uIronNor, vTriPos, normalize(vTriNorm), uIronScale);
-            worldN = normalize(mix(worldN, worldNI, carN));
-            nStr = mix(nStr, 0.80 * tdFade(camDistN, 8.0, 22.0), carN);
+            worldN = normalize(mix(worldN, worldNI, ironWN));
+            nStr = mix(nStr, 0.80 * tdFade(camDistN, 8.0, 22.0) * (1.0 - snow), ironWN);
+          }
+          if (rivet > 0.01) {
+            vec3 rPerturb = (upMixN > 0.5)
+              ? vec3(rivetGrad.x, 0.0, rivetGrad.y)
+              : ((abs(vTriNorm.x) > abs(vTriNorm.z)) ? vec3(0.0, rivetGrad.y, rivetGrad.x) : vec3(rivetGrad.x, rivetGrad.y, 0.0));
+            worldN = normalize(worldN + rPerturb * 0.6 * rivet);
           }
           vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
           normal = normalize(mix(normal, viewPerturb, nStr));
@@ -694,15 +723,17 @@ function makeSurfaceMat(opts) {
 
 const pbrMats = {
   checkerPlateWalkway: makeSurfaceMat({
-    key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78,
-    detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0,
-    modeUp: 0, modeSide: 1, plateSizeUp: [2.44, 1.22], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003, rivetsUp: 0, polarPlateUp: 1,
-    rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80, walkArcR: 1035.0, walkHalfW: 3.0,
+    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 0, modeSide: 1, plateSizeUp: [2.44, 1.22], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
+    rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
+    polarPlateUp: 1, rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80, walkArcR: 1035.0, walkHalfW: 3.0,
   }),
   checkerPlateRoute: makeSurfaceMat({
-    key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78,
-    detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0,
-    modeUp: 0, modeSide: 1, plateSizeUp: [1.22, 2.44], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003, rivetsUp: 0,
+    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    modeUp: 0, modeSide: 1, plateSizeUp: [1.22, 2.44], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
+    rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
     rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80,
   }),
   hullSlab: makeSurfaceMat({
@@ -730,7 +761,7 @@ const pbrMats = {
   instancedSteel: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
     detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
     rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
   }),
   hullF079: makeSurfaceMat({
@@ -739,8 +770,8 @@ const pbrMats = {
     modeUp: 1, modeSide: 1, rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 1.0,
   }),
   ice: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.0, roughMin: 0.08, roughMax: 0.45,
-    detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.48, roughMax: 0.70,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 3, modeSide: 1, snowBase: 0.06, frostAmt: 0.20, enableFrostSector: 0,
   }),
   gratingCatwalk: makeSurfaceMat({
@@ -754,9 +785,10 @@ const pbrMats = {
     useVertexColors: false, modeUp: 2, modeSide: 2, gratingPitch: [0.080, 0.160],
   }),
   checkerInstanced: makeSurfaceMat({
-    key: "dark_iron", tileM: 0.60, metalness: 0.55, roughMin: 0.42, roughMax: 0.78,
-    detailStrength: 0.85, normalStrength: 0.80, fadeNear: 8.0, fadeFar: 22.0,
-    useVertexColors: false, modeUp: 0, modeSide: 0, plateSizeUp: [2.0, 2.0], secPlateSizeUp: [0, 0], rivetsUp: 0, rivetsSide: 0,
+    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
+    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 0, modeSide: 0, plateSizeUp: [2.0, 2.0], secPlateSizeUp: [0, 0],
+    rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0, rivetsSide: 0,
   }),
   rivetStrip: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.48, roughMax: 0.72,
@@ -1060,7 +1092,6 @@ function createSceneRT(samples) {
     magFilter: THREE.LinearFilter,
     type: THREE.HalfFloatType,
     samples,
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
   rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
   rt.depthTexture.format = THREE.DepthFormat;
@@ -1069,10 +1100,8 @@ function createSceneRT(samples) {
 let sceneRT = createSceneRT(0);
 window.__td.sceneSamples = sceneRT.samples;
 
-let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
-let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
+let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
 
 function syncSceneRTQuality() {
   const wantSamples = (cloudQuality === "high") ? 4 : 0;
@@ -1238,7 +1267,6 @@ const cloudRayMat = new THREE.ShaderMaterial({
       fragColor = mix(cur, prev, uTemporalBlend);
     }
   `,
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
 const cloudQuadScene = new THREE.Scene();
@@ -1307,7 +1335,6 @@ const compositeMat = new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }
   `,
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
 const compositeScene = new THREE.Scene();
@@ -1355,7 +1382,6 @@ for (let i = 0; i < WIND_COUNT; i++) {
     z: (u2 * 2 - 1) * 1200,
     len: 18 + u3 * 24,
     spd: 22 + u1 * 18,
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 }
 const windGeo = new THREE.BufferGeometry();
@@ -1384,7 +1410,6 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
           emissive: 0xff6a1a,
           emissiveIntensity: 1.8,
           roughness: 0.4,
-          window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
       } else {
         // AJ-1：僅對主城與近處懸橋開啟 castShadow，其餘遠端節點關閉以節省陰影 Pass
@@ -1433,22 +1458,25 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       brazierLights.push(pl);
       if (!isTown) {
         glowNodes.push(o);
-        outerBrazierCenters.push({ mx: center.x, my: -center.z   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+        outerBrazierCenters.push({ mx: center.x, my: -center.z});
       }
     }
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
   buildInstancedDetails();
   window.__loaded = true;
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+  if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
 });
 
-function syncDriftRings() {
+function syncRuntimeSurfaceUniforms() {
   const rRim = runtime.rimRadius || 1050.0;
   const ww = runtime.zones.walkway;
   const ho = runtime.zones.helios;
   const gw = runtime.zones.gearwork;
+  const rb = runtime.groundDetails?.rivet_bands || {};
+  const gridM = Number(rb.grid_m) || 12.0;
+  const rowOff = Number(rb.row_offset_m) || 0.08;
+  const pitch = Number(rb.stud_spacing_m) || 0.40;
+  const rRad = (Number(rb.stud_diam_m) || 0.060) * 0.5;
   const rings = [
     new THREE.Vector4(0, 0, rRim - 1.2, 1.5),
     new THREE.Vector4(0, 0, ww.arcR + ww.w / 2.0 - 0.5, 0.8),
@@ -1458,15 +1486,50 @@ function syncDriftRings() {
     new THREE.Vector4(0, 0, 0, 0.0),
   ];
   for (const m of Object.values(pbrMats)) {
-    if (m.userData?.tdUniforms?.uDriftRings) {
-      m.userData.tdUniforms.uDriftRings.value = rings;
+    const u = m.userData?.tdUniforms;
+    if (!u) continue;
+    if (u.uDriftRings) u.uDriftRings.value = rings;
+  }
+  for (const key of ["hullSlab", "hullTown", "hullGearwork", "hullDefault", "hullF079", "hullPillarsF81", "rivetStrip", "gratingCatwalk"]) {
+    const u = pbrMats[key]?.userData?.tdUniforms;
+    if (!u) continue;
+    u.uPlateSizeUp.value.set(gridM, gridM);
+    u.uRivetRowOffsetUp.value = rowOff;
+    u.uRivetPitchUp.value = pitch;
+    u.uRivetRUp.value = rRad;
+  }
+  if (pbrMats.checkerPlateWalkway?.userData?.tdUniforms) {
+    pbrMats.checkerPlateWalkway.userData.tdUniforms.uWalkArcR.value = ww.arcR || 1035.0;
+  }
+  if (pbrMats.hullGearwork?.userData?.tdUniforms) {
+    pbrMats.hullGearwork.userData.tdUniforms.uCylCenter.value.set(gw.x, -gw.y);
+    pbrMats.hullGearwork.userData.tdUniforms.uCylR.value = gw.r || 160.0;
+  }
+}
+
+let _tdUrlApplied = false;
+function tryApplyTdUrlParams() {
+  if (_tdUrlApplied || !window.__loaded) return;
+  const qs = new URLSearchParams(location.search);
+  const tdQ = qs.get("tdQ");
+  const tdShot = qs.get("tdShot");
+  if (!tdQ && !tdShot) { _tdUrlApplied = true; return; }
+  _tdUrlApplied = true;
+  if (tdQ && CLOUD_PRESETS[tdQ]) {
+    const selCQ = document.getElementById("selCloudQuality");
+    if (selCQ) {
+      selCQ.value = tdQ;
+      selCQ.dispatchEvent(new Event("change"));
     }
+  }
+  if (tdShot && window.__td?.shot) {
+    window.__td.shot(tdShot);
   }
 }
 
 // T-27 + TD-1g：重複結構物件（外殼桁架斜撐、真實尺寸欄杆柱／扶手管／鋼索、Boss 緣螺栓）
 function buildInstancedDetails() {
-  syncDriftRings();
+  syncRuntimeSurfaceUniforms();
   const dummy = new THREE.Object3D();
 
   // 1. 外殼桁架斜撐（沿圓盤外緣 rimRadius + 0.3 m 分布 72 組切線向交叉斜撐）
@@ -1502,10 +1565,8 @@ function buildInstancedDetails() {
     postPositions.push([-halfCatW, 0.55, -my], [halfCatW, 0.55, -my]);
     if (k < catSegs) {
       const myNext = catMinY + (catMaxY - catMinY) * ((k + 1) / catSegs);
-      railSpans.push({ x0: -halfCatW, z0: -my, x1: -halfCatW, z1: -myNext, baseY: 0.0   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
-      railSpans.push({ x0: halfCatW, z0: -my, x1: halfCatW, z1: -myNext, baseY: 0.0   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+      railSpans.push({ x0: -halfCatW, z0: -my, x1: -halfCatW, z1: -myNext, baseY: 0.0});
+      railSpans.push({ x0: halfCatW, z0: -my, x1: halfCatW, z1: -myNext, baseY: 0.0});
     }
   }
   const halfAng = (ww.arcLen / 2.0) / ww.arcR;
@@ -1519,8 +1580,7 @@ function buildInstancedDetails() {
     walkOuterPts.push([px, pz]);
     if (k > 0) {
       const [px0, pz0] = walkOuterPts[k - 1];
-      railSpans.push({ x0: px0, z0: pz0, x1: px, z1: pz, baseY: ww.floorZ   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+      railSpans.push({ x0: px0, z0: pz0, x1: px, z1: pz, baseY: ww.floorZ});
     }
   }
   const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedSteel, postPositions.length);
@@ -1530,15 +1590,13 @@ function buildInstancedDetails() {
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     postMesh.setMatrixAt(i, dummy.matrix);
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
   postMesh.instanceMatrix.needsUpdate = true;
   root.add(postMesh);
 
   // 2b. 頂端扶手管（h = 1.10 m, 半徑 0.024 m）與雙層扶手鋼索（h = 0.55 / 0.85 m, 半徑 0.014 m）
   const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedSteel, railSpans.length);
-  const cableMat = new THREE.MeshStandardMaterial({ color: 0xb5bcc3, metalness: 1.0, roughness: 0.45   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0xb5bcc3, metalness: 1.0, roughness: 0.45});
   const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), cableMat, railSpans.length * 2);
   let cIdx = 0;
   railSpans.forEach((sp, idxR) => {
@@ -1556,7 +1614,6 @@ function buildInstancedDetails() {
       dummy.updateMatrix();
       cableMesh.setMatrixAt(cIdx++, dummy.matrix);
     }
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
   topRailMesh.instanceMatrix.needsUpdate = true;
   cableMesh.instanceMatrix.needsUpdate = true;
@@ -1578,7 +1635,6 @@ function buildInstancedDetails() {
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     rivetMesh.setMatrixAt(i, dummy.matrix);
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
   rivetMesh.instanceMatrix.needsUpdate = true;
   root.add(rivetMesh);
@@ -1600,8 +1656,7 @@ function buildInstancedDetails() {
     const girderSpecs = [];
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
-      girderSpecs.push({ x: 520 * Math.cos(a), z: 520 * Math.sin(a), len: 880, rotY: -a   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+      girderSpecs.push({ x: 520 * Math.cos(a), z: 520 * Math.sin(a), len: 880, rotY: -a});
     }
     const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), pbrMats.instancedSteel, girderSpecs.length);
     girderMesh.castShadow = true;
@@ -1613,7 +1668,6 @@ function buildInstancedDetails() {
       dummy.scale.set(g.len, 1, 1);
       dummy.updateMatrix();
       girderMesh.setMatrixAt(i, dummy.matrix);
-      window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
     dummy.scale.set(1, 1, 1);
     dummy.rotation.order = "XYZ";
@@ -1630,8 +1684,13 @@ const LOD_RADIUS = 100.0;
 
 function ensureGroundDetailLOD() {
   if (lodPools) return lodPools;
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 1.0, roughness: 0.38   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+  const brassMat = makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 1.0, roughMin: 0.38, roughMax: 0.52,
+    detailStrength: 0.15, normalStrength: 0.15, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, secPlateSizeUp: [0, 0],
+    rivetsUp: 0, rivetsSide: 0, rustAmt: 0.35, grimeAmt: 0.20, rustColor: 0x4a5236, streakAmt: 0.0,
+  });
+  brassMat.color.setHex(0xc9a45c);
   const makePool = (geo, mat, maxCount) => {
     const im = new THREE.InstancedMesh(geo, mat, maxCount);
     im.count = 0;
@@ -1975,7 +2034,9 @@ async function fetchFirstYaml(paths) {
     };
     Object.assign(runtime, nextRuntime);
     syncSpawnPointsFromRuntime();
+    syncRuntimeSurfaceUniforms();
     rebuildDistrictLabels();
+    if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
     lastLodX = 1e9;
     updateGroundDetailLOD(controls.target.x, controls.target.z);
     window.__mapYamlLoaded = true;
@@ -2100,8 +2161,7 @@ function setMode(next) {
 document.getElementById("btnOrbit").onclick = () => setMode("orbit");
 document.getElementById("btnWalk").onclick = () => setMode("walk");
 document.getElementById("btnResetTimer").onclick = () => { walkTimer = 0; };
-document.querySelectorAll("button[data-spawn]").forEach((b) => { b.onclick = () => teleportWalk(b.dataset.spawn);   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+document.querySelectorAll("button[data-spawn]").forEach((b) => { b.onclick = () => teleportWalk(b.dataset.spawn);});
 
 function togglePotion() {
   potionRem = potionRem > 0 ? 0 : 1200;
@@ -2118,14 +2178,12 @@ renderer.domElement.addEventListener("click", () => {
   if (mode === "walk" && document.pointerLockElement !== renderer.domElement) {
     renderer.domElement.requestPointerLock();
   }
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 document.addEventListener("mousemove", (e) => {
   if (mode === "walk" && document.pointerLockElement === renderer.domElement) {
     player.yaw -= e.movementX * 0.0022;
     player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - e.movementY * 0.0022));
   }
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
 function tryLadderInteract() {
@@ -2155,10 +2213,8 @@ addEventListener("keydown", (e) => {
   }
   if (e.code === "Digit3") toggleBroth();
   if (e.code === "KeyE") tryLadderInteract();
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
-addEventListener("keyup", (e) => { keys[e.code] = false;   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+addEventListener("keyup", (e) => { keys[e.code] = false;});
 
 // T-9：建立 8 個 3D 區名 Sprite 標籤（零外部套件，於 1280×720 全景清晰可辨）
 const labelGroup = new THREE.Group();
@@ -2184,8 +2240,7 @@ function makeLabelSprite(text, bgHex = "rgba(15, 23, 36, 0.88)", fgHex = "#eef5f
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   // AD-2：固定螢幕比例，讓遠端 F3 與 Boss 標籤在 1280×720 全景下同樣清晰直讀
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false   window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-});
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false});
   const sp = new THREE.Sprite(mat);
   sp.scale.set(0.24, 0.045, 1);
   sp.renderOrder = 999;
@@ -2283,7 +2338,6 @@ document.querySelectorAll("button[data-v]").forEach((b) => b.onclick = () => {
   const v = views[b.dataset.v], s = v.flat ? 1 : +ex.value;
   camera.position.set(v.pos[0], v.pos[1] * s, v.pos[2]);
   controls.target.set(v.tgt[0], v.tgt[1] * s, v.tgt[2]);
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
 addEventListener("resize", () => {
@@ -2291,7 +2345,6 @@ addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   resizeCloudTargets();
-  window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
 const hudPos = document.getElementById("hudPos");
@@ -2357,7 +2410,6 @@ function triggerMetallicClang() {
     osc.connect(g).connect(audioNodes.clangBus);
     osc.start(t);
     osc.stop(t + 3.8);
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
   clangEnvRem = 2.8;
 }
@@ -2495,7 +2547,6 @@ function initAudioGraph() {
     g.gain.value = 0.32 - idx * 0.05;
     whiteSrc.connect(bp).connect(g).connect(cableGain);
     return { bp, base: f };
-    window.__td.renderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 });
 
   // Layer 3: 鋼樑擠壓呻吟（40-120 Hz 鋸齒波 + 共振低通 + 慢速音高彎曲 LFO）
@@ -2839,6 +2890,7 @@ let fpsFrames = 0;
 let fpsAccum = 0;
 let lowFpsAccum = 0;
 const hudFps = document.getElementById("hudFps");
+const hudRender = document.getElementById("hudRender");
 const _sunProj = new THREE.Vector3();
 
 renderer.setAnimationLoop((now) => {
@@ -2850,6 +2902,10 @@ renderer.setAnimationLoop((now) => {
     const fps = Math.round(fpsFrames / fpsAccum);
     hudFps.textContent = `${fps} fps`;
     hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
+    if (hudRender) {
+      const ri = renderer.info.render;
+      hudRender.textContent = `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`;
+    }
     if (fps < 40 && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000) {
       lowFpsAccum += fpsAccum;
       if (lowFpsAccum >= 5.0) {
