@@ -1,0 +1,83 @@
+"""AI-assisted (Claude Code), reviewed by jeffery0103.
+
+Checks systems/save-schema.json v1.1 (RFC #386): every addition is optional,
+so a plain v1.0 save stays valid, and the shared-module fixture passes.
+Run from the repo root: python scripts/test_save_schema.py -v
+Needs jsonschema (pinned in systems/creatures/requirements.txt).
+"""
+import copy
+import json
+import unittest
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = json.loads((ROOT / "systems/save-schema.json").read_text(encoding="utf-8"))
+FIXTURE = json.loads((ROOT / "scripts/fixtures/aincrad-save-mixed-floors.json").read_text(encoding="utf-8"))
+V10_SAVE = {
+    "schema_version": "1.0",
+    "player": {"handle": "PLAYER", "level": 34, "exp": 0, "hp": 5800, "hp_max": 5800, "col": 0, "cursor_color": "Green"},
+    "progression": {"current_floor": 15, "unlocked_floors": [1, 15], "cleared_bosses": [15]},
+    "inventory": {"equipped": {"main_hand": None}, "items": [{"item_id": "tide-cleaver", "qty": 1, "durability": 400}], "crystals": {"healing": 2}},
+    "world_flags": {"flag_f015_boss_cleared": True},
+}
+
+
+class SaveSchemaTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        Draft202012Validator.check_schema(SCHEMA)
+        cls.v = Draft202012Validator(SCHEMA)
+
+    def errors(self, doc):
+        return [e.message for e in self.v.iter_errors(doc)]
+
+    def test_v10_save_still_valid(self):
+        self.assertEqual(self.errors(V10_SAVE), [])
+
+    def test_shared_module_fixture_valid(self):
+        self.assertEqual(self.errors(FIXTURE), [])
+
+    def test_unknown_top_level_and_item_fields_kept_valid(self):
+        doc = copy.deepcopy(V10_SAVE)
+        doc["vale032_market"] = {"mode": "trial"}
+        doc["inventory"]["items"][0]["x_floor_note"] = 1
+        self.assertEqual(self.errors(doc), [])
+
+    def test_version_strings(self):
+        for ok in ("1.0", "1.1"):
+            self.assertEqual(self.errors({**V10_SAVE, "schema_version": ok}), [])
+        self.assertTrue(self.errors({**V10_SAVE, "schema_version": "2.0"}))
+
+    def test_flag_names(self):
+        for bad in ("boss_cleared", "flag_f15_x", "flag_f015_Boss"):
+            with self.subTest(bad=bad):
+                doc = copy.deepcopy(V10_SAVE)
+                doc["world_flags"][bad] = True
+                self.assertTrue(self.errors(doc))
+
+    def test_key_items(self):
+        doc = copy.deepcopy(V10_SAVE)
+        doc["key_items"] = [{"item_id": "item-f021-soran-heirloom-flute", "qty": 1, "from_floor": 94}]
+        self.assertEqual(self.errors(doc), [])
+        doc["key_items"][0]["qty"] = 2
+        self.assertTrue(self.errors(doc))
+
+    def test_item_category_and_indestructible(self):
+        doc = copy.deepcopy(V10_SAVE)
+        doc["inventory"]["items"][0].update(category="equipment", indestructible=False)
+        self.assertEqual(self.errors(doc), [])
+        doc["inventory"]["items"][0]["category"] = "weapon"
+        self.assertTrue(self.errors(doc))
+
+    def test_floor_world_must_be_object(self):
+        doc = copy.deepcopy(V10_SAVE)
+        doc["floor015_world"] = {"gate": "open"}
+        self.assertEqual(self.errors(doc), [])
+        doc["floor015_world"] = "open"
+        self.assertTrue(self.errors(doc))
+
+
+if __name__ == "__main__":
+    unittest.main()

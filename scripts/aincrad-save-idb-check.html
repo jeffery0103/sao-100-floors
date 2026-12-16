@@ -1,0 +1,28 @@
+<!DOCTYPE html><meta charset="utf-8"><title>aincrad-save IDB check</title><!-- AI-assisted (Claude Code). 在 repo 根目錄執行 python -m http.server 8000 --bind 127.0.0.1，開啟 http://127.0.0.1:8000/scripts/aincrad-save-idb-check.html --><pre id="out">running…</pre>
+<script type="module">
+import { openSave, idbAdapter, SLOT, hasKeyItem } from '../docs/shared/aincrad-save/save.js';
+const out = [], ok = (c, m) => out.push((c ? 'PASS ' : 'FAIL ') + m);
+const name = 'aincrad-save-test-' + Date.now();
+const fake = new Map(); const legacy = { getItem: k => fake.get(k) ?? null, setItem: (k, v) => fake.set(k, v) };
+try {
+  const a = idbAdapter({ name });
+  const s80 = openSave({ floor: 80, adapter: a, legacy, channel: null, dev: false });
+  const s21 = openSave({ floor: 21, adapter: a, legacy, channel: null, dev: false });
+  ok((await s80.load()).status === 'empty', 'empty at start');
+  await s80.patch(w => { w.setFlag('flag_f080_caravan_song_heard', true); w.addKeyItem({ item_id: 'item-f021-soran-heirloom-flute' }); });
+  // 兩個 session 同時寫，交易不能互相蓋掉
+  await Promise.all([
+    s21.patch(w => w.setFlag('flag_f021_soran_tune_heard', true)),
+    s80.patch(w => w.setFlag('flag_f080_keepsake_identified', true)),
+  ]);
+  const d = (await s80.load()).doc;
+  ok(d.world_flags.flag_f021_soran_tune_heard && d.world_flags.flag_f080_keepsake_identified && d.world_flags.flag_f080_caravan_song_heard, 'concurrent patches both kept');
+  ok(hasKeyItem(d, 'item-f021-soran-heirloom-flute'), 'key item persisted');
+  ok(d.save_meta.rev === 3, 'rev=3, got ' + d.save_meta.rev);
+  let threw = false; try { await s80.patch(w => w.setFlag('flag_f021_x', 1)); } catch { threw = true; }
+  ok(threw && (await s80.load()).doc.save_meta.rev === 3, 'rejected patch aborts transaction');
+  ok(JSON.parse(fake.get('sao_save_state')).save_meta.rev === 3, 'legacy mirror updated');
+} catch (e) { ok(false, 'exception ' + e); }
+indexedDB.deleteDatabase(name);
+document.getElementById('out').textContent = out.join('\n');
+</script>

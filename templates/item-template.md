@@ -11,6 +11,7 @@ weight_kg: 1.25
 durability_max: 450
 enhance_slots: 8
 base_price_col: 1200
+key_item: false # 選填。true = 劇情信物：存檔放在 key_items[]，不能販賣、丟棄、毀壞或拿去合成（docs/shared/aincrad-save）
 ai_assisted: false
 ---
 
