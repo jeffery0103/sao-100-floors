@@ -43,7 +43,7 @@ export function createDefault(floor, handle = 'PLAYER', now = new Date()) {
     schema_version: WRITE_VERSION,
     saved_at_iso: now.toISOString(),
     player: { handle, level, exp: 0, hp, hp_max: hp, col: 0, cursor_color: 'Green' },
-    progression: { current_floor: floor, unlocked_floors: [floor], cleared_bosses: [] },
+    progression: { current_floor: floor, unlocked_floors: [1], cleared_bosses: [] }, // 只有 clearBoss() 會解鎖新樓層
     inventory: {
       equipped: Object.fromEntries(EQUIP_SLOTS.map((s) => [s, null])),
       items: [],
@@ -112,6 +112,15 @@ export function inspect(raw) {
 
 // ---------- 讀取用的小工具（不需要開 session） ----------
 export const getFlag = (doc, name) => doc?.world_flags?.[name];
+// 第 n 層是否已解鎖：第 1 層永遠開放；或已在 unlocked_floors；或第 n−1 層 Boss 已打倒
+export function isUnlocked(doc, n) {
+  floorTag(n);
+  if (n === 1) return true;
+  const p = doc?.progression;
+  return !!(p?.unlocked_floors?.includes(n) || p?.cleared_bosses?.includes(n - 1));
+}
+// 開發、試玩用：網址帶 ?dev=1 時略過解鎖檢查，而且整個 session 只讀不寫
+export const devFromURL = (search = globalThis.location?.search ?? '') => new URLSearchParams(search).get('dev') === '1';
 export function hasKeyItem(doc, id) {
   if (doc?.key_items?.some((k) => k.item_id === id)) return true;
   // 過渡期：舊樓層可能把關鍵物品放在 inventory.items
@@ -216,10 +225,8 @@ function makeWriter(doc, me, floor, log) {
       }
       if ('level' in partial || 'hp_max' in partial) doc.save_meta.placeholder_player = false;
     },
-    enterFloor() {
-      doc.progression.current_floor = floor;
-      if (!doc.progression.unlocked_floors.includes(floor)) doc.progression.unlocked_floors.push(floor);
-    },
+    // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
+    enterFloor() { doc.progression.current_floor = floor; },
     clearBoss() {
       if (!doc.progression.cleared_bosses.includes(floor)) doc.progression.cleared_bosses.push(floor);
       if (floor < 100 && !doc.progression.unlocked_floors.includes(floor + 1)) doc.progression.unlocked_floors.push(floor + 1);
@@ -311,8 +318,9 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = LEGA
 // ---------- Session ----------
 // openSave({ floor: 80 })：預設 IndexedDB；legacy 指向 localStorage 時，
 // 過渡期會把舊鍵 sao_save_state 當成「另一份完整副本」：較新的那份勝出，寫入時兩邊同步。
-export function openSave({ floor, adapter, legacy = globalThis.localStorage, readOnly = false, handle, channel, storage = globalThis.navigator?.storage } = {}) {
+export function openSave({ floor, adapter, legacy = globalThis.localStorage, readOnly = false, handle, channel, storage = globalThis.navigator?.storage, dev = devFromURL() } = {}) {
   let askedPersist = false;
+  if (dev) readOnly = true;
   const me = `f${floorTag(floor)}`;
   const store = adapter || idbAdapter();
   const bc = channel === undefined && typeof BroadcastChannel === 'function' ? new BroadcastChannel('aincrad-save') : channel;
@@ -335,6 +343,13 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
 
   const api = {
     floor, me,
+    dev,
+    // 要不要擋玩家進入，由各層自己決定；dev 模式一律回 true
+    async isUnlocked(n = floor) {
+      if (dev) return true;
+      const { doc } = await api.load();
+      return isUnlocked(doc, n);
+    },
     async load() {
       const raw = await store.read();
       const r = pick(raw);

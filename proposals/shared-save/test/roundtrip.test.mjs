@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
-  LEGACY_KEY, SLOT,
+  LEGACY_KEY, SLOT, isUnlocked, devFromURL,
 } from '../docs/shared/aincrad-save/save.js';
 
 const FIXTURE = readFileSync(new URL('./fixtures/mixed-floors.json', import.meta.url), 'utf8');
@@ -18,7 +18,7 @@ const fakeLocalStorage = (init = {}) => {
 };
 const session = (floor, { raw, legacy = null, ...rest } = {}) => {
   const adapter = memoryAdapter(new Map(raw == null ? [] : [[SLOT, raw]]));
-  return { adapter, s: openSave({ floor, adapter, legacy, channel: null, ...rest }) };
+  return { adapter, s: openSave({ floor, adapter, legacy, channel: null, dev: false, ...rest }) };
 };
 const stored = (adapter) => JSON.parse(adapter.map.get(SLOT));
 
@@ -73,7 +73,7 @@ test('沒有存檔時才建新檔，玩家欄位用該幕下限的佔位值', as
   assert.equal(d.player.level, 94);
   assert.equal(d.player.hp_max, hpMax(94));
   assert.equal(d.save_meta.placeholder_player, true);
-  assert.deepEqual(d.progression.unlocked_floors, [80]);
+  assert.deepEqual(d.progression.unlocked_floors, [1], '新建存檔只開放第 1 層');
   assert.equal(JSON.parse(legacy.getItem(LEGACY_KEY)).save_meta.rev, 1, '過渡期鏡像到舊鍵');
   upstreamValid(d);
   assert.equal(entryLevel(1), 1);
@@ -230,4 +230,46 @@ test('exportFile 下載的內容就是存檔原文，可以原樣匯回', async 
   assert.equal(other.adapter.map.get(SLOT), JSON.stringify(JSON.parse(FIXTURE)));
   assert.equal((await session(80, {}).s.exportFile({ document: fakeDoc, URL: fakeURL, Blob })).ok, false, '沒有存檔就不下載');
   assert.ok(adapter);
+});
+
+test('樓層進度：打倒本層 Boss 寫 cleared_bosses 並解鎖下一層；isUnlocked 查詢', async () => {
+  const { adapter, s } = session(21, { raw: FIXTURE });
+  assert.equal(await s.isUnlocked(22), false);
+  assert.equal(await s.isUnlocked(16), true, '在 unlocked_floors 裡');
+  assert.equal(await s.isUnlocked(1), true, '第 1 層永遠開放');
+  await s.patch((w) => w.clearBoss());
+  const d = stored(adapter);
+  assert.equal(d.progression.cleared_bosses.includes(21), true);
+  assert.equal(d.progression.unlocked_floors.includes(22), true);
+  assert.equal(isUnlocked(d, 22), true);
+  assert.equal(isUnlocked({ progression: { unlocked_floors: [], cleared_bosses: [79] } }, 80), true, '打倒前一層 Boss 也算');
+  assert.equal(isUnlocked(null, 2), false, '沒有存檔只開放第 1 層');
+  const before = adapter.map.get(SLOT);
+  await s.patch((w) => w.clearBoss());
+  assert.equal(stored(adapter).progression.cleared_bosses.filter((n) => n === 21).length, 1, '不重複');
+  assert.ok(before);
+});
+
+test('直接開網址跳層：進層不會解鎖，isUnlocked 仍為 false', async () => {
+  const { adapter, s } = session(80, {});
+  assert.equal(await s.isUnlocked(80), false, '沒有存檔');
+  await s.patch((w) => { w.enterFloor(); w.setFlag('flag_f080_caravan_song_heard', true); });
+  assert.equal(stored(adapter).progression.current_floor, 80);
+  assert.equal(await s.isUnlocked(80), false, '建檔和 enterFloor 都不解鎖');
+  const mid = session(22, { raw: FIXTURE });
+  await mid.s.patch((w) => w.enterFloor());
+  assert.equal(await mid.s.isUnlocked(22), false, '沒打第 21 層 Boss 就進第 22 層');
+});
+
+test('?dev=1：略過解鎖檢查，而且不寫存檔', async () => {
+  assert.equal(devFromURL('?dev=1'), true);
+  assert.equal(devFromURL('?dev=0&x=1'), false);
+  assert.equal(devFromURL(''), false);
+  const { adapter, s } = session(80, { raw: FIXTURE, dev: true });
+  assert.equal(await s.isUnlocked(80), true);
+  assert.equal((await s.patch((w) => w.clearBoss())).ok, false);
+  assert.equal(adapter.map.get(SLOT), FIXTURE);
+  const empty = session(80, { dev: true });
+  await empty.s.patch((w) => w.setFlag('flag_f080_x', true));
+  assert.equal(empty.adapter.map.size, 0, '開發模式不建立新存檔');
 });

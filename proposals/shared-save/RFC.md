@@ -66,7 +66,7 @@ await save.patch((w) => {                       // 同步函式，在同一個�
 | 加減一般物品（以 `item_id` 為單位，加一筆或扣數量） | 整個換掉 `inventory`、`items` 或 `equipped` |
 | 新增關鍵物品；劇情腳本帶原因移除關鍵物品 | 販售、丟棄、毀掉關鍵物品 |
 | 改共用角色欄位（等級、HP、Col、裝備欄、結晶） | |
-| 解鎖本層、標記本層 Boss 已打倒 | 替別層標記 |
+| 記錄目前所在樓層；標記本層 Boss 已打倒（同時解鎖下一層） | 替別層標記 |
 
 每次寫入的規則：
 
@@ -115,7 +115,7 @@ await save.patch((w) => {                       // 同步函式，在同一個�
   - `handle`：`sao_player_id`，沒有就 `"PLAYER"`。
   - `level`：該層所在幕 `player_level_range` 的下限（[`progression-curve.yaml`](https://github.com/waterdolphinkiller/sao-100-floors/blob/cec4cb61e572bf3be74a54e08d7d4ca4f3254679/systems/progression-curve.yaml)），例如第 21 層 34、第 80 層 94。
   - `hp`、`hp_max`：[`CORE_MECHANICS_SPEC.md` §2](https://github.com/waterdolphinkiller/sao-100-floors/blob/cec4cb61e572bf3be74a54e08d7d4ca4f3254679/systems/CORE_MECHANICS_SPEC.md) 的 `HP_Max(Lv)`。
-  - `exp`、`col` 0，`cursor_color` `"Green"`，裝備全空，`unlocked_floors` 只有本層。
+  - `exp`、`col` 0，`cursor_color` `"Green"`，裝備全空，`unlocked_floors` 只有第 1 層（解鎖只靠打倒 Boss，見 §2.11）。
 - 同時寫 `save_meta.placeholder_player: true`，表示這些是佔位值。之後有等級系統的樓層可以覆蓋，覆蓋等級或 HP 上限時模組會把它改成 `false`。
 
 ### 2.6 存檔壞掉或版本不對
@@ -153,7 +153,7 @@ await save.patch((w) => {                       // 同步函式，在同一個�
 - 第 100 層的線上同步不在這份 RFC 範圍內。
 - 第 1～99 層的存檔玩家可以自己改（例如把攻擊、攻速改成任意數值），所以第 100 層的線上部分**不能信任本機存檔裡的任何數值**。[手冊 §8.2](https://github.com/waterdolphinkiller/sao-100-floors/blob/d8af131a425a7474da801b14fa3c8958fb2a768a/TECH_STACK_AND_ENGINE_MANUAL.md#L519-L528) 的同步包只有短 ID、座標、朝向、武器與披風外觀、動作狀態碼和時間戳，不帶任何數值（[第 526 行](https://github.com/waterdolphinkiller/sao-100-floors/blob/d8af131a425a7474da801b14fa3c8958fb2a768a/TECH_STACK_AND_ENGINE_MANUAL.md#L526)），玩家改不到別人的數值。
 - §8.2 第 4 項「榮耀水晶碑」用本機 `.sao.json` 校驗通關（[第 528 行](https://github.com/waterdolphinkiller/sao-100-floors/blob/d8af131a425a7474da801b14fa3c8958fb2a768a/TECH_STACK_AND_ENGINE_MANUAL.md#L528)），依上一點，這相當於「玩家自行申報」。
-- 第 100 層怎麼兼顧公平，另開討論：{{F100討論連結}}
+- 第 100 層怎麼兼顧公平，另開討論：[#387](https://github.com/waterdolphinkiller/sao-100-floors/issues/387)
 
 ### 2.9 schema v1.1：只加選填欄位
 
@@ -174,11 +174,20 @@ await save.patch((w) => {                       // 同步函式，在同一個�
 
 ### 2.10 參考實作與測試
 
-草案附了可以直接執行的參考實作（約 410 行，沒有相依套件）：
+草案附了可以直接執行的參考實作（約 430 行，沒有相依套件）：
 
 - `docs/shared/aincrad-save/save.js`、`README.md`
-- `test/roundtrip.test.mjs`（Node 內建測試，13 項）：混合多層資料的測試存檔寫兩個旗標後，深層比對只有允許的路徑改變；寫別層旗標被拒、原存檔一個位元組都不變；新建存檔的佔位值；關鍵物品不重複、不能賣不能丟、只有劇情能移除；舊寫法重建 `inventory` 時關鍵物品仍然保住；舊鍵匯入；壞檔不覆寫；版本處理；唯讀模式；只請求一次持久儲存；`exportFile()` 匯出的檔案可以原樣匯回。
+- `test/roundtrip.test.mjs`（Node 內建測試，16 項）：混合多層資料的測試存檔寫兩個旗標後，深層比對只有允許的路徑改變；寫別層旗標被拒、原存檔一個位元組都不變；新建存檔的佔位值；關鍵物品不重複、不能賣不能丟、只有劇情能移除；舊寫法重建 `inventory` 時關鍵物品仍然保住；舊鍵匯入；壞檔不覆寫；版本處理；唯讀模式；只請求一次持久儲存；`exportFile()` 匯出的檔案可以原樣匯回；打倒 Boss 解鎖下一層、`isUnlocked()` 查詢、直接開網址跳層不會被當成已解鎖；`?dev=1` 略過檢查且不寫存檔。
 - `test/browser/idb.html`：在瀏覽器裡測 IndexedDB 後端，包括兩個樓層同時寫入都保留。
+
+### 2.11 樓層進度與解鎖
+
+使用 save-schema 現有的 `progression`（`current_floor`、`unlocked_floors`、`cleared_bosses`），不新增欄位。以下是建議：
+
+1. **打倒 Boss 時寫入**：依 [CORE_MECHANICS_SPEC §5 第 91 行](https://github.com/waterdolphinkiller/sao-100-floors/blob/d8af131a425a7474da801b14fa3c8958fb2a768a/systems/CORE_MECHANICS_SPEC.md#L91)「擊破第 N 層守層 Boss → 自動解鎖第 `N+1` 層轉移門並寫入 `progression.unlocked_floors`」，共用模組的 `clearBoss()` 會把本層加進 `cleared_bosses`，並把下一層加進 `unlocked_floors`。只有 Boss 所在的樓層能寫，寫入器沒有替別層標記的方法。
+2. **提供查詢**：`save.isUnlocked(n)` 回傳第 n 層是否已解鎖（第 1 層永遠開放；或 `unlocked_floors` 有 n；或 `cleared_bosses` 有 n−1）。要不要因此擋住玩家進入，由各層自己決定；要擋的層，請先查 `isUnlocked()` 再呼叫 `enterFloor()`。建立新存檔和 `enterFloor()` 都不會解鎖樓層，只有 `clearBoss()` 會。
+   - 開發和試玩時，網址可以帶 `?dev=1` 略過檢查。這時整個 session 只讀不寫，不會改到也不會新建玩家的存檔。
+3. **能做到和做不到的**：這只能防止玩家不小心跳層，擋不住自己改存檔的人。第 1～99 層改存檔本來就可以接受（§2.8）；會影響第 100 層和榮耀碑的部分，在 [#387](https://github.com/waterdolphinkiller/sao-100-floors/issues/387) 討論。
 
 ## 3. 影響範圍（Impact）
 
@@ -229,7 +238,7 @@ await save.patch((w) => {                       // 同步函式，在同一個�
 7. `schema_version` 什麼時候改成 `"1.1"`？
 8. 過渡期的鏡像要維持到什麼時候？
 9. 硬核一命模式「封存存檔」時，關鍵物品是否另外處理？（本 RFC 預設跟整份存檔一起封存）
-10. 第 100 層怎麼兼顧公平，另開討論：{{F100討論連結}}
+10. 第 100 層怎麼兼顧公平，另開討論：[#387](https://github.com/waterdolphinkiller/sao-100-floors/issues/387)
 11. 要不要提供**選用的雲端備份**？構想是：不登入時，第 1～99 層照樣可以完全離線玩；登入只是多了自動備份和跨裝置同步。要先釐清的事：
     - 伺服器由誰架設、誰付費、誰長期維護。
     - 帳號和個人資料由誰保管。
