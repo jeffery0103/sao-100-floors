@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://waterdolphinkiller.github.io/sao-100-floors/schemas/save-schema.json",
+  "title": "SAO 100 Floors Player Save Schema v1.0",
+  "description": "Unified client-side (IndexedDB / portable JSON) and future multiplayer save schema for Aincrad 100-Floor playable prototypes.",
+  "type": "object",
+  "required": ["schema_version", "player", "progression", "inventory", "world_flags"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "saved_at_iso": { "type": "string", "format": "date-time" },
+    "player": {
+      "type": "object",
+      "required": ["handle", "level", "exp", "hp", "hp_max", "col", "cursor_color"],
+      "properties": {
+        "handle": { "type": "string" },
+        "level": { "type": "integer", "minimum": 1, "maximum": 150 },
+        "exp": { "type": "integer", "minimum": 0 },
+        "hp": { "type": "integer", "minimum": 0 },
+        "hp_max": { "type": "integer", "minimum": 1 },
+        "col": { "type": "integer", "minimum": 0 },
+        "cursor_color": { "type": "string", "enum": ["Green", "Orange", "Red"] },
+        "guild_id": { "type": ["string", "null"] },
+        "skill_slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["skill_id", "proficiency"],
+            "properties": {
+              "skill_id": { "type": "string" },
+              "proficiency": { "type": "integer", "minimum": 0, "maximum": 1000 }
+            }
+          }
+        }
+      }
+    },
+    "progression": {
+      "type": "object",
+      "required": ["current_floor", "unlocked_floors", "cleared_bosses"],
+      "properties": {
+        "current_floor": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "unlocked_floors": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "cleared_bosses": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "last_attack_bonuses": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "required": ["equipped", "items", "crystals"],
+      "properties": {
+        "equipped": {
+          "type": "object",
+          "properties": {
+            "main_hand": { "type": ["string", "null"] },
+            "off_hand": { "type": ["string", "null"] },
+            "coat_armor": { "type": ["string", "null"] },
+            "boots": { "type": ["string", "null"] },
+            "accessory": { "type": ["string", "null"] }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["item_id", "qty"],
+            "properties": {
+              "item_id": { "type": "string" },
+              "qty": { "type": "integer", "minimum": 1 },
+              "durability": { "type": "integer", "minimum": 0 },
+              "enhance_level": { "type": "integer", "minimum": 0, "maximum": 15 },
+              "crafted_by": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "crystals": {
+          "type": "object",
+          "properties": {
+            "healing": { "type": "integer", "minimum": 0 },
+            "antidote": { "type": "integer", "minimum": 0 },
+            "teleport": { "type": "integer", "minimum": 0 },
+            "corridor": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "world_flags": {
+      "type": "object",
+      "description": "Persistent cross-floor story and environment flags (e.g., flag_f003_mist_bells_hung).",
+      "additionalProperties": { "type": ["boolean", "string", "number"] }
+    }
+  }
+}

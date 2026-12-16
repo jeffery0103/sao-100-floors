@@ -1,0 +1,233 @@
+// node --test test/
+// 選用：F032_VALIDATOR=<上游 docs/demos/floor-032/save-schema.js 的路徑>，用第 32 層的 v1.0 驗證器再驗一次
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import {
+  openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
+  LEGACY_KEY, SLOT,
+} from '../docs/shared/aincrad-save/save.js';
+
+const FIXTURE = readFileSync(new URL('./fixtures/mixed-floors.json', import.meta.url), 'utf8');
+const FLUTE = 'item-f021-soran-heirloom-flute';
+
+const fakeLocalStorage = (init = {}) => {
+  const m = new Map(Object.entries(init));
+  return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+};
+const session = (floor, { raw, legacy = null, ...rest } = {}) => {
+  const adapter = memoryAdapter(new Map(raw == null ? [] : [[SLOT, raw]]));
+  return { adapter, s: openSave({ floor, adapter, legacy, channel: null, ...rest }) };
+};
+const stored = (adapter) => JSON.parse(adapter.map.get(SLOT));
+
+// 只比較「這次允許不同」以外的路徑
+function diffPaths(a, b, path = '') {
+  if (JSON.stringify(a) === JSON.stringify(b)) return [];
+  const isO = (v) => v && typeof v === 'object';
+  if (!isO(a) || !isO(b) || Array.isArray(a) !== Array.isArray(b)) return [path];
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].flatMap((k) => diffPaths(a[k], b[k], path ? `${path}.${k}` : k));
+}
+
+let f032;
+if (process.env.F032_VALIDATOR) f032 = await import(pathToFileURL(process.env.F032_VALIDATOR).href);
+const upstreamValid = (doc) => { if (f032) f032.validateSave(doc); };
+
+test('F80 寫兩個旗標：只有允許的路徑改變，其他層資料全數保留', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  const r = await s.patch((w) => {
+    w.setFlag('flag_f080_caravan_song_heard', true);
+    w.setFlag('flag_f080_keepsake_identified', true);
+  });
+  assert.equal(r.ok, true);
+  const after = stored(adapter);
+  const changed = diffPaths(JSON.parse(FIXTURE), after).sort();
+  assert.deepEqual(changed, [
+    'key_items', 'save_meta', 'saved_at_iso',
+    'world_flags.flag_f080_caravan_song_heard', 'world_flags.flag_f080_keepsake_identified',
+  ]);
+  assert.equal(after.inventory.items[1].x_test, 1, '不認得的物品欄位保留');
+  assert.equal(after.world_flags.flag_f080_future_x, 'kept-as-is', '本層不認得的本層旗標保留');
+  assert.equal(after.world_flags.flag_f080_roster_name, '', '空字串不被當成沒有');
+  upstreamValid(after);
+});
+
+test('不能寫別層旗標，失敗時一個位元組都不寫', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  await assert.rejects(s.patch((w) => w.setFlag('flag_f021_soran_tune_heard', false)), /may only write flag_f080_/);
+  await assert.rejects(s.patch((w) => w.setFlag('flag_f080_bad', null)), /flag value/);
+  await assert.rejects(s.patch((w) => w.setFlag('flag_f80_short', true)), /flag_fNNN/);
+  assert.equal(adapter.map.get(SLOT), FIXTURE);
+});
+
+test('沒有存檔時才建新檔，玩家欄位用該幕下限的佔位值', async () => {
+  const legacy = fakeLocalStorage({ sao_player_id: 'ASUNA_FAN' });
+  const { adapter, s } = session(80, { legacy });
+  assert.equal((await s.load()).status, 'empty');
+  const r = await s.patch((w) => w.setFlag('flag_f080_caravan_song_heard', true));
+  assert.equal(r.created, true);
+  const d = stored(adapter);
+  assert.equal(d.player.handle, 'ASUNA_FAN');
+  assert.equal(d.player.level, 94);
+  assert.equal(d.player.hp_max, hpMax(94));
+  assert.equal(d.save_meta.placeholder_player, true);
+  assert.deepEqual(d.progression.unlocked_floors, [80]);
+  assert.equal(JSON.parse(legacy.getItem(LEGACY_KEY)).save_meta.rev, 1, '過渡期鏡像到舊鍵');
+  upstreamValid(d);
+  assert.equal(entryLevel(1), 1);
+  assert.equal(entryLevel(21), 34);
+  assert.equal(entryLevel(94), 106);
+});
+
+test('關鍵物品：獨立儲存、不重複、不能賣不能丟，只有劇情能移除', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  await s.patch((w) => {
+    assert.equal(w.hasKeyItem(FLUTE), true, '過渡期：放在 items 也算有');
+    assert.equal(w.addKeyItem({ item_id: FLUTE, name_zh: '家傳笛子', name_en: 'Heirloom Flute' }), true);
+    assert.equal(w.addKeyItem({ item_id: FLUTE }), false, '已有就不加');
+  });
+  let d = stored(adapter);
+  assert.equal(d.key_items.length, 1);
+  assert.equal(d.inventory.items.some((it) => it.item_id === FLUTE), false, '從 items 搬到 key_items');
+  assert.deepEqual(Object.keys(itemsByTab(d)).sort(), ['consumable', 'crystals', 'equipment', 'key', 'material', 'uncategorized']);
+
+  await assert.rejects(s.patch((w) => w.removeItem(FLUTE)), /cannot be sold, dropped or destroyed/);
+  await assert.rejects(s.patch((w) => w.addItem(FLUTE)), /key item/);
+  await assert.rejects(s.patch((w) => w.removeKeyItem(FLUTE)), /story reason/);
+
+  const { adapter: a94, s: s94 } = session(94, { raw: adapter.map.get(SLOT) });
+  await s94.patch((w) => w.removeKeyItem(FLUTE, { reason: 'quest-f094-handover' }));
+  d = stored(a94);
+  assert.equal(hasKeyItem(d, FLUTE), false);
+  assert.equal(d.save_meta.key_item_log[0].by, 'f094');
+  await s94.patch((w) => w.addKeyItem({ item_id: FLUTE }));
+  assert.equal(hasKeyItem(stored(a94), FLUTE), true, '劇情可以再交還');
+});
+
+test('一般物品：疊加、扣除、分類', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  await s.patch((w) => {
+    w.addItem('potion-basic', 2, { category: 'consumable' });
+    w.addItem('ore-f080-cloudsteel', 4, { category: 'material' });
+    w.addItem('blade-f080-test', 1, { category: 'equipment', durability: 300 });
+    assert.equal(w.removeItem('potion-basic', 4), true);
+    assert.equal(w.removeItem('potion-basic', 9), false, '不夠就不扣');
+  });
+  const tabs = itemsByTab(stored(adapter));
+  assert.equal(tabs.consumable[0].qty, 1);
+  assert.equal(tabs.consumable[0].category, 'consumable', '補上缺的分類');
+  assert.equal(tabs.material[0].qty, 4);
+  assert.equal(tabs.equipment[0].durability, 300);
+  assert.equal(tabs.uncategorized.length, 2, '舊物品沒有分類就放未分類');
+  await assert.rejects(s.patch((w) => w.addItem('x', 1, { category: 'key' })), /category/);
+});
+
+test('舊寫法整個重建 inventory 時，關鍵物品因為放在最上層而保住', async () => {
+  const legacy = fakeLocalStorage();
+  const { adapter, s } = session(80, { raw: FIXTURE, legacy });
+  await s.patch((w) => w.addKeyItem({ item_id: FLUTE }));
+  // 模擬目前第 15 層 persistState()：讀舊鍵、整個重建 inventory、合併 world_flags、寫回舊鍵
+  const save = JSON.parse(legacy.getItem(LEGACY_KEY));
+  save.inventory = { equipped: { main_hand: 'f015-sword', off_hand: null, coat_armor: null, boots: null, accessory: null }, items: [{ item_id: 'item-f015-tide-gauge-dial', qty: 1 }], crystals: save.inventory.crystals };
+  save.world_flags = { ...save.world_flags, flag_f015_new: true };
+  save.saved_at_iso = new Date(Date.now() + 1000).toISOString();
+  legacy.setItem(LEGACY_KEY, JSON.stringify(save));
+
+  const loaded = (await s.load()).doc;
+  assert.equal(loaded.world_flags.flag_f015_new, true, '舊鍵較新時採用舊鍵');
+  assert.equal(hasKeyItem(loaded, FLUTE), true, '笛子還在');
+  assert.equal(loaded.inventory.items.some((it) => it.item_id === 'potion-basic'), false, '一般物品仍會被重建清掉（相容性備註）');
+  await s.patch((w) => w.setFlag('flag_f080_caravan_song_heard', true));
+  assert.equal(stored(adapter).world_flags.flag_f015_new, true);
+});
+
+test('舊鍵遷移：共用存檔是空的就匯入，舊鍵不刪', async () => {
+  const legacy = fakeLocalStorage({ [LEGACY_KEY]: FIXTURE });
+  const { adapter, s } = session(21, { legacy });
+  const r = await s.load();
+  assert.equal(r.status, 'ok');
+  await s.patch((w) => w.setFlag('flag_f021_soran_tune_heard', true));
+  const d = stored(adapter);
+  assert.equal(d.save_meta.migrated_from, `localStorage:${LEGACY_KEY}`);
+  assert.equal(d.floor015_world.weaponId, 'falchion');
+  assert.ok(legacy.getItem(LEGACY_KEY));
+});
+
+test('損壞的存檔：不覆寫，玩家確認後才移到隔離區重來', async () => {
+  for (const raw of ['{not json', '{"schema_version":"1.0","player":{}}', '{"flags":{},"quest":0}']) {
+    const { adapter, s } = session(80, { raw });
+    assert.equal((await s.load()).status, 'unusable');
+    const r = await s.patch((w) => w.setFlag('flag_f080_caravan_song_heard', true));
+    assert.equal(r.ok, false);
+    assert.equal(adapter.map.get(SLOT), raw, '原樣不動');
+    assert.equal((await s.replace(null)).ok, false, '沒有玩家確認不重來');
+    assert.equal((await s.replace(null, { confirmed: true })).quarantined, true);
+    assert.equal(inspect(adapter.map.get(SLOT)).status, 'ok');
+    assert.equal([...adapter.map.values()].includes(raw), true, '舊內容留在隔離區');
+  }
+});
+
+test('版本：較新的次版本照常寫並保留版本字串；較新的主版本只讀', async () => {
+  const minor = JSON.stringify({ ...JSON.parse(FIXTURE), schema_version: '1.3', x_from_1_3: true });
+  const a = session(80, { raw: minor });
+  assert.equal((await a.s.patch((w) => w.setFlag('flag_f080_caravan_song_heard', true))).ok, true);
+  assert.equal(stored(a.adapter).schema_version, '1.3');
+  assert.equal(stored(a.adapter).x_from_1_3, true);
+
+  const major = JSON.stringify({ ...JSON.parse(FIXTURE), schema_version: '2.0' });
+  const b = session(80, { raw: major });
+  assert.equal((await b.s.load()).status, 'readonly');
+  assert.equal((await b.s.patch(() => {})).ok, false);
+  assert.equal(b.adapter.map.get(SLOT), major);
+});
+
+test('唯讀 session（TD、測試模式）永遠不寫', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE, readOnly: true });
+  assert.equal((await s.patch((w) => w.setFlag('flag_f080_x', true))).ok, false);
+  assert.equal(adapter.map.get(SLOT), FIXTURE);
+});
+
+test('預設新存檔本身就合格', () => {
+  for (const f of [1, 21, 80, 94, 99]) {
+    const d = createDefault(f);
+    assert.equal(inspect(JSON.stringify(d)).status, 'ok');
+    upstreamValid(d);
+  }
+});
+
+test('第一次成功寫入後請求持久儲存，只問一次；唯讀和失敗不問', async () => {
+  let calls = 0;
+  const storage = { persist: async () => { calls++; return false; } };
+  const { s } = session(80, { raw: FIXTURE, storage });
+  await s.patch((w) => w.setFlag('flag_f080_caravan_song_heard', true));
+  await s.patch((w) => w.setFlag('flag_f080_keepsake_identified', true));
+  assert.equal(calls, 1, '被拒絕也不再問');
+  const ro = session(80, { raw: FIXTURE, storage, readOnly: true });
+  await ro.s.patch((w) => w.setFlag('flag_f080_x', true));
+  const bad = session(80, { raw: '{oops', storage });
+  await bad.s.patch((w) => w.setFlag('flag_f080_x', true));
+  assert.equal(calls, 1);
+  const none = session(80, { raw: FIXTURE, storage: {} });
+  assert.equal((await none.s.patch((w) => w.setFlag('flag_f080_x', true))).ok, true, '不支援 persist 也照常寫');
+});
+
+test('exportFile 下載的內容就是存檔原文，可以原樣匯回', async () => {
+  const clicked = [];
+  const fakeDoc = { body: { appendChild() {} }, createElement: () => ({ click() { clicked.push({ href: this.href, download: this.download }); }, remove() {} }) };
+  const blobs = new Map();
+  const fakeURL = { createObjectURL: (b) => { const u = `blob:${blobs.size}`; blobs.set(u, b); return u; }, revokeObjectURL() {} };
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  const r = await s.exportFile({ document: fakeDoc, URL: fakeURL, Blob });
+  assert.equal(r.ok, true);
+  assert.match(clicked[0].download, /^aincrad-save-\d{4}-\d{2}-\d{2}\.sao\.json$/);
+  const text = await blobs.get(clicked[0].href).text();
+  assert.equal(text, FIXTURE);
+
+  const other = session(21, { raw: '{broken' });
+  assert.equal((await other.s.replace(text, { confirmed: true })).quarantined, true);
+  assert.equal(other.adapter.map.get(SLOT), JSON.stringify(JSON.parse(FIXTURE)));
+  assert.equal((await session(80, {}).s.exportFile({ document: fakeDoc, URL: fakeURL, Blob })).ok, false, '沒有存檔就不下載');
+  assert.ok(adapter);
+});

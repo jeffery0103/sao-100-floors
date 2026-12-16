@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://waterdolphinkiller.github.io/sao-100-floors/schemas/save-schema.json",
+  "title": "SAO 100 Floors Player Save Schema v1.1 (proposal, additive)",
+  "description": "Unified client-side (IndexedDB / portable JSON) and future multiplayer save schema for Aincrad 100-Floor playable prototypes. v1.1 proposal: all additions are optional, so every v1.0 save stays valid and a save with v1.1 fields still passes v1.0 validators.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "player",
+    "progression",
+    "inventory",
+    "world_flags"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
+      "description": "Writers keep \"1.0\" until the site owner announces 1.1. Never downgrade."
+    },
+    "saved_at_iso": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "player": {
+      "type": "object",
+      "required": [
+        "handle",
+        "level",
+        "exp",
+        "hp",
+        "hp_max",
+        "col",
+        "cursor_color"
+      ],
+      "properties": {
+        "handle": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 150
+        },
+        "exp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hp_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "col": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cursor_color": {
+          "type": "string",
+          "enum": [
+            "Green",
+            "Orange",
+            "Red"
+          ]
+        },
+        "guild_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "skill_slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "skill_id",
+              "proficiency"
+            ],
+            "properties": {
+              "skill_id": {
+                "type": "string"
+              },
+              "proficiency": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            }
+          }
+        }
+      }
+    },
+    "progression": {
+      "type": "object",
+      "required": [
+        "current_floor",
+        "unlocked_floors",
+        "cleared_bosses"
+      ],
+      "properties": {
+        "current_floor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "unlocked_floors": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "cleared_bosses": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "last_attack_bonuses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "required": [
+        "equipped",
+        "items",
+        "crystals"
+      ],
+      "properties": {
+        "equipped": {
+          "type": "object",
+          "properties": {
+            "main_hand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "off_hand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "coat_armor": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "boots": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "accessory": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item_id",
+              "qty"
+            ],
+            "properties": {
+              "item_id": {
+                "type": "string"
+              },
+              "qty": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "durability": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "enhance_level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15
+              },
+              "crafted_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "equipment",
+                  "consumable",
+                  "material"
+                ],
+                "description": "Inventory tab. Missing = uncategorized (older saves). Key items never live here."
+              },
+              "name_zh": {
+                "type": "string"
+              },
+              "name_en": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "crystals": {
+          "type": "object",
+          "properties": {
+            "healing": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "antidote": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "teleport": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "corridor": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "world_flags": {
+      "type": "object",
+      "description": "Persistent cross-floor story and environment flags (e.g., flag_f003_mist_bells_hung). Each floor writes only its own flag_fNNN_* keys. Absent = false.",
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "string",
+          "number"
+        ]
+      },
+      "propertyNames": {
+        "pattern": "^flag_f[0-9]{3}_[a-z0-9_]+$"
+      }
+    },
+    "key_items": {
+      "type": "array",
+      "description": "Key items (quest keepsakes). Cannot be sold, dropped, traded, destroyed, consumed by crafting, or lost on death. Only a story script may remove one, with a reason. Kept at top level so code that rebuilds `inventory` cannot erase them.",
+      "items": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "qty"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "const": 1
+          },
+          "from_floor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "obtained_at_iso": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name_zh": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "save_meta": {
+      "type": "object",
+      "description": "Bookkeeping written by the shared module.",
+      "properties": {
+        "rev": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_by": {
+          "type": "string",
+          "pattern": "^f[0-9]{3}$"
+        },
+        "written_by": {
+          "type": "string",
+          "pattern": "^f[0-9]{3}$"
+        },
+        "placeholder_player": {
+          "type": "boolean",
+          "description": "true = player block holds defaults from a floor without a level system; a floor with one may overwrite it."
+        },
+        "migrated_from": {
+          "type": "string"
+        },
+        "key_item_log": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": [
+              "item_id",
+              "by",
+              "reason",
+              "at"
+            ],
+            "properties": {
+              "item_id": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "patternProperties": {
+    "^floor[0-9]{3}_world$": {
+      "type": "object",
+      "description": "Floor-private state, e.g. floor015_world. Only that floor reads or writes it."
+    }
+  }
+}

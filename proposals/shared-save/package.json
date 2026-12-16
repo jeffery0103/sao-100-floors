@@ -1,0 +1,9 @@
+{
+  "name": "aincrad-save-rfc",
+  "private": true,
+  "type": "module",
+  "description": "RFC draft: shared save + inventory layer for sao-100-floors (reference implementation and tests)",
+  "scripts": {
+    "test": "node --test test/roundtrip.test.mjs"
+  }
+}
