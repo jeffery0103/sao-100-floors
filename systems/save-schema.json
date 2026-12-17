@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://waterdolphinkiller.github.io/sao-100-floors/schemas/save-schema.json",
-  "title": "SAO 100 Floors Player Save Schema v1.1 (additive)",
-  "description": "Unified client-side (IndexedDB / portable JSON) and future multiplayer save schema for Aincrad 100-Floor playable prototypes. v1.1 only adds optional fields (RFC #386): every v1.0 save is still valid, and writers keep schema_version \"1.0\" until the site owner switches to \"1.1\". Shared module: docs/shared/aincrad-save/save.js.",
+  "title": "SAO 100 Floors Player Save Schema v1.0 (optional additions, RFC #386)",
+  "description": "Unified client-side (IndexedDB / portable JSON) and future multiplayer save schema for Aincrad 100-Floor playable prototypes. Optional additions to v1.0 (RFC #386): every v1.0 save is still valid, and writers keep schema_version \"1.0\". The bump to \"1.1\" waits until the #315 fields are ready; \"1.1\" is already accepted for reading. Shared module: docs/shared/aincrad-save/save.js.",
   "type": "object",
   "required": ["schema_version", "player", "progression", "inventory", "world_flags"],
   "properties": {

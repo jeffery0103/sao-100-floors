@@ -1,6 +1,6 @@
 # aincrad-save：共用存檔與分區背包
 
-第 1～99 層共用的存檔與背包模組，依 [#386](https://github.com/waterdolphinkiller/sao-100-floors/issues/386) 的結論實作。純 ES module，沒有相依套件，瀏覽器和 Node 18+ 都能跑。存檔格式是 [`systems/save-schema.json`](../../../systems/save-schema.json) v1.1，v1.1 只加了選填欄位。
+第 1～99 層共用的存檔與背包模組，依 [#386](https://github.com/waterdolphinkiller/sao-100-floors/issues/386) 的結論實作。純 ES module，沒有相依套件，瀏覽器和 Node 18+ 都能跑。存檔格式是 [`systems/save-schema.json`](../../../systems/save-schema.json) v1.0 加上選填欄位；等 #315 的欄位就緒後，再統一升到 v1.1。
 
 - 存放在 IndexedDB：資料庫 `aincrad-save`，store `saves`，鍵 `main`。
 - 過渡期會一次性匯入舊鍵 `localStorage['sao_save_state']`，之後每次寫入都同步一份回舊鍵。兩份不同時，`saved_at_iso` 較新的那份勝出。等第 15 層改用本模組、實機驗證過後再停止同步。

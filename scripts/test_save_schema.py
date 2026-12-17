@@ -1,7 +1,7 @@
 """AI-assisted (Claude Code), reviewed by jeffery0103.
 
-Checks systems/save-schema.json v1.1 (RFC #386): every addition is optional,
-so existing v1.0 saves stay valid (including floor 84's, whose world_flags keys
+Checks the optional v1.0 additions in systems/save-schema.json (RFC #386):
+existing v1.0 saves stay valid (including floor 84's, whose world_flags keys
 are f084_*), and the shared-module fixture passes. The flag_fNNN_* naming rule
 is checked by save.js when a floor writes, not by the schema.
 Run from the repo root: python scripts/test_save_schema.py -v
