@@ -5,7 +5,7 @@
 **這份只是對照，本 PR 沒有改任何樓層的程式。** 要不要改、什麼時候改，由各層層主決定。改的時候：
 
 - 每層只寫自己的 `flag_fNNN_*` 和 `floorNNN_world`；共用欄位透過 writer 修改（見 [README.md](README.md)）。
-- 舊鍵先不要刪。共用存檔還沒有資料時，從舊鍵讀一次並寫進共用存檔；確認可以正常遊玩後，再由層主決定何時停用舊鍵。
+- 舊鍵可以先保留。共用存檔還沒有資料時，從舊鍵讀一次並寫進共用存檔；確認可以正常遊玩後，再由層主決定何時停用舊鍵。
 - 偏好設定（語言、音量、畫質、按鍵）、單層的最佳紀錄和 sessionStorage 的暫存狀態，都留在本地，不搬進共用存檔。
 - 打倒 Boss 時呼叫 `clearBoss()`，只有它會寫入 `cleared_bosses` 並解鎖下一層。
 
@@ -51,7 +51,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 - 關鍵物品放在最上層的 `key_items[]`，第 15 層重建 `inventory` 時不會動到。
 - 模組會讀到第 15 層較新的寫入，並以它為準，所以其他層放在 `inventory.items` 的一般物品，仍可能在玩家去過第 15 層之後消失。
-- 第 15 層改用模組之後就不會再發生。那時 `floor015_world` 可以保留，其中的 `col`、`lv`、`exp`、`hp` 改用 `player.*`；`items` → `inventory.items`（`consumable`）；`materials` → `inventory.items`（`material`）；裝備 → `inventory.equipped`。
+- 第 15 層改用模組之後就不會再發生。那時 `floor015_world` 可以保留，其中的 `col`、`lv`、`exp`、`hp` 可以改用 `player.*`；`items` → `inventory.items`（`consumable`）；`materials` → `inventory.items`（`material`）；裝備 → `inventory.equipped`。
 
 ## 第 16 層
 
@@ -59,7 +59,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `sao_floor016_save` | `{flags, quest, col}` | `flag_f016_*` → `world_flags`；`quest` → `floor016_world.quest_step`；`col` → `player.col` |
 
-本層會在本地把 `flag_f015_cableway_reinforced`、`flag_f015_salt_convoy_canyon_route` 預設為 true（`game.js`）。遷移時不要把這兩個值寫回共用存檔，改成從共用存檔讀取，沒有時再用本地預設值。Boss 勝利目前只設 `flag_f016_water_ledger_to_f017`，可以另外呼叫 `clearBoss()`。
+本層會在本地把 `flag_f015_cableway_reinforced`、`flag_f015_salt_convoy_canyon_route` 預設為 true（`game.js`）。模組不接受寫入別層的旗標，所以遷移時這兩個值可以改成從共用存檔讀取，沒有時再用本地預設值。Boss 勝利目前只設 `flag_f016_water_ledger_to_f017`，可以另外呼叫 `clearBoss()`。
 
 ## 第 20 層
 
@@ -67,7 +67,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `sao-floor020-save-v1` | 進度、稱號、最佳紀錄、偏好（2D 和 3D 共用） | `stage`、`markIdx`、`bossHits`、`title`、`titles` → `floor020_world`；`best` 和偏好留在本地 |
 
-`titles` 不是空的就表示 Boss 已打倒。「重新開始」目前會刪除整個鍵；改用模組後，請只清除 `floor020_world`。
+`titles` 不是空的就表示 Boss 已打倒。「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor020_world` 就好。
 
 ## 第 28 層
 
@@ -75,7 +75,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `f028-craft-v1` | 素材數量、是否已鍛造、是否已裝備 | 素材 → `inventory.items`（`material`）；鍛造出的武器 → `inventory.items`（`equipment`）；裝備 → `inventory.equipped.main_hand` |
 
-物品 ID 請對照 `floors/floor-028/items/`。Boss 勝利目前沒有存下來。
+物品 ID 可以對照 `floors/floor-028/items/`。Boss 勝利目前沒有存下來。
 
 ## 第 30 層
 
@@ -83,11 +83,11 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `sao_floor030_save` | `{col, exp, potions, questStep, flags, hp, bossCleared}` | 旗標 → `world_flags`；`questStep` → `floor030_world.quest_step`；`bossCleared` → `clearBoss()`；`col`、`exp`、`hp` → `player.*`；`potions` → `inventory.crystals.healing` 或 `inventory.items`（`consumable`） |
 
-本地的預設 Col 是 5000。遷移時不要把它加到共用存檔既有的 `player.col` 上。
+本地的預設 Col 是 5000。如果遷移時把它加到共用存檔的 `player.col`，玩家每次都會多拿 5000 Col，可以視設計決定。
 
 ## 第 32 層
 
-本層刻意把試玩存檔獨立放在自己的 IndexedDB（`vale032.market` / `slots` / `trial`），不寫回正式角色，也已經自己處理舊鍵 `vale032.market.v1` 的匯入。**建議維持獨立**，不搬進共用存檔。如果之後想在共用存檔留下逛過市集的紀錄，可以只寫 `flag_f032_market_*` 旗標。`vale032.market.reload`（session）留在 session。
+本層刻意把試玩存檔獨立放在自己的 IndexedDB（`vale032.market` / `slots` / `trial`），不寫回正式角色，也已經自己處理舊鍵 `vale032.market.v1` 的匯入。建議維持獨立，不搬進共用存檔。如果之後想在共用存檔留下逛過市集的紀錄，可以只寫 `flag_f032_market_*` 旗標。`vale032.market.reload`（session）留在 session。
 
 ## 第 40 層
 
@@ -121,7 +121,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `f049_save` | 場景、燈、進度、`flag_f049_*`、任務 | 旗標已符合命名規則，直接寫入 `world_flags`；其餘 → `floor049_world` |
 | `f049_lang` | 語言 | 留在本地 |
 
-「重新開始」目前會刪除整個鍵；改用模組後，請只清除 `floor049_world`，旗標用 `clearFlag()` 清除。Boss 勝利目前沒有存下來。
+「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor049_world`，旗標可以用 `clearFlag()` 清除。Boss 勝利目前沒有存下來。
 
 ## 第 55 層
 
@@ -152,9 +152,9 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 本層把一份符合 save-schema 格式的存檔放在自己的 IndexedDB（`sao-floor-084` / `slots` / `active`），每次存檔都整份重寫。如果之後改用共用存檔：
 
-- 等級目前固定寫 105 或 108，應改由 `setPlayer` 視設計決定是否更新。
-- `world_flags` 的 `f084_story` 等名稱不符合 `flag_fNNN_` 規則；數值類的紀錄建議放進 `floor084_world`。
-- Boss 勝利呼叫 `clearBoss()`；`heals` → `inventory.crystals.healing`；劍 → `inventory.items`（`equipment`，含 `enhance_level`）。
+- 等級目前固定寫 105 或 108；改用共用存檔時，要不要用 `setPlayer` 更新角色等級，可以由層主視設計決定。
+- `world_flags` 目前用的是 `f084_*` 鍵名（共用存檔的旗標命名是 `flag_fNNN_*`，模組寫入時會檢查；既有鍵名的存檔照樣合格）；數值類的紀錄可以放進 `floor084_world`。
+- Boss 勝利可以呼叫 `clearBoss()`；`heals` → `inventory.crystals.healing`；劍 → `inventory.items`（`equipment`，含 `enhance_level`）。
 
 ## 沒有使用本地鍵的樓層
 

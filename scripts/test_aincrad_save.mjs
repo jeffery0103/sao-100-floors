@@ -329,3 +329,19 @@ test('備份提醒：記下匯出時的 rev，之後存檔有變就回報 change
   await ro.s.exportFile({ document: fakeDoc, URL: fakeURL, Blob });
   assert.equal(ro.adapter.map.has(EXPORT_KEY), false, '唯讀 session 匯出時不記錄');
 });
+
+test('第 84 層的 v1.0 存檔（f084_* 旗標）照樣讀得進來；模組只在寫入時檢查 flag_fNNN_ 命名', async () => {
+  const raw = readFileSync(new URL('./fixtures/floor-084-v10-save.json', import.meta.url), 'utf8');
+  assert.equal(inspect(raw).status, 'ok');
+  const { adapter, s } = session(84, { raw });
+  await assert.rejects(s.patch((w) => w.setFlag('f084_story', 5)), /flag_fNNN/);
+  assert.equal(adapter.map.get(SLOT), raw, '拒絕的寫入不改存檔');
+  assert.equal((await s.patch((w) => w.setFlag('flag_f084_gate_open', true))).ok, true);
+  const after = stored(adapter);
+  assert.equal(after.world_flags.f084_story, 4, '既有鍵名照原樣保留');
+  assert.equal(after.world_flags.flag_f084_gate_open, true);
+  upstreamValid(after);
+  const other = session(21, { raw });
+  assert.equal((await other.s.patch((w) => w.setFlag('flag_f021_x', true))).ok, true, '別層寫入不受這些鍵名影響');
+  assert.equal(stored(other.adapter).world_flags.f084_permadeath, false);
+});

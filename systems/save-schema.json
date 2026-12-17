@@ -97,9 +97,8 @@
     },
     "world_flags": {
       "type": "object",
-      "description": "Persistent cross-floor story and environment flags (e.g., flag_f003_mist_bells_hung).",
-      "additionalProperties": { "type": ["boolean", "string", "number"] },
-      "propertyNames": { "pattern": "^flag_f[0-9]{3}_[a-z0-9_]+$" }
+      "description": "Persistent cross-floor story and environment flags (e.g., flag_f003_mist_bells_hung). Naming convention flag_fNNN_snake_case (^flag_f[0-9]{3}_[a-z0-9_]+$): checked by the shared module when a floor writes a flag, not enforced here, so existing v1.0 saves with other key names stay valid.",
+      "additionalProperties": { "type": ["boolean", "string", "number"] }
     },
     "key_items": {
       "type": "array",

@@ -1,7 +1,9 @@
 """AI-assisted (Claude Code), reviewed by jeffery0103.
 
 Checks systems/save-schema.json v1.1 (RFC #386): every addition is optional,
-so a plain v1.0 save stays valid, and the shared-module fixture passes.
+so existing v1.0 saves stay valid (including floor 84's, whose world_flags keys
+are f084_*), and the shared-module fixture passes. The flag_fNNN_* naming rule
+is checked by save.js when a floor writes, not by the schema.
 Run from the repo root: python scripts/test_save_schema.py -v
 Needs jsonschema (pinned in systems/creatures/requirements.txt).
 """
@@ -15,6 +17,8 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "systems/save-schema.json").read_text(encoding="utf-8"))
 FIXTURE = json.loads((ROOT / "scripts/fixtures/aincrad-save-mixed-floors.json").read_text(encoding="utf-8"))
+# Same shape as docs/demos/floor-084/runtime/hud-audio.js write() at 0637add
+F084_V10 = json.loads((ROOT / "scripts/fixtures/floor-084-v10-save.json").read_text(encoding="utf-8"))
 V10_SAVE = {
     "schema_version": "1.0",
     "player": {"handle": "PLAYER", "level": 34, "exp": 0, "hp": 5800, "hp_max": 5800, "col": 0, "cursor_color": "Green"},
@@ -50,12 +54,19 @@ class SaveSchemaTests(unittest.TestCase):
             self.assertEqual(self.errors({**V10_SAVE, "schema_version": ok}), [])
         self.assertTrue(self.errors({**V10_SAVE, "schema_version": "2.0"}))
 
-    def test_flag_names(self):
-        for bad in ("boss_cleared", "flag_f15_x", "flag_f015_Boss"):
-            with self.subTest(bad=bad):
+    def test_floor084_v10_save_still_valid(self):
+        self.assertEqual(self.errors(F084_V10), [])
+
+    def test_flag_names_not_enforced_by_schema(self):
+        # v1.0 never restricted world_flags keys; save.js enforces flag_fNNN_* on write
+        for other in ("boss_cleared", "flag_f15_x", "f084_story"):
+            with self.subTest(other=other):
                 doc = copy.deepcopy(V10_SAVE)
-                doc["world_flags"][bad] = True
-                self.assertTrue(self.errors(doc))
+                doc["world_flags"][other] = True
+                self.assertEqual(self.errors(doc), [])
+        doc = copy.deepcopy(V10_SAVE)
+        doc["world_flags"]["flag_f015_x"] = None
+        self.assertTrue(self.errors(doc), "flag values are still typed")
 
     def test_key_items(self):
         doc = copy.deepcopy(V10_SAVE)
