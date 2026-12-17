@@ -88,7 +88,8 @@ export function validate(d) {
     (inv.items || []).forEach((it, i) => {
       need(isObj(it) && typeof it.item_id === 'string' && isInt(it.qty, 1), `inventory.items[${i}]`);
       if (isObj(it) && 'category' in it) need(CATEGORIES.includes(it.category), `inventory.items[${i}].category`);
-      if (isObj(it) && 'indestructible' in it) need(typeof it.indestructible === 'boolean', `inventory.items[${i}].indestructible`);
+      for (const b of ['indestructible', 'key_item'])
+        if (isObj(it) && b in it) need(typeof it[b] === 'boolean', `inventory.items[${i}].${b}`);
     });
   }
   need(isObj(d.world_flags) && Object.values(d.world_flags).every(isFlagValue), 'world_flags');
@@ -163,7 +164,7 @@ function makeWriter(doc, me, floor, log) {
     count(id) { return doc.inventory.items.filter((it) => it.item_id === id).reduce((n, it) => n + it.qty, 0); },
     addItem(item_id, qty = 1, extra = {}) {
       if (!isInt(qty, 1)) throw new RangeError('qty');
-      if (keyIds().has(item_id)) throw new Error(`${item_id} is a key item; use addKeyItem`);
+      if (keyIds().has(item_id) || extra.key_item === true) throw new Error(`${item_id} is a key item; use addKeyItem`);
       if ('category' in extra && !CATEGORIES.includes(extra.category)) throw new TypeError(`category: ${extra.category}`);
       const unique = 'durability' in extra || 'enhance_level' in extra;
       const stack = !unique && doc.inventory.items.find((it) =>
@@ -174,9 +175,10 @@ function makeWriter(doc, me, floor, log) {
       } else doc.inventory.items.push({ item_id, qty, ...clone(extra) });
     },
     removeItem(item_id, qty = 1) {
-      if (keyIds().has(item_id)) throw new Error(`${item_id} is a key item and cannot be sold, dropped or destroyed`);
-      if (doc.inventory.items.some((it) => it.item_id === item_id && it.indestructible === true))
-        throw new Error(`${item_id} is indestructible and cannot be sold, dropped or consumed`);
+      // 只有關鍵物品（在 key_items[]，或舊資料在 items 裡標了 key_item: true）不能賣、丟、合成。
+      // indestructible 只表示沒有耐久（#315），不影響能不能用掉或賣掉。
+      if (keyIds().has(item_id) || doc.inventory.items.some((it) => it.item_id === item_id && it.key_item === true))
+        throw new Error(`${item_id} is a key item and cannot be sold, dropped or destroyed`);
       if (w.count(item_id) < qty) return false;
       let left = qty;
       const items = doc.inventory.items;

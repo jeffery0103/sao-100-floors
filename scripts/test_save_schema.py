@@ -77,8 +77,11 @@ class SaveSchemaTests(unittest.TestCase):
 
     def test_item_category_and_indestructible(self):
         doc = copy.deepcopy(V10_SAVE)
-        doc["inventory"]["items"][0].update(category="equipment", indestructible=False)
+        doc["inventory"]["items"][0].update(category="equipment", indestructible=False, key_item=False)
         self.assertEqual(self.errors(doc), [])
+        doc["inventory"]["items"][0]["key_item"] = "yes"
+        self.assertTrue(self.errors(doc))
+        doc["inventory"]["items"][0]["key_item"] = False
         doc["inventory"]["items"][0]["category"] = "weapon"
         self.assertTrue(self.errors(doc))
 

@@ -273,13 +273,26 @@ test('?dev=1：略過解鎖檢查，而且不寫存檔', async () => {
   assert.equal(empty.adapter.map.size, 0, '開發模式不建立新存檔');
 });
 
-test('劇情道具 indestructible：可以加、可以數，但不能賣、丟或拿去合成', async () => {
+test('indestructible 只表示沒有耐久：消耗品照樣可以用掉、賣掉', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
-  await s.patch((w) => w.addItem('item-f080-sealed-letter', 1, { category: 'material', indestructible: true }));
-  await assert.rejects(s.patch((w) => w.removeItem('item-f080-sealed-letter')), /indestructible/);
-  assert.equal(stored(adapter).inventory.items.filter((it) => it.item_id === 'item-f080-sealed-letter').length, 1);
+  await s.patch((w) => w.addItem('item-f080-ration', 3, { category: 'consumable', indestructible: true }));
+  assert.equal((await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 1), true); })).ok, true, '用掉一個');
+  assert.equal((await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 2), true); })).ok, true, '賣掉剩下兩個');
+  assert.equal(stored(adapter).inventory.items.some((it) => it.item_id === 'item-f080-ration'), false);
   await assert.rejects(s.patch((w) => w.addItem('x', 1, { indestructible: 'yes' })), /indestructible/);
   upstreamValid(stored(adapter));
+});
+
+test('只有關鍵物品不能賣、丟或拿去合成：key_items[] 裡的，或舊資料在 items 裡標 key_item: true 的', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  await s.patch((w) => w.addKeyItem({ item_id: FLUTE }));
+  await assert.rejects(s.patch((w) => w.removeItem(FLUTE)), /key item/);
+  await assert.rejects(s.patch((w) => w.addItem('item-f080-sealed-letter', 1, { key_item: true })), /use addKeyItem/);
+  const doc = JSON.parse(FIXTURE);
+  doc.inventory.items.push({ item_id: 'item-f080-old-letter', qty: 1, key_item: true, indestructible: true });
+  const legacy = session(80, { raw: JSON.stringify(doc) });
+  await assert.rejects(legacy.s.patch((w) => w.removeItem('item-f080-old-letter')), /key item/);
+  assert.equal(stored(adapter).key_items.some((k) => k.item_id === FLUTE), true);
 });
 
 test('沒有 category 的舊物品放「未分類」，不猜', () => {

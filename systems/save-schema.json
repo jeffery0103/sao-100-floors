@@ -80,7 +80,8 @@
               "category": { "type": "string", "enum": ["equipment", "consumable", "material"], "description": "Inventory tab. Missing = shown under Uncategorized; never guessed." },
               "name_zh": { "type": "string" },
               "name_en": { "type": "string" },
-              "indestructible": { "type": "boolean", "description": "true = story item that cannot be sold, dropped or consumed by crafting." }
+              "indestructible": { "type": "boolean", "description": "true = has no durability and never breaks. Does not by itself stop the item from being used up, sold, dropped or crafted." },
+              "key_item": { "type": "boolean", "description": "true = quest keepsake that cannot be sold, dropped or consumed by crafting. The shared module keeps these in top-level key_items[]; this flag only marks older data still in inventory.items." }
             }
           }
         },
