@@ -15,6 +15,11 @@ export const LEGACY_KEY = 'sao_save_state';
 export const EXPORT_KEY = 'last-export';
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
+// 過渡期還直接讀寫舊鍵 sao_save_state 的樓層。舊鍵比共用存檔新時，只採用這些樓層會寫的部分（見 mergeLegacy）
+export const LEGACY_WRITERS = ['f015'];
+// 停止鏡像的開關：第 15 層改用本模組、實機驗證後，由站長在這裡改成 false（全站一起停）。
+// false 時不再同步寫回舊鍵，也不再回讀舊鍵；共用存檔是空的時仍會匯入一次。
+export const LEGACY_MIRROR = true;
 export const EQUIP_SLOTS = ['main_hand', 'off_hand', 'coat_armor', 'boots', 'accessory'];
 export const CRYSTALS = ['healing', 'antidote', 'teleport', 'corridor'];
 
@@ -242,6 +247,33 @@ function makeWriter(doc, me, floor, log) {
   return w;
 }
 
+// 舊鍵比共用存檔新時：以共用存檔為底，只採用 LEGACY_WRITERS 會寫的部分。
+// 關鍵物品、別層的旗標和 floorNNN_world 一律保留共用存檔的版本，舊快照蓋不掉。
+export function mergeLegacy(shared, leg, writers = LEGACY_WRITERS) {
+  const doc = clone(shared);
+  const keyIds = new Set((doc.key_items || []).map((k) => k.item_id));
+  if (isObj(leg.player)) doc.player = { ...doc.player, ...clone(leg.player) };
+  if (isObj(leg.inventory)) {
+    doc.inventory = clone(leg.inventory);
+    if (Array.isArray(doc.inventory.items)) doc.inventory.items = doc.inventory.items.filter((it) => !keyIds.has(it?.item_id));
+  }
+  const p = leg.progression;
+  const g = doc.progression;
+  if (isObj(p) && isObj(g)) {
+    if (isInt(p.current_floor, 1, 100)) g.current_floor = p.current_floor;
+    for (const k of ['unlocked_floors', 'cleared_bosses', 'last_attack_bonuses'])
+      if (Array.isArray(p[k])) g[k] = [...new Set([...(Array.isArray(g[k]) ? g[k] : []), ...p[k]])];
+  }
+  for (const w of writers) {
+    for (const [k, v] of Object.entries(isObj(leg.world_flags) ? leg.world_flags : {}))
+      if (k.startsWith(`flag_${w}_`)) doc.world_flags[k] = v;
+    const world = `floor${w.slice(1)}_world`;
+    if (isObj(leg[world])) doc[world] = clone(leg[world]);
+  }
+  doc.saved_at_iso = leg.saved_at_iso;
+  return doc;
+}
+
 // 寫回前的防線：別層的東西有沒有被動到
 export function checkInvariants(before, after, me, removedKeys = []) {
   const bad = [];
@@ -277,12 +309,14 @@ export function memoryAdapter(map = new Map()) {
 export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } = {}) {
   let dbp;
   const db = () => (dbp ||= new Promise((res, rej) => {
+    if (!indexedDB) throw new Error('IndexedDB is not available');
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   }));
   return {
+    open: db,
     async read(key = SLOT) {
       const d = await db();
       return new Promise((res, rej) => {
@@ -323,14 +357,32 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = LEGA
 }
 
 // ---------- Session ----------
-// openSave({ floor: 80 })：預設 IndexedDB；legacy 指向 localStorage 時，
-// 過渡期會把舊鍵 sao_save_state 當成「另一份完整副本」：較新的那份勝出，寫入時兩邊同步。
-export function openSave({ floor, adapter, legacy = globalThis.localStorage, readOnly = false, handle, channel, storage = globalThis.navigator?.storage, dev = devFromURL() } = {}) {
+// openSave({ floor: 80 })：預設 IndexedDB；IndexedDB 開不了（例如部分私密模式）時改用 localStorage，
+// 再不行就只存在記憶體裡（遊戲照玩，關掉分頁就沒了；backend() 會回報 'memory'）。
+// 過渡期 legacy 指向 localStorage：共用存檔是空的就匯入舊鍵 sao_save_state；舊鍵較新時用 mergeLegacy 合併；
+// 每次寫入都同步一份回舊鍵。LEGACY_MIRROR 改成 false 後不再同步、不再回讀。
+export function openSave({ floor, adapter, legacy = globalThis.localStorage, readOnly = false, handle, channel, storage = globalThis.navigator?.storage, dev = devFromURL(), indexedDB = globalThis.indexedDB, mirror = LEGACY_MIRROR } = {}) {
   let askedPersist = false;
   if (dev) readOnly = true;
   const me = `f${floorTag(floor)}`;
-  const store = adapter || idbAdapter();
-  const bc = channel === undefined && typeof BroadcastChannel === 'function' ? new BroadcastChannel('aincrad-save') : channel;
+  let store = adapter || null;
+  let backend = adapter ? 'custom' : null;
+  let ready;
+  const lsWorks = (ls) => { try { ls.setItem(`${LEGACY_KEY}.probe`, '1'); ls.removeItem(`${LEGACY_KEY}.probe`); return true; } catch { return false; } };
+  const S = () => (ready ||= (async () => {
+    if (store) return store;
+    try {
+      const idb = idbAdapter({ indexedDB });
+      await idb.open();
+      store = idb; backend = 'indexeddb';
+    } catch {
+      if (legacy && lsWorks(legacy)) { store = localStorageAdapter(legacy); backend = 'localStorage'; }
+      else { store = memoryAdapter(); backend = 'memory'; }
+    }
+    return store;
+  })());
+  const ownChannel = channel === undefined && typeof BroadcastChannel === 'function';
+  let bc = ownChannel ? new BroadcastChannel('aincrad-save') : channel;
   const legacyRaw = () => { try { return legacy?.getItem(LEGACY_KEY) ?? null; } catch { return null; } };
   const playerId = () => { try { return legacy?.getItem('sao_player_id') || 'PLAYER'; } catch { return 'PLAYER'; } };
   const newer = (a, b) => String(a?.saved_at_iso ?? '') > String(b?.saved_at_iso ?? '');
@@ -338,13 +390,15 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
   // 決定這次的基準存檔（純函式，在交易裡執行）
   function pick(raw) {
     const cur = inspect(raw);
-    const leg = legacy ? inspect(legacyRaw()) : { status: 'empty' };
-    if (leg.status === 'ok' && (cur.status === 'empty' || (cur.status === 'ok' && newer(leg.doc, cur.doc)))) {
+    if (!legacy || (cur.status !== 'empty' && !mirror)) return cur;
+    const leg = inspect(legacyRaw());
+    if (leg.status !== 'ok') return cur;
+    if (cur.status === 'empty') {
       const doc = leg.doc;
-      doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}) };
-      if (cur.status === 'empty') doc.save_meta.migrated_from = `localStorage:${LEGACY_KEY}`;
+      doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}` };
       return { status: 'ok', doc, from: 'legacy' };
     }
+    if (cur.status === 'ok' && newer(leg.doc, cur.doc)) return { status: 'ok', doc: mergeLegacy(cur.doc, leg.doc), from: 'legacy-merge' };
     return cur;
   }
 
@@ -357,14 +411,19 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
       const { doc } = await api.load();
       return isUnlocked(doc, n);
     },
+    // 實際用的儲存位置：'indexeddb'、'localStorage'、'memory'（不會保存）或 'custom'
+    async backend() { await S(); return backend; },
     async load() {
-      const raw = await store.read();
+      const raw = await (await S()).read();
       const r = pick(raw);
-      return { status: r.status, reason: r.reason, doc: clone(r.doc) };
+      return { status: r.status, reason: r.reason, doc: clone(r.doc), backend };
     },
+    // 結果一律是物件：成功 { ok: true, status: 'ok', value, doc }；
+    // 不寫入時 { ok: false, status, reason }，status 是 'readonly'、'unusable' 或 'rejected'（寫了不該寫的、驗證不過）。
+    // 被拒絕的寫入一個位元組都不寫；儲存裝置本身出錯（例如空間不足）才會丟出例外。
     async patch(fn) {
       if (readOnly) return { ok: false, status: 'readonly', reason: 'session' };
-      const result = await store.update((raw) => {
+      const result = await (await S()).update((raw) => {
         const base = pick(raw);
         if (base.status === 'unusable' || base.status === 'readonly') return { result: { ok: false, status: base.status, reason: base.reason } };
         const before = base.doc || createDefault(floor, handle || playerId());
@@ -372,12 +431,17 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
         doc.key_items = Array.isArray(doc.key_items) ? doc.key_items : [];
         doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
         const removed = [];
-        const value = fn(makeWriter(doc, me, floor, removed));
-        if (typeof value?.then === 'function') throw new TypeError('patch callback must be synchronous (IndexedDB transaction)');
-        const bad = checkInvariants({ ...before, key_items: before.key_items || [] }, doc, me, removed);
-        if (bad.length) throw new Error(`save guard: ${bad.join(', ')}`);
-        const errors = validate(doc);
-        if (errors.length) throw new Error(`save invalid: ${errors.join(', ')}`);
+        let value;
+        try {
+          value = fn(makeWriter(doc, me, floor, removed));
+          if (typeof value?.then === 'function') throw new TypeError('patch callback must be synchronous (IndexedDB transaction)');
+          const bad = checkInvariants({ ...before, key_items: before.key_items || [] }, doc, me, removed);
+          if (bad.length) throw new Error(`save guard: ${bad.join(', ')}`);
+          const errors = validate(doc);
+          if (errors.length) throw new Error(`save invalid: ${errors.join(', ')}`);
+        } catch (e) {
+          return { result: { ok: false, status: 'rejected', reason: String(e?.message ?? e) } };
+        }
         doc.saved_at_iso = new Date().toISOString();
         doc.save_meta.rev = (doc.save_meta.rev ?? 0) + 1;
         doc.save_meta.written_by = me;
@@ -387,7 +451,7 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
         return { puts: [[SLOT, text]], result: { ok: true, status: 'ok', value, doc, text, created: !base.doc } };
       });
       if (result.ok) {
-        if (legacy) { try { legacy.setItem(LEGACY_KEY, result.text); } catch { /* 過渡期鏡像失敗不擋遊戲 */ } }
+        if (legacy && mirror && backend !== 'localStorage') { try { legacy.setItem(LEGACY_KEY, result.text); } catch { /* 過渡期鏡像失敗不擋遊戲 */ } }
         bc?.postMessage({ rev: result.doc.save_meta.rev, by: me });
         // 第一次成功寫入後，請瀏覽器不要在空間不足時自動清掉（被拒絕也照常玩，不提示）
         if (!askedPersist && typeof storage?.persist === 'function') {
@@ -405,17 +469,23 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
       const next = rawOrNull == null ? createDefault(floor, handle || playerId()) : inspect(rawOrNull);
       const doc = rawOrNull == null ? next : next.doc;
       if (rawOrNull != null && next.status !== 'ok') return { ok: false, reason: next.reason };
-      return store.update((raw) => {
-        const text = JSON.stringify(doc);
+      // 換成現在的時間，舊鍵裡較晚的時間才不會在下次讀取時把匯入的備份蓋回去
+      doc.saved_at_iso = new Date().toISOString();
+      const text = JSON.stringify(doc);
+      const r = await (await S()).update((raw) => {
         const puts = [[SLOT, text]];
         if (raw != null) puts.push([`quarantine-${Date.now()}`, raw]);
         return { puts, result: { ok: true, quarantined: raw != null } };
-      }).then((r) => { if (legacy) { try { legacy.setItem(LEGACY_KEY, JSON.stringify(doc)); } catch {} } return r; });
+      });
+      if (legacy && mirror && backend !== 'localStorage') { try { legacy.setItem(LEGACY_KEY, text); } catch { /* 同上 */ } }
+      bc?.postMessage({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
+      return r;
     },
-    async exportJSON() { const raw = await store.read(); return raw; },
+    async exportJSON() { return (await S()).read(); },
     // 備份提醒用：上次匯出時的 rev 和時間；要不要提醒、何時提醒由各層決定（RFC §2.7）
     async backupStatus() {
-      const [raw, last] = await Promise.all([store.read(), store.read(EXPORT_KEY)]);
+      const st = await S();
+      const [raw, last] = await Promise.all([st.read(), st.read(EXPORT_KEY)]);
       const r = inspect(raw);
       const rev = r.doc?.save_meta?.rev ?? 0;
       let exp = null;
@@ -424,7 +494,8 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
     },
     // 下載 .sao.json 備份；匯入走 replace(text, { confirmed: true })
     async exportFile({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) {
-      const raw = await store.read();
+      const st = await S();
+      const raw = await st.read();
       if (raw == null) return { ok: false, reason: 'empty' };
       const name = filename || `aincrad-save-${new Date().toISOString().slice(0, 10)}.sao.json`;
       const url = U.createObjectURL(new B([raw], { type: 'application/json' }));
@@ -434,7 +505,7 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
       setTimeout(() => U.revokeObjectURL(url), 0);
       const rev = inspect(raw).doc?.save_meta?.rev ?? 0;
       // 只記在旁邊的鍵，不改存檔本身
-      if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString() })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
+      if (!readOnly) try { await st.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString() })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
       return { ok: true, filename: name, bytes: raw.length };
     },
     // 匯入 .sao.json（<input type=file> 的 File 或 Blob）。先讓玩家確認，舊存檔會留在隔離區
@@ -444,7 +515,9 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
       if (file.size > MAX_IMPORT_BYTES) return { ok: false, reason: 'too large' };
       return api.replace(await file.text(), { confirmed: true });
     },
-    onChange(cb) { if (!bc) return () => {}; const h = (e) => cb(e.data); bc.addEventListener('message', h); return () => bc.removeEventListener('message', h); },
+    onChange(cb) { if (!bc) return () => {}; const c = bc; const h = (e) => cb(e.data); c.addEventListener('message', h); return () => c.removeEventListener('message', h); },
+    // 樓層卸載時呼叫：關掉本模組自己開的 BroadcastChannel（樓層自己傳進來的 channel 不動）
+    close() { if (ownChannel) bc?.close(); bc = null; },
   };
   return api;
 }

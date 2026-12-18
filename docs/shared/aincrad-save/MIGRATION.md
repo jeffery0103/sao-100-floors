@@ -50,7 +50,8 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 第 15 層寫入時會依本層狀態重建 `player` 的等級、經驗、HP、Col，以及整個 `inventory`（只保留 `crystals`），並把 `schema_version` 寫成 `"1.0"`、`current_floor` 寫成 15（`world-data.js` 的存檔函式）。這就是 [#376](https://github.com/waterdolphinkiller/sao-100-floors/issues/376) 提到的覆蓋情形。過渡期間：
 
 - 關鍵物品放在最上層的 `key_items[]`，第 15 層重建 `inventory` 時不會動到。
-- 模組會讀到第 15 層較新的寫入，並以它為準，所以其他層放在 `inventory.items` 的一般物品，仍可能在玩家去過第 15 層之後消失。
+- 模組讀到第 15 層較新的寫入時，會以共用存檔為底合併，只採用第 15 層會寫的部分（角色數值、`inventory`、進度、`flag_f015_*`、`floor015_world`）。第 15 層頁面打開時讀到的是當時的快照，寫回時可能帶著別層旗標的舊值；合併時別層的旗標和 `floorNNN_world` 一律用共用存檔的值。
+- 因為 `inventory` 採用第 15 層重建的版本，其他層放在 `inventory.items` 的一般物品，仍可能在玩家去過第 15 層之後消失。
 - 第 15 層改用模組之後就不會再發生。那時 `floor015_world` 可以保留，其中的 `col`、`lv`、`exp`、`hp` 可以改用 `player.*`；`items` → `inventory.items`（`consumable`）；`materials` → `inventory.items`（`material`）；裝備 → `inventory.equipped`。
 
 ## 第 16 層

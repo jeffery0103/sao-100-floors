@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
-  LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL,
+  LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter,
 } from '../docs/shared/aincrad-save/save.js';
 
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
@@ -20,6 +20,13 @@ const session = (floor, { raw, legacy = null, ...rest } = {}) => {
   return { adapter, s: openSave({ floor, adapter, legacy, channel: null, dev: false, ...rest }) };
 };
 const stored = (adapter) => JSON.parse(adapter.map.get(SLOT));
+// 被拒絕的寫入回傳 { ok: false, status: 'rejected', reason }，不丟例外
+const rejected = async (p, re) => {
+  const r = await p;
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 'rejected');
+  assert.match(r.reason, re);
+};
 
 // 只比較「這次允許不同」以外的路徑
 function diffPaths(a, b, path = '') {
@@ -55,9 +62,9 @@ test('F80 寫兩個旗標：只有允許的路徑改變，其他層資料全數�
 
 test('不能寫別層旗標，失敗時一個位元組都不寫', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
-  await assert.rejects(s.patch((w) => w.setFlag('flag_f021_soran_tune_heard', false)), /may only write flag_f080_/);
-  await assert.rejects(s.patch((w) => w.setFlag('flag_f080_bad', null)), /flag value/);
-  await assert.rejects(s.patch((w) => w.setFlag('flag_f80_short', true)), /flag_fNNN/);
+  await rejected(s.patch((w) => w.setFlag('flag_f021_soran_tune_heard', false)), /may only write flag_f080_/);
+  await rejected(s.patch((w) => w.setFlag('flag_f080_bad', null)), /flag value/);
+  await rejected(s.patch((w) => w.setFlag('flag_f80_short', true)), /flag_fNNN/);
   assert.equal(adapter.map.get(SLOT), FIXTURE);
 });
 
@@ -92,9 +99,9 @@ test('關鍵物品：獨立儲存、不重複、不能賣不能丟，只有劇�
   assert.equal(d.inventory.items.some((it) => it.item_id === FLUTE), false, '從 items 搬到 key_items');
   assert.deepEqual(Object.keys(itemsByTab(d)).sort(), ['consumable', 'crystals', 'equipment', 'key', 'material', 'uncategorized']);
 
-  await assert.rejects(s.patch((w) => w.removeItem(FLUTE)), /cannot be sold, dropped or destroyed/);
-  await assert.rejects(s.patch((w) => w.addItem(FLUTE)), /key item/);
-  await assert.rejects(s.patch((w) => w.removeKeyItem(FLUTE)), /story reason/);
+  await rejected(s.patch((w) => w.removeItem(FLUTE)), /cannot be sold, dropped or destroyed/);
+  await rejected(s.patch((w) => w.addItem(FLUTE)), /key item/);
+  await rejected(s.patch((w) => w.removeKeyItem(FLUTE)), /story reason/);
 
   const { adapter: a94, s: s94 } = session(94, { raw: adapter.map.get(SLOT) });
   await s94.patch((w) => w.removeKeyItem(FLUTE, { reason: 'quest-f094-handover' }));
@@ -120,7 +127,7 @@ test('一般物品：疊加、扣除、分類', async () => {
   assert.equal(tabs.material[0].qty, 4);
   assert.equal(tabs.equipment[0].durability, 300);
   assert.equal(tabs.uncategorized.length, 2, '舊物品沒有分類就放未分類');
-  await assert.rejects(s.patch((w) => w.addItem('x', 1, { category: 'key' })), /category/);
+  await rejected(s.patch((w) => w.addItem('x', 1, { category: 'key' })), /category/);
 });
 
 test('舊寫法整個重建 inventory 時，關鍵物品因為放在最上層而保住', async () => {
@@ -226,7 +233,9 @@ test('exportFile 下載的內容就是存檔原文，可以原樣匯回', async 
 
   const other = session(21, { raw: '{broken' });
   assert.equal((await other.s.replace(text, { confirmed: true })).quarantined, true);
-  assert.equal(other.adapter.map.get(SLOT), JSON.stringify(JSON.parse(FIXTURE)));
+  const back = stored(other.adapter);
+  assert.ok(back.saved_at_iso > JSON.parse(FIXTURE).saved_at_iso, '匯入時換成現在的時間');
+  assert.deepEqual({ ...back, saved_at_iso: null }, { ...JSON.parse(FIXTURE), saved_at_iso: null }, '其餘內容原樣匯回');
   assert.equal((await session(80, {}).s.exportFile({ document: fakeDoc, URL: fakeURL, Blob })).ok, false, '沒有存檔就不下載');
   assert.ok(adapter);
 });
@@ -279,19 +288,19 @@ test('indestructible 只表示沒有耐久：消耗品照樣可以用掉、賣�
   assert.equal((await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 1), true); })).ok, true, '用掉一個');
   assert.equal((await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 2), true); })).ok, true, '賣掉剩下兩個');
   assert.equal(stored(adapter).inventory.items.some((it) => it.item_id === 'item-f080-ration'), false);
-  await assert.rejects(s.patch((w) => w.addItem('x', 1, { indestructible: 'yes' })), /indestructible/);
+  await rejected(s.patch((w) => w.addItem('x', 1, { indestructible: 'yes' })), /indestructible/);
   upstreamValid(stored(adapter));
 });
 
 test('只有關鍵物品不能賣、丟或拿去合成：key_items[] 裡的，或舊資料在 items 裡標 key_item: true 的', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
   await s.patch((w) => w.addKeyItem({ item_id: FLUTE }));
-  await assert.rejects(s.patch((w) => w.removeItem(FLUTE)), /key item/);
-  await assert.rejects(s.patch((w) => w.addItem('item-f080-sealed-letter', 1, { key_item: true })), /use addKeyItem/);
+  await rejected(s.patch((w) => w.removeItem(FLUTE)), /key item/);
+  await rejected(s.patch((w) => w.addItem('item-f080-sealed-letter', 1, { key_item: true })), /use addKeyItem/);
   const doc = JSON.parse(FIXTURE);
   doc.inventory.items.push({ item_id: 'item-f080-old-letter', qty: 1, key_item: true, indestructible: true });
   const legacy = session(80, { raw: JSON.stringify(doc) });
-  await assert.rejects(legacy.s.patch((w) => w.removeItem('item-f080-old-letter')), /key item/);
+  await rejected(legacy.s.patch((w) => w.removeItem('item-f080-old-letter')), /key item/);
   assert.equal(stored(adapter).key_items.some((k) => k.item_id === FLUTE), true);
 });
 
@@ -347,7 +356,7 @@ test('第 84 層的 v1.0 存檔（f084_* 旗標）照樣讀得進來；模組只
   const raw = readFileSync(new URL('./fixtures/floor-084-v10-save.json', import.meta.url), 'utf8');
   assert.equal(inspect(raw).status, 'ok');
   const { adapter, s } = session(84, { raw });
-  await assert.rejects(s.patch((w) => w.setFlag('f084_story', 5)), /flag_fNNN/);
+  await rejected(s.patch((w) => w.setFlag('f084_story', 5)), /flag_fNNN/);
   assert.equal(adapter.map.get(SLOT), raw, '拒絕的寫入不改存檔');
   assert.equal((await s.patch((w) => w.setFlag('flag_f084_gate_open', true))).ok, true);
   const after = stored(adapter);
@@ -357,4 +366,95 @@ test('第 84 層的 v1.0 存檔（f084_* 旗標）照樣讀得進來；模組只
   const other = session(21, { raw });
   assert.equal((await other.s.patch((w) => w.setFlag('flag_f021_x', true))).ok, true, '別層寫入不受這些鍵名影響');
   assert.equal(stored(other.adapter).world_flags.f084_permadeath, false);
+});
+
+test('舊鍵較新時合併，不整份蓋掉：關鍵物品、別層旗標和 floorNNN_world 保留，只採用第 15 層會寫的部分', async () => {
+  const legacy = fakeLocalStorage();
+  const { adapter, s } = session(24, { raw: FIXTURE, legacy });
+  const stale = JSON.parse(FIXTURE); // 第 15 層頁面打開時讀到的舊快照
+  await s.patch((w) => {
+    w.addKeyItem({ item_id: 'item-f024-river-seal' });
+    w.setFlag('flag_f024_ferry_fixed', true);
+    w.setWorld({ map: 'north' });
+  });
+  // 模擬未遷移的寫法：拿舊快照改了自己的部分，整份寫回舊鍵，時間較新
+  stale.player.level = 31;
+  stale.world_flags.flag_f015_new = true;
+  stale.floor015_world = { ...stale.floor015_world, weaponId: 'axe' };
+  stale.progression.cleared_bosses = [...stale.progression.cleared_bosses, 15];
+  stale.saved_at_iso = new Date(Date.now() + 1000).toISOString();
+  legacy.setItem(LEGACY_KEY, JSON.stringify(stale));
+
+  const d = (await s.load()).doc;
+  assert.equal(d.key_items.some((k) => k.item_id === 'item-f024-river-seal'), true, '關鍵物品還在');
+  assert.equal(d.world_flags.flag_f024_ferry_fixed, true, '別層旗標用共用存檔的值');
+  assert.deepEqual(d.floor024_world, { map: 'north' });
+  assert.equal(d.player.level, 31, '第 15 層寫的角色數值採用');
+  assert.equal(d.world_flags.flag_f015_new, true);
+  assert.equal(d.floor015_world.weaponId, 'axe');
+  assert.ok(d.progression.cleared_bosses.includes(15));
+  const r = await s.patch((w) => w.setFlag('flag_f024_bell', true));
+  assert.equal(r.ok, true);
+  const after = stored(adapter);
+  assert.equal(after.key_items.some((k) => k.item_id === 'item-f024-river-seal'), true);
+  assert.equal(after.player.level, 31);
+  upstreamValid(after);
+});
+
+test('LEGACY_MIRROR 關掉（mirror: false）：不寫回舊鍵、不回讀；共用存檔是空的時仍匯入一次', async () => {
+  const legacy = fakeLocalStorage({ [LEGACY_KEY]: FIXTURE });
+  const { adapter, s } = session(21, { legacy, mirror: false });
+  await s.patch((w) => w.setFlag('flag_f021_x', true));
+  assert.equal(stored(adapter).save_meta.migrated_from, `localStorage:${LEGACY_KEY}`);
+  assert.equal(legacy.getItem(LEGACY_KEY), FIXTURE, '不鏡像');
+  const newer = JSON.parse(FIXTURE);
+  newer.player.level = 99;
+  newer.saved_at_iso = new Date(Date.now() + 1000).toISOString();
+  legacy.setItem(LEGACY_KEY, JSON.stringify(newer));
+  assert.notEqual((await s.load()).doc.player.level, 99, '不回讀');
+});
+
+test('匯入舊備份會換成現在的時間，舊鍵較晚的時間不會把它蓋回去', async () => {
+  const legacy = fakeLocalStorage();
+  const old = JSON.parse(FIXTURE);
+  old.saved_at_iso = new Date(Date.now() - 1000).toISOString(); // 比備份新，但比匯入的時間舊
+  legacy.setItem(LEGACY_KEY, JSON.stringify(old));
+  legacy.setItem = () => { throw new Error('quota'); }; // 鏡像寫不進去
+  const { adapter, s } = session(21, { raw: FIXTURE, legacy });
+  const backup = createDefault(5, 'IMPORTED');
+  backup.saved_at_iso = '2020-01-01T00:00:00.000Z';
+  const file = { size: 10, text: async () => JSON.stringify(backup) };
+  assert.equal((await s.importFile(file, { confirmed: true })).ok, true);
+  assert.ok(stored(adapter).saved_at_iso > '2026');
+  const d = (await s.load()).doc;
+  assert.equal(d.player.handle, 'IMPORTED', '讀到的是匯入的備份，不是舊鍵');
+  assert.equal(d.save_meta.created_by, 'f005');
+});
+
+test('IndexedDB 開不了：改用 localStorage；連 localStorage 都不能用就只存在記憶體，遊戲照玩', async () => {
+  const brokenIDB = { open() { throw new Error('SecurityError'); } };
+  const ls = fakeLocalStorage();
+  const a = openSave({ floor: 24, legacy: ls, indexedDB: brokenIDB, channel: null, dev: false });
+  assert.equal((await a.patch((w) => w.setFlag('flag_f024_x', true))).ok, true);
+  assert.equal(await a.backend(), 'localStorage');
+  assert.equal(JSON.parse(ls.getItem(LEGACY_KEY)).world_flags.flag_f024_x, true);
+  const b = openSave({ floor: 24, legacy: null, indexedDB: undefined, channel: null, dev: false });
+  assert.equal((await b.patch((w) => w.setFlag('flag_f024_x', true))).ok, true);
+  assert.equal(await b.backend(), 'memory');
+  assert.equal((await b.load()).doc.world_flags.flag_f024_x, true);
+});
+
+test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不再廣播', async () => {
+  const seen = [];
+  const other = new BroadcastChannel('aincrad-save');
+  other.onmessage = (e) => seen.push(e.data);
+  const s = openSave({ floor: 24, adapter: memoryAdapter(), legacy: null, dev: false });
+  await s.patch((w) => w.setFlag('flag_f024_x', true));
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(seen.length, 1);
+  s.close();
+  assert.equal((await s.patch((w) => w.setFlag('flag_f024_y', true))).ok, true);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(seen.length, 1);
+  other.close();
 });

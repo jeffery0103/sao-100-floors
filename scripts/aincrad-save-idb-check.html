@@ -19,9 +19,11 @@ try {
   ok(d.world_flags.flag_f021_soran_tune_heard && d.world_flags.flag_f080_keepsake_identified && d.world_flags.flag_f080_caravan_song_heard, 'concurrent patches both kept');
   ok(hasKeyItem(d, 'item-f021-soran-heirloom-flute'), 'key item persisted');
   ok(d.save_meta.rev === 3, 'rev=3, got ' + d.save_meta.rev);
-  let threw = false; try { await s80.patch(w => w.setFlag('flag_f021_x', 1)); } catch { threw = true; }
-  ok(threw && (await s80.load()).doc.save_meta.rev === 3, 'rejected patch aborts transaction');
+  const rej = await s80.patch(w => w.setFlag('flag_f021_x', 1));
+  ok(rej.status === 'rejected' && (await s80.load()).doc.save_meta.rev === 3, 'rejected patch aborts transaction');
   ok(JSON.parse(fake.get('sao_save_state')).save_meta.rev === 3, 'legacy mirror updated');
+  const def = openSave({ floor: 1, legacy: null, channel: null, dev: false, readOnly: true });
+  ok(await def.backend() === 'indexeddb', 'default backend is IndexedDB');
 } catch (e) { ok(false, 'exception ' + e); }
 indexedDB.deleteDatabase(name);
 document.getElementById('out').textContent = out.join('\n');
