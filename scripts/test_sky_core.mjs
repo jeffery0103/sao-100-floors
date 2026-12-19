@@ -491,7 +491,8 @@ describe('stars and presets', () => {
     assert.equal(real({ floor: 21, weather: { type: 'rain', intensity: 0.5 }, dome: { heightM: 300, edgeFeatherM: 100 } }), true);
     assert.equal(real({ floor: 21, time: { lock: 'dusk' } }), false);
     assert.equal(real({ floor: 21, time: { offsetHours: 2 } }), false);
-    for (const k of ['atmosphere', 'clouds', 'stars', 'sun', 'moon']) assert.equal(real({ floor: 21, [k]: { x: 1 } }), false, k);
+    for (const [k, look] of Object.entries({ atmosphere: { tint: '#ffffff' }, clouds: { coverage: 0.5 }, stars: { brightness: 2 },
+      sun: { scale: 2 }, moon: { glow: 2 } })) assert.equal(real({ floor: 21, [k]: look }), false, k);
     assert.equal(real({ floor: 21, fog: { horizonHaze: 0.2 } }), false);
     assert.equal(real({ floor: 21, fog: { color: '#808080' } }), false);
     assert.equal(real({ floor: 21, specials: { aurora: { color: '#80ffa0' } } }), false);
@@ -667,12 +668,14 @@ describe('stars and presets', () => {
     if (t === 'array') {
       if ((n.minItems !== undefined && v.length < n.minItems) || (n.maxItems !== undefined && v.length > n.maxItems)) return false;
       const pre = n.prefixItems || [];
-      if (!v.every((x, i) => schemaOk(x, i < pre.length ? pre[i] : n.items))) return false;
+      for (let i = 0; i < v.length; i++) {
+        if (!Object.hasOwn(v, i) || !schemaOk(v[i], i < pre.length ? pre[i] : n.items)) return false;
+      }
     }
     if (t === 'object') {
-      if (!(n.required || []).every((r) => r in v)) return false;
+      if (!(n.required || []).every((r) => Object.hasOwn(v, r))) return false;
       for (const [k, x] of Object.entries(v)) {
-        if (n.properties && k in n.properties) { if (!schemaOk(x, n.properties[k])) return false; } else if (n.additionalProperties === false) return false;
+        if (n.properties && Object.hasOwn(n.properties, k)) { if (!schemaOk(x, n.properties[k])) return false; } else if (n.additionalProperties === false) return false;
       }
     }
     if (n.allOf && !n.allOf.every((x) => schemaOk(v, x))) return false;
@@ -731,6 +734,74 @@ describe('stars and presets', () => {
   };
   // what validatePreset checks beyond the schema (the schema cannot say these): a ring's innerM below its outerM
   const BEYOND_SCHEMA = [/innerM, outerM: a ring needs 0 ≤ innerM < outerM/];
+
+  test('an invalid dome shape is reported without looking up inherited names or coercing it', () => {
+    const noCoercion = { toString() { assert.fail('a shape object must not be coerced'); } };
+    for (const shape of ['constructor', 'toString', '__proto__', ['disk'], noCoercion]) {
+      const pr = { floor: 60, dome: { areas: [{ shape, show: 'projection', radiusM: 10 }] } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith('dome.areas[0].shape:')));
+      assert.deepEqual(core.resolvePreset(pr).dome.areas, []);
+    }
+  });
+
+  test('preset schema checks use explicit object fields', () => {
+    assert.equal(schemaOk(Object.create({ floor: 60 }), SCHEMA), false, 'floor must be an own property');
+    const pr = { floor: 60, clouds: { constructor: 1 } };
+    assert.equal(schemaOk(pr, SCHEMA), false);
+    assert.ok(core.validatePreset(pr).some((e) => e.startsWith('clouds.constructor:')));
+  });
+
+  test('holes in the dome area list or coordinate pairs are reported', () => {
+    const disk = { shape: 'disk', show: 'projection', radiusM: 10 };
+    const rect = { shape: 'rect', show: 'projection' };
+    const areas = new Array(2);
+    areas[1] = disk;
+    const size = new Array(2);
+    size[0] = 10;
+    for (const [input, field, count] of [
+      [new Array(1), 'dome.areas[0]:', 0],
+      [areas, 'dome.areas[0]:', 1],
+      [[{ ...rect, size }], 'dome.areas[0].size:', 0],
+      [[{ ...disk, center: new Array(2) }], 'dome.areas[0].center:', 0],
+      [[{ ...disk, size }], 'dome.areas[0].size:', 1]
+    ]) {
+      const pr = { floor: 60, dome: { areas: input } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith(field)), field);
+      assert.equal(schemaOk(pr, SCHEMA), false, field);
+      assert.equal(core.resolvePreset(pr).dome.areas.length, count, field);
+    }
+  });
+
+  test('holes in fog curves use the constant fog density', () => {
+    const onePoint = new Array(2);
+    onePoint[1] = [12, 0.001];
+    for (const c of [new Array(2), onePoint, [new Array(2), [12, 0.001]]]) {
+      const pr = { floor: 60, fog: { densityCurve: c, density: 0.002 } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith('fog.densityCurve[0]')));
+      assert.equal(schemaOk(pr, SCHEMA), false);
+      const p = core.resolvePreset(pr);
+      assert.equal(p.fog.densityCurve, null);
+      assert.equal(core.fogDensityAt(p, 0), 0.002);
+    }
+  });
+
+  test('unknown appearance fields leave the dome showing the real sky', () => {
+    for (const key of ['atmosphere', 'clouds', 'stars', 'sun', 'moon']) {
+      const pr = { floor: 60, [key]: { coverge: 0.8 } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith(key + '.coverge:')));
+      for (const look of [pr[key], {}, null]) {
+        const p = core.resolvePreset({ ...pr, [key]: look });
+        assert.equal(p.domeShowsReal, true, key);
+        assert.equal(p.dome.lightingFrom, 'real', key);
+        assert.equal(core.resolvePreset(p).domeShowsReal, true, key);
+      }
+    }
+    const p = core.resolvePreset({ floor: 60, clouds: { coverge: 0.8, coverage: 0.5 } });
+    assert.equal(p.clouds.coverage, 0.5);
+    assert.equal(p.domeShowsReal, false);
+    assert.equal(p.dome.lightingFrom, 'dome');
+    assert.equal(core.resolvePreset(p).domeShowsReal, false);
+  });
 
   test('the test\'s schema check takes every shipped preset and refuses what the schema refuses', () => {
     const dir = path.join(SKY, 'presets');

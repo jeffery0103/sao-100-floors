@@ -1324,13 +1324,13 @@ export const PRESET_DEFAULTS = Object.freeze({
 // Preset fields that give a floor's projection a look of its own. Without any of them (and with no
 // locked or shifted hour) the projection is the real sky above, so dome and open sky are one sky.
 const DOME_LOOK_KEYS = ['atmosphere', 'clouds', 'stars', 'sun', 'moon'];
-function hasValue(v) { return isObj(v) ? Object.keys(v).length > 0 : v != null; }
 /** True when a raw preset asks its projection to differ from the real sky. */
 function ownDomeLook(preset) {
   if (typeof preset.domeShowsReal === 'boolean') return !preset.domeShowsReal;   // already resolved
   const t = preset.time || {}, f = preset.fog || {}, d = preset.dome || {};
+  const { fields } = presetFieldRules();
   return t.lock != null || (t.offsetHours || 0) !== 0
-    || DOME_LOOK_KEYS.some((k) => hasValue(preset[k]))
+    || DOME_LOOK_KEYS.some((k) => isObj(preset[k]) && Object.keys(preset[k]).some((field) => fields[k].includes(field)))
     || preset.specials?.aurora != null || f.color != null || f.horizonHaze != null || (d.seams || 0) > 0;
 }
 
@@ -1416,6 +1416,7 @@ function usablePart(base, over) {
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const isHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // 'toString' is not a lock hour
+const isPair = (v) => Array.isArray(v) && v.length === 2 && hasOwn(v, 0) && hasOwn(v, 1);
 /** A lock hour's name; an array or object is not one, even when it reads as one ("" + ['noon'] = 'noon'). */
 const isLockName = (v) => typeof v === 'string' && hasOwn(LOCK_HOURS, v);
 /** The value at a dotted path; undefined when a section on the way is not an object. */
@@ -1507,10 +1508,11 @@ function curveClashes(c) {
 function fogCurveErrors(c) {
   if (!Array.isArray(c) || c.length < 2 || c.length > 24) return ['fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)'];
   const errs = [];
-  c.forEach((pt, i) => {
-    if (!Array.isArray(pt) || pt.length !== 2) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); return; }
+  for (let i = 0; i < c.length; i++) {
+    const pt = hasOwn(c, i) ? c[i] : undefined;
+    if (!isPair(pt)) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); continue; }
     for (const e of [numberError(`fog.densityCurve[${i}] hour`, pt[0] ?? null, 0, 24), numberError(`fog.densityCurve[${i}] density`, pt[1] ?? null, 0, FOG_DENSITY_MAX)]) if (e) errs.push(e);
-  });
+  }
   if (errs.length) return errs;
   for (const [i, j] of curveClashes(c)) errs.push(`fog.densityCurve[${j}]: hour ${c[j][0]} is the same moment as point ${i} (hour ${c[i][0]}): points must be at least 1 ms of tower time apart, and 24 is 0`);
   return errs;
@@ -1563,8 +1565,8 @@ function areaErrors(a) {
   if (!['projection', 'blocked'].includes(a.show)) e.push('show: projection | blocked');
   if (a.shape === 'disk' && !(finite(a.radiusM) && a.radiusM > 0)) e.push('radiusM: a disk needs a radius over 0');
   if (a.shape === 'ring' && !(finite(a.innerM) && a.innerM >= 0 && finite(a.outerM) && a.outerM > a.innerM)) e.push('innerM, outerM: a ring needs 0 ≤ innerM < outerM');
-  if (a.shape === 'rect' && !(Array.isArray(a.size) && a.size.length === 2 && a.size.every((v) => finite(v) && v > 0))) e.push('size: a rect needs [width, depth], both over 0');
-  if (a.center !== undefined && !(Array.isArray(a.center) && a.center.length === 2 && a.center.every(finite))) e.push('center: [x, z]');
+  if (a.shape === 'rect' && !(isPair(a.size) && a.size.every((v) => finite(v) && v > 0))) e.push('size: a rect needs [width, depth], both over 0');
+  if (a.center !== undefined && !(isPair(a.center) && a.center.every(finite))) e.push('center: [x, z]');
   if (a.rotationDeg !== undefined && !finite(a.rotationDeg)) e.push('rotationDeg: must be a number');
   return e;
 }
@@ -1575,10 +1577,11 @@ function areaErrors(a) {
  */
 function areaFieldErrors(a) {
   if (!isObj(a)) return [];
-  const own = { disk: ['radiusM'], ring: ['innerM', 'outerM'], rect: ['size'] }[a.shape] || [];   // areaErrors checks these
+  const sizes = { disk: ['radiusM'], ring: ['innerM', 'outerM'], rect: ['size'] };
+  const own = typeof a.shape === 'string' && hasOwn(sizes, a.shape) ? sizes[a.shape] : [];   // areaErrors checks these
   const e = [];
   for (const k of ['radiusM', 'innerM', 'outerM']) if (!own.includes(k) && a[k] !== undefined && !(finite(a[k]) && a[k] >= 0)) e.push(`${k}: a number 0 or over`);
-  if (!own.includes('size') && a.size !== undefined && !(Array.isArray(a.size) && a.size.length === 2 && a.size.every((v) => finite(v) && v >= 0))) e.push('size: [width, depth], numbers 0 or over');
+  if (!own.includes('size') && a.size !== undefined && !(isPair(a.size) && a.size.every((v) => finite(v) && v >= 0))) e.push('size: [width, depth], numbers 0 or over');
   return e;
 }
 const PRESET_SECTIONS = ['name', 'time', 'dome', 'atmosphere', 'fog', 'clouds', 'weather', 'stars', 'sun', 'moon', 'specials', 'edge'];
@@ -1633,7 +1636,11 @@ export function validatePreset(preset) {
     if (!Array.isArray(d.areas)) errs.push('dome.areas: must be an array (leave it out for one disk the size of the floor above)');
     else {
       if (d.areas.length > 8) errs.push('dome.areas: at most 8');
-      d.areas.forEach((a, i) => [...areaErrors(a), ...areaFieldErrors(a)].forEach((e) => errs.push(`dome.areas[${i}]${isObj(a) ? '.' : ': '}${e}`)));
+      for (let i = 0; i < d.areas.length; i++) {
+        const a = hasOwn(d.areas, i) ? d.areas[i] : undefined;
+        const prefix = `dome.areas[${i}]${isObj(a) ? '.' : ': '}`;
+        for (const e of [...areaErrors(a), ...areaFieldErrors(a)]) errs.push(prefix + e);
+      }
     }
   }
   const curve = pathGet(preset, 'fog.densityCurve');
