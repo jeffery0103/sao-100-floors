@@ -537,7 +537,7 @@ describe('stars and presets', () => {
   });
 
   // Follow-up to v0.3 (area limits): sizes past 32-bit floats reached the shaders as Infinity
-  test('dome areas stay within 10 000 km, and every number of a kept area fits a 32-bit float', () => {
+  test('dome area sizes and each centre coordinate are bounded at 1e7 m', () => {
     const LIMIT = 1e7;
     const items = readJson(path.join(SKY, 'sky-preset.schema.json')).properties.dome.properties.areas.items.properties;
     for (const k of ['radiusM', 'innerM', 'outerM']) assert.equal(items[k].maximum, LIMIT, `schema ${k}`);
@@ -550,7 +550,11 @@ describe('stars and presets', () => {
       [{ shape: 'rect', size: [1e40, 10] }, 'size', false], [{ shape: 'rect', size: [10, LIMIT] }, null, true],
       [{ shape: 'ring', innerM: 0, outerM: 2e7 }, 'outerM', false], [{ shape: 'ring', innerM: 0, outerM: LIMIT }, null, true],
       [{ shape: 'disk', radiusM: 100, center: [1e45, 0] }, 'center', false], [{ shape: 'disk', radiusM: 100, center: [0, -2e7] }, 'center', false],
-      [{ shape: 'disk', radiusM: 100, center: [-LIMIT, LIMIT] }, null, true], [{ shape: 'disk', radiusM: 500000 }, null, true]   // Floor 5's crater disk
+      [{ shape: 'disk', radiusM: 100, center: [LIMIT + 1, 0] }, 'center', false],
+      [{ shape: 'disk', radiusM: 100, center: [0, -LIMIT - 1] }, 'center', false],
+      [{ shape: 'disk', radiusM: 100, center: [-LIMIT, LIMIT] }, null, true],
+      [{ shape: 'disk', radiusM: 100, center: [LIMIT, -LIMIT] }, null, true],
+      [{ shape: 'disk', radiusM: 500000 }, null, true]   // Floor 5's crater disk
     ];
     for (const [a, field, kept] of cases) {
       const pr = area(a), errs = core.validatePreset(pr);
@@ -558,6 +562,14 @@ describe('stars and presets', () => {
       else assert.deepEqual(errs, [], JSON.stringify(a));
       const got = core.resolvePreset(pr).dome.areas;
       assert.equal(got.length, kept ? 1 : 0, `${JSON.stringify(a)} is ${kept ? 'kept' : 'left out'}`);
+    }
+    // A direct setPreset call uses the resolved disk even if validation reports fields the disk
+    // does not use. The renderer only needs the resolved centre and radius for this shape.
+    for (const unused of [{ size: 2 }, { size: {} }, { innerM: 'x' }]) {
+      const pr = area({ shape: 'disk', radiusM: 2000, ...unused });
+      const got = core.resolvePreset(pr).dome.areas;
+      assert.equal(got.length, 1, JSON.stringify(unused));
+      assert.equal(got[0].radiusM, 2000, JSON.stringify(unused));
     }
     // a rotation is an angle: any finite number is fine, and it reaches the renderer within one turn
     for (const r of [-30, 0, 45, 360, 725, -1e6, 1e60, -1e300]) {

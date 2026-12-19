@@ -1524,9 +1524,10 @@ function keepUsableValues(p) {
   }
 }
 /*
- * How far a dome area reaches: 10 000 km from the floor's centre (sizes and centre). Far past any floor
- * (Floor 5's crater disk is 500 km) and well inside 32-bit floats: past about 3.4e38 a size reached the
- * shaders as Infinity. An area beyond it is reported and left out, like one without a size.
+ * A dome area's centre x and z each range from −10 000 to +10 000 km relative to the floor's
+ * centre. Each width, depth and radius can be up to 10 000 km. These bounds are far past any
+ * floor (Floor 5's crater disk is 500 km) and well inside 32-bit floats: past about 3.4e38 a
+ * size reached the shaders as Infinity. An area outside these bounds is reported and left out.
  */
 const AREA_MAX_M = 1e7;
 /** What is wrong with one dome area (empty when it can be drawn). */
@@ -1541,7 +1542,10 @@ function areaErrors(a) {
   if (a.center !== undefined && !(Array.isArray(a.center) && a.center.length === 2 && a.center.every(finite))) e.push('center: [x, z]');
   if (a.rotationDeg !== undefined && !finite(a.rotationDeg)) e.push('rotationDeg: must be a number');
   for (const [k, vs] of [['radiusM', [a.radiusM]], ['innerM', [a.innerM]], ['outerM', [a.outerM]], ['size', a.size], ['center', a.center]]) {
-    if (Array.isArray(vs) && vs.some((v) => finite(v) && Math.abs(v) > AREA_MAX_M)) e.push(`${k}: within ${AREA_MAX_M} m (10 000 km)${k === 'center' ? ' of the floor\'s centre' : ''}`);
+    if (Array.isArray(vs) && vs.some((v) => finite(v) && Math.abs(v) > AREA_MAX_M)) {
+      const limit = `${AREA_MAX_M} m (10 000 km)`;
+      e.push(k === 'center' ? `center: x and z must each be within ±${limit} of the floor's centre` : `${k}: absolute value must be at most ${limit}`);
+    }
   }
   return e;
 }

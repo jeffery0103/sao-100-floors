@@ -2133,10 +2133,15 @@ export class AincradSky {
     const u = this.uniforms;
     u.uDomeH.value = p.dome.heightM;
     u.uFeather.value = Math.max(1, p.dome.edgeFeatherM);
-    // resolvePreset keeps every area within 10 000 km; anything a 32-bit float cannot hold would reach the
-    // shaders as Infinity, so such an area is left out here too
-    const fitsGpu = (a) => [...a.center, a.radiusM, a.innerM, a.outerM, ...(a.size || []), (a.rotationDeg || 0) * D2R]
-      .every((v) => v === undefined || Number.isFinite(Math.fround(v)));
+    // resolvePreset limits each centre coordinate and size. As a final check, only read values
+    // this shape uses in its shader uniforms and leave it out if one cannot fit in a 32-bit float.
+    const fitsFloat = (v) => typeof v === 'number' && Number.isFinite(Math.fround(v));
+    const fitsGpu = (a) => {
+      if (!fitsFloat(a.center?.[0]) || !fitsFloat(a.center?.[1])) return false;
+      if (a.shape === 'disk') return fitsFloat(a.radiusM);
+      if (a.shape === 'ring') return fitsFloat(a.innerM) && fitsFloat(a.outerM);
+      return fitsFloat(a.size?.[0]) && fitsFloat(a.size?.[1]) && fitsFloat((a.rotationDeg ?? 0) * D2R);
+    };
     const areas = p.dome.areas.filter(fitsGpu).slice(0, MAX_AREAS);
     // no look of its own: the projection is the real sky above, so the shaders see no dome at all
     // (no seam at its edge; blocked areas are the floor's own structure either way)
@@ -2149,7 +2154,7 @@ export class AincradSky {
       // its full look along its middle (blocked areas get none: their edge is the floor's structure)
       if (kind === 1) u.uAreaB.value[i].set(a.radiusM, 0, 0, 0.5 * a.radiusM);
       else if (kind === 2) u.uAreaB.value[i].set(a.innerM, a.outerM, 0, 0.25 * (a.outerM - a.innerM));
-      else u.uAreaB.value[i].set(a.size[0] / 2, a.size[1] / 2, (a.rotationDeg || 0) * D2R, 0.25 * Math.min(a.size[0], a.size[1]));
+      else u.uAreaB.value[i].set(a.size[0] / 2, a.size[1] / 2, (a.rotationDeg ?? 0) * D2R, 0.25 * Math.min(a.size[0], a.size[1]));
     });
     u.uDeckY.value = p.edge.layerTopY;
     u.uLayerBaseY.value = p.edge.layerBaseY;
