@@ -536,6 +536,48 @@ describe('stars and presets', () => {
     assert.deepEqual(errs({ floor: 94, fog: { color: null, heightM: null, densityCurve: null }, time: { lock: null }, specials: { aurora: null }, atmosphere: { gradient: null } }), []);
   });
 
+  // Follow-up to v0.3 (area limits): sizes past 32-bit floats reached the shaders as Infinity
+  test('dome areas stay within 10 000 km, and every number of a kept area fits a 32-bit float', () => {
+    const LIMIT = 1e7;
+    const items = readJson(path.join(SKY, 'sky-preset.schema.json')).properties.dome.properties.areas.items.properties;
+    for (const k of ['radiusM', 'innerM', 'outerM']) assert.equal(items[k].maximum, LIMIT, `schema ${k}`);
+    assert.equal(items.size.items.maximum, LIMIT, 'schema size');
+    assert.deepEqual([items.center.items.minimum, items.center.items.maximum], [-LIMIT, LIMIT], 'schema center');
+    const area = (a) => ({ floor: 60, dome: { areas: [{ show: 'projection', ...a }] } });
+    // [area, reported field or null, kept after resolving]
+    const cases = [
+      [{ shape: 'disk', radiusM: 1e60 }, 'radiusM', false], [{ shape: 'disk', radiusM: LIMIT * 1.0000001 }, 'radiusM', false], [{ shape: 'disk', radiusM: LIMIT }, null, true],
+      [{ shape: 'rect', size: [1e40, 10] }, 'size', false], [{ shape: 'rect', size: [10, LIMIT] }, null, true],
+      [{ shape: 'ring', innerM: 0, outerM: 2e7 }, 'outerM', false], [{ shape: 'ring', innerM: 0, outerM: LIMIT }, null, true],
+      [{ shape: 'disk', radiusM: 100, center: [1e45, 0] }, 'center', false], [{ shape: 'disk', radiusM: 100, center: [0, -2e7] }, 'center', false],
+      [{ shape: 'disk', radiusM: 100, center: [-LIMIT, LIMIT] }, null, true], [{ shape: 'disk', radiusM: 500000 }, null, true]   // Floor 5's crater disk
+    ];
+    for (const [a, field, kept] of cases) {
+      const pr = area(a), errs = core.validatePreset(pr);
+      if (field) assert.ok(errs.some((e) => e.startsWith(`dome.areas[0].${field}:`)), `${JSON.stringify(a)} is reported: ${errs.join('; ')}`);
+      else assert.deepEqual(errs, [], JSON.stringify(a));
+      const got = core.resolvePreset(pr).dome.areas;
+      assert.equal(got.length, kept ? 1 : 0, `${JSON.stringify(a)} is ${kept ? 'kept' : 'left out'}`);
+    }
+    // a rotation is an angle: any finite number is fine, and it reaches the renderer within one turn
+    for (const r of [-30, 0, 45, 360, 725, -1e6, 1e60, -1e300]) {
+      const pr = area({ shape: 'rect', size: [10, 20], rotationDeg: r });
+      assert.deepEqual(core.validatePreset(pr), [], `rotationDeg ${r}`);
+      const got = core.resolvePreset(pr).dome.areas[0].rotationDeg;
+      assert.ok(Math.abs(got) <= 360 && Number.isFinite(Math.fround(got * Math.PI / 180)), `rotationDeg ${r} resolves to ${got}`);
+      if (Math.abs(r) <= 360) assert.equal(got, r, 'kept as written within one turn');
+      else if (Math.abs(r) < 1e15) assert.ok(Math.abs(Math.cos((got - r) * Math.PI / 180) - 1) < 1e-9, `${r}° and ${got}° are the same angle`);
+    }
+    // every number a shipped preset's areas hand to the shaders fits a 32-bit float
+    const dir = path.join(SKY, 'presets');
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) {
+      for (const a of core.resolvePreset(readJson(path.join(dir, f))).dome.areas) {
+        const vs = [...a.center, a.radiusM, a.innerM, a.outerM, ...(a.size || []), a.rotationDeg].filter((v) => v !== undefined);
+        assert.ok(vs.every((v) => Number.isFinite(Math.fround(v)) && Math.abs(v) <= LIMIT), `${f}: ${JSON.stringify(a)}`);
+      }
+    }
+  });
+
   // Codex round 3: the schema's own types and ranges, field by field. Every number and colour outside
   // an array is found in sky-preset.schema.json itself, so a field added there and not to sky-core fails here.
   const SCHEMA = readJson(path.join(SKY, 'sky-preset.schema.json'));

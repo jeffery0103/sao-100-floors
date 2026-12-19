@@ -2133,7 +2133,11 @@ export class AincradSky {
     const u = this.uniforms;
     u.uDomeH.value = p.dome.heightM;
     u.uFeather.value = Math.max(1, p.dome.edgeFeatherM);
-    const areas = p.dome.areas.slice(0, MAX_AREAS);
+    // resolvePreset keeps every area within 10 000 km; anything a 32-bit float cannot hold would reach the
+    // shaders as Infinity, so such an area is left out here too
+    const fitsGpu = (a) => [...a.center, a.radiusM, a.innerM, a.outerM, ...(a.size || []), (a.rotationDeg || 0) * D2R]
+      .every((v) => v === undefined || Number.isFinite(Math.fround(v)));
+    const areas = p.dome.areas.filter(fitsGpu).slice(0, MAX_AREAS);
     // no look of its own: the projection is the real sky above, so the shaders see no dome at all
     // (no seam at its edge; blocked areas are the floor's own structure either way)
     u.uAreaCount.value = p.domeShowsReal ? 0 : areas.length;
