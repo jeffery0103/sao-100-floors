@@ -877,11 +877,11 @@
         ['霧（樓層）', (() => { const v = d.fogVisibilityM; return `能見度 ${v >= 1000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v) + ' m'} · 密度 ${d.fogDensity.toFixed(4)}（${{ curve: '隨時刻的曲線', override: '樓層暫時覆寫', density: '固定值' }[d.fogFrom]}${d.fogScale !== 1 && d.fogFrom !== 'override' ? ` ×${+d.fogScale.toFixed(2)}` : ''}）`; })()],
         ['風（雲的移動）', sky.wind ? `${sky.preset.hasProjection ? `天幕雲 ${compass(sky.wind.floor.fromDeg)}風 ${sky.wind.floor.speedMs.toFixed(0)} m/s · ` : ''}高空雲層 ${compass(sky.wind.deck.fromDeg)}風 ${sky.wind.deck.speedMs.toFixed(0)} m/s` : '—'],
         ['層高', (() => {
-          // the stack's dome height sets where the floors stand; a preset's own dome.heightM sets where this
-          // floor's dome is drawn (F20's preset: 450 m on a 420 m stack height), so show both when they differ
-          const stackH = Math.round(domeHeightM(d.floor)), drawnH = Math.round(sky.preset.dome.heightM);
-          const own = drawnH !== stackH ? `· 這份 preset 的天幕在 ${drawnH} m（畫面照這個高度）` : '';
-          return `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（天幕 ${stackH}＋底盤 ${d.slabThicknessM} m）${own}· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`;
+          // The stack height and the preset's dome height can differ. Label both when they do.
+          const stackH = Math.round(domeHeightM(d.floor)), drawnH = sky.preset.dome.heightM;
+          const differs = drawnH !== stackH;
+          const own = differs ? `· 天幕設定 ${drawnH} m` : '';
+          return `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（${differs ? '層高表' : ''}天幕 ${stackH}＋底盤 ${d.slabThicknessM} m）${own}· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`;
         })()],
         ['畫質', (() => {
           const a = sky.autoQuality, last = a.on ? a.log[a.log.length - 1] : null;
