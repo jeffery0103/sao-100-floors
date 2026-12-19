@@ -269,8 +269,8 @@ new AincradSky({ renderer, scene, camera, preset,
 | `PRESET_DEFAULTS` | 所有欄位的預設值（凍結，不會被改動）。 |
 | `LOCK_HOURS` | `time.lock` 的名稱對應的 JST 時刻。 |
 | `deepMerge(base, over)` | 深層合併，`base` 不會被改。 |
-| `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。`domeShowsReal` 是 `true` 時，天幕就是真實天空（樓層沒改天幕的時刻、也沒寫天幕外觀，見 README「天幕預設就是真實天空」）。寫錯的值不會傳到繪製：不是數字的數值、不是 `#rrggbb` 的顏色、不認得的 `time.lock` 用預設，超出範圍的數字夾回範圍，沒有色組的漸層當成關掉（`setPreset` 也一樣）。傳進來的物件不會被改動。 |
-| `validatePreset(json)` | 檢查一份 preset，回傳錯誤訊息的陣列（空的就是可以照寫的用）。跟 `sky-preset.schema.json` 完全一致的部分：每個數值欄位和顏色欄位的型別和範圍、null 只在 schema 允許的地方可以用。另外檢查天幕區域的尺寸、漸層至少有一組有顏色的色組（`day`、`dusk`、`night`）、霧曲線的點數和時刻不重複。布林欄位、拼錯的欄位名等其他結構只有 schema 會擋，要完整檢查請再用 schema 驗證。 |
+| `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。`domeShowsReal` 是 `true` 時，天幕就是真實天空（樓層沒改天幕的時刻、也沒寫天幕外觀，見 README「天幕預設就是真實天空」）。寫錯的值不會傳到繪製：不是數字的數值、不是 `#rrggbb` 的顏色、不是 `true`／`false` 的開關、不是文字的名稱、不認得的 `time.lock`、`weather.type`、`dome.lightingFrom` 用預設，超出範圍的數字夾回範圍，沒有色組的漸層當成關掉（`setPreset` 也一樣）。傳進來的物件不會被改動。 |
+| `validatePreset(json)` | 檢查一份 preset，回傳錯誤訊息的陣列（空的就是可以照寫的用）。結果跟 `sky-preset.schema.json` 一致：欄位名稱（拼錯的名字會回報，`name` 裡可以加其他語言）、數值和顏色的型別與範圍、`true`／`false` 欄位（寫成字串 `"false"` 會回報）、文字欄位、`weather.type` 這類只收固定字詞的欄位、各形狀天幕區域需要的尺寸、漸層至少有一組有顏色的色組（`day`、`dusk`、`night`），null 只在 schema 允許的地方可以用。schema 寫不出來的另外再檢查：環的 `innerM` 要小於 `outerM`、霧曲線的時刻不能重複（相差不到 1 毫秒算同一刻）。測試會拿 schema 本身逐欄比對。 |
 | `domeMs(ms, preset)` | 天幕顯示的時刻（`time.lock` 會固定 JST 的時刻）。 |
 | `FOG_DENSITY_MAX` | 霧密度的上限 0.5（能見度約 3.5 m）。 |
 | `fogDensityForVisibility(m, contrast = 0.05)` | 能見度（公尺）→ FogExp2 密度：√(ln(1/contrast)) / m，約 1.731 / m。 |
