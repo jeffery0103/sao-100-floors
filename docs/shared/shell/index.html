@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>艾恩葛朗特主程式（雛形）</title>
+<!-- 試驗只接 three r170 的場景，跟第 80 層同版；不同版本的樓層不共用渲染器 -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1422; color: #e8eef5; font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; overflow: hidden; }
+  #scene-host, .scene-slot { position: fixed; inset: 0; }
+  .shell-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #142238; }
+  #shell-ui { position: fixed; inset: 0; pointer-events: none; z-index: 100; }
+  #shell-ui > * { pointer-events: auto; }
+  .shell-splash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(ellipse at 50% 65%, #22385a 0%, #0f1b2e 60%, #070d18 100%); font-size: 15px; letter-spacing: 1px; }
+  .shell-splash[hidden] { display: none; }
+  .shell-splash .ring { width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(130,160,195,.25); border-top-color: #ffd27a; animation: shellspin .9s linear infinite; }
+  .shell-splash .ring[hidden] { display: none; }
+  .shell-splash .msg { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; max-width: 80vw; text-align: center; }
+  @keyframes shellspin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .shell-splash .ring { animation-duration: 3s; } }
+  .shell-menu-btn { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 40px; height: 34px;
+    border-radius: 8px; border: 1px solid rgba(255,210,122,.55); background: rgba(14,20,30,.82); color: #ffd27a; font-size: 18px; cursor: pointer; }
+  .shell-menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, 92vw); max-height: 86vh; overflow: auto;
+    background: rgba(12,18,28,.95); border: 1px solid rgba(130,160,195,.4); border-radius: 12px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .shell-menu[hidden] { display: none; }
+  .shell-menu h2 { margin: 0 0 4px; font-size: 18px; color: #ffd27a; }
+  .shell-menu h3 { margin: 14px 0 6px; font-size: 13px; color: #9fb6cf; font-weight: normal; }
+  .shell-menu .sub { margin: 0 0 10px; font-size: 12px; color: #9fb6cf; }
+  .shell-menu .dest { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .shell-menu .note { font-size: 12px; color: #9fb6cf; }
+  .shell-menu a { color: #7cd4ff; font-size: 13px; }
+  #shell-ui button { padding: 7px 12px; border-radius: 6px; border: 1px solid #4d627a; background: #1f2e42; color: #e8eef5; cursor: pointer; font-size: 13px; }
+  #shell-ui button:hover:not(:disabled) { background: #2d425e; }
+  #shell-ui button:disabled { opacity: .45; cursor: default; }
+  #shell-ui button.primary, #shell-ui button.on { background: #c96d1e; border-color: #ffae52; color: #fff; }
+  .shell-toast { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 6px; background: rgba(20,42,68,.92);
+    border: 1px solid #7cd4ff; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none !important; }
+  .shell-toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="scene-host"></div>
+<div id="shell-ui"></div>
+<script type="module" src="./shell.js"></script>
+</body>
+</html>
