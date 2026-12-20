@@ -21,6 +21,7 @@ export const FLOORS = {
           return createLegacyFrameModule({
             url: new URL('../../demos/floor-080/index.html', import.meta.url).href,
             params: { linkstart: '0' }, // 原頁已支援：主程式登入過一次，子頁不再重播
+            forward: ['tdQ', 'tier', 'tdTime'], // 轉送畫質與天空時間參數，便於對照量測
             title: '第 80 層 赫利奧斯破雲站',
             // 用原頁現有的載入畫面判斷就緒，不改原頁
             readyWhen: (win) => !!win.document.getElementById('f80Loading')?.classList.contains('done'),

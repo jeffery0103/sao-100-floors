@@ -148,7 +148,8 @@ export async function mount(host, services, context) {
   };
   scope.listen(window, 'resize', onResize);
 
-  // ---- 每幀：只登記到主程式的 frame 服務 ----
+  // ---- 每幀：預設登記到主程式的 frame 服務；網址有 loop=own 時改用自有 rAF ----
+  const ownLoop = new URLSearchParams(location.search).get('loop') === 'own';
   const v = new THREE.Vector3();
   let hudT = 0;
   const step = (dt) => {
@@ -173,7 +174,25 @@ export async function mount(host, services, context) {
     hudT -= dt;
     if (hudT <= 0) { paint(); hudT = 0.1; }
   };
-  scope.defer(services.frame.onFrame(step));
+  if (ownLoop) {
+    let raf = 0;
+    let last = 0;
+    let stopped = false;
+    const tick = (t) => {
+      if (stopped) return;
+      const dt = last ? Math.min((t - last) / 1000, 0.1) : 0;
+      last = t;
+      step(dt);
+      if (!stopped) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    scope.defer(() => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+    });
+  } else {
+    scope.defer(services.frame.onFrame(step));
+  }
 
   // 首幀就緒才回傳
   onResize();
@@ -183,7 +202,7 @@ export async function mount(host, services, context) {
 
   return {
     focus: () => canvas.focus({ preventScroll: true }),
-    debug: () => ({ memory: { ...renderer.info.memory }, programs: renderer.info.programs?.length ?? 0, sp: sta.sp, hits, pos: pos.toArray().map((n) => +n.toFixed(2)), held: { ...held } }),
+    debug: () => ({ loop: ownLoop ? 'own' : 'shell', memory: { ...renderer.info.memory }, programs: renderer.info.programs?.length ?? 0, sp: sta.sp, hits, pos: pos.toArray().map((n) => +n.toFixed(2)), held: { ...held } }),
     unmount: () => scope.close(),
   };
 }

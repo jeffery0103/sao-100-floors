@@ -9,7 +9,7 @@ const READY_TIMEOUT_MS = 90_000;
 
 // readyWhen(win)：可選，用子頁現有的畫面狀態判斷「首幀就緒」（例如它自己的載入畫面收起）。
 // 沒給就以 iframe 的 load 事件為準。逾時不算失敗，只記錄後照常顯示，子頁有自己的載入畫面。
-export function createLegacyFrameModule({ url, params = {}, title = '', readyWhen = null, progress = null }) {
+export function createLegacyFrameModule({ url, params = {}, forward = [], title = '', readyWhen = null, progress = null }) {
   return {
     kind: 'legacy-frame',
     async mount(host, services, context) {
@@ -17,6 +17,11 @@ export function createLegacyFrameModule({ url, params = {}, title = '', readyWhe
       signal.throwIfAborted();
       const src = new URL(url, location.href); // 呼叫端給絕對網址；相對網址以主程式頁為準
       for (const [k, v] of Object.entries(params)) src.searchParams.set(k, v);
+      // 僅轉送白名單內的網址參數給子頁
+      const pageParams = new URLSearchParams(location.search);
+      for (const k of forward) {
+        if (pageParams.has(k)) src.searchParams.set(k, pageParams.get(k));
+      }
 
       const frame = document.createElement('iframe');
       frame.className = 'shell-frame';
