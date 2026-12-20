@@ -41,6 +41,7 @@ status: integration_guide
 |S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
+|S23|全塔主程式（RFC-0011 雛形）：樓層模組介面、換層生命週期、輸入路由、單一畫面更新迴圈|原型|docs/shared/shell/README.md docs/shared/shell/index.html docs/shared/shell/scope.js#createScope docs/shared/shell/registry.js#FLOORS,resolveDestination,listDestinations docs/shared/shell/services/input.js#createInputService docs/shared/shell/services/frame.js#createFrameService docs/shared/shell/services/settings.js#createSettings,PREFS_KEY docs/shared/shell/services/save.js#createSaveService,memoryBackend docs/shared/shell/ui.js#createShellUi docs/shared/shell/adapters/legacy-frame.js#createLegacyFrameModule docs/shared/shell/shell.js|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -183,6 +184,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S22　Demo 驗收腳本
 
 依 [#487](https://github.com/waterdolphinkiller/sao-100-floors/issues/487) 製作的第一版，可選用，不納入 CI。樓層在場景建好後設 `window.__demo = {renderer, scene, camera, setView?}`，再寫一份機位設定（格式見 `docs/shared/acceptance/example.json`），執行 `python scripts/demo_acceptance.py 設定檔 --channel msedge`。腳本在桌機與手機觸控視窗各拍每個機位，量繪製次數、三角面與貼圖記憶體估計，超過設定上限時結束碼為 1，並輸出 `report.json`、`report.md`。全塔尚無統一上限，數字由樓層自訂並在 PR 說明。驗證 `python scripts/test_demo_acceptance.py`。編號 S17–S21 由其他分支使用，合併順序不同時可能需要重新編號。
+
+### S23　全塔主程式（原型）
+
+這是 RFC-0011 的隔離雛形，供試驗換層生命週期、輸入路由與單一畫面更新迴圈，不是樓層必接的 API，各層原本的單層網址不受影響。試驗入口為 `docs/shared/shell/index.html?floor=80`，網址參數與樓層模組介面見 `docs/shared/shell/README.md`。目前只登錄第 80 層（城鎮用可嵌入舊頁、戰鬥試驗場是測試場景）。驗證執行 `python scripts/validate_integration.py`。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
