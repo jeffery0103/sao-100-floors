@@ -9,7 +9,7 @@
   - 讀舊鍵時瀏覽器丟出例外（不是「沒有這個鍵」）時，不當成沒有舊存檔。沒有傳 `legacy` 時，模組每次重新取 `localStorage`，連取這個物件都被拒（例如封鎖 cookie 的瀏覽器）也算讀取例外。主檔是空的時，`load()`、`patch()`、`replace()`、`importFile()` 都回報 `unavailable`（`reason: 'legacy-unreadable'`），附上可直接顯示的 `notice`（`LEGACY_NOTICE`：「暫時讀不到舊存檔。為了保留原進度，目前沒有建立新存檔。請稍後重試。」）；不建立正式主檔、不鏡像，關掉鏡像時確認替換也一樣拒絕。之後再呼叫就會重試，讀得到時照常匯入。主檔已經存在時不受影響。這不是儲存裝置的問題，所以不會觸發 `onStorageIssue`，`storageStatus()` 也照常是 `persistent: true`。明確傳 `legacy: null` 才表示不用舊鍵。
   - 之後每次成功寫入只往舊鍵鏡像一份，**絕不從舊鍵回讀**。還沒改用模組的樓層寫進舊鍵的內容，不會進到共用存檔。
 - 停止鏡像：第 15 層改用本模組、實機驗證過後，由站長把 `save.js` 的 `LEGACY_MIRROR` 改成 `false`，全站一起停。
-- 儲存裝置出問題（IndexedDB 打不開、讀寫出錯、交易中止、空間不足）時降級，遊戲不會卡住。降級後**一律不讀舊鍵、不鏡像、不廣播**：另一個分頁可能已經寫了更新的進度，這個分頁的內容只供自己繼續玩。降級時呼叫一次 `onStorageIssue({ backend, reason, notice })`，`notice` 是中英文提示 `STORAGE_NOTICE`，由樓層決定怎麼顯示給玩家；也可以隨時用 `save.storageStatus()` 查。
+- 儲存裝置出問題（IndexedDB 打不開、讀寫出錯、交易中止、空間不足，或別的分頁用新版程式升級了資料庫而使這條連線被關閉，此時 `reason` 為 `'versionchange'`）時降級，遊戲不會卡住。降級後**一律不讀舊鍵、不鏡像、不廣播**：另一個分頁可能已經寫了更新的進度，這個分頁的內容只供自己繼續玩。降級時呼叫一次 `onStorageIssue({ backend, reason, notice })`，`notice` 是中英文提示 `STORAGE_NOTICE`，由樓層決定怎麼顯示給玩家；也可以隨時用 `save.storageStatus()` 查。
   - 這個 session 讀到過主檔：以那份內容為基準在這個分頁繼續。預設 `fallback: 'memory'` 存在記憶體裡，關掉分頁就沒了；`fallback: 'readonly'` 之後都不寫。
   - 還沒讀到過主檔（例如私密瀏覽、資料庫版本衝突）：不知道正式存檔裡有什麼，`load()` 回報 `unavailable`。`fallback: 'memory'` 時，樓層可以在提示之後用 `patch()` 開一份臨時存檔讓玩家繼續玩。
   - 交易沒有成功提交時，`patch()` 的回呼不會再跑一次：同一份結果直接放進記憶體，回傳 `persistent: false`。重新開始、匯入的交易失敗時回報 `unavailable`，原主檔不變。

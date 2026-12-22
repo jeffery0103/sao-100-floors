@@ -64,6 +64,19 @@ try {
   const vp = await vb.patch(w => w.setFlag('flag_f024_b', true));
   ok(vr.status === 'unavailable' && vp.ok && vp.persistent === false && leg2.get('sao_save_state') === stale && reads <= 1, 'version-blocked database: no legacy import, no mirror');
   indexedDB.deleteDatabase(n3);
+
+  // 別的分頁用版本 2 升級同名資料庫（versionchange）：舊連線要關閉，session 降級，新連線不被擋
+  const n4 = name + '-vc';
+  const seed4 = JSON.stringify(createDefault(24, 'KEEP'));
+  const ad4 = idbAdapter({ name: n4 });
+  await ad4.update(() => ({ puts: [[SLOT, seed4]] }));
+  let notes4 = [];
+  const s4 = openSave({ floor: 24, adapter: ad4, legacy: null, channel: null, dev: false, onStorageIssue: (i) => notes4.push(i) });
+  await s4.load();
+  const up = await new Promise((res, rej) => { const q = indexedDB.open(n4, 2); q.onsuccess = () => { q.result.close(); res('upgraded'); }; q.onblocked = () => res('blocked'); q.onerror = () => rej(q.error); });
+  const p4 = await s4.patch(w => w.setFlag('flag_f024_vc', true));
+  ok(up === 'upgraded' && p4.ok && p4.persistent === false && notes4.length === 1 && notes4[0].reason === 'versionchange', 'versionchange: old connection closed, upgrade not blocked, session degraded once');
+  indexedDB.deleteDatabase(n4);
 } catch (e) { ok(false, 'exception ' + e); }
 indexedDB.deleteDatabase(name);
 document.getElementById('out').textContent = out.join('\n');

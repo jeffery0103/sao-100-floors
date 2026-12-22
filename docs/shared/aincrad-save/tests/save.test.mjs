@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
+  openSave, memoryAdapter, idbAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
@@ -1259,4 +1259,105 @@ test('明確標 key_item: false 的同 ID 一般物品不會被當成關鍵物�
     assert.equal(d.inventory.items[0].qty, 2);
     assert.equal(d.key_items.length, 1);
   }
+});
+
+// 最小的假 indexedDB：只實作 idbAdapter 用到的 open / transaction / objectStore / get / put 與 versionchange
+function fakeIDB() {
+  const data = new Map();
+  const state = { closed: 0, writes: 0, conns: [] };
+  const tick = (f) => queueMicrotask(f);
+  const indexedDB = {
+    open() {
+      const r = {};
+      const conn = {
+        closed: false,
+        close() { conn.closed = true; state.closed++; },
+        transaction() {
+          if (conn.closed) { const e = new Error('The database connection is closing.'); e.name = 'InvalidStateError'; throw e; }
+          const tx = {};
+          const store = {
+            get(k) { const q = {}; tick(() => { q.result = data.get(k); q.onsuccess?.(); }); return q; },
+            put(v, k) { state.writes++; data.set(k, v); },
+          };
+          tx.objectStore = () => store;
+          tx.abort = () => tick(() => tx.onabort?.());
+          tick(() => tick(() => tick(() => tx.oncomplete?.())));
+          return tx;
+        },
+      };
+      conn.createObjectStore = () => {};
+      r.result = conn;
+      state.conns.push(conn);
+      tick(() => { r.onupgradeneeded?.(); r.onsuccess?.(); });
+      return r;
+    },
+  };
+  return { indexedDB, data, state, fire: () => state.conns.forEach((c) => c.onversionchange?.({ newVersion: 2 })) };
+}
+
+test('idbAdapter：收到 versionchange 立刻關閉連線並通知上層', async () => {
+  const f = fakeIDB();
+  let told = 0;
+  const a = idbAdapter({ indexedDB: f.indexedDB, name: 'vc', onVersionChange: () => told++ });
+  await a.open();
+  assert.equal(f.state.closed, 0);
+  f.fire();
+  assert.equal(f.state.closed, 1, '連線已 close');
+  assert.equal(told, 1);
+});
+
+for (const fb of ['memory', 'readonly']) {
+  test(`versionchange（fallback: ${fb}）：降級、reason 為 versionchange、onStorageIssue 只一次、之後不寫 IndexedDB`, async () => {
+    const f = fakeIDB();
+    const base = JSON.stringify(createDefault(24));
+    f.data.set(SLOT, base);
+    const issues = [];
+    const s = quiet(undefined, { indexedDB: f.indexedDB, fallback: fb, onStorageIssue: (i) => issues.push(i) });
+    assert.equal((await s.load()).status, 'ok');
+    assert.equal((await s.storageStatus()).backend, 'indexeddb');
+    f.fire(); f.fire();
+    const writes = f.state.writes;
+    const p = await s.patch((w) => w.setFlag('flag_f024_vc', true));
+    if (fb === 'memory') { assert.equal(p.ok, true); assert.equal(p.persistent, false); }
+    else { assert.equal(p.ok, false); assert.equal(p.status, 'readonly'); }
+    assert.equal(f.state.writes, writes, '不再寫 IndexedDB');
+    assert.equal(f.data.get(SLOT), base);
+    const l = await s.load();
+    assert.equal(l.persistent, false);
+    assert.deepEqual(l.notice, STORAGE_NOTICE);
+    const st = await s.storageStatus();
+    assert.equal(st.backend, fb);
+    assert.equal(st.reason, 'versionchange');
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].reason, 'versionchange');
+    assert.equal(issues[0].backend, fb);
+  });
+}
+
+test('versionchange 之後進行中的 patch 不卡住、不丟例外：走降級路徑', async () => {
+  const f = fakeIDB();
+  f.data.set(SLOT, JSON.stringify(createDefault(24)));
+  const issues = [];
+  const s = quiet(undefined, { indexedDB: f.indexedDB, onStorageIssue: (i) => issues.push(i) });
+  await s.load();
+  const pending = s.patch((w) => w.setFlag('flag_f024_vc2', true));
+  f.fire(); // 連線在 patch 取得交易之前被關
+  const p = await pending;
+  assert.equal(p.ok, true);
+  assert.equal(p.persistent, false);
+  assert.equal((await s.load()).doc.world_flags.flag_f024_vc2, true);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].reason, 'versionchange');
+});
+
+test('versionchange 對自己傳入的 idbAdapter 也有效', async () => {
+  const f = fakeIDB();
+  f.data.set(SLOT, JSON.stringify(createDefault(24)));
+  const issues = [];
+  const s = quiet(idbAdapter({ indexedDB: f.indexedDB, name: 'vc3' }), { onStorageIssue: (i) => issues.push(i) });
+  await s.load();
+  f.fire();
+  assert.equal((await s.patch((w) => w.setFlag('flag_f024_vc3', true))).persistent, false);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].reason, 'versionchange');
 });

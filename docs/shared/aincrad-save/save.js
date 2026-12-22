@@ -345,16 +345,27 @@ export function memoryAdapter(map = new Map()) {
   };
 }
 
-export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } = {}) {
+// 別的分頁用更高版本升級資料庫時（versionchange），立刻關掉這條連線，免得擋住新版；
+// 關掉後呼叫 onVersionChange（也可以事後指定 adapter.onVersionChange）。openSave 會把它接到降級流程。
+// 目前版本固定是 1，自己不會升級，所以不處理 open 的 onblocked。
+export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME, onVersionChange = null } = {}) {
   let dbp;
+  const self = { onVersionChange };
   const db = () => (dbp ||= new Promise((res, rej) => {
     if (!indexedDB) throw new Error('IndexedDB is not available');
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => {
+      const d = r.result;
+      d.onversionchange = () => {
+        try { d.close(); } catch { /* 已經關了 */ }
+        try { self.onVersionChange?.(); } catch { /* 上層出錯不擋關閉 */ }
+      };
+      res(d);
+    };
     r.onerror = () => rej(r.error);
   }));
-  return {
+  return Object.assign(self, {
     open: db,
     async read(key = SLOT) {
       const d = await db();
@@ -379,7 +390,7 @@ export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } 
         tx.onabort = tx.onerror = () => rej(err || tx.error || new Error('transaction aborted'));
       });
     },
-  };
+  });
 }
 
 // 選用後端：存在 localStorage（例如沒有 IndexedDB 的測試環境），API 不變。
@@ -417,6 +428,7 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
 // - 之前讀到過主檔內容時，以那份內容為基準繼續（fallback 'memory' 存在記憶體，關掉分頁就沒了；'readonly' 之後都不寫）。
 // - 沒有讀到過主檔時，不知道正式存檔裡有什麼：load() 回報 'unavailable'。
 //   fallback 'memory' 時樓層仍可用 patch() 開一份臨時存檔（不會保存）。臨時進度由玩家用 exportFile / importFile 明確匯出、匯入。
+// 另一個分頁用新版程式升級了資料庫（versionchange）時，這條連線會關閉，同樣降級，reason 為 'versionchange'。
 // 樓層用 notice（STORAGE_NOTICE）提示玩家；storageStatus() 隨時可查。
 const errText = (e) => { const t = String(e?.message ?? e ?? ''); return t || String(e?.name || 'unavailable'); };
 const safeGet = (get) => { try { return get() ?? null; } catch { return null; } };
@@ -469,14 +481,22 @@ export function openSave(options = {}) {
     backend = fallback === 'readonly' ? 'readonly' : 'memory';
     try { onStorageIssue?.({ backend, reason: issue, notice: STORAGE_NOTICE }); } catch { /* 樓層的提示出錯不擋遊戲 */ }
   };
+  // 新版程式升級了資料庫（versionchange）：連線已被關，舊版不該再寫，照一般降級流程處理
+  const hookVersion = (a) => {
+    if (!a || !('onVersionChange' in a)) return;
+    const prev = a.onVersionChange;
+    a.onVersionChange = () => { try { prev?.(); } finally { degrade('versionchange'); } };
+  };
+  hookVersion(adapter);
   // 目前的後端（第一次呼叫時開 IndexedDB；降級後回傳記憶體後端）
   const S = async () => {
     await (ready ||= (async () => {
       if (store) return;
       try {
         const idb = idbAdapter({ indexedDB });
+        hookVersion(idb);
         await idb.open();
-        store = idb; backend = 'indexeddb';
+        if (!degraded) { store = idb; backend = 'indexeddb'; }
       } catch (e) {
         degrade(e);
       }
@@ -623,10 +643,12 @@ export function openSave(options = {}) {
       const body = writeBody(fn);
       const run = (raw) => { const out = body(raw); ran = { raw, result: out.result }; return out; };
       let result;
+      const used = store;
       try {
         result = await store.update(run);
       } catch (e) {
-        if (degraded) return UNAVAILABLE(errText(e)); // 記憶體後端不會出錯；真的出錯也不丟例外
+        // 已降級且出錯的是記憶體後端才放棄；原後端是在途中被降級（例如連線被關）就改走降級路徑
+        if (degraded && store === used) return UNAVAILABLE(errText(e)); // 記憶體後端不會出錯；真的出錯也不丟例外
         if (ran) note(ran.raw); // 回呼讀到的是正式主檔的內容，可以當基準
         degrade(e);
         if (backend === 'readonly') return RO();
