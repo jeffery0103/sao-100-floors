@@ -1,6 +1,6 @@
 # 各層本地鍵對照表
 
-各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `1ec7cb0`（2026-12-20）。
+各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `b832f8e6`（2026-12-22）。
 
 **這份只是對照，本 PR 沒有改任何樓層的程式。** 要不要改、什麼時候改，由各層層主決定。改的時候：
 
@@ -23,9 +23,9 @@
 | IndexedDB `aincrad-save` / `saves` / `main` | 本模組的共用存檔 | 不要手動清除 |
 | 同一個 store 的 `last-export`、`quarantine-<時間>`、`quarantine-legacy-<時間>` | 上次匯出的紀錄；重新開始或匯入前的舊主檔、舊鍵原文 | 隔離區是給玩家找回舊資料用的，模組不會自動刪除 |
 | `aincrad-save.main` | 選用的 `localStorageAdapter` 主鍵（只在樓層明確選用時存在），和 `sao_save_state` 分開 | 同上，屬於共用存檔 |
-| `aincrad-hud.layout.v1` | 共用觸控 HUD 的版面偏好（第 10、27、32 手機版、47、55、56、80 層透過 `createTouchHud()` 使用） | 留在本地 |
+| `aincrad-hud.layout.v1` | 共用觸控 HUD 的版面偏好（第 10、15、27、32 手機版、47、55、56、80 層透過 `createTouchHud()` 使用） | 留在本地 |
 | `avatar:p2:favs` | 共用角色模型庫（`docs/shared/avatar/library.html`）的收藏 | 留在本地 |
-| `aincrad-exploration.v1`、`aincrad-quest-log.v1` | 共用探索紀錄、任務日誌模組的預設鍵，目前沒有樓層引用 | 這兩個模組的 README 寫明目前不寫入共用存檔；之後要不要接，由模組維護者決定 |
+| `aincrad-exploration.v1`、`aincrad-quest-log.v1` | 共用探索紀錄、任務日誌模組的預設鍵，目前只有第 15 層用預設鍵（第 85 層的任務日誌改用自己的鍵 `f085.sidequests`） | 這兩個模組的 README 寫明目前不寫入共用存檔；之後要不要接，由模組維護者決定 |
 
 ## 第 1 層
 
@@ -46,7 +46,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `f007_bag_v1` | 背包（字串陣列） | `pass_vip_beach`、`quest_sealed_ledger` → `key_items[]`；`spice_heat_resistant` → `inventory.items`（`consumable`）；`la_wyrm_reverse_scale` → `inventory.items`（`material`）並用 `addLastAttackBonus()` 記入 `progression.last_attack_bonuses` |
 | `f007_life_v1` | 料理、釣魚熟練度和圖鑑 | `floor007_world.life` |
 
-| `floor007-casino-v1` | 賭場：持有的獎品、已領獎、已解鎖、籌碼餘額、每日次數 | 獎品裡的裝備 → `inventory.items`（`equipment`），回復水晶 → `inventory.crystals.healing`；籌碼是賭場籌碼不是 Col，和已領、已解鎖一起放 `floor007_world.casino`（要不要換算成 Col 由層主決定）；每日次數和牌局暫存留在本地 |
+| `floor007-casino-v1` | 賭場：持有的獎品、已領獎、已解鎖、籌碼餘額、每日次數、搬貨勞務的領取日期（`labourDate`） | 獎品裡的裝備 → `inventory.items`（`equipment`），回復水晶 → `inventory.crystals.healing`；籌碼是賭場籌碼不是 Col，和已領、已解鎖一起放 `floor007_world.casino`（要不要換算成 Col 由層主決定）；每日次數、搬貨勞務的領取日期和牌局暫存留在本地 |
 | `f007_lang`、`f007_ui_collapsed` | 語言、介面收合 | 留在本地 |
 
 背包裡有 `la_wyrm_reverse_scale` 就表示 Boss 已打倒，遷移時可以據此補 `clearBoss()`。
@@ -63,11 +63,13 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `sao_save_state` | 舊的共用存檔，含 `floor015_world` 和 `flag_f015_*` | 改用模組的 writer：旗標用 `setFlag`，本層狀態用 `setWorld`，Boss 用 `clearBoss()` |
 | `f015.ui.prefs.v1`、`sao_f015_lang` | 偏好、語言 | 留在本地 |
+| `aincrad-exploration.v1`、`aincrad-quest-log.v1` | 探索紀錄、任務日誌（共用模組的預設鍵，`world-engine.js` 建立；`?dev=1` 時不寫入） | 留在本地，見上方「全站共用」 |
 
 第 15 層目前直接讀寫舊鍵（讀寫集中在 `progress.js`），有兩個寫入點：
 
 - `world-data.js` 的存檔函式每次寫入前會重新讀舊鍵。`player` 保留其他欄位，用本頁的值覆寫 handle、等級、經驗、HP、HP 上限、Col 和游標顏色；`inventory` 保留其他層的物品和結晶，改寫第 15 層自己的物品，裝備欄位裡其他層的武器會保留，其餘裝備欄位由本頁決定；`world_flags` 只覆寫 `flag_f015_*`。另外會把 `schema_version` 寫成 `"1.0"`、`current_floor` 寫成 15。
 - `game.js` 的 Boss 勝利在勝利當下讀舊鍵，寫入 `cleared_bosses`、解鎖第 16 層和兩個 `flag_f015_*`，也會把 `schema_version` 寫成 `"1.0"`。
+- `boss.html` 只讀 `sao_save_state` 來判斷有沒有存檔，也讀 `sao_player_id`，不寫入。
 - 網址帶 `?dev=1` 時，兩個寫入點都只寫 session 鍵 `floor-015:dev:progress`，不寫舊鍵（第一次讀取可以讀舊鍵的內容）。這個 session 鍵留在 session。
 
 過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔，且舊鍵鏡像成功時，舊鍵會更新為共用主檔的內容；此時第 15 層下次可能讀不到上次只存在舊鍵的進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。目前還沒有樓層改用模組，所以現在不會發生；站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
@@ -92,13 +94,23 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 ## 第 24 層
 
-| 鍵 | 內容 | 對應 |
-|---|---|---|
-| `floor-024:flags` | 只接受 `flag_f024_channel_open`、`flag_f024_bellback_defeated` | 已符合命名規則，直接寫入 `world_flags`；`flag_f024_bellback_defeated` 若是本層 Boss，可以另外呼叫 `clearBoss()`（由層主確認） |
-| `floor-024:map` | 地點、路線、看過的地圖 | `floor024_world.map` |
-| `floor-024:hero`、`floor-024:settings` | 選的角色、偏好 | 留在本地 |
+本層把所有鍵收進單一存檔物件：localStorage 只剩一個鍵 `floor-024:save`（`save.js`），下表的鍵名是存檔物件裡面的欄位名稱（`store.js` 的 `keys`）。舊的獨立鍵在開啟存檔時會一次搬進去；毀損的存檔會另存一份 `floor-024:save.damaged`。
 
-第 24 層在 #386 試接過本模組，轉接層由層主保管，本 PR 沒有包含。
+| 存檔物件裡的鍵 | 內容 | 對應 |
+|---|---|---|
+| `floor-024:flags` | 只接受 `flag_f024_channel_open`、`flag_f024_bellback_defeated`、`flag_f024_sluice_ruler_done` | 已符合命名規則，直接寫入 `world_flags` |
+| `floor-024:combat` | 戰鬥紀錄（`boss.js`、`ecology.js` 共用），含 `bellback`（是否打倒）和 `kills` | `bellback === true` 可補 `clearBoss()`；是否算本層 Boss 由層主確認；其餘留在本地或放 `floor024_world` |
+| `floor-024:map`、`floor-024.bells`、`floor-024.bells.map` | 地點、路線、任務步驟、看過的地圖 | `floor024_world.map` 或 `floor024_world.quest` |
+| `floor-024:stops` | 路石（共用旅行模組存的已造訪路石） | `floor024_world.stops` |
+| `floor-024:story`、`floor-024:board`、`floor-024:ruler`、`floor-024:ruler-lock`、`floor-024:winter`、`floor-024:pets`、`floor-024:chests`、`floor-024:herbs`、`floor-024:mastery`、`floor-024:skills`、`floor-024:loadout` | 劇情、任務板、支線、冬季事件、寵物、寶箱、採集、熟練度、技能與配置 | `floor024_world`；技能和配置要不要放共用存檔，由層主決定 |
+| `floor-024:growth`、`floor-024:wallet` | 等級經驗、Col | `player.*`（要不要加總由層主決定） |
+| `floor-024:bag`、`floor-024:gear`、`floor-024:shop` | 背包、裝備和耐久、商店 | 物品 → `inventory.items`（逐項標分類）；裝備 → `inventory.equipped`；商店留在 `floor024_world` |
+| `floor-024:hero`、`floor-024:settings` | 選的角色、偏好 | 留在本地 |
+| `floor-024.login`（session） | 登入開場是否播過 | 留在 session |
+
+`sluice-lock.js` 的預設鍵 `floor-024:lock` 目前沒有接進主線，不需要處理。
+
+第 24 層有一個轉接層（`save-adapter.js`，另有 `save-386.js`）：`store.js` 已經改從它匯入 `openSave`，開關 `SHARED` 預設是 `false`，也就是仍走本層的 `save.js`。開關打開時，它預設載入 `../../shared/aincrad-save/index.js`，但本模組的檔名是 `save.js`，所以層主在打開開關前要先把 `sharedPath` 改成 `../../shared/aincrad-save/save.js`。轉接層由層主保管，本 PR 沒有包含。
 
 ## 第 27 層
 
@@ -210,9 +222,36 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 - `world_flags` 目前用的是 `f084_*` 鍵名（共用存檔的旗標命名是 `flag_fNNN_*`，模組寫入時會檢查；既有鍵名的存檔照樣合格）；數值類的紀錄可以放進 `floor084_world`。
 - Boss 勝利可以呼叫 `clearBoss()`；`heals` → `inventory.crystals.healing`；劍 → `inventory.items`（`equipment`，含 `enhance_level`）。
 
+## 第 85 層
+
+本層都放在 localStorage，帶版本號，損壞的值回到預設。清掉下列鍵就能從頭玩（見該層 README）。
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| `f085.quest` | 主線進度、`flags`、圖鑑解鎖 | `flag_f085_*` 已符合命名規則，直接寫入 `world_flags`；`flag_f085_trihead_defeated` 打倒本層 Boss → `clearBoss()`；其餘進度和圖鑑 → `floor085_world` |
+| `f085.sidequests` | 支線任務日誌（共用任務日誌模組，自訂鍵） | `floor085_world.sidequests` |
+| `f085.bag` | 背包（物品 ID → 數量） | `inventory.items`（逐項標分類） |
+| `f085.col` | Col 錢包（起始 1620） | `player.col`（起始金額要不要加到共用存檔，由層主決定） |
+| `f085.shop` | 商販庫存與當日收購額 | `floor085_world.shop` |
+| `f085.tutorialLock` | 教學期間不能賣的物品 | `floor085_world`，或留在本地（由層主確認） |
+| `f085.tools` | 採集工具的耐久 | `floor085_world.tools`，或 `inventory.items` 的耐久欄位（由層主確認） |
+| `f085.discovered` | 已發現的傳送節點 | `floor085_world.discovered` |
+| `f085.bossReturnSeen` | 是否看過 Boss 戰後返回的台詞 | 留在本地 |
+| `f085.mute` | 靜音 | 留在本地 |
+
+## 第 90 層
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| `f090.celestial.prefs.v1` | 畫質、雷達、靜音、特效和環境音量等偏好 | 留在本地 |
+| `f090.ambient.life.v1` | 城鎮環境生物的開關（`0`／`1`） | 留在本地 |
+| `sao.linkstart.playerId` | `main.js` 讀來顯示玩家名稱 | 共用登入畫面寫入的是 `sao_player_id`，目前沒有程式寫入這個鍵，所以讀不到；改成讀 `sao_player_id` 或共用存檔的 `player.handle`，由層主確認 |
+
+本層目前沒有進度、道具或 Boss 紀錄可以搬。
+
 ## 沒有使用本地鍵的樓層
 
-第 3、5、11、34、45、58、59 層，只透過登入畫面讀取 `sao_player_id`。第 80 層只有共用觸控 HUD 的版面偏好。
+第 3、5、11、34、45、58、59 層，只透過登入畫面讀取 `sao_player_id`。第 31、43 層目前沒有本地存檔。第 80 層只有共用觸控 HUD 的版面偏好。
 
 ## 有 Boss、可以呼叫 `clearBoss()` 的樓層
 
@@ -221,10 +260,13 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | 1、28、49 | 沒有 |
 | 7 | 從背包裡的最後一擊獎勵推得出來 |
 | 10、27、30、76、84 | 有，存在本層自己的存檔 |
+| 85 | 有，`flag_f085_trihead_defeated` |
+| 90 | 目前沒有 Boss 紀錄，由層主確認 |
 | 15 | 有（`sao_save_state`） |
 | 16 | 只有任務旗標 |
 | 20 | 從稱號推得出來 |
-| 24、68 | 有對應的旗標，是否算本層 Boss 由層主確認 |
+| 24 | 戰鬥紀錄的 `bellback` 和旗標 `flag_f024_bellback_defeated`，是否算本層 Boss 由層主確認 |
+| 68 | 有對應的旗標，是否算本層 Boss 由層主確認 |
 | 40 | 只有最佳時間 |
 | 47、55、56 | 從紀錄的 `clears` 推得出來 |
 | 60 | 劇情階段裡有，選用 |
