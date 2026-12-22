@@ -6,7 +6,8 @@ canvas#view { position:fixed; inset:0; width:100vw; height:100dvh; display:block
 .dim { color:#9fb3cc; font-size:12px; margin:6px 0 }
 small { font-size:.75em; opacity:.8 }
 .sheet { position:fixed; z-index:60; background:rgba(10,18,30,.9); border:1px solid #fff3; border-radius:14px; padding:16px 18px;
-  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); touch-action:pan-y; overflow:auto; }
+  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); overflow:auto;
+  touch-action:manipulation }   /* pan-y 在 iOS 仍允許雙擊放大；manipulation 可捲動、可雙指縮放，但不會雙擊放大 */
 #start { inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
   margin:auto; width:min(560px,calc(100vw - 24px)); height:fit-content; max-height:calc(100dvh - 24px) }
 #start h1 { margin:0 0 8px; font-size:20px } #start h1 small { display:block; font-size:12px; color:#f5ab32 }

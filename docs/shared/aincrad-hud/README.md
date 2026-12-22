@@ -88,6 +88,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 - 沒有 `cancel` 階段。旋轉、切到背景、失焦時送 `{type:'reset', reason}`（`orientation`／`hidden`／`blur`），橋接器清空所有來源後呼叫 `adapter.reset(reason)`，不再派送 `stop`。
 - 單一手指的系統取消（`pointercancel`）只釋放這根手指持有的操作。
 - 手指「滑出」以按鈕外框再加 12 px 判定；閃避鍵在外面放開等同滑出。
+- **iOS 連點**：iOS 的瀏覽器會忽略 viewport 的 `user-scalable=no`，`touch-action:none` 也可能擋不住雙擊放大（[WebKit 218015](https://bugs.webkit.org/show_bug.cgi?id=218015)）。HUD 在 iOS 上會取消連點後續幾下（距離上一次放開不到 700 ms）的觸控預設行為，動作照常送出；這幾下不會產生 `click`，單獨點一下仍會。編輯面板不受影響，其他平台不掛這組監聽。樓層自己的面板要可捲動又不雙擊放大，請用 `touch-action:manipulation`，`pan-y` 在 iOS 仍允許雙擊放大。
 - `move.sprint` 的 `hold` 附 `thresholdMs`（判定門檻）、`graceMs`（這次多等的時間）、`heldMs`（送出當下距按下的時間），判定門檻和實際派送延遲分開記錄。`grace` 只用在觸控來源：只有鍵盤 Shift 按著時不延後。
 - **與對照表的差異（已核准，#355 維護者 2026-12-20 定案）**：判定門檻仍是對照表的 180 ms，短長按只依事件時間戳判定；差別只在「主動送 `hold` 的時機」可能比 180 ms 晚。入門機主執行緒忙時，放開事件可能晚 30–100 ms 才送到，若照常數在 180 ms 就送 `hold`，已經放開的短按會被誤判成長按。因此 HUD 記錄最近 16 筆離散指標事件（按下、放開）從發生到處理的延遲，取最大值當等待餘裕 `grace`，上限 150 ms，隨 `tick` 送給橋接器；橋接器等到 `180 + grace` ms 仍沒收到放開才送 `hold`（最晚 330 ms）。放開時若依時間戳已達 180 ms，會先補送 `hold` 再處理放開。實際多等的時間記在 `hold` 的 `graceMs`。只有觸控來源套用 `grace`，鍵盤 Shift 照常在 180 ms 送出；裝置不延遲時 `grace` 趨近 0，行為和對照表相同。
 

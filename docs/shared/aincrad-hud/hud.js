@@ -649,6 +649,22 @@ export function createTouchHud(opt = {}) {
   addEventListener('pointerup', onUp);
   addEventListener('pointercancel', onCancel);
   el.addEventListener('contextmenu', e => e.preventDefault());
+  // iOS（Safari、Chrome 都用 WebKit）：連點 HUD 不觸發瀏覽器的雙擊放大。
+  // iOS 會忽略 viewport 的 user-scalable=no；touch-action:none 對絕對定位的元素也可能擋不住雙擊放大
+  // （https://bugs.webkit.org/show_bug.cgi?id=218015），所以連點的後續幾下另外取消觸控事件的預設行為。
+  // 只取消距離上一次放開不到 TAP_GAP 的觸控：單獨點一下仍會產生 click（樓層可能用它解鎖音效）。
+  // 編輯面板的按鈕和滑桿靠 click／拖曳操作，不處理。指標事件照常送出。其他平台不掛監聽，輸入路徑不變。
+  const TAP_GAP = 700;
+  if (window.CSS?.supports?.('-webkit-touch-callout', 'none')) {
+    let lastEnd = -Infinity;
+    const onTouch = e => {
+      if (e.target.closest?.('.th-edit-panel')) return;
+      if (e.cancelable && e.timeStamp - lastEnd < TAP_GAP) e.preventDefault();
+      if (e.type === 'touchend') lastEnd = e.timeStamp;
+    };
+    el.addEventListener('touchstart', onTouch, { passive:false });
+    el.addEventListener('touchend', onTouch, { passive:false });
+  }
 
   // ---------- 整體重設（旋轉、切頁、失焦） ----------
   function reset(reason = 'manual') {

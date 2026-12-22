@@ -769,3 +769,65 @@ test('鍵盤：模態面板開啟時呼叫 release()，立刻取消，之後放�
   assert.deepEqual(r.moves, []);
   assert.deepEqual(r.log, ['move.forward:start', 'move.forward:stop']);
 });
+
+// ---------- iOS 連點不觸發瀏覽器放大（無頭 Chrome 只能驗證事件有沒有被取消，放大本身要用 iPhone 確認） ----------
+// 用 CDP 送真的觸控，Chrome 會同時產生 pointer、touch 與 click。
+const touch = (type, points) => cdp('Input.dispatchTouchEvent', { type, touchPoints:points.map(([x, y, id = 0]) => ({ x, y, id })) });
+async function tap(x, y, id = 0, held = []) {
+  await touch('touchStart', [...held, [x, y, id]]);
+  await touch('touchEnd', held.length ? [[x, y, id]] : []);   // 還有其他手指時，只列出要放開的這根
+}
+// ios：假裝支援 -webkit-touch-callout（只有 iOS 的 WebKit 支援）。
+const TOUCH_LOG = ios => `
+  if (${ios}) { const o = CSS.supports.bind(CSS); CSS.supports = (...a) => a[0] === '-webkit-touch-callout' || o(...a); }
+  const { hud, bridge, log } = mk();
+  Object.assign(window, { hud, bridge, log, ev:[] });
+  for (const t of ['touchstart', 'touchend', 'click']) addEventListener(t, e => ev.push(t + (e.defaultPrevented ? '!' : '')));
+  await frames(2);
+`;
+async function withTouch(fn) {
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled:true, maxTouchPoints:5 });
+  try { return await fn(); } finally { await cdp('Emulation.setTouchEmulationEnabled', { enabled:false }); }
+}
+
+test('iOS 連點攻擊：第一下照常產生 click，後續幾下取消預設行為，每一下都送攻擊', { skip }, () => withTouch(async () => {
+  await freshPage();
+  const [x, y] = await run(TOUCH_LOG(true) + `return mid(document.querySelector('.th-attack'));`);
+  for (let i = 0; i < 3; i++) await tap(x, y);
+  const quick = await run(`await frames(2); return { ev:ev.splice(0), log:[...log] };`);
+  assert.deepEqual(quick.ev, ['touchstart', 'touchend', 'click', 'touchstart!', 'touchend!', 'touchstart!', 'touchend!']);
+  assert.deepEqual(quick.log, ['combat.attack:fire', 'combat.attack:fire', 'combat.attack:fire']);
+  await run(`await sleep(750);`);
+  await tap(x, y);
+  assert.deepEqual(await run(`await frames(2); return ev;`), ['touchstart', 'touchend', 'click']);   // 隔一段時間再點：恢復正常
+}));
+
+test('iOS 連點：左手按著搖桿、右手在空白處連點，後續幾下同樣取消，移動不中斷', { skip }, () => withTouch(async () => {
+  await freshPage();
+  const [w, h] = await run(TOUCH_LOG(true) + `return [innerWidth, innerHeight];`);
+  const stick = [w * .2, h * .6, 1], up = [w * .2, h * .6 - 60, 1];
+  await touch('touchStart', [stick]);
+  await touch('touchMove', [up]);
+  await run(`ev.length = 0;`);
+  for (let i = 0; i < 2; i++) await tap(w * .6, h * .3, 2, [up]);
+  const r = await run(`await frames(2); return { ev:ev.filter(t => t !== 'click'), moves:bridge.activeMoves() };`);
+  await touch('touchEnd', []);
+  assert.deepEqual(r.ev, ['touchstart', 'touchend', 'touchstart!', 'touchend!']);
+  assert.deepEqual(r.moves, ['move.forward']);
+}));
+
+test('iOS 連點：編輯面板的按鈕不受影響，連點每一下都有 click', { skip }, () => withTouch(async () => {
+  await freshPage();
+  const [x, y] = await run(TOUCH_LOG(true) + `hud.editLayout(true); await frames(2); return mid(document.querySelector('[data-act=all]'));`);
+  for (let i = 0; i < 2; i++) await tap(x, y);
+  assert.deepEqual(await run(`await frames(2); return ev;`), ['touchstart', 'touchend', 'click', 'touchstart', 'touchend', 'click']);
+}));
+
+test('其他平台（Android 等）不掛觸控監聽，連點不取消預設行為', { skip }, () => withTouch(async () => {
+  await freshPage();
+  const [x, y] = await run(TOUCH_LOG(false) + `return mid(document.querySelector('.th-attack'));`);
+  for (let i = 0; i < 2; i++) await tap(x, y);
+  const r = await run(`await frames(2); return { ev:ev.filter(t => t !== 'click'), log };`);
+  assert.deepEqual(r.ev, ['touchstart', 'touchend', 'touchstart', 'touchend']);
+  assert.deepEqual(r.log, ['combat.attack:fire', 'combat.attack:fire']);
+}));
