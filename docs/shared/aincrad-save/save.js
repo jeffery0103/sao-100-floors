@@ -16,6 +16,7 @@ export const SLOT = 'main';
 export const LEGACY_KEY = 'sao_save_state';
 export const EXPORT_KEY = 'last-export';
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const REVOKE_DELAY_MS = 60000; // 下載網址延後撤銷，大檔下載才讀得完
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
 // 停止鏡像的開關：第 15 層改用本模組、實機驗證後，由站長在這裡改成 false（全站一起停）。
 // false 時不再寫回舊鍵；共用存檔是空的時仍會從舊鍵匯入一次。
@@ -716,25 +717,29 @@ export function openSave(options = {}) {
       return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, exported_restorable: known ? exp.restorable : null, exported_reason: known && !exp.restorable ? (exp.reason ?? null) : null, changed_since_export: r.status === 'ok' && !same, persistent: !degraded };
     },
     // 下載 .sao.json 備份；匯入走 importFile
-    async exportFile({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) {
+    async exportFile({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob, setTimeout: later = globalThis.setTimeout } = {}) {
       const raw = await readMain();
       if (raw == null) return { ok: false, status: degraded ? 'unavailable' : 'empty', reason: 'empty' };
       const name = filename || `aincrad-save-${new Date().toISOString().slice(0, 10)}.sao.json`;
       const blob = new B([raw], { type: 'application/json' });
       // 實際檔案大小（位元組），中文一個字是 3 個位元組
       const bytes = Number.isSafeInteger(blob?.size) ? blob.size : utf8Bytes(raw);
-      // 能不能匯回：用本版 importFile 的規則判斷（大小、格式、版本），不保證別的裝置有足夠空間
-      const check = inspect(raw);
-      const whyNot = bytes > MAX_IMPORT_BYTES ? 'too large'
-        : check.status === 'ok' ? null
-          : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
-      const restorable = whyNot == null;
+      // 先下載再判斷：下載要在玩家點擊的當下觸發，解碼要等一下
       const url = U.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => U.revokeObjectURL(url), 0);
-      const rev = inspect(raw).doc?.save_meta?.rev ?? 0;
+      later(() => U.revokeObjectURL(url), REVOKE_DELAY_MS);
+      // 能不能匯回：用本版 importFile 的規則判斷（大小、格式、版本），不保證別的裝置有足夠空間
+      // 和 importFile 一樣用 Blob 解碼後的文字判斷（解碼會去掉開頭的 BOM）
+      let decoded = raw.replace(/^\uFEFF/, '');
+      if (typeof blob?.text === 'function') { try { decoded = await blob.text(); } catch { /* 退回去掉 BOM 的原文 */ } }
+      const check = inspect(decoded);
+      const whyNot = bytes > MAX_IMPORT_BYTES ? 'too large'
+        : check.status === 'ok' ? null
+          : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
+      const restorable = whyNot == null;
+      const rev = check.doc?.save_meta?.rev ?? 0;
       // 只記在旁邊的鍵，不改存檔本身
       if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable, ...(whyNot ? { reason: whyNot } : {}) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
       // 不能匯回（太大、壞掉、版本較新）時照樣讓玩家把原文存下來救援，但明白回報原因
