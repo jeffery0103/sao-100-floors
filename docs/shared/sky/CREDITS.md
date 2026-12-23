@@ -57,6 +57,13 @@
   - Thompson, W. B., Shirley, P. & Ferwerda, J. A. 2002, *A Spatial Post-Processing Algorithm for Images of Night Scenes*, Journal of Graphics Tools 7(1), 1。
   - 照度的參考值（日落約 400 lux、民用曙暮光結束約 3 lux、滿月約 0.25 lux、星光約 0.001 lux 以下）是常用的天文與照明數值。
 
+## 雲的畫法：第 43 層的天空
+
+- **來源**：`docs/demos/floor-043/sky.js`，第 43 層，作者 @waterdolphinkiller。
+- **授權**：MIT（本 repo 的 `LICENSE-CODE`）。由作者在 Discord 提議，並同意放進共用天空。
+- **參考了什麼**：用細的雜訊沿著粗的雜訊撕開雲的邊緣（包括把粗雜訊的值加進細雜訊取樣位置的做法），以及比較粗雜訊在光源方向的高低，分出受光面和背光面。
+- **我們做了什麼**：改寫成 `sky-render.js` 的 `fbm3Rise`、`cloudEdge`、`domeCloudField`、`layerTauBase`。雜訊改用共用天空有週期的 value noise，跟著塔鐘和風移動；高低差跟第一次取樣一起算出，不用再取樣一次；遠處比像素還細的部分會淡掉；沿用 preset 的雲量、密度和顏色。
+
 ## 其他
 
 - 流星雨的輻射點、極大日（以太陽黃經表示）和 ZHR：取整後的公開天文常識數值（International Meteor Organization 年度流星雨表的常用值），只用來排程與決定方向。

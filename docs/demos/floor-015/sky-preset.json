@@ -1,0 +1,38 @@
+{
+  "$schema": "../../shared/sky/sky-preset.schema.json",
+  "id": "floor-015",
+  "floor": 15,
+  "name": {
+    "zh": "第 15 層・潮汐鹽峽與懸索渡口",
+    "en": "Floor 15 · Tidal Salt-Fjord & Cable Crossings"
+  },
+  "notes": "Nordic fjord crisp daylight (5500K noon), cool slate-blue horizon mist, and brisk westerly coastal winds (environment.yaml: sky_dome_ceiling_height_m 385 m).",
+  "dome": {
+    "heightM": 385,
+    "seams": 0
+  },
+  "atmosphere": {
+    "turbidity": 1.15,
+    "rayleigh": 1.0,
+    "exposure": 1.02
+  },
+  "fog": {
+    "density": 0.0022,
+    "horizonHaze": 0.45
+  },
+  "clouds": {
+    "coverage": 0.46,
+    "density": 0.88,
+    "speed": 1.25,
+    "altitudeM": 1500,
+    "windDeg": 270
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.15,
+    "milkyWay": 1.0
+  }
+}

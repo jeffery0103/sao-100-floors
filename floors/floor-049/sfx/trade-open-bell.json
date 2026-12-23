@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "trade-open-bell",
+  "title": "開秤鐘",
+  "category": "floor-049",
+  "zone": "穹頂市集",
+  "purpose": "正照開始，全層可聞，一聲",
+  "description": "A4 青銅鐘一聲：基音、小三度分音、五度與高八度分音，明亮、尾音長；起音帶一點敲擊噪音。",
+  "original": true,
+  "duration": 5.5,
+  "gain": 0.8,
+  "stackable": false,
+  "layers": [
+    {"source":"oscillator","waveform":"sine","start":0,"duration":4,"frequency":{"from":220,"to":220,"curve":"exponential"},"gain":0.35,"envelope":{"attack":0.003,"decay":3.98,"sustain":0,"release":1.4},"filter":{"type":"lowpass","from":1200,"to":1200,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":4,"frequency":{"from":440,"to":440,"curve":"exponential"},"gain":0.5,"envelope":{"attack":0.003,"decay":3.8,"sustain":0,"release":1.4},"filter":{"type":"lowpass","from":3000,"to":3000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":4,"frequency":{"from":523.6,"to":523.6,"curve":"exponential"},"gain":0.3,"envelope":{"attack":0.003,"decay":3.04,"sustain":0,"release":1.2},"filter":{"type":"lowpass","from":4000,"to":4000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":4,"frequency":{"from":660,"to":660,"curve":"exponential"},"gain":0.22,"envelope":{"attack":0.003,"decay":2.28,"sustain":0,"release":1},"filter":{"type":"lowpass","from":5000,"to":5000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":4,"frequency":{"from":880,"to":880,"curve":"exponential"},"gain":0.2,"envelope":{"attack":0.003,"decay":1.9,"sustain":0,"release":0.9},"filter":{"type":"lowpass","from":6000,"to":6000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":1,"frequency":{"from":1214.3999999999999,"to":1214.3999999999999,"curve":"exponential"},"gain":0.12,"envelope":{"attack":0.002,"decay":0.9,"sustain":0,"release":0.5},"filter":{"type":"lowpass","from":7000,"to":7000,"q":0.7}},
+    {"source":"noise","start":0,"duration":0.04,"frequency":{"from":1000,"to":1000,"curve":"linear"},"gain":0.25,"envelope":{"attack":0.001,"decay":0.03,"sustain":0,"release":0.01},"filter":{"type":"bandpass","from":3500,"to":1800,"q":1.2}}
+  ]
+}

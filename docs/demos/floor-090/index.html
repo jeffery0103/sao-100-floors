@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f0a854' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%2316233b' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
+  <title>第 90 層：蒼穹迴廊（3D 實機世界）| SAO 100 Floors</title>
+  <meta name="description" content="SAO 100 Floors 第 90 層《蒼穹迴廊》1:1 3D 實機世界：仰望頭頂遮天偏心冷白鋼巨鐘與 12 秒低垂巨擺，漫步守燈廊層疊立體山城、星火大酒館玻璃穹頂與正南外懸白大理石燈火觀景長廊，俯瞰向外凸展開的八十九層萬家燈火，直抵正北無頂星海圓形劍塚。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+      "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.0/build/index.module.js"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" />
+</head>
+<body>
+  <canvas id="world-canvas" aria-label="第 90 層蒼穹迴廊 3D 世界畫布"></canvas>
+  <div class="f090-scrim" aria-hidden="true"></div>
+
+  <!-- 原稿概念圖半透明疊影比對器（按 O 喚出） -->
+  <div id="f090-ref-overlay" class="f090-ref-overlay hidden">
+    <img id="f090-ref-img" alt="第 90 層定稿概念圖疊影對照" />
+    <div class="f090-ref-controls">
+      <div class="f090-ref-head">
+        <span id="f090-ref-title">原稿疊影比對</span>
+        <button type="button" id="btn-close-overlay" class="f090-chip">關閉</button>
+      </div>
+      <label class="f090-ref-row">
+        <span>透明度</span>
+        <input type="range" id="f090-ref-opacity" min="5" max="90" value="48" />
+      </label>
+      <label class="f090-ref-row">
+        <span>分割拉簾</span>
+        <input type="range" id="f090-ref-wipe" min="0" max="100" value="100" />
+      </label>
+    </div>
+  </div>
+
+  <!-- 左上 SAO 45° 狀態列與 68.2 kPa 高空微氣候計 -->
+  <header class="f090-hud-top-left">
+    <div class="f090-hp-frame">
+      <span id="hud-player-id" class="f090-player-name">VANGUARD</span>
+      <div class="f090-hp-track" aria-label="HP">
+        <div class="f090-hp-fill"></div>
+      </div>
+      <span class="f090-lv-tag">LV.114 · F090</span>
+    </div>
+    <div class="f090-env-strip">
+      <span id="hud-pendulum-dot" class="f090-beat-dot" title="12.0s × 38 Hz 巨鐘結構心跳"></span>
+      <span id="hud-zone-name" class="f090-zone-badge">守燈廊・層疊立體千人山城</span>
+      <span id="hud-climate-readout" class="f090-climate-mono">68.2 kPa · +3.5°C</span>
+    </div>
+  </header>
+
+  <!-- 右上視角模式（漫步／高速飛行／全島自由觀察）、白模開關與時段列 -->
+  <nav class="f090-hud-top-right" aria-label="視角與白模檢視工具列">
+    <button type="button" id="btn-mode-explore" class="f090-chip active" title="1.74m 主角地面實走">漫步</button>
+    <button type="button" id="btn-mode-fly" class="f090-chip" title="按 F 進入高速自由飛行（滾輪調速 / Shift 極速）">[F] 高速飛行</button>
+    <button type="button" id="btn-fly-speed" class="f090-chip hidden" title="點擊切換飛行檔速，或直接滾動滑鼠滾輪調速">120 m/s</button>
+    <button type="button" id="btn-mode-orbit" class="f090-chip" title="按 G 進入全島 360° 自由觀察（左鍵環繞 / 右鍵平移 / 雙擊定位）">[G] 自由觀察</button>
+    <button type="button" id="btn-toggle-wire" class="f090-chip">[B] 框線</button>
+    <button type="button" id="btn-toggle-labels" class="f090-chip">[L] 名牌</button>
+    <button type="button" id="btn-toggle-overlay" class="f090-chip">[O] 疊影</button>
+    <button type="button" id="btn-toggle-diag" class="f090-chip">[F3]</button>
+    <button type="button" class="f090-chip" data-phase="morning">晨曦</button>
+    <button type="button" class="f090-chip" data-phase="noon">清光</button>
+    <button type="button" class="f090-chip active" data-phase="evening">暮色</button>
+    <button type="button" class="f090-chip" data-phase="night">極光夜</button>
+    <button type="button" id="btn-open-menu" class="f090-chip">[M] 傳送 / 選單</button>
+  </nav>
+
+  <!-- F3 工程座標與 Draw Calls 即時診斷面板 -->
+  <aside id="f090-diag-panel" class="f090-diag-panel hidden" aria-live="off">
+    <div id="f090-diag-text">Initializing Floor 090 BVH &amp; Blockout...</div>
+  </aside>
+
+  <!-- 底部 00–08 九大概念圖機位一鍵瞬切列 -->
+  <footer class="f090-hud-bottom">
+    <div id="f090-view-bar" class="f090-view-bar" role="toolbar" aria-label="九大概念圖機位瞬切"></div>
+    <div id="f090-controls-hint" class="f090-controls-hint">
+      WASD 移動 · Shift 奔跑 · 拖曳環視 · [F] 高速飛行 (E/Q 升降·滾輪調速·Shift 極速) · [G] 全島自由觀察 (左鍵旋轉·右鍵平移·雙擊定位) · [0–9] 九景機位
+    </div>
+  </footer>
+
+  <!-- 共用 SAO 系統選單原生對話框 -->
+  <dialog id="window" class="ac-menu"></dialog>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

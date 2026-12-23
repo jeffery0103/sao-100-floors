@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>共用狀態顯示層 · 示範</title>
+<link rel="stylesheet" href="../aincrad-ui/menu.css">
+<link rel="stylesheet" href="status-hud.css">
+<link rel="stylesheet" href="frame.css">
+<style>body{margin:0;height:100vh;background:linear-gradient(#3a6d86,#18323f)}</style>
+<body>
+<dialog id="menu"></dialog>
+<script type="module">
+// ?hud=shared：觸控改由 aincrad-hud 負責。?bare=1：只用狀態顯示，不要外框。沒有參數：外框自己的觸控鍵。
+import { createStatusHud } from './status-hud.js';
+import { createHudFrame } from './frame.js';
+import { createMenuFrame } from './menu-frame.js';
+import { createMenuPages } from './pages.js';
+
+const query = new URLSearchParams(location.search), sent = [];
+const dialog = document.querySelector('#menu');
+let touch, frame, page;
+const objective = '走到廣場';
+function send(e) {
+  sent.push(e);
+  if (e.id === 'ui.menu') { page('log'); dialog.showModal(); }
+  if (e.id === 'ui.back') { win.show(''); dialog.close(); }
+  return 'accepted';
+}
+const win = createMenuFrame(dialog,{rail:[['log','任務','QUEST','journal'],['map','地圖','MAP','map']],floor:'示範',send,visit:id => page(id)});
+const pages = createMenuPages({send});
+page = id => { if (win.show(id)) win.body.replaceChildren(id === 'log' ? pages.log({objective,sections:[{title:'主線',rows:[{title:'第一步',text:'和守衛說話',mark:'進行中'}]},{title:'支線',rows:[]}]}) : '樓層自己的地圖'); };
+
+if (query.get('hud') === 'shared') {
+  const [{createTouchHud},{createActionBridge}] = await Promise.all([import('../aincrad-hud/hud.js'),import('../aincrad-hud/action-bridge.js')]);
+  const css = Object.assign(document.createElement('link'),{rel:'stylesheet',href:'../aincrad-hud/hud.css'});
+  await new Promise(done => { css.onload = done; document.head.append(css); });
+  // 示範沒有跳躍，也不顯示讀數；要隱藏 aincrad-hud 的部分由頁面自己決定。
+  document.head.append(Object.assign(document.createElement('style'),{textContent:'.th-jump,.th-stats{display:none}'}));
+  document.documentElement.dataset.hud = 'shared';
+  touch = createTouchHud({bridge:createActionBridge({dispatch:send,reset() {}}),storage:null});
+  touch.setParty([1,2,3].map(slot => ({slot,id:'p'+slot,label:['甲乙丙'[slot-1],''],active:slot === 1})));
+  const map = Object.assign(document.createElement('canvas'),{width:96,height:96}), pen = map.getContext('2d');
+  pen.fillStyle = '#4b7a5c'; pen.fillRect(0,0,96,96);
+  touch.setMinimap(map); touch.showMinimap(true);
+  touch.setSkills([{id:'main',label:['劍技','']},{id:'burst',label:['大招','']}]);
+}
+if (!query.has('bare')) frame = createHudFrame({
+  name:'示範',hero:'主角',place:'示範地點',title:'示範樓層',loading:'載入中…',send,guardZoom:true,
+  buttons:[
+    {id:'sound',label:'音效',icon:'M3 9h4l5-4v14l-5-4H3z M16 8q5 4 0 8',toggle:['音效開','音效關'],event:{id:'sound.toggle'}},
+    {id:'openMenu',label:'選單',icon:'M4 7h16M4 12h16M4 17h16',event:{id:'ui.menu'}},
+    {id:'switch',label:'切換主角',icon:'<circle cx="10" cy="8" r="3"/><path d="M3 20q0-10 13-6m1-11 4 4-4 4m-2-4h6"/>',party:true,solo:true}
+  ]
+});
+const hud = createStatusHud({name:'示範',send,nodes:frame?.nodes.status});
+window.example = {hud,frame,touch,win,sent};   // 供瀏覽器測試使用
+
+let t = 0, hp = 60;
+const step = now => {
+  const dt = Math.min(.1,(now-t)/1000 || 0); t = now;
+  hp = (hp+dt*6) % 100;
+  touch?.setHp(hp,100);
+  frame?.render({party:[{slot:1,name:'主角',active:true},{slot:2,name:'同伴'}],prompt:{label:'交談'},minimap:false,
+    combat:{ready:true,skills:[{slot:'dash',name:'突進',left:0},{slot:'main',name:'劍技',left:.5,seconds:3},{slot:'guard',name:'格擋',left:0},{slot:'burst',name:'大招',left:0,full:.42}]}});
+  hud.tick(dt);
+  hud.render({place:'示範地點',objective:'目前目標：'+objective,message:'這是一則訊息',ready:true,
+    hints:['WASD 行走 · H 說明'],hp:{now:Math.round(hp),max:100},growth:{level:3,exp:Math.round(hp),need:100},wallet:120,
+    quick:[{id:'potion',name:'回復藥水',count:3,slot:1}],effects:[{id:'regen',name:'回復',glyph:'癒',left:8,share:.6,text:'持續回復',color:'#9fe8b0'}],
+    combat:{count:4,left:.6,foes:[{id:'w',name:'灰狼',level:5,share:.7,named:true,x:.6,y:.45}],
+      numbers:[{id:Math.floor(now/800),value:37,x:.6,y:.4,age:(now%800)/800}]}});
+  requestAnimationFrame(step);
+};
+requestAnimationFrame(step);
+</script>

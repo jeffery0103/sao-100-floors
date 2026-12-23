@@ -1,0 +1,325 @@
+{
+  "group": "skills",
+  "environment": "castle",
+  "sounds": {
+    "swing-kirito": {
+      "for": "Kirito's one-handed longsword: every swing and every blow of a sword skill",
+      "gain": 0.6,
+      "max": 0.45,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "velocity": 15,
+            "intensity": 0.7
+          }
+        }
+      ],
+      "takes": [
+        {
+          "0": {
+            "direction": "left_to_right"
+          }
+        },
+        {
+          "0": {
+            "direction": "right_to_left",
+            "velocity": 17
+          }
+        },
+        {
+          "0": {
+            "direction": "top_to_bottom",
+            "velocity": 13
+          }
+        },
+        {
+          "0": {
+            "direction": "center",
+            "velocity": 16,
+            "intensity": 0.6
+          }
+        }
+      ]
+    },
+    "swing-kirito-heavy": {
+      "for": "Kirito's heavy blows (Sonic Leap, Vertical Arc, the burst blows)",
+      "gain": 0.7,
+      "max": 0.5,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "velocity": 17,
+            "intensity": 0.9
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "direction": "right_to_left",
+            "velocity": 19
+          }
+        }
+      ],
+      "lead": 0.25
+    },
+    "swing-asuna": {
+      "for": "Asuna's rapier: thin and fast cuts",
+      "gain": 0.55,
+      "max": 0.35,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "dagger",
+            "primary_material": "steel",
+            "velocity": 20,
+            "intensity": 0.55
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "direction": "right_to_left",
+            "velocity": 23
+          }
+        },
+        {
+          "0": {
+            "direction": "top_to_bottom",
+            "velocity": 18
+          }
+        }
+      ]
+    },
+    "swing-asuna-heavy": {
+      "for": "Asuna's heavy blows",
+      "gain": 0.65,
+      "max": 0.45,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "shortsword",
+            "primary_material": "steel",
+            "velocity": 24,
+            "intensity": 0.9
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "direction": "right_to_left",
+            "velocity": 26
+          }
+        }
+      ]
+    },
+    "swing-yuuki": {
+      "for": "Yuuki's one-handed sword: quick, light cuts",
+      "gain": 0.6,
+      "max": 0.4,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "shortsword",
+            "primary_material": "steel",
+            "velocity": 21,
+            "intensity": 0.65
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "direction": "right_to_left",
+            "velocity": 24
+          }
+        },
+        {
+          "0": {
+            "direction": "top_to_bottom",
+            "velocity": 19
+          }
+        }
+      ]
+    },
+    "swing-yuuki-heavy": {
+      "for": "Yuuki's heavy blows and her counter slash after a Whirl Parry",
+      "gain": 0.7,
+      "max": 0.55,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "shortsword",
+            "primary_material": "steel",
+            "velocity": 22,
+            "intensity": 0.9
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "direction": "right_to_left",
+            "velocity": 25
+          }
+        }
+      ]
+    },
+    "thrust": {
+      "for": "a thrust of any hero (Linear, the rapier thrusts, Yuuki's stabs)",
+      "gain": 0.6,
+      "max": 0.4,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "thrust",
+            "weapon_type": "shortsword",
+            "primary_material": "steel",
+            "velocity": 22,
+            "intensity": 0.75
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 26
+          }
+        },
+        {
+          "0": {
+            "velocity": 19,
+            "weapon_type": "dagger"
+          }
+        }
+      ]
+    },
+    "skill-charge": {
+      "for": "a sword skill gathers itself before the first blow: the blade turns in the hand",
+      "gain": 0.5,
+      "max": 0.7,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "weapon_spin",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "velocity": 7,
+            "intensity": 0.45
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 8,
+            "weapon_type": "shortsword"
+          }
+        }
+      ]
+    },
+    "burst-cut": {
+      "for": "the cut-in of a burst skill: the blade drawn back along its sheath and spun",
+      "gain": 0.75,
+      "max": 1.0,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "draw_weapon",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "velocity": 6,
+            "intensity": 0.8
+          }
+        },
+        {
+          "tool": "weapon",
+          "at": 0.25,
+          "args": {
+            "action_type": "weapon_spin",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "velocity": 14,
+            "intensity": 0.8
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "1": {
+            "velocity": 16,
+            "weapon_type": "shortsword"
+          }
+        }
+      ]
+    },
+    "burst-finish": {
+      "for": "the last blow of a burst: a deep heavy impact under the hit",
+      "gain": 1.0,
+      "max": 1.4,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "greatsword",
+            "primary_material": "steel",
+            "velocity": 20,
+            "intensity": 1.0
+          }
+        },
+        {
+          "tool": "impact",
+          "at": 0.01,
+          "args": {
+            "mode": "impact",
+            "primary_material": "steel",
+            "secondary_material": "stone",
+            "scale": "large",
+            "intensity": 0.9,
+            "preset": "AAA Game Combat"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "1": {
+            "preset": "Martial Arts",
+            "intensity": 1.0
+          }
+        }
+      ],
+      "lead": 0.1
+    }
+  }
+}

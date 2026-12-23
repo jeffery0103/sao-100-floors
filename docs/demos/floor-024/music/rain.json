@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "rain",
+  "title": "雨覆湖面",
+  "scene": "雨天疊加層",
+  "description": "以慢速高頻雨滴與低頻空心和弦構成可疊加的雨景，不重啟底層區域音樂。",
+  "original": true,
+  "bpm": 64,
+  "timeSignature": [4, 4],
+  "key": { "tonic": "D", "scale": "Dorian overlay" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 64 },
+  "instruments": {
+    "rain": {
+      "waveform": "noise",
+      "range": [40, 90],
+      "gain": 0.055,
+      "envelope": { "attack": 0.08, "decay": 0.18, "sustain": 0.24, "release": 0.3 },
+      "filterHz": 6800
+    },
+    "drop": {
+      "waveform": "sine",
+      "range": [60, 96],
+      "gain": 0.055,
+      "envelope": { "attack": 0.001, "decay": 0.05, "sustain": 0.04, "release": 0.12 },
+      "filterHz": 7800
+    },
+    "mist": {
+      "waveform": "triangle",
+      "range": [36, 72],
+      "gain": 0.07,
+      "envelope": { "attack": 0.7, "decay": 0.4, "sustain": 0.5, "release": 1.1 },
+      "filterHz": 2100
+    }
+  },
+  "patterns": {
+    "rainA": [[0, 62, 0.75, 0.42], [1, 66, 0.75, 0.32], [2.25, 58, 0.75, 0.38], [3.25, 64, 0.75, 0.3]],
+    "rainB": [[0.5, 68, 0.75, 0.38], [1.75, 60, 0.75, 0.3], [2.75, 64, 0.75, 0.34]],
+    "dropA": [[0.5, 81, 0.12, 0.4], [2.25, 74, 0.12, 0.34], [3.5, 86, 0.12, 0.42]],
+    "dropB": [[1.25, 76, 0.12, 0.36], [2.75, 84, 0.12, 0.4]],
+    "dropRest": [],
+    "mistA": [[0, 50, 4, 0.28], [0, 57, 4, 0.22]],
+    "mistB": [[0, 48, 4, 0.28], [0, 55, 4, 0.2]],
+    "mistC": [[0, 53, 4, 0.26], [0, 60, 4, 0.2]]
+  },
+  "voices": [
+    {
+      "instrument": "rain",
+      "sequence": ["rainA", "rainB", "rainA", "rainB", "rainB", "rainA", "rainB", "rainA", "rainA", "rainB", "rainA", "rainB", "rainB", "rainA", "rainB", "rainA"]
+    },
+    {
+      "instrument": "drop",
+      "sequence": ["dropA", "dropRest", "dropB", "dropRest", "dropA", "dropB", "dropRest", "dropA", "dropRest", "dropB", "dropA", "dropRest", "dropB", "dropRest", "dropA", "dropRest"]
+    },
+    {
+      "instrument": "mist",
+      "sequence": ["mistA", "mistA", "mistB", "mistC", "mistA", "mistB", "mistC", "mistA", "mistB", "mistC", "mistA", "mistB", "mistC", "mistB", "mistA", "mistA"]
+    }
+  ]
+}

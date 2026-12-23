@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
   <title>SAO 100 Floors — 刀劍神域 100 層浮游鋼鐵之城開源共創計畫</title>
-  <meta name="description" content="必須是真的飛上去的鋼鐵之城。SAO 100 Floors 是全球玩家與 AI 協作的開源非營利同人世界觀檔案庫（The Seed World-Pack #001）：已建成 62 層世界設定與 28 座免安裝瀏覽器實機世界（26 座 3D WebGL／WebGPU＋2 座 2D 機制原型）、61 款共用 3D 模型、71 動作庫與全感官環境參數。" />
+  <meta name="description" content="必須是真的飛上去的鋼鐵之城。SAO 100 Floors 是全球玩家與 AI 協作的開源非營利同人世界觀檔案庫（The Seed World-Pack #001）：已點亮 61/100 層、建檔 67 層與 30 座免安裝瀏覽器實機世界（28 座 3D WebGL／WebGPU＋2 座 2D 機制原型）、67 款共用 3D 模型、71 動作庫與全感官環境參數。" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="theme-color" content="#08090B" />
 
@@ -15,8 +15,11 @@
   <link rel="alternate" hreflang="en" href="https://waterdolphinkiller.github.io/sao-100-floors/en/" />
   <link rel="alternate" hreflang="ja" href="https://waterdolphinkiller.github.io/sao-100-floors/ja/" />
   <link rel="alternate" hreflang="x-default" href="https://waterdolphinkiller.github.io/sao-100-floors/" />
-  <link rel="describedby" href="https://waterdolphinkiller.github.io/sao-100-floors/llms.txt" />
+  <link rel="describedby" href="https://waterdolphinkiller.github.io/sao-100-floors/llms.txt" type="text/markdown" />
   <link rel="alternate" type="text/markdown" href="https://waterdolphinkiller.github.io/sao-100-floors/index.md" title="Markdown Companion" />
+  <link rel="alternate" type="application/atom+xml" href="https://waterdolphinkiller.github.io/sao-100-floors/feed.xml" title="SAO 100 Floors Atom Feed" />
+  <link rel="alternate" type="application/feed+json" href="https://waterdolphinkiller.github.io/sao-100-floors/feed.json" title="SAO 100 Floors JSON Feed" />
+  <link rel="alternate" type="application/json" href="https://waterdolphinkiller.github.io/sao-100-floors/world-state.json" title="Live World-State JSON" />
 
   <!-- Open Graph & Social Preview -->
   <meta property="og:type" content="website" />
@@ -25,8 +28,8 @@
   <meta property="og:locale:alternate" content="en_US" />
   <meta property="og:locale:alternate" content="ja_JP" />
   <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/" />
-  <meta property="og:title" content="SAO 100 Floors — 28 座免安裝 3D 世界 × 刀劍神域 100 層開源共創計畫" />
-  <meta property="og:description" content="全球玩家與 AI 聯手建成艾恩葛朗特 1 至 100 層：28 座瀏覽器實機 3D／2D 世界即點即玩、62 層世界規格、61 款共用 3D PBR 模型與全感官環境參數（CC BY-SA 4.0 + MIT）。" />
+  <meta property="og:title" content="SAO 100 Floors — 30 座免安裝實機世界 × 刀劍神域 100 層開源共創計畫" />
+  <meta property="og:description" content="全球玩家與 AI 聯手建成艾恩葛朗特 1 至 100 層：30 座瀏覽器實機 3D／2D 世界即點即玩、67 層世界規格、67 款共用 3D PBR 模型與全感官環境參數（CC BY-SA 4.0 + MIT）。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
@@ -34,8 +37,8 @@
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="SAO 100 Floors — 28 座 3D 實機世界 × 100 層開源共創計畫" />
-  <meta name="twitter:description" content="必須是真的飛上去的鋼鐵之城。互動式 3D 百層觀測站、28 座瀏覽器可玩世界與全球開源同人資料庫（CC BY-SA 4.0 + MIT）。" />
+  <meta name="twitter:title" content="SAO 100 Floors — 30 座實機世界 × 100 層開源共創計畫" />
+  <meta name="twitter:description" content="必須是真的飛上去的鋼鐵之城。互動式 3D 百層觀測站、30 座瀏覽器可玩世界與全球開源同人資料庫（CC BY-SA 4.0 + MIT）。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
 
   <!-- Typography -->
@@ -45,148 +48,351 @@
   <link rel="stylesheet" href="./styles.css?v=7" />
 
   <!-- 2026 Unified @graph JSON-LD -->
+  <!-- SEO_JSONLD_START -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebSite",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#website",
-        "url": "https://waterdolphinkiller.github.io/sao-100-floors/",
-        "name": "SAO 100 Floors — 刀劍神域 100 層開源共創計畫",
-        "alternateName": "Open-Source Aincrad 100-Floor Co-Creation Archive",
-        "inLanguage": ["zh-Hant", "en", "ja"],
-        "publisher": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org" }
-      },
-      {
-        "@type": "Organization",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org",
-        "name": "SAO 100 Floors Community",
-        "url": "https://github.com/waterdolphinkiller/sao-100-floors",
-        "sameAs": [
-          "https://github.com/waterdolphinkiller/sao-100-floors",
-          "https://github.com/waterdolphinkiller/the-seed",
-          "https://discord.gg/B5aDevWKFs",
-          "https://www.instagram.com/sao100floors/",
-          "https://www.threads.com/@sao100floors",
-          "https://www.facebook.com/sao100floors/",
-          "https://x.com/sao100floors",
-          "https://www.pinterest.com/sao100floors/",
-          "https://www.youtube.com/@sao100floors"
-        ]
-      },
-      {
-        "@type": "WebPage",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#webpage",
-        "url": "https://waterdolphinkiller.github.io/sao-100-floors/",
-        "name": "SAO 100 Floors — 艾恩葛朗特 3D 觀測站、28 座實機世界與百層共創圖譜",
-        "description": "互動式 Three.js 浮游鋼鐵之城觀測站、28 座免安裝瀏覽器 3D／2D 可玩樓層、1 至 100 層建設進度圖譜、四級設定裁決法典與黑鐵宮建造者名錄。",
-        "inLanguage": "zh-Hant",
-        "isPartOf": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#website" },
-        "primaryImageOfPage": {
-          "@type": "ImageObject",
-          "url": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
-          "width": 1280,
-          "height": 640
-        },
-        "dateModified": "2026-12-18"
-      },
-      {
-        "@type": "SoftwareSourceCode",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#repo",
-        "name": "sao-100-floors",
-        "codeRepository": "https://github.com/waterdolphinkiller/sao-100-floors",
-        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
-        "programmingLanguage": ["Markdown", "YAML", "Python", "JavaScript", "TypeScript", "GLSL"],
-        "isBasedOn": "https://github.com/waterdolphinkiller/the-seed",
-        "description": "Open-source fan-made Aincrad 100-floor worldbuilding database (The Seed World-Pack #001) with 28 browser-playable demos, 61 shared 3D PBR assets, sensory environment specs, boss mechanics, and Three.js observatory."
-      },
-      {
-        "@type": "VideoGame",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#game",
-        "name": "SAO 100 Floors — 艾恩葛朗特 3D 實機原型集",
-        "url": "https://waterdolphinkiller.github.io/sao-100-floors/#showcase",
-        "applicationCategory": "Game",
-        "operatingSystem": "Web Browser (WebGL / WebGPU)",
-        "gamePlatform": "Web Browser",
-        "playMode": "SinglePlayer",
-        "genre": ["Action RPG", "Open-Source Worldbuilding"],
-        "isAccessibleForFree": true,
-        "image": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
-        "publisher": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org" }
-      },
-      {
-        "@type": "VideoObject",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#trailer",
-        "name": "SAO 100 Floors 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）",
-        "description": "展示艾恩葛朗特第 1 層起點之鎮至高層 Boss 戰演出的 10 秒概念預告短片。",
-        "thumbnailUrl": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
-        "contentUrl": "https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4",
-        "uploadDate": "2026-12-13",
-        "duration": "PT10S"
-      },
-      {
-        "@type": "ItemList",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#featured-demos",
-        "name": "精選免安裝 3D 實機樓層",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Floor 001 起點之鎮與翡翠草原 3D 世界", "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/" },
-          { "@type": "ListItem", "position": 2, "name": "Floor 015 潮汐鹽峽與懸索渡口 3D 世界", "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" },
-          { "@type": "ListItem", "position": 3, "name": "Floor 041 永夏海岸與白貓小鎮 3D 漫遊", "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/" },
-          { "@type": "ListItem", "position": 4, "name": "Floor 059 丹納克與風之高原 3D 世界", "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/" },
-          { "@type": "ListItem", "position": 5, "name": "Floor 076 弧光之層 Arcturia 3D 世界", "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/" },
-          { "@type": "ListItem", "position": 6, "name": "Floor 084 星穹鋼鐵之城 3D 動作 RPG", "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-084/" }
-        ]
-      },
-      {
-        "@type": "FAQPage",
-        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#faq",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "現在就能在瀏覽器免費遊玩嗎？需要下載或安裝嗎？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "可以，完全免下載安裝！目前全塔已上線 28 座瀏覽器實機可玩樓層（包含 26 座 Three.js WebGL／WebGPU 3D 世界與 2 座 2D 資料驅動機制原型），點擊首頁「實機展示牆」或「百層圖譜」任一標記樓層的 Link Start 即可進入探索與 Boss 戰。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "SAO 100 Floors 計畫要把 index.html 做成網頁遊戲嗎？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "不會把首頁做成簡陋的網頁打怪遊戲。本計畫的核心理念是將世界內容、物理與五感環境規格和渲染載體解耦，並與開源底層引擎 The Seed（waterdolphinkiller/the-seed）分離；index.html 的定位是 3D 浮游鋼鐵之城建築觀測站與百層共創圖譜，讓所有結構化設定未來可直接載入 Unreal、Godot、XR 或全感官模擬引擎。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "一般玩家或創作者如何參與建造這 100 層？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "可以在 100 層圖譜中挑選尚未認領的樓層（包含原著留白的第 76 至 99 層），點擊開啟 GitHub Issue 認領成為層主，或直接貢獻單一劇本、NPC、Boss 機制、全感官環境參數與原創配樂，亦可直接取用全服共用的 61 款 3D PBR 模型、71 動作角色庫與 Sky Lab。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "如果要修改別人的設定或發生創作衝突怎麼決定？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "倉庫設有四級設定修改與衝突裁決法典：無痛優化由維護者直接合併；相容擴寫需 @原作者並適用 7 天靜默防卡死原則；核心改寫預設尊重原作者否決權，同時設有酒館傳聞與異聞錄（rumors/）平行收容機制；全服憲章與路線圖調整則透過 RFC 公開討論 72 小時達成共識。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "貢獻者會獲得什麼榮譽與回饋？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "合併首個 PR 即可永久刻名於黑鐵宮建造者生命之碑，並自動生成可貼在個人 GitHub 主頁的 SAO 玩家狀態卡（SVG）；建成樓層的層主享有冠名權與常駐 NPC 化身權，提交某層最後完工 PR 的玩家則獨享該層 LA 終結者（Last Attack Bonus）榮譽。"
-            }
-          }
-        ]
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#website",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/",
+      "name": "SAO 100 Floors — 刀劍神域 100 層開源共創計畫",
+      "alternateName": "Open-Source Aincrad 100-Floor Co-Creation Archive",
+      "inLanguage": [
+        "zh-Hant",
+        "en",
+        "ja"
+      ],
+      "publisher": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org"
       }
-    ]
-  }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org",
+      "name": "SAO 100 Floors Community",
+      "url": "https://github.com/waterdolphinkiller/sao-100-floors",
+      "sameAs": [
+        "https://github.com/waterdolphinkiller/sao-100-floors",
+        "https://github.com/waterdolphinkiller/the-seed",
+        "https://discord.gg/B5aDevWKFs",
+        "https://www.instagram.com/sao100floors/",
+        "https://www.threads.com/@sao100floors",
+        "https://www.facebook.com/sao100floors/",
+        "https://x.com/sao100floors",
+        "https://www.pinterest.com/sao100floors/",
+        "https://www.youtube.com/@sao100floors"
+      ],
+      "knowsAbout": [
+        "Sword Art Online",
+        "Aincrad 100 Floors",
+        "Open-Source Worldbuilding",
+        "Three.js",
+        "WebGPU",
+        "WebGL2",
+        "Rapier3D",
+        "GLSL",
+        "PBR 3D Assets",
+        "Meshopt",
+        "Neuro-Symbolic AI Game Engines",
+        "Structured Outputs (JSON Schema)",
+        "Astronomical Sky Simulation (BSC5)",
+        "WebMCP",
+        "Schema.org Dataset"
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#webpage",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/",
+      "name": "SAO 100 Floors — 艾恩葛朗特 3D 觀測站、30 座實機世界與百層共創圖譜",
+      "description": "互動式 Three.js 浮游鋼鐵之城觀測站、30 座免安裝瀏覽器 3D／2D 可玩樓層、1 至 100 層建設進度圖譜（已點亮 61/100、67 層建檔）、四級設定裁決法典與黑鐵宮建造者名錄。",
+      "inLanguage": "zh-Hant",
+      "isPartOf": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#website"
+      },
+      "about": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#dataset"
+      },
+      "mainEntity": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#game"
+      },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
+        "width": 1280,
+        "height": 640
+      },
+      "dateModified": "2026-12-20"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#repo",
+      "name": "sao-100-floors",
+      "codeRepository": "https://github.com/waterdolphinkiller/sao-100-floors",
+      "license": [
+        "https://creativecommons.org/licenses/by-sa/4.0/",
+        "https://opensource.org/licenses/MIT"
+      ],
+      "programmingLanguage": [
+        "Markdown",
+        "YAML",
+        "Python",
+        "JavaScript",
+        "TypeScript",
+        "GLSL",
+        "WGSL"
+      ],
+      "runtimePlatform": [
+        "Web Browser (WebGL2 / WebGPU)",
+        "Three.js",
+        "Rapier3D",
+        "Python 3.10+",
+        "Node.js 22+"
+      ],
+      "isBasedOn": "https://github.com/waterdolphinkiller/the-seed",
+      "version": "0.28.0",
+      "creator": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org"
+      },
+      "description": "Open-source fan-made Aincrad 100-floor worldbuilding archive (The Seed World-Pack #001) with 30 browser-playable demos (28 3D + 2 2D), 67 floor dossiers, 67 shared 3D .glb assets (45 cross-floor Meshopt PBR + 22 F001), neuro-symbolic Cardinal engine, transformed BSC5 Sky Lab v0.3, AI integration contracts, and WebMCP agent tools."
+    },
+    {
+      "@type": "Dataset",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#dataset",
+      "name": "SAO 100 Floors — Structured Aincrad 100-Floor Worldbuilding Archive",
+      "description": "Machine-readable open-source archive covering 61/100 illuminated floors, 67 structured floor dossiers, 67 shared 3D PBR .glb assets, 35 Monument Builders, full-sensory environment.yaml specs, boss mechanics, and AI NPC schedules.",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "creator": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org"
+      },
+      "isAccessibleForFree": true,
+      "dateModified": "2026-12-20",
+      "keywords": [
+        "Sword Art Online",
+        "Aincrad 100 Floors",
+        "Open-Source Worldbuilding",
+        "Three.js",
+        "WebGPU",
+        "WebGL2",
+        "Rapier3D",
+        "GLSL",
+        "PBR 3D Assets",
+        "Meshopt",
+        "Neuro-Symbolic AI Game Engines",
+        "Structured Outputs (JSON Schema)",
+        "Astronomical Sky Simulation (BSC5)",
+        "WebMCP",
+        "Schema.org Dataset"
+      ],
+      "distribution": [
+        {
+          "@type": "DataDownload",
+          "encodingFormat": "application/json",
+          "contentUrl": "https://waterdolphinkiller.github.io/sao-100-floors/world-state.json",
+          "name": "Live World-State Snapshot (JSON)"
+        },
+        {
+          "@type": "DataDownload",
+          "encodingFormat": "application/json",
+          "contentUrl": "https://waterdolphinkiller.github.io/sao-100-floors/floors-data.json",
+          "name": "100-Floor Structured Registry (JSON)"
+        },
+        {
+          "@type": "DataDownload",
+          "encodingFormat": "application/json",
+          "contentUrl": "https://waterdolphinkiller.github.io/sao-100-floors/builders.json",
+          "name": "Monument of Builders Registry (JSON)"
+        },
+        {
+          "@type": "DataDownload",
+          "encodingFormat": "application/json",
+          "contentUrl": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/manifest.json",
+          "name": "Shared 3D PBR Model Catalog Manifest (JSON)"
+        },
+        {
+          "@type": "DataDownload",
+          "encodingFormat": "text/markdown",
+          "contentUrl": "https://waterdolphinkiller.github.io/sao-100-floors/llms-full.txt",
+          "name": "Full AI Context Archive (llms-full.txt)"
+        }
+      ]
+    },
+    {
+      "@type": "DataCatalog",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#catalog",
+      "name": "SAO 100 Floors Shared Labs & Asset Catalog",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/",
+      "publisher": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org"
+      },
+      "dataset": [
+        {
+          "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#dataset"
+        }
+      ],
+      "hasPart": [
+        {
+          "@type": "WebPage",
+          "name": "Shared 3D PBR Model Catalog",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/"
+        },
+        {
+          "@type": "WebPage",
+          "name": "ACL Creature Library",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/creature-library/"
+        },
+        {
+          "@type": "WebPage",
+          "name": "Kirito 71-Clip Avatar Lab",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/"
+        },
+        {
+          "@type": "WebPage",
+          "name": "Contributor Leaderboard",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/"
+        }
+      ]
+    },
+    {
+      "@type": "VideoGame",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#game",
+      "name": "SAO 100 Floors — 艾恩葛朗特 3D 實機原型集",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/#showcase",
+      "applicationCategory": "Game",
+      "operatingSystem": "Web Browser (WebGL2 / WebGPU)",
+      "gamePlatform": "Web Browser",
+      "playMode": "SinglePlayer",
+      "genre": [
+        "Action RPG",
+        "Open-Source Worldbuilding"
+      ],
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "30 instant browser-playable Aincrad floors (28 3D + 2 data-driven 2D)",
+        "Astronomically transformed Shared Sky v0.3 with rotated BSC5 star catalog and 35 NASA eclipses",
+        "Neuro-symbolic Cardinal engine with JSON-Schema enum-locked LLM narration",
+        "Multi-engine Web3D showcase: Three.js WebGPU/TSL + Rapier3D, Native WebGL2, Cinema Contact AO",
+        "46-bone cross-floor Avatar Rig v2.0.0 with 71 motion clips and Meshopt PBR asset catalog",
+        "Git-native 4-tier worldbuilding governance and verifiable public contribution ledger"
+      ],
+      "image": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
+      "publisher": {
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org"
+      }
+    },
+    {
+      "@type": "VideoObject",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#trailer",
+      "name": "SAO 100 Floors 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）",
+      "description": "展示艾恩葛朗特第 1 層起點之鎮至高層 Boss 戰演出的 10 秒概念預告短片。",
+      "thumbnailUrl": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
+      "contentUrl": "https://waterdolphinkiller.github.io/sao-100-floors/media/sao-100-floors-trailer.mp4",
+      "encodingFormat": "video/mp4",
+      "uploadDate": "2026-12-13",
+      "duration": "PT10S"
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#featured-demos",
+      "name": "精選免安裝 3D 實機樓層",
+      "numberOfItems": 6,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Floor 001 起點之鎮與翡翠草原（Town of Beginnings）",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Floor 015 潮汐鹽峽與懸索渡口（Brinehold）",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Floor 041 永夏海岸與白貓小鎮（Eversummer Coast）",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "Floor 059 丹納克與風之高原（Danac）",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "name": "Floor 076 弧光之層（Arcturia — 邁向上層的新起點）",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "name": "Floor 084 星穹鋼鐵之城（Astral Steel Citadel）",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-084/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "現在就能在瀏覽器免費遊玩嗎？需要下載或安裝嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以，完全免下載安裝！目前全塔已上線 30 座瀏覽器實機可玩樓層（包含 28 座 Three.js WebGL／WebGPU 3D 世界與 2 座 2D 資料驅動機制原型），點擊首頁「實機展示牆」或「百層圖譜」任一標記樓層的 Link Start 即可進入探索與 Boss 戰。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "SAO 100 Floors 計畫要把 index.html 做成網頁遊戲嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "不會把首頁做成簡陋的網頁打怪遊戲。本計畫的核心理念是將世界內容、物理與五感環境規格和渲染載體解耦，並與開源底層引擎 The Seed（waterdolphinkiller/the-seed）分離；index.html 的定位是 3D 浮游鋼鐵之城建築觀測站與百層共創圖譜，讓所有結構化設定未來可直接載入 Unreal、Godot、XR 或全感官模擬引擎。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "一般玩家或創作者如何參與建造這 100 層？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以在 100 層圖譜中挑選尚未認領的樓層（包含原著留白的第 76 至 99 層，目前尚有 11 層開放），點擊開啟 GitHub Issue 認領成為層主，或直接貢獻單一劇本、NPC、Boss 機制、全感官環境參數與原創配樂，亦可直接取用全服共用的 67 款 3D PBR 模型、71 動作角色庫與 Sky Lab v0.3。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "如果要修改別人的設定或發生創作衝突怎麼決定？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "倉庫設有四級設定修改與衝突裁決法典：無痛優化由維護者直接合併；相容擴寫需 @原作者並適用 7 天靜默防卡死原則；核心改寫預設尊重原作者否決權，同時設有酒館傳聞與異聞錄（rumors/）平行收容機制；全服憲章與路線圖調整則透過 RFC 公開討論 72 小時達成共識。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "貢獻者會獲得什麼榮譽與回饋？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "合併首個 PR 即可永久刻名於黑鐵宮建造者生命之碑，並自動生成可貼在個人 GitHub 主頁的 SAO 玩家狀態卡（SVG）；建成樓層的層主享有冠名權與常駐 NPC 化身權，提交某層最後完工 PR 的玩家則獨享該層 LA 終結者（Last Attack Bonus）榮譽。"
+          }
+        }
+      ]
+    }
+  ]
+}
   </script>
+  <!-- SEO_JSONLD_END -->
 </head>
 <body>
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
@@ -234,7 +440,7 @@
           <span class="en-sub">The Floating Castle of 100 Floors</span>
         </h1>
         <p class="hero-lead">
-          在全感官潛行與真實物理環境模擬硬體誕生之前，全球玩家與 AI 協作，將艾恩葛朗特 1 至 100 層的劇本、Boss 機制、無魔法劍技、空間拓撲、五感環境規格與原創音樂，鑄造成一座永久開源的世界資料庫——並已上線 <strong>28 座免安裝實機可玩樓層</strong>。
+          在全感官潛行與真實物理環境模擬硬體誕生之前，全球玩家與 AI 協作，將艾恩葛朗特 1 至 100 層的劇本、Boss 機制、無魔法劍技、空間拓撲、五感環境規格與原創音樂，鑄造成一座永久開源的世界資料庫——並已上線 <strong><!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END --> 座免安裝實機可玩樓層</strong>。
         </p>
 
         <div class="hero-actions">
@@ -242,7 +448,7 @@
             <span class="sao-medallion" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="7"/></svg>
             </span>
-            <span>28 座 3D 實機試玩</span>
+            <span><!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END --> 座實機試玩</span>
           </a>
           <a class="btn-brass sao-cta-dive" href="./demos/floor-001/">
             <span class="sao-medallion dive" aria-hidden="true">
@@ -260,11 +466,11 @@
 
         <div class="hero-metrics" aria-label="即時建設指標">
           <div>
-            <div class="metric-val" id="hero-lit"><!-- SEO_STAT_LIT_START -->54 / 100<!-- SEO_STAT_LIT_END --></div>
+            <div class="metric-val" id="hero-lit"><!-- SEO_STAT_LIT_START -->61 / 100<!-- SEO_STAT_LIT_END --></div>
             <div class="metric-label">Floors Illuminated</div>
           </div>
           <div>
-            <div class="metric-val" id="hero-upper"><!-- SEO_STAT_UPPER_START -->13<!-- SEO_STAT_UPPER_END --></div>
+            <div class="metric-val" id="hero-upper"><!-- SEO_STAT_UPPER_START -->11<!-- SEO_STAT_UPPER_END --></div>
             <div class="metric-label">Uncharted F76–F99</div>
           </div>
           <div>
@@ -351,7 +557,7 @@
           <article class="module-cell">
             <div class="module-idx">MODULE 08 · THE SEED</div>
             <h3>The Seed 引擎與共用 3D 資產庫</h3>
-            <p>解耦核心 <a href="https://github.com/waterdolphinkiller/the-seed" target="_blank" rel="noopener" style="color:var(--brass-bright);text-decoration:none;">waterdolphinkiller/the-seed</a>、<strong>61 款共用 3D PBR 模型</strong>（含 40 款跨層擴充庫）、71 動作 Avatar v2.0.0 與 AI 接入指引。</p>
+            <p>解耦核心 <a href="https://github.com/waterdolphinkiller/the-seed" target="_blank" rel="noopener" style="color:var(--brass-bright);text-decoration:none;">waterdolphinkiller/the-seed</a>、<strong><!-- SEO_STAT_MODELS_START -->67<!-- SEO_STAT_MODELS_END --> 款共用 3D PBR 模型</strong>（含 <!-- SEO_STAT_MODELS_EXT_START -->45<!-- SEO_STAT_MODELS_EXT_END --> 款跨層擴充庫）、71 動作 Avatar v2.0.0 與 AI 接入指引。</p>
             <a class="module-path" href="./shared/models/">shared/models/ · 3D 圖鑑與共用庫 ↗</a>
           </article>
         </div>
@@ -363,16 +569,16 @@
         <div class="section-head reveal">
           <div>
             <div class="section-num">02 / PLAYABLE 3D SHOWCASE</div>
-            <h2>不只設計文檔，<br />28 座實機世界即刻潛行。</h2>
+            <h2>不只設計文檔，<br /><!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END --> 座實機世界即刻潛行。</h2>
           </div>
           <p>
-            全塔已由全球社群建成 <strong>26 座 WebGL／WebGPU 3D 世界與原型</strong>＋<strong>2 座 2D 資料驅動機制原型</strong>、以及 4 大跨層共用開發者實驗室。無須安裝，點擊即可直接在瀏覽器啟動。
+            全塔已由全球社群建成 <strong><!-- SEO_STAT_DEMOS_3D_START -->28<!-- SEO_STAT_DEMOS_3D_END --> 座 WebGL／WebGPU 3D 世界與原型</strong>＋<strong><!-- SEO_STAT_DEMOS_2D_START -->2<!-- SEO_STAT_DEMOS_2D_END --> 座 2D 資料驅動機制原型</strong>、以及 4 大跨層共用開發者實驗室。無須安裝，點擊即可直接在瀏覽器啟動。
           </p>
         </div>
 
         <div class="live-pulse-bar reveal">
-          <span class="live-pulse-badge">LATEST DEV SYNC · 2026-12-18</span>
-          <span>近期里程碑：F010 鎖敵彈反與 SoundForge 音效包 · F027 龍眠溪谷 M4 真 3D 化 · F032 晨市與跨層存檔 · F041 九區擴建 · F087 銀蝕大地開拓 · 40 款跨層 PBR 含 F024 水生魔物＋蘆影狼 · AI 共用系統接入指引（#424）</span>
+          <span class="live-pulse-badge">LATEST DEV SYNC · <!-- SEO_SYNC_DATE_START -->2026-12-20<!-- SEO_SYNC_DATE_END --></span>
+          <span><!-- SEO_LIVE_PULSE_START -->最新同步：fix(seo): preserve build_llms_files legacy signature and… · feat(seo,geo): frontier 2026 SEO/GEO, live feeds, WebMCP… · docs(S08): 對齊手冊 §9，維持現行預設並明列 RFC-0004 為選用試行 · 全塔 61/100 層點亮 · 30 座實機 · 67 款 3D .glb<!-- SEO_LIVE_PULSE_END --></span>
         </div>
 
         <div class="trailer-stage reveal">
@@ -395,15 +601,15 @@
               </p>
             </div>
             <div class="trailer-kpis">
-              <div class="trailer-kpi"><strong>28</strong><span>PLAYABLE FLOORS (26 3D + 2 2D)</span></div>
-              <div class="trailer-kpi"><strong>62 / 100</strong><span>FLOOR DOSSIERS BUILT</span></div>
-              <div class="trailer-kpi"><strong>61</strong><span>SHARED 3D PBR MODELS</span></div>
+              <div class="trailer-kpi"><strong><!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END --></strong><span>PLAYABLE FLOORS (<!-- SEO_STAT_DEMOS_3D_START -->28<!-- SEO_STAT_DEMOS_3D_END --> 3D + <!-- SEO_STAT_DEMOS_2D_START -->2<!-- SEO_STAT_DEMOS_2D_END --> 2D)</span></div>
+              <div class="trailer-kpi"><strong><!-- SEO_STAT_DOSSIERS_START -->67<!-- SEO_STAT_DOSSIERS_END --> / 100</strong><span>FLOOR DOSSIERS BUILT</span></div>
+              <div class="trailer-kpi"><strong><!-- SEO_STAT_MODELS_START -->67<!-- SEO_STAT_MODELS_END --></strong><span>SHARED 3D .GLB MODELS</span></div>
               <div class="trailer-kpi"><strong>71</strong><span>AVATAR MOTION CLIPS</span></div>
             </div>
             <div class="trailer-actions">
               <a class="btn-ivory" href="./demos/floor-001/">⚔️ Link Start · 第 1 層 3D</a>
               <button type="button" class="btn-random-dive" data-random-demo="launch">🎲 隨機進入 3D 樓層</button>
-              <a class="btn-brass" href="./shared/models/">🧊 61 款共用 3D 圖鑑</a>
+              <a class="btn-brass" href="./shared/models/">🧊 <!-- SEO_STAT_MODELS_START -->67<!-- SEO_STAT_MODELS_END --> 款共用 3D 圖鑑</a>
             </div>
           </div>
         </div>
@@ -516,7 +722,7 @@
           <a class="lab-chip-card" href="./shared/models/">
             <span>SHARED LAB 03 · 3D CATALOG</span>
             <strong>🧊 共用 3D PBR 模型圖鑑</strong>
-            <small>40 款跨層全彩 PBR 模型＋圖鑑預覽與 GLB 規範 ↗</small>
+            <small><!-- SEO_STAT_MODELS_EXT_START -->45<!-- SEO_STAT_MODELS_EXT_END --> 款跨層全彩 PBR 模型＋圖鑑預覽與 GLB 規範 ↗</small>
           </a>
           <a class="lab-chip-card" href="./shared/aincrad-hud/">
             <span>SHARED LAB 04 · HUD &amp; UI</span>
@@ -526,41 +732,48 @@
         </div>
 
         <details class="demo-archive reveal">
-          <summary>展開全部 28 座實機可玩樓層與共用實驗室索引（含直達連結）</summary>
+          <summary>展開全部 <!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END --> 座實機可玩樓層與共用實驗室索引（含直達連結）</summary>
           <div class="demo-dir-grid">
             <!-- SEO_DEMO_DIR_START -->
-            <a class="demo-dir-item" href="./demos/floor-001/"><span>F001 · 3D + BOSS</span><strong>起點之鎮與翡翠草原</strong><small>社群共維護 · 含 boss.html</small></a>
-            <a class="demo-dir-item" href="./demos/floor-003/"><span>F003 · 3D PROTOTYPE</span><strong>迷霧森林與巨樹之城</strong><small>@BearTechnician</small></a>
-            <a class="demo-dir-item" href="./demos/floor-005/"><span>F005 · 3D v0.3</span><strong>卡爾路因無菌圈與菌毯外環</strong><small>@Dawnowo1101</small></a>
-            <a class="demo-dir-item" href="./demos/floor-007/"><span>F007 · 3D + CASINO</span><strong>常夏賭場與怪物鬥技場</strong><small>@kttcat · 含圖鑑 gallery/</small></a>
-            <a class="demo-dir-item" href="./demos/floor-010/"><span>F010 · 3D / 2D</span><strong>和風竹林與武士之城</strong><small>@james941022 · SoundForge 音效包</small></a>
-            <a class="demo-dir-item" href="./demos/floor-011/"><span>F011 · 2D PROTOTYPE</span><strong>塔夫特主城與載重吊橋</strong><small>@james941022 · 傾角物理</small></a>
-            <a class="demo-dir-item" href="./demos/floor-015/"><span>F015 · 3D + BOSS</span><strong>潮汐鹽峽與懸索渡口</strong><small>@Lun8211 · 含 boss.html</small></a>
-            <a class="demo-dir-item" href="./demos/floor-016/"><span>F016 · 3D + BOSS</span><strong>鹽脈濕木與換殼隱者</strong><small>@roblox01011 × @isc777 · 含 boss.html</small></a>
-            <a class="demo-dir-item" href="./demos/floor-020/3d.html"><span>F020 · 3D + 2D</span><strong>太陽平原與古石陣</strong><small>@SYZBZ · 日晷影子循環</small></a>
-            <a class="demo-dir-item" href="./demos/floor-027/"><span>F027 · M4 TRUE 3D</span><strong>龍眠溪谷與隆貝爾</strong><small>@james941022 · 龍眠呼吸相位</small></a>
-            <a class="demo-dir-item" href="./demos/floor-028/"><span>F028 · 3D + BOSS</span><strong>狼之原嗅跡與風向原型</strong><small>@clktease · 含 boss.html</small></a>
-            <a class="demo-dir-item" href="./demos/floor-030/"><span>F030 · 3D + BOSS</span><strong>聽雨驛特里鐘與三十雨鐘</strong><small>@roblox01011 · 含 boss.html</small></a>
-            <a class="demo-dir-item" href="./demos/floor-032/"><span>F032 · 3D r187</span><strong>虹瀑群峰與藏風谷晨市</strong><small>@CyberNovaPixelPulse · .sao.json 互通</small></a>
-            <a class="demo-dir-item" href="./demos/floor-034/"><span>F034 · 3D + 2D</span><strong>競獵之森與獸道哨站</strong><small>@jacky013579 · 含 board.html</small></a>
-            <a class="demo-dir-item" href="./demos/floor-040/"><span>F040 · 3D v1.0.4</span><strong>監獄都市傑伊雷烏姆</strong><small>@chiaomao666 · 自由飛行</small></a>
-            <a class="demo-dir-item" href="./demos/floor-041/"><span>F041 · 3D CINEMA</span><strong>永夏海岸與白貓小鎮</strong><small>@michaelthwan · 含 showcase.html</small></a>
-            <a class="demo-dir-item" href="./demos/floor-045/"><span>F045 · 3D v0.6.3</span><strong>琉璃水都與千瀑花園</strong><small>@KuoBoss · 5.6 km 全層探索</small></a>
-            <a class="demo-dir-item" href="./demos/floor-047/"><span>F047 · 3D WORLD</span><strong>回憶之丘與繁花之城</strong><small>@jimmy77733 · 維奧拉 Boss 戰</small></a>
-            <a class="demo-dir-item" href="./demos/floor-049/"><span>F049 · 2D DATA-DRIVEN</span><strong>邁延山丘與暗夜交易道</strong><small>@dimon-kee · 運行時直讀規格</small></a>
-            <a class="demo-dir-item" href="./demos/floor-055/"><span>F055 · 3D WORLD</span><strong>鋼鐵要塞格朗札姆</strong><small>@jimmy77733 · 血盟總部與白龍</small></a>
-            <a class="demo-dir-item" href="./demos/floor-056/"><span>F056 · 3D WORLD</span><strong>帕尼村與巨樹古道</strong><small>@jimmy77733 · 13 位作息 NPC</small></a>
-            <a class="demo-dir-item" href="./demos/floor-058/"><span>F058 · 3D TIDE</span><strong>琉璃汐城・霧鎖鏡湖</strong><small>@dominickwan1025 · 潮汐與鐘樓</small></a>
-            <a class="demo-dir-item" href="./demos/floor-059/"><span>F059 · 3D WORLD</span><strong>丹納克與風之高原</strong><small>@andyy0216 · 55,000 株草海</small></a>
-            <a class="demo-dir-item" href="./demos/floor-060/"><span>F060 · NATIVE WEBGL2</span><strong>築夢之城・拆城那天</strong><small>@rg147258 · 建鎮＋自研 3D</small></a>
-            <a class="demo-dir-item" href="./demos/floor-068/"><span>F068 · 3D v0.2</span><strong>灰燼聖都・鐸瓦倫</strong><small>@5000user5000 · 雙鐘開橋</small></a>
-            <a class="demo-dir-item" href="./demos/floor-076/"><span>F076 · 3D v3.30</span><strong>弧光之層 Arcturia</strong><small>@STYATSD · 上層首發實機</small></a>
-            <a class="demo-dir-item" href="./demos/floor-080/"><span>F080 · 3D CINEMA</span><strong>雲層穿破點</strong><small>@jeffery0103 · 體積雲與寒害</small></a>
-            <a class="demo-dir-item" href="./demos/floor-084/"><span>F084 · WEBGPU RPG</span><strong>星穹鋼鐵之城</strong><small>@Angus20030 · WebGPU + Rapier3D</small></a>
-            <a class="demo-dir-item" href="./demos/sky-lab/"><span>LAB · SHARED SKY</span><strong>Sky Lab 全塔共用天空</strong><small>JST 塔鐘＋BSC5 星空</small></a>
-            <a class="demo-dir-item" href="./shared/avatar/"><span>LAB · AVATAR v2</span><strong>Kirito 71 動作實驗室</strong><small>46 骨角色與 8 款武器</small></a>
-            <a class="demo-dir-item" href="./shared/aincrad-ui/"><span>LAB · SYSTEM UI</span><strong>共用系統選單預覽</strong><small>6 導覽＋19 SVG 圖示</small></a>
-            <a class="demo-dir-item" href="./shared/link-start-demo.html"><span>LAB · LINK START</span><strong>共用帳號登入過場</strong><small>3 行接入第 2–100 層</small></a>
+            <a class="demo-dir-item" href="./demos/floor-001/"><span>F001 · 3D + BOSS</span><strong>起點之鎮與翡翠草原（Town of Beginnings）</strong><small>社群共維護 · 含 boss.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-003/"><span>F003 · 3D</span><strong>森林精靈戰役與巨樹林（Zumfut）</strong><small>@BearTechnician</small></a>
+            <a class="demo-dir-item" href="./demos/floor-005/"><span>F005 · 3D</span><strong>地下遺跡與遺物之都（Karluin）</strong><small>@Dawnowo1101</small></a>
+            <a class="demo-dir-item" href="./demos/floor-007/"><span>F007 · 3D</span><strong>常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）</strong><small>@kttcat · 含 gallery/</small></a>
+            <a class="demo-dir-item" href="./demos/floor-010/"><span>F010 · 3D</span><strong>和風竹林與武士之城</strong><small>@james941022</small></a>
+            <a class="demo-dir-item" href="./demos/floor-011/"><span>F011 · 2D DATA-DRIVEN</span><strong>塔夫特主城與鋼鐵橋谷（Taft）</strong><small>@james941022</small></a>
+            <a class="demo-dir-item" href="./demos/floor-015/"><span>F015 · 3D + BOSS</span><strong>潮汐鹽峽與懸索渡口（Brinehold）</strong><small>@Lun8211 · 含 boss.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-016/"><span>F016 · 3D + BOSS</span><strong>鹽脈濕木與換殼隱者（Venasaltus Wetwood）</strong><small>開放認領（初稿：@roblox01011 × @isc777） · 含 boss.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-020/3d.html"><span>F020 · 3D + 2D</span><strong>太陽平原與古石陣</strong><small>@SYZBZ · 含 3d.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-024/"><span>F024 · 3D</span><strong>帕納雷澤與決鬥小島（Panareze）</strong><small>@YiShan8787</small></a>
+            <a class="demo-dir-item" href="./demos/floor-027/"><span>F027 · 3D</span><strong>隆貝爾（Ronbaru）</strong><small>@james941022</small></a>
+            <a class="demo-dir-item" href="./demos/floor-028/"><span>F028 · 3D + BOSS</span><strong>狼人森林與黑岩山道</strong><small>@clktease · 含 boss.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-030/"><span>F030 · 3D + BOSS</span><strong>聽雨驛特里鐘與三十雨鐘（Tricampana）</strong><small>優先保留：#61 @Weiqueren（初稿：@roblox01011） · 含 boss.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-032/"><span>F032 · 3D</span><strong>虹瀑群峰與藏風谷</strong><small>@CyberNovaPixelPulse</small></a>
+            <a class="demo-dir-item" href="./demos/floor-034/"><span>F034 · 3D</span><strong>競獵之森與獸道哨站</strong><small>@jacky013579 · 含 board.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-040/"><span>F040 · 3D</span><strong>監獄都市傑伊雷烏姆（Jaileum）</strong><small>@chiaomao666</small></a>
+            <a class="demo-dir-item" href="./demos/floor-041/"><span>F041 · 3D CINEMA</span><strong>永夏海岸與白貓小鎮（Eversummer Coast）</strong><small>@michaelthwan · 含 showcase.html</small></a>
+            <a class="demo-dir-item" href="./demos/floor-045/"><span>F045 · 3D</span><strong>琉璃水都與千瀑花園</strong><small>@KuoBoss</small></a>
+            <a class="demo-dir-item" href="./demos/floor-047/"><span>F047 · 3D</span><strong>回憶之丘與繁花之城（Floria）</strong><small>@jimmy77733（初稿：@roblox01011）</small></a>
+            <a class="demo-dir-item" href="./demos/floor-049/"><span>F049 · 2D DATA-DRIVEN</span><strong>邁延山丘與暗夜交易道（Myujen）</strong><small>@dimon-kee</small></a>
+            <a class="demo-dir-item" href="./demos/floor-055/"><span>F055 · 3D</span><strong>鋼鐵要塞格朗札姆（Grandzam）</strong><small>@jimmy77733（初稿：@roblox01011）</small></a>
+            <a class="demo-dir-item" href="./demos/floor-056/"><span>F056 · 3D</span><strong>帕尼村與巨樹古道（Pani）</strong><small>@jimmy77733</small></a>
+            <a class="demo-dir-item" href="./demos/floor-058/"><span>F058 · 3D</span><strong>琉璃汐城・霧鎖鏡湖</strong><small>@dominickwan1025</small></a>
+            <a class="demo-dir-item" href="./demos/floor-059/"><span>F059 · 3D</span><strong>丹納克與風之高原（Danac）</strong><small>@andyy0216</small></a>
+            <a class="demo-dir-item" href="./demos/floor-060/"><span>F060 · NATIVE WEBGL2</span><strong>築夢之城</strong><small>@rg147258</small></a>
+            <a class="demo-dir-item" href="./demos/floor-061/"><span>F061 · 3D WHITEBOX</span><strong>湖心城堡賽爾姆堡與昆蟲之湖（Selmburg）</strong><small>@yijye</small></a>
+            <a class="demo-dir-item" href="./demos/floor-068/"><span>F068 · 3D</span><strong>灰燼聖都・鐸瓦倫（Dolvarren）</strong><small>@5000user5000</small></a>
+            <a class="demo-dir-item" href="./demos/floor-076/"><span>F076 · 3D</span><strong>弧光之層（Arcturia — 邁向上層的新起點）</strong><small>@STYATSD</small></a>
+            <a class="demo-dir-item" href="./demos/floor-080/"><span>F080 · 3D</span><strong>雲層穿破點（高空強風與外殼鋼架之層）</strong><small>@jeffery0103</small></a>
+            <a class="demo-dir-item" href="./demos/floor-084/"><span>F084 · WEBGPU RPG</span><strong>星穹鋼鐵之城（Astral Steel Citadel）</strong><small>@Angus20030</small></a>
+            <a class="demo-dir-item" href="./demos/sky-lab/"><span>LAB · SHARED SKY</span><strong>Sky Lab v0.3</strong><small>JST + BSC5 + NASA eclipses</small></a>
+            <a class="demo-dir-item" href="./shared/near-weather/"><span>LAB · WEATHER</span><strong>Near-Weather Pineglow</strong><small>Snow / rain / fog module</small></a>
+            <a class="demo-dir-item" href="./shared/avatar/"><span>LAB · AVATAR v2</span><strong>Kirito 71 Clips Lab</strong><small>46-bone rig &amp; 8 weapons</small></a>
+            <a class="demo-dir-item" href="./shared/avatar/library.html"><span>LAB · AVATAR LIB</span><strong>Avatar Asset Library</strong><small>3D preview &amp; AI guide</small></a>
+            <a class="demo-dir-item" href="./creature-library/"><span>ACL · CREATURES</span><strong>Creature Library</strong><small>Versioned monster catalog</small></a>
+            <a class="demo-dir-item" href="./shared/models/"><span>LAB · 3D CATALOG</span><strong>Shared Models (45+22)</strong><small>CC BY-SA 4.0 Meshopt PBR</small></a>
+            <a class="demo-dir-item" href="./shared/aincrad-ui/"><span>LAB · SYSTEM UI</span><strong>Shared SAO Menu UI</strong><small>19 SVG icons &amp; zip</small></a>
+            <a class="demo-dir-item" href="./shared/aincrad-hud/"><span>LAB · TOUCH HUD</span><strong>Touch HUD (RFC-0004)</strong><small>Mobile dual-thumb controls</small></a>
+            <a class="demo-dir-item" href="./shared/link-start-demo.html"><span>LAB · LINK START</span><strong>Shared Login Overlay</strong><small>3-line drop-in intro</small></a>
             <!-- SEO_DEMO_DIR_END -->
           </div>
         </details>
@@ -583,7 +796,7 @@
           <div class="filter-group" role="tablist" aria-label="樓層篩選器">
             <button class="filter-btn active" data-filter="all">全部 100 層</button>
             <button class="filter-btn" data-filter="lit">已點亮</button>
-            <button class="filter-btn" data-filter="playable">🎮 實機可玩 (28)</button>
+            <button class="filter-btn" data-filter="playable">🎮 實機可玩 (<!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END -->)</button>
             <button class="filter-btn" data-filter="canon">原著錨點</button>
             <button class="filter-btn" data-filter="upper">F76–F99 空白傳說區</button>
             <button class="filter-btn" data-filter="open">待認領</button>
@@ -631,7 +844,7 @@
                   <li><a href="./demos/floor-020/">Floor 020 太陽平原與古石陣 (3D)</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-021">Floor 021 赤砂流海與聽振岩城（Crimson Dune Sea &amp; Tremorhold）</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-022">Floor 022 針葉林與碧湖木屋區（Coral）</a></li>
-                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-024">Floor 024 帕納雷澤與決鬥小島（Panareze）</a></li>
+                  <li><a href="./demos/floor-024/">Floor 024 帕納雷澤與決鬥小島（Panareze） (3D)</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-025">Floor 025 最初的慘劇之層（重裝騎士與巨型守層 Boss）</a></li>
                   <li><a href="./demos/floor-027/">Floor 027 隆貝爾（Ronbaru） (3D)</a></li>
                   <li><a href="./demos/floor-028/">Floor 028 狼人森林與黑岩山道 (3D)</a></li>
@@ -639,10 +852,14 @@
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-031">Floor 031 灰石鎮與雙徽要塞（Greystone Village and Twin-Crest Citadel）</a></li>
                   <li><a href="./demos/floor-032/">Floor 032 虹瀑群峰與藏風谷 (3D)</a></li>
                   <li><a href="./demos/floor-034/">Floor 034 競獵之森與獸道哨站 (3D)</a></li>
+                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-035">Floor 035 密歇與迷路森林（Mishe）</a></li>
+                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-036">Floor 036 雙圖驛霧河測繪（Twin-Map Ford）</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-038">Floor 038 巨構峽谷／機偶神殿</a></li>
                   <li><a href="./demos/floor-040/">Floor 040 監獄都市傑伊雷烏姆（Jaileum） (3D)</a></li>
                   <li><a href="./demos/floor-041/">Floor 041 永夏海岸與白貓小鎮（Eversummer Coast） (3D)</a></li>
+                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-043">Floor 043 星芒花海與孤塔</a></li>
                   <li><a href="./demos/floor-045/">Floor 045 琉璃水都與千瀑花園 (3D)</a></li>
+                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-046">Floor 046 藏春園城與天青水園（Hidden-Spring Town &amp; the Celadon Water Garden）</a></li>
                   <li><a href="./demos/floor-047/">Floor 047 回憶之丘與繁花之城（Floria） (3D)</a></li>
                   <li><a href="./demos/floor-049/">Floor 049 邁延山丘與暗夜交易道（Myujen） (2D)</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-051">Floor 051 鐵幕鷹架（The Iron Scaffold）</a></li>
@@ -652,6 +869,7 @@
                   <li><a href="./demos/floor-058/">Floor 058 琉璃汐城・霧鎖鏡湖 (3D)</a></li>
                   <li><a href="./demos/floor-059/">Floor 059 丹納克與風之高原（Danac） (3D)</a></li>
                   <li><a href="./demos/floor-060/">Floor 060 築夢之城 (3D)</a></li>
+                  <li><a href="./demos/floor-061/">Floor 061 湖心城堡賽爾姆堡與昆蟲之湖（Selmburg） (3D)</a></li>
                   <li><a href="./demos/floor-068/">Floor 068 灰燼聖都・鐸瓦倫（Dolvarren） (3D)</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-072">Floor 072 歐茲摩特與密碼之城</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-073">Floor 073 回聲書塔（Spire of Echoes）</a></li>
@@ -662,10 +880,12 @@
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-082">Floor 082 雪見地獄與春湯之鄉（Yukimi Jigoku）</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-083">Floor 083 密鑰之層與千鎖堡（Thousandlock Keep）</a></li>
                   <li><a href="./demos/floor-084/">Floor 084 星穹鋼鐵之城（Astral Steel Citadel） (3D)</a></li>
+                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-085">Floor 085 尼德拉特與清流石窟（Nidrat）</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-087">Floor 087 銀蝕大地與摺鋼聖殿</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-090">Floor 090 蒼穹迴廊（最終十層前哨要塞）</a></li>
-                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093">Floor 093 極光櫻庭與守誓騎士城【暫名】（The Auroral Sakura Court &amp; Oathkeep）</a></li>
+                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093">Floor 093 未曉櫻庭與守誓騎士城（The Undawned Sakura Court &amp; Oathkeep）</a></li>
                   <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-094">Floor 094 熄爐階城與孤煙工坊</a></li>
+                  <li><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-095">Floor 095 星海皓月之下</a></li>
                 </ul>
                 <!-- SEO_NOSCRIPT_FLOORS_END -->
               </noscript>
@@ -812,7 +1032,7 @@
           <details class="faq-item" open>
             <summary>現在就能在瀏覽器免費遊玩嗎？需要下載或安裝嗎？</summary>
             <div class="faq-body">
-              可以，完全免下載安裝！目前全塔已上線 <strong>28 座瀏覽器實機可玩樓層</strong>（含 26 座 Three.js WebGL／WebGPU 3D 世界與 2 座 2D 資料驅動機制原型），點擊上方「3D 實機展示牆」或「百層圖譜」任一標記樓層的 <code>Link Start</code> 按鈕，即可直接進入探索與 Boss 戰。
+              可以，完全免下載安裝！目前全塔已上線 <strong><!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END --> 座瀏覽器實機可玩樓層</strong>（含 <!-- SEO_STAT_DEMOS_3D_START -->28<!-- SEO_STAT_DEMOS_3D_END --> 座 Three.js WebGL／WebGPU 3D 世界與 <!-- SEO_STAT_DEMOS_2D_START -->2<!-- SEO_STAT_DEMOS_2D_END --> 座 2D 資料驅動機制原型），點擊上方「3D 實機展示牆」或「百層圖譜」任一標記樓層的 <code>Link Start</code> 按鈕，即可直接進入探索與 Boss 戰。
             </div>
           </details>
           <details class="faq-item">
@@ -824,7 +1044,7 @@
           <details class="faq-item">
             <summary>一般玩家或創作者如何參與建造這 100 層？</summary>
             <div class="faq-body">
-              你可以在上方的 100 層圖譜中挑選尚未認領的樓層（尤其是原著完全留白的第 76 至 99 層），點擊開啟 GitHub Issue 認領成為層主；就算不熟悉 Git，也可以透過單一模組投稿提交劇本、NPC、Boss 機制、環境氣味或原創配樂，開發者還能直接取用 <a href="./shared/models/" style="color:var(--brass-bright);">61 款共用 3D 模型</a> 與 71 動作庫。
+              你可以在上方的 100 層圖譜中挑選尚未認領的樓層（尤其是原著完全留白的第 76 至 99 層），點擊開啟 GitHub Issue 認領成為層主；就算不熟悉 Git，也可以透過單一模組投稿提交劇本、NPC、Boss 機制、環境氣味或原創配樂，開發者還能直接取用 <a href="./shared/models/" style="color:var(--brass-bright);"><!-- SEO_STAT_MODELS_START -->67<!-- SEO_STAT_MODELS_END --> 款共用 3D 模型</a> 與 71 動作庫。
             </div>
           </details>
           <details class="faq-item">
@@ -854,9 +1074,9 @@
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
       <span class="sao-spine-tip">八大世界模組</span>
     </a>
-    <a class="sao-spine-btn" href="#showcase" data-section="showcase" aria-label="28 座實機展示牆">
+    <a class="sao-spine-btn" href="#showcase" data-section="showcase" aria-label="實機展示牆">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-      <span class="sao-spine-tip">28 座實機世界</span>
+      <span class="sao-spine-tip"><!-- SEO_STAT_DEMOS_START -->30<!-- SEO_STAT_DEMOS_END --> 座實機世界</span>
     </a>
     <a class="sao-spine-btn" href="#atlas" data-section="atlas" aria-label="100 層即時圖譜">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
@@ -888,6 +1108,10 @@
         <a href="./llms.txt">llms.txt</a>
         <a href="./llms-full.txt">llms-full.txt</a>
         <a href="./index.md">index.md</a>
+        <a href="./tech-architecture.md">Tech Specs</a>
+        <a href="./floors/">百層百科</a>
+        <a href="./weekly/">每週戰報</a>
+        <a href="./feed.xml">RSS/Atom</a>
         <a href="./sitemap.xml">sitemap.xml</a>
       </div>
       <nav class="footer-social" aria-label="社群平台">
@@ -902,5 +1126,6 @@
   </footer>
 
   <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./cardinal-webmcp.js"></script>
 </body>
 </html>

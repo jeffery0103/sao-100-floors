@@ -36,6 +36,9 @@ export const F001_SFX_PATHS = {
   step_grass_03: './audio/sfx/step_grass_03.ogg',
   step_water_01: './audio/sfx/step_water_01.ogg',
   step_water_02: './audio/sfx/step_water_02.ogg',
+  step_snow_01: './audio/sfx/global/footstep-snow-ice-01.ogg',
+  step_snow_02: './audio/sfx/global/footstep-snow-ice-02.ogg',
+  step_snow_03: './audio/sfx/global/footstep-snow-ice-03.ogg',
 
   // Jump, Landing & Combat Actions
   jump_whoosh: './audio/sfx/jump_whoosh.ogg',
@@ -70,6 +73,9 @@ export const F001_SFX_GROUPS = {
     'step_marble_01', 'step_marble_02', 'step_marble_03',
     'skill_slash_1', 'skill_slash_2', 'skill_slash_3',
     'dodge_dash', 'parry_guard', 'boss_step', 'boss_slam',
+  ],
+  christmas: [
+    'step_snow_01', 'step_snow_02', 'step_snow_03',
   ],
 };
 

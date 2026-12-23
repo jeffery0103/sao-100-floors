@@ -118,6 +118,20 @@ export function groundMaterial(T,kind,isle) {
         tile.y+=floor(tile.x)*.417;
         base=vec3(.32,.165,.078)*(1.+.24*(gNoise(gPlank*vec2(17.,.68))-.5)*lod);
       ` : ''}
+      ${kind==='bridge' ? `
+        // Every group of 12-20 m (3-5 rail bays) has its own shade of timber, and the boards darken where they meet the water.
+        float bay=floor(gPlank.x/4.), group=floor((bay+floor(gHash(vec2(floor(bay/4.),3.))*2.))/4.);
+        float shade=.62*mod(group,2.)+.38*gHash(vec2(group,11.));
+        base*=.76+.46*shade;
+        float rim=1.-smoothstep(.04,.26,1.3-abs(gPlank.y));
+        base*=1.-(.35+.25*shade)*rim;
+      ` : ''}
+      ${kind==='quay' ? `
+        // Boards alternate a lighter and a darker run, and a narrow wet band follows the edge over the water.
+        base*=mod(floor(tile.x),2.)<1. ? .88 : 1.1;
+        vec2 fromQuay=abs(p-vec2(-430.,0.));
+        base*=1.-.42*(1.-smoothstep(.05,.45,7.-max(fromQuay.x,fromQuay.y)));
+      ` : ''}
       if(${kind==='isle'||kind==='grass' ? 'gWorld.y<.795' : 'abs(normalize(cross(dFdx(gWorld),dFdy(gWorld))).y)<.5'}) {
         tile=vec2((p.x+p.y)/1.28,gWorld.y/.33);
         base*=.62;
@@ -135,6 +149,13 @@ export function groundMaterial(T,kind,isle) {
       float stone=gHash(floor(tile))-.5;
       base*=1.+stone*.29*lod+.13*(n-.5)+.13*grit;
       base=mix(base,base*.28,joint);
+      ${kind==='quay' ? `
+        // Under the stall the boards and their seams sink into shade.
+        vec2 stall=abs(p-vec2(-430.,-3.7));
+        float under=1.-smoothstep(0.,.5,max(stall.x-2.6,stall.y-1.6));
+        base*=1.-.25*under;
+        base=mix(base,base*.12,joint*under);
+      ` : ''}
       ${kind==='isle' ? `
         // The last boards of the walkway lie on the bank.
         vec2 bank=p-${point(isle.center)};

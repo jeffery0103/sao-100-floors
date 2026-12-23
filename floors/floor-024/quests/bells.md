@@ -5,9 +5,13 @@ strata_act: 3
 title_zh: 湖面之下的鐘聲
 title_en: Bells Beneath the Lake
 quest_type: 主線
+recommended_level: 38
 estimated_duration_min: 35
 prerequisites: [抵達帕納雷澤]
 world_flags_set: [flag_f024_channel_open, flag_f024_bellback_defeated]
+flag_rules:
+  flag_f024_bellback_defeated:
+    requires_flags: [flag_f024_channel_open]
 ai_assisted: true
 ai_workflow: Codex 依地圖與樓層故事草擬流程和重訪案例。
 ---
@@ -30,10 +34,10 @@ ai_workflow: Codex 依地圖與樓層故事草擬流程和重訪案例。
 
 控制台俯視圖顯示主渠、側渠和一段漂木。先選側渠導板，再放開攔木柵。選反時漂木抵住柵欄，白色箭頭標出阻塞處，拉回手柄即可重試。中途離開會復位，成功後漂木滑入側渠，寫入 `flag_f024_channel_open`，對應地圖的「側渠開啟」。
 
-穿過檢修廊進入[撞鐘背甲的閘室](../README.md)。鐘身擺動提示漂木來向，蘆葦倒伏提示改流方向。撤退或失敗只重置閘室遭遇。首次勝利寫入 `flag_f024_bellback_defeated`，對應「擊敗撞鐘背甲」，開放上行階梯。回港可見澄翻正木牌，無需回報即可上樓。
+穿過檢修廊進入[撞鐘背甲的閘室](../README.md)。鐘身擺動提示漂木來向，蘆葦倒伏提示改流方向。撤退或失敗只重置閘室遭遇。首次勝利寫入 `flag_f024_bellback_defeated`，對應「擊敗撞鐘背甲」。目前閘室沒有通往上層的可玩階梯或可解鎖出口，前往第 25 層的通路尚待場景建置。
 
 ## 驗收情境
 
-1. 停航且未修橋，從漁港經廣場、東側步橋、北向高架步道抵達水閘，不需參賽或接支線。
+1. 停航且未修橋，從漁港經廣場、北橋門、東北步橋、北向高架步道抵達水閘，不需參賽或接支線。
 2. 先拿圖再查浮標，讀檔後補查航簿，控制台立即可用。關閉音效仍可辨識箭頭與鐘擺。
 3. 開渠後撤退再讀檔，檢修廊仍通，階梯仍關。勝利後往返兩次，木牌維持正面，無重複結算。

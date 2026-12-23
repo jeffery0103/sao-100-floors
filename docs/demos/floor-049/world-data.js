@@ -9,14 +9,13 @@ export const FALLBACK = {
     {phase:"full_night",      name:"全夜",       min:35, kelvin:[5400,5800], temp:[7.0,9.0],  vis:8}
   ],
   glare: {max:4, gainSec:6, decaySec:4},
-  night: {detectM:8, staminaMod:0.15},
+  night: {detectM:8, staminaMod:0.15},   // staminaMod is parsed to read the yaml faithfully; this demo has no stamina system, nothing reads it
   stepM: 0.73, stoneGapM: 400, stones: 8
 };
 
 export const RAW = "https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-049/environment.yaml";
 export const YAML_CDN = "https://unpkg.com/js-yaml@4.1.0/dist/js-yaml.mjs";
 
-export const SHADOW_M = [1200, 1600];   // 巨柱柱腳段（石柱 4–5）
 export const SPIDER_EVERY_S = 4;        // Demo 詮釋：桁架蛛每 4 秒判定
 
 export function specFromYaml(doc){

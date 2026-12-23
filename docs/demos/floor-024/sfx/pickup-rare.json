@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "pickup-rare",
+  "title": "稀有拾取",
+  "purpose": "拾取稀有以上掉落物",
+  "description": "開放五度的雙層上行泛音，尾端有細小閃光。",
+  "original": true,
+  "duration": 0.68,
+  "gain": 0.38,
+  "stackable": false,
+  "mix": { "lowpassHz": 6800, "echo": { "delayMs": 90, "feedback": 0.14, "mix": 0.10 }, "targetLoudnessDb": -19 },
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0, "duration": 0.34,
+      "frequency": { "from": 660, "to": 990, "curve": "exponential" }, "gain": 0.32,
+      "envelope": { "attack": 0.005, "decay": 0.1, "sustain": 0.3, "release": 0.18 },
+      "filter": { "type": "lowpass", "from": 9000, "to": 5000, "q": 0.7 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.11, "duration": 0.33,
+      "frequency": { "from": 990, "to": 1485, "curve": "exponential" }, "gain": 0.24,
+      "envelope": { "attack": 0.006, "decay": 0.09, "sustain": 0.28, "release": 0.18 },
+      "filter": { "type": "lowpass", "from": 8500, "to": 4600, "q": 0.8 }
+    },
+    {
+      "source": "noise", "start": 0.25, "duration": 0.14,
+      "frequency": { "from": 5200, "to": 3200, "curve": "linear" }, "gain": 0.1,
+      "envelope": { "attack": 0.01, "decay": 0.06, "sustain": 0.1, "release": 0.12 },
+      "filter": { "type": "highpass", "from": 2500, "to": 3800, "q": 1.4 }
+    }
+  ]
+}

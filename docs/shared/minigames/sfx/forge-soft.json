@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "forge-soft",
+  "title": "輕錘",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.15,
+  "gain": 0.382851,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.034,
+      "frequency": {
+        "from": 3800,
+        "to": 1450,
+        "curve": "exponential"
+      },
+      "gain": 0.72,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.014167,
+        "sustain": 0.32,
+        "release": 0.012143
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3800,
+        "to": 1450,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.001,
+      "duration": 0.104,
+      "frequency": {
+        "from": 1250,
+        "to": 1240,
+        "curve": "exponential"
+      },
+      "gain": 0.42,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.043333,
+        "sustain": 0.32,
+        "release": 0.037143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.003,
+      "duration": 0.072,
+      "frequency": {
+        "from": 1920,
+        "to": 1910,
+        "curve": "exponential"
+      },
+      "gain": 0.15,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.03,
+        "sustain": 0.32,
+        "release": 0.025714
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

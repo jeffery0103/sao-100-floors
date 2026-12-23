@@ -36,6 +36,8 @@ python scripts/validate_creatures.py "$trial/acl_training_probe.json"
 uv run --python 3.11 --with-requirements systems/creatures/requirements.txt python scripts/validate_creatures.py
 ```
 
+交件前先做[本機規格檢查](../SCAN.md)。修正本次造成的錯誤，將適用的提醒、外部動作對照、授權和實測缺件寫入交件單。
+
 ## 依變更範圍驗證
 
 物種與樓層檢查沿用主倉指令，涉及 Demo 再執行 `python scripts/validate_demos.py`。

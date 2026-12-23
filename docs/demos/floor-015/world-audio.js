@@ -9,9 +9,28 @@
  * - Surface-aware Footsteps (Salt Crust crunch / Wet Mud / Basalt / Wood), Cableway Winch, Combat SFX
  */
 
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+
 export class Floor015WorldAudio {
   constructor() {
     this.ctx = null;
+    this.bgm = new BgmCrossfader({
+      tracks: {
+        town: '../floor-001/audio/floor-001-town-beginnings.ogg',
+        field_low: '../floor-001/audio/floor-001-emerald-plains.ogg',
+        field_surge: '../floor-001/audio/floor-001-field-combat.ogg',
+        labyrinth: '../floor-001/audio/floor-001-boss-illfang.ogg'
+      },
+      baseVolumes: {
+        town: 0.36,
+        field_low: 0.38,
+        field_surge: 0.44,
+        labyrinth: 0.42
+      },
+      fadeInMs: 1600,
+      fadeOutMs: 1200,
+      onFallback: (id) => { this._startSynthBgm(id); }
+    });
     this.master = null;
     this.bgmBus = null;
     this.ambBus = null;
@@ -117,6 +136,7 @@ export class Floor015WorldAudio {
 
   setMuted(flag) {
     this.muted = !!flag;
+    this.bgm?.setMuted?.(this.muted);
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.65, this.ctx.currentTime, 0.05);
     }
@@ -125,6 +145,7 @@ export class Floor015WorldAudio {
   setLevels(effects = 0.7, ambient = 0.8) {
     this.effectsLevel = Math.max(0, Math.min(1, Number(effects) || 0));
     this.ambientLevel = Math.max(0, Math.min(1, Number(ambient) || 0));
+    this.bgm?.setMasterVolume?.(this.ambientLevel);
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(0.80 * this.effectsLevel, now, 0.04);
@@ -481,7 +502,18 @@ export class Floor015WorldAudio {
   }
 
   startBgm(mode = 'town') {
-    this.stopBgm();
+    this.mode = mode;
+    if (this.bgm) {
+      this._stopSynthBgm();
+      this.bgm.unlock?.();
+      this.bgm.play?.(mode, { fadeInMs: 1400, fadeOutMs: 1100 });
+      return;
+    }
+    this._startSynthBgm(mode);
+  }
+
+  _startSynthBgm(mode = 'town') {
+    this._stopSynthBgm();
     const ctx = this.ensure();
     if (!ctx) return;
     this.mode = mode;
@@ -542,10 +574,20 @@ export class Floor015WorldAudio {
     }, stepMs);
   }
 
-  stopBgm() {
+  _stopSynthBgm() {
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
+  }
+
+  stopBgm() {
+    this._stopSynthBgm();
+    this.bgm?.stop?.({ fadeMs: 600 });
+  }
+
+  dispose() {
+    this._stopSynthBgm();
+    this.bgm?.destroy?.();
   }
 }

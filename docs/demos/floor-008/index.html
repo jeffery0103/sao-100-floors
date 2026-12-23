@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>第 8 層：風車高台／雲海崖（3D 實機世界）| SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 8 層「風車高台／雲海崖」互動體驗（層主：@tsengpo）——嵐台鎮、千帆風車塔群、雲海崖與風台管制員席薇亞。風向、陣風與背風區決定你的路線。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1220;font-family:'Noto Serif TC',serif;color:#f3ead8}
+  #world-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;filter:saturate(1.09) contrast(1.035)}
+  #btn-mute{position:fixed;right:12px;top:calc(118px + env(safe-area-inset-top));z-index:15;width:42px;height:42px;border-radius:50%;border:1px solid rgba(201,169,110,.65);background:rgba(8,14,24,.78);color:#ffe9b8;font-size:18px;cursor:pointer;backdrop-filter:blur(8px)}
+  .scrim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(4,10,20,.42) 100%);z-index:3}
+  .hud-top{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:10;pointer-events:none}
+  .brand-card{background:rgba(8,14,24,.72);border:1px solid rgba(201,169,110,.45);border-radius:10px;padding:10px 14px;backdrop-filter:blur(8px);max-width:min(340px,72vw);box-shadow:0 8px 28px rgba(0,0,0,.45)}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.28em;color:#e6ce9e}
+  .title{font-size:22px;font-weight:700;letter-spacing:.06em;margin:2px 0 4px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  .meta-row{display:flex;gap:12px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#7deaff}
+  .meta-row .warn{color:#ffb35c}
+  .sao-hp{margin-top:8px;border-top:1px solid rgba(201,169,110,.3);padding-top:7px}
+  .sao-hp-head{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:11px}
+  .sao-hp-head .lv{color:#e6ce9e}
+  .sao-hp-track{height:9px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:3px;margin:4px 0 3px;overflow:hidden}
+  .sao-hp-fill{height:100%;width:100%;background:linear-gradient(90deg,#2ee66b,#7dffb0)}
+  .sao-hp-num{text-align:right;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#a8f5c8}
+  .quest-card{background:rgba(8,14,24,.72);border:1px solid rgba(201,169,110,.45);border-radius:10px;padding:10px 14px;backdrop-filter:blur(8px);text-align:right;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+  .quest-card .q1{font-family:'JetBrains Mono',monospace;font-size:13px;color:#ffe9b8;white-space:nowrap}
+  .quest-card .q2{font-size:11.5px;color:#cfd8e6;margin-top:3px}
+  #gust-banner{position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:12;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+  #gust-banner .g1{font-size:30px;font-weight:700;letter-spacing:.3em;color:#ffd9a0;text-shadow:0 0 24px rgba(255,140,0,.8),0 2px 8px #000}
+  #gust-banner .g2{font-family:'JetBrains Mono',monospace;font-size:12px;color:#ffe9b8;letter-spacing:.15em}
+  #zone-banner{position:fixed;top:30%;left:50%;transform:translateX(-50%);z-index:11;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s}
+  #zone-banner .z1{font-size:34px;font-weight:700;letter-spacing:.35em;text-shadow:0 0 26px rgba(125,234,255,.55),0 2px 10px #000}
+  #zone-banner .z2{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.3em;color:#e6ce9e}
+  #interact-hint{position:fixed;bottom:23%;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,14,24,.8);border:1px solid rgba(201,169,110,.6);border-radius:999px;padding:7px 16px;font-size:13px;display:none;align-items:center;gap:8px;pointer-events:none}
+  #interact-hint kbd{font-family:'JetBrains Mono',monospace;background:#e6ce9e;color:#16202e;border-radius:4px;padding:1px 7px;font-weight:700}
+  #dialogue-box{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(640px,92vw);z-index:13;background:rgba(6,12,22,.88);border:1px solid rgba(201,169,110,.65);border-radius:12px;padding:14px 18px 10px;backdrop-filter:blur(10px);display:none;box-shadow:0 14px 44px rgba(0,0,0,.6)}
+  #dialogue-speaker{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;color:#7deaff;margin-bottom:6px}
+  #dialogue-text{font-size:15.5px;line-height:1.75}
+  #dialogue-close{margin-top:8px;background:none;border:none;color:#e6ce9e;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;letter-spacing:.1em}
+  .hud-bottom{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:10px;z-index:10;pointer-events:none}
+  .key-hint{background:rgba(8,14,24,.66);border:1px solid rgba(201,169,110,.35);border-radius:8px;padding:7px 12px;font-size:11.5px;color:#cfd8e6;backdrop-filter:blur(6px)}
+  .key-hint b{color:#fff;font-family:'JetBrains Mono',monospace;font-size:11px}
+  .keeper-badge{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.12em;color:#e6ce9e;background:rgba(8,14,24,.66);border:1px solid rgba(201,169,110,.35);border-radius:8px;padding:7px 12px;white-space:nowrap}
+  #joy{position:fixed;left:22px;bottom:calc(74px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(10,20,36,.28);z-index:14;display:none;touch-action:none}
+  #joy-knob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(230,206,158,.55);border:1.5px solid rgba(255,255,255,.7);transform:translate(-50%,-50%)}
+  #btn-interact{position:fixed;right:24px;bottom:calc(84px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;border:1.5px solid rgba(230,206,158,.85);background:rgba(60,44,14,.45);color:#ffe9b8;font-family:'Noto Serif TC',serif;font-size:16px;z-index:14;display:none;touch-action:none}
+  #loading{position:fixed;inset:0;z-index:20;background:linear-gradient(180deg,#0a1424,#132740);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .7s}
+  #loading .l1{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.4em;color:#e6ce9e}
+  #loading .l2{font-size:36px;font-weight:700;letter-spacing:.22em}
+  #loading .l3{font-family:'JetBrains Mono',monospace;font-size:12px;color:#7deaff;letter-spacing:.15em}
+  #loading-bar{width:min(320px,70vw);height:5px;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden}
+  #loading-fill{height:100%;width:8%;background:linear-gradient(90deg,#7deaff,#e6ce9e);transition:width .4s}
+  @media (max-width:640px){ .title{font-size:18px} .key-hint{display:none} .quest-card .q2{display:none} #zone-banner .z1{font-size:25px} }
+</style>
+</head>
+<body>
+<canvas id="world-canvas"></canvas>
+<div class="scrim"></div>
+
+<div class="hud-top">
+  <div class="brand-card">
+    <div class="eyebrow">ACT I // FLOOR 008 · ARASHI TERRACE</div>
+    <div class="title">風車高台／雲海崖</div>
+    <div class="meta-row"><span id="hud-zone">區域：嵐台鎮・轉移門廣場</span><span id="hud-wind">NW 8.0 m/s</span></div>
+    <div class="sao-hp">
+      <div class="sao-hp-head"><span id="hud-player">Player</span><span class="lv">LV.16 · SAFE AREA</span></div>
+      <div class="sao-hp-track"><div class="sao-hp-fill"></div></div>
+      <div class="sao-hp-num">HP 3,840 / 3,840</div>
+    </div>
+  </div>
+  <div class="quest-card">
+    <div class="q1">驅鳥風鈴 <span id="quest-count">0 / 5</span></div>
+    <div class="q2">收集後找風台管制員席薇亞回報</div>
+  </div>
+</div>
+
+<div id="gust-banner"><div class="g1" id="gust-title">陣風接近</div><div class="g2" id="gust-sub">風哨變高——找背風處！</div></div>
+<div id="zone-banner"><div class="z1" id="zone-title"></div><div class="z2" id="zone-sub"></div></div>
+<div id="interact-hint"><kbd>E</kbd><span id="interact-label">互動</span></div>
+
+<div id="dialogue-box">
+  <div id="dialogue-speaker"></div>
+  <div id="dialogue-text"></div>
+  <button id="dialogue-close">[ 按 E 或點擊關閉 ]</button>
+</div>
+
+<div class="hud-bottom">
+  <div class="key-hint"><b>WASD</b> 移動 · <b>Shift</b> 衝刺 · <b>拖曳</b> 旋轉視角 · <b>滾輪</b> 縮放 · <b>E</b> 對話／拾取</div>
+  <div class="keeper-badge">FLOOR 008 KEEPER: @tsengpo · v0.3</div>
+</div>
+
+<div id="joy"><div id="joy-knob"></div></div>
+<button id="btn-interact">互動</button>
+<button id="btn-mute" title="音樂／風聲開關">🔊</button>
+
+<div id="loading">
+  <div class="l1">AINCRAD ◇ FLOOR 08</div>
+  <div class="l2">風車高台</div>
+  <div id="loading-bar"><div id="loading-fill"></div></div>
+  <div class="l3" id="loading-text">載入共用資產中…</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ============================================================
+   SAO 100 Floors — Floor 008 風車高台／雲海崖 3D 實機世界 v0.3
+   層主 @tsengpo。共用資產一律引用上游，不複製引擎模組：
+   - shared/link-start-login.js（LINK START 登入）
+   - shared/models/rig-loader.js（GLB 載入＋11 骨自動綁骨＋updatePose）
+   - demos/floor-001/town-assets.js（CC0 PBR 材質＋路燈/橡樹/花台 builder）
+   - demos/floor-001/textures/pbr/（Poly Haven CC0 貼圖＋HDR IBL）
+   - shared/models/（轉移門地標、NPC、峽谷飛龍）＋ floor-001/models/（玩家/席薇亞）
+   BASE：試玩版指向上游 Pages 絕對路徑；送 PR 時改成 '../../' 相對路徑即可。
+   ============================================================ */
+const BASE = '../../';
+const PBR_BASE = BASE + 'demos/floor-001/textures/pbr/';
+const F001_MODELS = BASE + 'demos/floor-001/models/';
+const SHARED_MODELS = BASE + 'shared/models/';
+const params = new URLSearchParams(location.search);
+const AUTO = params.has('auto');           // 截圖/驗證用：跳過登入
+const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
+
+// town-assets.js 內部以 ./textures/pbr/ 載圖，依 floor-059 前例重導到 floor-001
+THREE.DefaultLoadingManager.setURLModifier((url) => {
+  if (url.startsWith('./textures/pbr/')) return url.replace('./textures/pbr/', PBR_BASE);
+  return url;
+});
+
+const $ = (id) => document.getElementById(id);
+const setLoad = (pct, text) => { $('loading-fill').style.width = pct + '%'; if (text) $('loading-text').textContent = text; };
+
+/* ---------------- renderer / scene / light ---------------- */
+const canvas = $('world-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let pixelRatioCap = isMobile ? 1.8 : 2;
+renderer.setPixelRatio(Math.min(devicePixelRatio, pixelRatioCap));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.13;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xc4d9e6, 0.00185);
+const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.2, 1200);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+new RGBELoader().load(PBR_BASE + 'aincrad_sky_1k.hdr', (hdr) => {
+  scene.environment = pmrem.fromEquirectangular(hdr).texture;
+  hdr.dispose(); pmrem.dispose();
+}, undefined, () => pmrem.dispose());
+
+const hemi = new THREE.HemisphereLight(0xbdd8f2, 0x4a5638, 0.72);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe0b3, 3.15);
+sun.position.set(-118, 74, 52);   // 西斜暖光（電影感長影）
+sun.castShadow = true;
+sun.shadow.mapSize.set(isMobile ? 1536 : 2048, isMobile ? 1536 : 2048);
+Object.assign(sun.shadow.camera, { left: -82, right: 82, top: 82, bottom: -82, near: 20, far: 380 });
+sun.shadow.bias = -0.00035; sun.shadow.radius = 2;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+// 天空穹頂（漸層＋太陽光暈）＋遠景第 9 層底盤剪影
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { sunDir: { value: new THREE.Vector3(-118, 74, 52).normalize() } },
+  vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `varying vec3 vDir; uniform vec3 sunDir;
+    void main(){
+      float h = clamp(vDir.y, -0.08, 1.0);
+      vec3 col = mix(vec3(0.83,0.90,0.96), vec3(0.20,0.45,0.72), pow(max(h,0.0),0.55));
+      col = mix(vec3(0.96,0.93,0.88), col, smoothstep(-0.02,0.14,h));
+      float s = max(dot(normalize(vDir), sunDir), 0.0);
+      col += vec3(1.0,0.88,0.66) * (pow(s, 350.0) * 1.6 + pow(s, 18.0) * 0.22);
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+const fallbackSky = new THREE.Mesh(new THREE.SphereGeometry(560, 32, 20), skyMat);
+scene.add(fallbackSky);
+/* Bloom 後處理（效能降級時關閉，見 animate degraded） */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.86);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+let useBloom = true, aincradSky = null, skyClock = null;
+
+const colliders = [];   // {x,z,r}
+const windmills = [];   // {rotor, speedMul}
+const flags = [];       // {mesh, phase}
+const windUniform = { value: 0 };
+
+/* ---------------- 地形：高台 / 梯田 / 雲海崖 ----------------
+   佈局（公尺）：轉移門廣場原點；嵐台鎮街道沿 NW-SE；
+   西北梯田、東側千帆塔群遠景、南側吊橋跨雲海到觀景台。 */
+function groundHeight(x, z) {
+  // 南側雲海崖：z>52 陡降
+  if (z > 52) { const t = Math.min(1, (z - 52) / 16); return -46 * t * t; }
+  // 西北梯田緩升
+  let h = 0;
+  if (x < -34 && z < -6) h += Math.min(6, (-34 - x) * 0.14);
+  // 東側往塔群緩升
+  if (x > 46) h += Math.min(4, (x - 46) * 0.08);
+  // 微起伏（鎮區壓平）
+  const town = Math.hypot(x, z + 4) < 40 ? 0.15 : 1;
+  h += (Math.sin(x * 0.055) * Math.cos(z * 0.047) * 0.55) * town;
+  return h;
+}
+const BRIDGE = { x0: -14, z0: 50, x1: -14, z1: 86, deckY: 1.2 };
+function walkHeight(x, z) {
+  if (Math.abs(x - BRIDGE.x0) < 2.6 && z > BRIDGE.z0 - 2 && z < BRIDGE.z1 + 4) {
+    const t = THREE.MathUtils.clamp((z - BRIDGE.z0) / (BRIDGE.z1 - BRIDGE.z0), 0, 1);
+    return BRIDGE.deckY - Math.sin(t * Math.PI) * 1.6; // 吊橋弧垂
+  }
+  if (Math.hypot(x - BRIDGE.x1, z - (BRIDGE.z1 + 7)) < 9) return BRIDGE.deckY; // 觀景台
+  return Math.max(groundHeight(x, z), 0) + 0.02;
+}
+
+let mats = null, pbr = null;
+function loadPbrSet(name, rx = 1, ry = 1) {
+  const tl = new THREE.TextureLoader();
+  const mk = (f, srgb) => { const t = tl.load(PBR_BASE + f); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return { map: mk(name + '_diff.webp', true), normalMap: mk(name + '_nor.webp'),
+           roughnessMap: mk(name + '_rough.webp') };
+}
+function canvasTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+const rnd = (() => { let s = 20261222; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+
+function buildTerrain() {
+  const g = new THREE.Group();
+  // 草地高台（頂點色變化＋噪點貼圖，不用純色）
+  const grassTex = canvasTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#5d8a3e'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26000; i++) {
+      const x = rnd() * w, y = rnd() * h, l = 3 + rnd() * 7;
+      ctx.strokeStyle = `hsl(${88 + rnd() * 34},${42 + rnd() * 30}%,${24 + rnd() * 26}%)`;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rnd() - 0.5) * 3, y - l); ctx.stroke();
+    }
+    for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(120,96,58,${0.05 + rnd() * 0.12})`;
+      ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 4 + rnd() * 22, 0, 7); ctx.fill(); }
+  }, 46, 46);
+  const geo = new THREE.PlaneGeometry(340, 340, 110, 110);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
+  const cA = new THREE.Color(0xffffff), cB = new THREE.Color(0xb9c98e), cRock = new THREE.Color(0x8a7f72), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), h = groundHeight(x, z);
+    pos.setY(i, h);
+    tmp.copy(cA).lerp(cB, 0.5 + 0.5 * Math.sin(x * 0.11 + z * 0.07));
+    if (h < -3) tmp.lerp(cRock, Math.min(1, (-h - 3) / 18));
+    colors.set([tmp.r, tmp.g, tmp.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map: grassTex, vertexColors: true, roughness: 0.95, metalness: 0 }));
+  ground.receiveShadow = true;
+  g.add(ground);
+
+  // 轉移門廣場＋街道（CC0 石板 PBR）
+  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(17, 17.7, 0.3, 44), mats.plazaCobbleMat);
+  plaza.position.set(0, 0.02, 2); plaza.receiveShadow = true; g.add(plaza);
+  const road = (x, z, w, l, rot) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, l), mats.plazaCobbleMat);
+    m.position.set(x, 0.05, z); m.rotation.y = rot; m.receiveShadow = true; g.add(m);
+  };
+  road(-13, -13, 7.5, 46, Math.PI / 4);        // NW 主街（順風向）
+  road(14, 13, 7.5, 40, Math.PI / 4);          // SE 主街
+  road(30, -14, 6.5, 44, Math.PI / 2.4);       // 往風車動力區
+  road(-14, 34, 6, 34, 0);                     // 往吊橋
+  road(24, 22, 6, 30, -Math.PI / 3.2);         // 往市集
+
+  // 西北梯田：石砌田埂＋作物列
+  const cropMat = new THREE.MeshStandardMaterial({ color: 0x86b04c, roughness: 0.9 });
+  const wheatMat = new THREE.MeshStandardMaterial({ color: 0xd9b96a, roughness: 0.9 });
+  for (let i = 0; i < 5; i++) {
+    const tx = -52 - i * 9, tz = -20 - i * 4, ty = groundHeight(tx, tz);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 44), mats.limestoneMat);
+    wall.position.set(tx + 5.5, ty - 0.4, tz); wall.castShadow = wall.receiveShadow = true; g.add(wall);
+    const field = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 44), i % 2 ? wheatMat : cropMat);
+    field.position.set(tx, ty + 0.1, tz); field.receiveShadow = true; g.add(field);
+    const rows = new THREE.InstancedMesh(new THREE.ConeGeometry(0.32, 1.15, 5), i % 2 ? wheatMat : cropMat, 150);
+    const m4 = new THREE.Matrix4();
+    for (let j = 0; j < 150; j++) {
+      m4.makeTranslation(tx - 3.6 + (j % 6) * 1.45, ty + 0.85, tz - 20 + Math.floor(j / 6) * 1.65);
+      rows.setMatrixAt(j, m4);
+    }
+    rows.castShadow = true; g.add(rows);
+  }
+
+  // 雲海：流動雲面 shader ＋ 漂移雲團 sprite
+  const cloudMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false,
+    uniforms: { uTime: windUniform },
+    vertexShader: `varying vec2 vUv; varying vec3 vW;
+      void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vW; uniform float uTime;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+      void main(){
+        vec2 p = vW.xz * 0.012 + vec2(uTime * 0.014, uTime * 0.009);
+        float n = noise(p) * 0.55 + noise(p * 2.3) * 0.3 + noise(p * 5.1) * 0.15;
+        vec3 col = mix(vec3(0.82,0.88,0.95), vec3(1.02,1.0,0.97), smoothstep(0.32, 0.78, n));
+        float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x)
+                   * smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
+        gl_FragColor = vec4(col, edge * (0.72 + 0.28 * n));
+      }`
+  });
+  const cloudSea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), cloudMat);
+  cloudSea.rotation.x = -Math.PI / 2; cloudSea.position.y = -30;
+  g.add(cloudSea);
+
+  const puffTex = canvasTex(256, 256, (ctx, w, h) => {
+    for (let i = 0; i < 46; i++) {
+      const x = w / 2 + (rnd() - 0.5) * w * 0.62, y = h / 2 + (rnd() - 0.5) * h * 0.4, r = 22 + rnd() * 52;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(255,255,255,0.32)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    }
+  });
+  window.__cloudPuffs = [];
+  for (let i = 0; i < 42; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: puffTex, transparent: true, opacity: 0.55 + rnd() * 0.4, depthWrite: false, fog: false }));
+    const a = rnd() * Math.PI * 2, r = 95 + rnd() * 210;
+    sp.position.set(Math.cos(a) * r, -26 + rnd() * 22, Math.sin(a) * r);
+    const s = 55 + rnd() * 95; sp.scale.set(s, s * 0.42, 1);
+    g.add(sp); window.__cloudPuffs.push(sp);
+  }
+  scene.add(g);
+}
+
+/* ---------------- 嵐台鎮建築（PBR 細節密度，非方塊屋） ---------------- */
+function signTexture(text, bg = '#3d2c1c', fg = '#f3e2b8') {
+  return canvasTex(256, 96, (ctx, w, h) => {
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(7, 7, w - 14, h - 14);
+    ctx.fillStyle = fg; ctx.font = 'bold 44px "Noto Serif TC", serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, w / 2, h / 2 + 2);
+  });
+}
+const windowGlowMat = new THREE.MeshStandardMaterial({
+  color: 0xffc978, emissive: 0xffa63e, emissiveIntensity: 0.85, roughness: 0.4 });
+
+function buildHouse({ w = 7, d = 6, floors = 2, roof = 'terracotta', sign = null, awning = null }) {
+  const g = new THREE.Group();
+  const wallH = floors * 2.9;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 1.1, d + 0.5), mats.limestoneMat);
+  base.position.y = 0.55; g.add(base);
+  const wallMat = mats.tudorMat.clone();
+  wallMat.color = new THREE.Color().setHSL(0.09 + rnd() * 0.03, 0.16 + rnd() * 0.14, 0.86 + rnd() * 0.14);
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), wallMat);
+  walls.position.y = 1.1 + wallH / 2; g.add(walls);
+  // 木構樑柱（半木構）
+  const beam = (x, y, z, bw, bh, bd) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mats.oakWoodMat);
+    b.position.set(x, y, z); g.add(b);
+  };
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    beam(sx * (w / 2 - 0.12), 1.1 + wallH / 2, sz * (d / 2 - 0.12), 0.26, wallH, 0.26);
+  for (let f = 0; f <= floors; f++) {
+    const y = 1.1 + f * 2.9;
+    beam(0, y, d / 2 + 0.03, w + 0.1, 0.24, 0.14); beam(0, y, -d / 2 - 0.03, w + 0.1, 0.24, 0.14);
+    beam(w / 2 + 0.03, y, 0, 0.14, 0.24, d + 0.1); beam(-w / 2 - 0.03, y, 0, 0.14, 0.24, d + 0.1);
+  }
+  const nStud = Math.max(2, Math.round(w / 1.8));
+  for (let i = 1; i < nStud; i++) {
+    const x = -w / 2 + (w / nStud) * i;
+    beam(x, 1.1 + wallH / 2, d / 2 + 0.03, 0.17, wallH, 0.12);
+    beam(x, 1.1 + wallH / 2, -d / 2 - 0.03, 0.17, wallH, 0.12);
+  }
+  // 雙坡瓦頂（出簷＋屋脊＋封簷板）
+  const roofMat = (roof === 'slate' ? mats.slateRoofMat : mats.terracottaMat).clone();
+  roofMat.color = new THREE.Color().setHSL(0.05 + rnd() * 0.04, 0.24, 0.8 + rnd() * 0.28);
+  const roofH = 1.7 + w * 0.14, over = 0.75;
+  const slopeLen = Math.hypot(d / 2 + over, roofH);
+  for (const s of [-1, 1]) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w + over * 1.6, 0.16, slopeLen), roofMat);
+    slab.position.set(0, 1.1 + wallH + roofH / 2, s * (d / 4 + over / 2 - 0.1));
+    slab.rotation.x = s * Math.atan2(roofH, d / 2 + over);
+    g.add(slab);
+    const gable = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1, 1, 3, 1), mats.tudorMat);
+    gable.scale.set(1, 1, 1); gable.visible = false; g.add(gable);
+  }
+  // 山牆三角
+  const tri = new THREE.Shape();
+  tri.moveTo(-d / 2, 0); tri.lineTo(d / 2, 0); tri.lineTo(0, roofH); tri.closePath();
+  const triGeo = new THREE.ExtrudeGeometry(tri, { depth: 0.18, bevelEnabled: false });
+  for (const s of [-1, 1]) {
+    const t = new THREE.Mesh(triGeo, mats.tudorMat);
+    t.rotation.y = Math.PI / 2;
+    t.position.set(s * (w / 2 - 0.09), 1.1 + wallH, 0);
+    if (s < 0) t.position.x = -w / 2 - 0.09;
+    g.add(t);
+  }
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, w + over * 1.6, 8), mats.oakWoodMat);
+  ridge.rotation.z = Math.PI / 2; ridge.position.y = 1.1 + wallH + roofH + 0.05; g.add(ridge);
+  // 煙囪
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.7, 0.65), mats.limestoneMat);
+  chim.position.set(w * 0.28, 1.1 + wallH + roofH * 0.72, 0); g.add(chim);
+  const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.9), mats.limestoneMat);
+  chimCap.position.copy(chim.position); chimCap.position.y += 0.92; g.add(chimCap);
+  // 門＋窗（框＋十字櫺＋暖光）
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.25, 0.12), mats.oakWoodMat);
+  door.position.set(-w * 0.22, 1.1 + 1.12, d / 2 + 0.05); g.add(door);
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.5, 0.08), mats.limestoneMat);
+  doorFrame.position.set(-w * 0.22, 1.1 + 1.25, d / 2 + 0.01); g.add(doorFrame);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mats.brassMat);
+  knob.position.set(-w * 0.22 + 0.42, 2.25, d / 2 + 0.14); g.add(knob);
+  const addWindow = (x, y, z, ry) => {
+    const wg = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.94, 1.24, 0.1), mats.oakWoodMat);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 1.08), windowGlowMat);
+    glass.position.z = 0.06;
+    const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.08, 0.04), mats.oakWoodMat);
+    mullV.position.z = 0.08;
+    const mullH = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 0.04), mats.oakWoodMat);
+    mullH.position.z = 0.08;
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.24), mats.limestoneMat);
+    sill.position.set(0, -0.68, 0.05);
+    wg.add(frame, glass, mullV, mullH, sill);
+    wg.position.set(x, y, z); wg.rotation.y = ry; g.add(wg);
+  };
+  addWindow(w * 0.26, 2.6, d / 2 + 0.04, 0);
+  if (floors > 1) { addWindow(-w * 0.24, 5.3, d / 2 + 0.04, 0); addWindow(w * 0.26, 5.3, d / 2 + 0.04, 0); }
+  addWindow(w / 2 + 0.04, 2.6, 0, Math.PI / 2);
+  addWindow(-w / 2 - 0.04, 2.6, d * 0.15, -Math.PI / 2);
+  if (sign) {
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 0.09),
+      new THREE.MeshStandardMaterial({ map: signTexture(sign), roughness: 0.85 }));
+    board.position.set(w * 0.18, 3.95, d / 2 + 0.32); g.add(board);
+    for (const s of [-1, 1]) {
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 5), mats.wroughtIronMat);
+      chain.position.set(w * 0.18 + s * 0.95, 4.6, d / 2 + 0.32); g.add(chain);
+    }
+  }
+  if (awning) {
+    const awnTex = canvasTex(256, 128, (ctx, w2, h2) => {
+      for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#e8dcc2' : awning; ctx.fillRect(i * w2 / 8, 0, w2 / 8, h2); }
+      for (let i = 0; i < 1600; i++) { ctx.fillStyle = `rgba(90,70,40,${rnd() * 0.14})`;
+        ctx.fillRect(rnd() * w2, rnd() * h2, 2, 2); }
+    }, 1, 1);
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.07, 1.9),
+      new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.92, side: THREE.DoubleSide }));
+    awn.position.set(0, 3.55, d / 2 + 0.95); awn.rotation.x = 0.42; g.add(awn);
+    for (const s of [-1, 1]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.9, 6), mats.oakWoodMat);
+      pole.position.set(s * w * 0.38, 1.45, d / 2 + 1.72); g.add(pole);
+    }
+  }
+  // 牆腳接觸陰影帶＋污漬（AO 感）
+  const aoTex = canvasTex(128, 64, (ctx, w2, h2) => {
+    const gr = ctx.createLinearGradient(0, 0, 0, h2);
+    gr.addColorStop(0, 'rgba(30,22,14,0)'); gr.addColorStop(1, 'rgba(30,22,14,0.5)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, w2, h2);
+    for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(40,32,20,${rnd() * 0.25})`;
+      ctx.fillRect(rnd() * w2, h2 * 0.45 + rnd() * h2 * 0.55, 2 + rnd() * 6, 3 + rnd() * 14); }
+  });
+  const aoMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false });
+  for (const [ax, az, ry2, len] of [[0, d / 2 + 0.06, 0, w], [0, -d / 2 - 0.06, Math.PI, w],
+                                    [w / 2 + 0.06, 0, Math.PI / 2, d], [-w / 2 - 0.06, 0, -Math.PI / 2, d]]) {
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.15), aoMat);
+    ao.position.set(ax, 1.55, az); ao.rotation.y = ry2; g.add(ao);
+  }
+  g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  return g;
+}
+
+function barrel(x, z) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.95, 12), mats.oakWoodMat);
+  body.scale.set(1, 1, 1); body.position.y = 0.48;
+  const belly = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 12), mats.oakWoodMat);
+  belly.position.y = 0.48;
+  g.add(body, belly);
+  for (const y of [0.16, 0.48, 0.8]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(y === 0.48 ? 0.43 : 0.37, 0.025, 6, 20), mats.wroughtIronMat);
+    band.rotation.x = Math.PI / 2; band.position.y = y; g.add(band);
+  }
+  g.position.set(x, walkHeight(x, z), z);
+  g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  scene.add(g); colliders.push({ x, z, r: 0.55 });
+}
+function crate(x, z, ry = 0) {
+  const c = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), mats.oakWoodMat);
+  c.position.set(x, walkHeight(x, z) + 0.43, z); c.rotation.y = ry;
+  c.castShadow = c.receiveShadow = true; scene.add(c);
+  colliders.push({ x, z, r: 0.65 });
+}
+
+/* ---------------- 風車（石塔＋帆布格柵葉片） ---------------- */
+const sailTex = () => canvasTex(256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#e9dfc8'; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) { ctx.fillStyle = `rgba(150,130,95,${rnd() * 0.16})`;
+    ctx.fillRect(rnd() * w, rnd() * h, 2, 2); }
+  ctx.strokeStyle = 'rgba(120,100,70,0.55)'; ctx.lineWidth = 3;
+  for (let i = 0; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * w / 4, 0); ctx.lineTo(i * w / 4, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * h / 4); ctx.lineTo(w, i * h / 4); ctx.stroke(); }
+});
+let _sailMat = null;
+function buildWindmill(x, z, scale = 1, faceYaw = Math.PI * 0.75) {
+  if (!_sailMat) _sailMat = new THREE.MeshStandardMaterial({
+    map: sailTex(), roughness: 0.92, side: THREE.DoubleSide });
+  const g = new THREE.Group();
+  const towerH = 13 * scale;
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.1 * scale, 3.1 * scale, towerH, 14), mats.limestoneMat);
+  tower.position.y = towerH / 2; g.add(tower);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(2.45 * scale, 2.45 * scale, 0.5 * scale, 14), mats.oakWoodMat);
+  collar.position.y = towerH - 0.4 * scale; g.add(collar);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.7 * scale, 3.2 * scale, 14), mats.slateRoofMat);
+  cap.position.y = towerH + 1.6 * scale; g.add(cap);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22 * scale, 10, 8), mats.brassMat);
+  finial.position.y = towerH + 3.35 * scale; g.add(finial);
+  // 陽台欄杆
+  const balcony = new THREE.Mesh(new THREE.CylinderGeometry(2.9 * scale, 2.9 * scale, 0.18, 18), mats.oakWoodMat);
+  balcony.position.y = towerH * 0.62; g.add(balcony);
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 5), mats.oakWoodMat);
+    post.position.set(Math.cos(a) * 2.82 * scale, towerH * 0.62 + 0.5, Math.sin(a) * 2.82 * scale);
+    g.add(post);
+  }
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(2.82 * scale, 0.045, 6, 36), mats.oakWoodMat);
+  rail.rotation.x = Math.PI / 2; rail.position.y = towerH * 0.62 + 0.92; g.add(rail);
+  // 門窗
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.2 * scale, 2.3 * scale, 0.14), mats.oakWoodMat);
+  door.position.set(0, 1.15 * scale, 3.02 * scale); g.add(door);
+  for (const wy of [0.38, 0.55, 0.8]) {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * scale, 0.9 * scale), windowGlowMat);
+    const r = (3.1 - (3.1 - 2.1) * wy) * scale;
+    win.position.set(Math.sin(0.7) * r, towerH * wy, Math.cos(0.7) * r);
+    win.rotation.y = 0.7; g.add(win);
+  }
+  // 轉子：軸＋4 葉帆布格柵
+  const rotor = new THREE.Group();
+  const hubY = towerH + 0.9 * scale;
+  rotor.position.set(0, hubY, 2.9 * scale);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * scale, 0.3 * scale, 3.4 * scale, 10), mats.oakWoodMat);
+  axle.rotation.x = Math.PI / 2; axle.position.z = -1.2 * scale; rotor.add(axle);
+  const hub = new THREE.Mesh(new THREE.SphereGeometry(0.55 * scale, 12, 10), mats.wroughtIronMat);
+  rotor.add(hub);
+  const bladeLen = 8.6 * scale;
+  for (let i = 0; i < 4; i++) {
+    const blade = new THREE.Group();
+    const spar = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * scale, 0.13 * scale, bladeLen, 7), mats.oakWoodMat);
+    spar.position.y = bladeLen / 2; blade.add(spar);
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(2.5 * scale, bladeLen * 0.82), _sailMat);
+    sail.position.set(1.35 * scale, bladeLen * 0.55, -0.12); blade.add(sail);
+    for (let j = 0; j < 5; j++) {
+      const batten = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6 * scale, 5), mats.oakWoodMat);
+      batten.rotation.z = Math.PI / 2;
+      batten.position.set(1.35 * scale, bladeLen * (0.18 + j * 0.19), -0.05);
+      blade.add(batten);
+    }
+    blade.rotation.z = i * Math.PI / 2 + 0.4;
+    rotor.add(blade);
+  }
+  g.add(rotor);
+  g.position.set(x, Math.max(groundHeight(x, z), 0), z);
+  g.rotation.y = faceYaw;
+  g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  scene.add(g);
+  windmills.push({ rotor, speedMul: 0.85 + rnd() * 0.4 });
+  colliders.push({ x, z, r: 3.4 * scale });
+  return g;
+}
+
+/* ---------------- 吊橋＋觀景台 ---------------- */
+function buildBridge() {
+  const g = new THREE.Group();
+  const plankMat = new THREE.MeshStandardMaterial({
+    ...loadPbrSet('oak_wood', 2, 1), color: 0xdec39c, roughness: 0.82, emissive: 0x1c130a, emissiveIntensity: 0.3 });
+  const { x0, z0, z1 } = BRIDGE, len = z1 - z0;
+  const deckY = (t) => BRIDGE.deckY - Math.sin(t * Math.PI) * 1.6;
+  for (let i = 0; i <= 30; i++) {
+    const t = i / 30, z = z0 + t * len;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.05), plankMat);
+    plank.position.set(x0, deckY(t), z);
+    plank.rotation.x = Math.cos(t * Math.PI) * 0.14;
+    plank.castShadow = plank.receiveShadow = true; g.add(plank);
+  }
+  for (const sx of [-2.05, 2.05]) {
+    for (const lift of [0.55, 1.15]) {
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24;
+        pts.push(new THREE.Vector3(x0 + sx, deckY(t) + lift + Math.sin(t * Math.PI) * (lift === 1.15 ? 0.5 : 0.15), z0 + t * len));
+      }
+      const rope = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.045, 6), mats.wroughtIronMat);
+      rope.castShadow = true; g.add(rope);
+    }
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 6), mats.oakWoodMat);
+      post.position.set(x0 + sx, deckY(t) + 0.75, z0 + t * len);
+      post.castShadow = true; g.add(post);
+    }
+  }
+  for (const z of [z0 - 1, z1 + 1]) {
+    for (const sx of [-2.4, 2.4]) {
+      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 6.4, 10), mats.limestoneMat);
+      pylon.position.set(x0 + sx, BRIDGE.deckY + 1.8, z);
+      pylon.castShadow = pylon.receiveShadow = true; g.add(pylon);
+      const capB = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), mats.brassMat);
+      capB.position.set(x0 + sx, BRIDGE.deckY + 5.15, z); g.add(capB);
+    }
+  }
+  // 觀景台
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(9, 7.5, 1.4, 9), mats.limestoneMat);
+  deck.position.set(BRIDGE.x1, BRIDGE.deckY - 0.7, BRIDGE.z1 + 7);
+  deck.castShadow = deck.receiveShadow = true; g.add(deck);
+  const deckTop = new THREE.Mesh(new THREE.CylinderGeometry(8.9, 8.9, 0.18, 9), mats.plazaCobbleMat);
+  deckTop.position.set(BRIDGE.x1, BRIDGE.deckY + 0.02, BRIDGE.z1 + 7);
+  deckTop.receiveShadow = true; g.add(deckTop);
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.6, 26, 8), mats.limestoneMat);
+  spire.position.set(BRIDGE.x1, BRIDGE.deckY - 14, BRIDGE.z1 + 7); g.add(spire);
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2;
+    if (Math.abs(Math.sin(a)) < 0.2 && Math.cos(a) < 0) continue;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 6), mats.wroughtIronMat);
+    post.position.set(BRIDGE.x1 + Math.cos(a) * 8.5, BRIDGE.deckY + 0.52, BRIDGE.z1 + 7 + Math.sin(a) * 8.5);
+    g.add(post);
+  }
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.05, 6, 48), mats.wroughtIronMat);
+  rail.rotation.x = Math.PI / 2; rail.position.set(BRIDGE.x1, BRIDGE.deckY + 1.05, BRIDGE.z1 + 7);
+  g.add(rail);
+  scene.add(g);
+}
+
+/* ---------------- GPU 草海（instancing＋風擺 shader） ---------------- */
+let grassMesh = null, grassUniforms = null;
+function buildGrass() {
+  const COUNT = isMobile ? 16000 : 42000;
+  const blade = new THREE.PlaneGeometry(0.13, 0.58, 1, 3);
+  blade.translate(0, 0.29, 0);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = blade.index; geo.attributes.position = blade.attributes.position; geo.attributes.uv = blade.attributes.uv;
+  const offsets = new Float32Array(COUNT * 3), scales = new Float32Array(COUNT), phases = new Float32Array(COUNT);
+  let placed = 0, guard = 0;
+  while (placed < COUNT && guard++ < COUNT * 6) {
+    const a = rnd() * Math.PI * 2, r = 6 + Math.pow(rnd(), 0.6) * 92;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r - 4;
+    if (z > 50) continue;
+    if (Math.hypot(x, z - 2) < 18) continue;                       // 廣場
+    if (Math.abs((x + z) / Math.SQRT2) < 4.4 && Math.hypot(x, z) < 52) continue; // 主街
+    if (Math.abs(x + 14) < 3.6 && z > 14) continue;                // 吊橋路
+    if (Math.hypot(x - 20, z - 24) < 7.5) continue;               // 旅店室內不長草
+    offsets.set([x, Math.max(groundHeight(x, z), 0), z], placed * 3);
+    scales[placed] = 0.7 + rnd() * 0.55;
+    phases[placed] = rnd() * Math.PI * 2;
+    placed++;
+  }
+  geo.instanceCount = placed;
+  geo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+  geo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 1));
+  geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+  grassUniforms = {
+    uTime: windUniform, uWind: { value: 0.5 },
+    uPlayer: { value: new THREE.Vector3(0, 0, 14) },
+    uSunDir: { value: new THREE.Vector3(95, 120, 70).normalize() }
+  };
+  const grassMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: grassUniforms,
+    vertexShader: `
+      attribute vec3 aOffset; attribute float aScale; attribute float aPhase;
+      uniform float uTime, uWind; uniform vec3 uPlayer;
+      varying float vY; varying float vShade;
+      void main(){
+        vY = uv.y;
+        vec3 p = position * aScale;
+        float c = cos(aPhase), s = sin(aPhase);
+        p = vec3(p.x * c, p.y, p.x * s);
+        vec3 world = aOffset + p;
+        float bend = uv.y * uv.y;
+        float sway = sin(uTime * 2.1 + aPhase * 3.0 + aOffset.x * 0.24 + aOffset.z * 0.19);
+        // NW 風吹向 SE：+x +z
+        world.x += bend * (0.16 + uWind * 0.42 + sway * 0.09 * (0.4 + uWind));
+        world.z += bend * (0.16 + uWind * 0.42 + sway * 0.07 * (0.4 + uWind));
+        vec2 toP = world.xz - uPlayer.xz;
+        float d = length(toP);
+        if (d < 1.15) world.xz += normalize(toP + 0.001) * (1.15 - d) * 0.55 * bend;
+        vShade = 0.72 + 0.28 * sin(aPhase * 7.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+      }`,
+    fragmentShader: `
+      varying float vY; varying float vShade;
+      void main(){
+        vec3 root = vec3(0.11, 0.25, 0.09);
+        vec3 tip  = vec3(0.3, 0.48, 0.19);
+        vec3 col = mix(root, tip, vY) * vShade;
+        col += vec3(0.10, 0.12, 0.03) * pow(vY, 3.0);   // 透光感
+        gl_FragColor = vec4(col, 1.0);
+      }`
+  });
+  grassMesh = new THREE.Mesh(geo, grassMat);
+  grassMesh.frustumCulled = false;
+  scene.add(grassMesh);
+}
+
+/* ---------------- 城鎮佈局 / 旗幟 / 路燈 / 樹 ---------------- */
+function addFlag(x, z, h = 5.2, color = '#c8432b') {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, h, 7), mats.oakWoodMat);
+  pole.position.y = h / 2; pole.castShadow = true; g.add(pole);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), mats.brassMat);
+  ball.position.y = h + 0.08; g.add(ball);
+  const flagGeo = new THREE.PlaneGeometry(1.7, 0.62, 10, 3);
+  flagGeo.translate(0.85, 0, 0);
+  const flagMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color), roughness: 0.9, side: THREE.DoubleSide });
+  const flag = new THREE.Mesh(flagGeo, flagMat);
+  flag.position.y = h - 0.45; flag.castShadow = true;
+  // NW 風 → 旗面朝 SE（+x+z 方向）
+  flag.rotation.y = -Math.PI / 4;
+  g.add(flag);
+  g.position.set(x, walkHeight(x, z), z);
+  scene.add(g);
+  flags.push({ mesh: flag, base: flagGeo.attributes.position.array.slice(), phase: rnd() * 9 });
+  colliders.push({ x, z, r: 0.3 });
+}
+function placeHouse(opts, x, z, ry) {
+  const h = buildHouse(opts);
+  h.position.set(x, Math.max(groundHeight(x, z), 0), z);
+  h.rotation.y = ry;
+  scene.add(h);
+  colliders.push({ x, z, r: Math.max(opts.w || 7, opts.d || 6) * 0.62 });
+  return h;
+}
+
+let townBuilders = null;
+function buildTown() {
+  // 主街兩側（NW-SE 向）
+  placeHouse({ w: 8, d: 6.5, sign: '雲上居', awning: '#7a4a2b' }, -20, -6, Math.PI / 4);
+  placeHouse({ w: 7, d: 6, roof: 'slate', sign: '防風裝備' }, -9, -19, Math.PI / 4);
+  placeHouse({ w: 6.5, d: 5.5, floors: 1, sign: '鉤繩錨環', awning: '#33526b' }, -26, -17, Math.PI / 4);
+  placeHouse({ w: 7.5, d: 6, sign: '風乾糧行' }, 7, 20, -Math.PI * 0.75);
+  placeHouse({ w: 6.5, d: 6, roof: 'slate' }, 18, 9, -Math.PI * 0.75);
+  // 嵐台旅店改由 buildInn() 建（可進室內）
+  // 市集東側
+  placeHouse({ w: 7, d: 6, sign: '雲莓果醬', awning: '#8a3b4d' }, 30, 16, -Math.PI / 2.6);
+  placeHouse({ w: 6, d: 5.5, floors: 1, sign: '皮甲工坊', awning: '#4d6335' }, 36, 26, -Math.PI / 2.6);
+  placeHouse({ w: 7.5, d: 6.5, roof: 'slate', sign: '破風刀劍' }, 27, 30, -Math.PI / 1.7);
+  // 風車動力區北側
+  placeHouse({ w: 8.5, d: 7, sign: '磨坊公會' }, 22, -26, Math.PI * 0.92);
+  placeHouse({ w: 6.5, d: 6, floors: 1, sign: '水泵維修' }, 36, -20, Math.PI * 0.92);
+  placeHouse({ w: 7, d: 6 }, -30, 8, Math.PI / 2.2);
+  placeHouse({ w: 6.5, d: 5.5, floors: 1 }, -24, 22, Math.PI / 2.2);
+  placeHouse({ w: 7.5, d: 6, roof: 'slate' }, 4, -30, Math.PI);
+  placeHouse({ w: 6, d: 5.5, floors: 1, sign: '氣象通行證' }, 12, -33, Math.PI);
+
+  // 風車群：鎮北 3 + 西北梯田 2 + 東側千帆塔群遠景 4（含 Boss 最大塔）
+  buildWindmill(30, -38, 1.05);
+  buildWindmill(46, -30, 0.9);
+  buildWindmill(14, -44, 0.95);
+  buildWindmill(-58, -34, 0.85);
+  buildWindmill(-72, -52, 1.0);
+  buildWindmill(78, -58, 1.25);
+  buildWindmill(96, -40, 1.1);
+  buildWindmill(88, -78, 1.35);
+  buildWindmill(112, -64, 1.9);   // Boss 塔（蒼嵐守望者巢）
+  buildWindmill(-40, 34, 0.8);
+
+  // 管制塔（南側，席薇亞駐守）：石塔＋風向球＋信號旗
+  const ct = new THREE.Group();
+  const ctBody = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 17, 12), mats.limestoneMat);
+  ctBody.position.y = 8.5; ct.add(ctBody);
+  const ctDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 0.35, 14), mats.oakWoodMat);
+  ctDeck.position.y = 17.1; ct.add(ctDeck);
+  const ctRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.4, 12), mats.slateRoofMat);
+  ctRoof.position.y = 20.6; ct.add(ctRoof);
+  for (let i = 0; i < 4; i++) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.2, 6), mats.oakWoodMat);
+    const a = i / 4 * Math.PI * 2 + 0.4;
+    post.position.set(Math.cos(a) * 3.1, 18.3, Math.sin(a) * 3.1); ct.add(post);
+  }
+  const windBall = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xd86a2b, roughness: 0.55, emissive: 0x903c08, emissiveIntensity: 0.35 }));
+  windBall.position.y = 23.2; ct.add(windBall);
+  window.__windBall = windBall;
+  const ctDoor = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.5, 0.14), mats.oakWoodMat);
+  ctDoor.position.set(0, 1.25, 3.5); ct.add(ctDoor);
+  for (const wy of [5, 9, 13]) {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.05), windowGlowMat);
+    win.position.set(Math.sin(0.5) * 3.05, wy, Math.cos(0.5) * 3.05); win.rotation.y = 0.5; ct.add(win);
+  }
+  ct.position.set(-2, 0, 38);
+  ct.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  scene.add(ct);
+  colliders.push({ x: -2, z: 38, r: 4.0 });
+
+  // 旗幟 / 路燈 / 橡樹 / 花台 / 雜物
+  const flagSpots = [[-12, -12], [12, 14], [0, -18], [-18, 4], [24, -8], [-8, 30], [16, 32], [-34, -26], [40, 6]];
+  const flagColors = ['#c8432b', '#2b5d8a', '#c8a02b', '#4d7a3a'];
+  flagSpots.forEach(([x, z], i) => addFlag(x, z, 5 + (i % 3) * 0.5, flagColors[i % 4]));
+  if (townBuilders) {
+    for (const [x, z] of [[-8, -8], [9, 9], [-16, 16], [18, -16], [0, 26], [26, 20], [-26, -2]]) {
+      const lamp = townBuilders.buildStreetLamp(mats);
+      lamp.position.set(x, walkHeight(x, z), z); scene.add(lamp);
+      colliders.push({ x, z, r: 0.35 });
+    }
+    for (const [x, z, s] of [[-36, -8, 3], [42, -6, 7], [-20, 40, 11], [34, 38, 5], [-46, 18, 9], [52, 18, 13], [6, -46, 17]]) {
+      const tree = townBuilders.buildOrganicOakTree(mats, s);
+      tree.position.set(x, Math.max(groundHeight(x, z), 0), z);
+      tree.scale.setScalar(1.15);
+      scene.add(tree); colliders.push({ x, z, r: 0.9 });
+    }
+    for (const [x, z, ry] of [[-11, 6, 0.6], [11, -4, -0.8], [4, 15, 2.4]]) {
+      const bench = townBuilders.buildStonePlanterAndBench(mats);
+      bench.position.set(x, walkHeight(x, z), z); bench.rotation.y = ry; scene.add(bench);
+      colliders.push({ x, z, r: 1.5 });
+    }
+  }
+  barrel(-16.5, -2); barrel(-15.6, -2.8); crate(10.5, 16.5, 0.4); crate(11.4, 15.8, -0.2);
+  barrel(28, 12.5); crate(-22, 18, 0.7); barrel(3.5, 34); crate(24, -21.5, 0.3);
+}
+
+/* ---------------- v0.3 場景密度 / 遠景 / 粒子 / 雲影 ---------------- */
+const laundry = [];   // {mesh, base, phase}
+let petalPoints = null, petalData = null;
+const cloudShadows = [];
+function stall(x, z, ry, color) {
+  const g = new THREE.Group();
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.15), mats.oakWoodMat);
+  counter.position.y = 0.48; g.add(counter);
+  for (const sx of [-1.2, 1.2]) for (const sz of [-0.5, 0.5]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 6), mats.oakWoodMat);
+    post.position.set(sx, 1.25, sz); g.add(post);
+  }
+  const canopyTex = canvasTex(256, 128, (ctx, w, h) => {
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#eadfc6' : color; ctx.fillRect(i * w / 8, 0, w / 8, h); }
+  });
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.06, 1.9),
+    new THREE.MeshStandardMaterial({ map: canopyTex, roughness: 0.92, side: THREE.DoubleSide }));
+  canopy.position.y = 2.52; canopy.rotation.x = 0.16; g.add(canopy);
+  const goodsCols = [0xd8543e, 0xe8a83e, 0x7aa84e, 0x9a5aa8, 0xe8dcc0];
+  for (let i = 0; i < 9; i++) {
+    const good = new THREE.Mesh(new THREE.SphereGeometry(0.13 + rnd() * 0.07, 8, 7),
+      new THREE.MeshStandardMaterial({ color: goodsCols[i % 5], roughness: 0.7 }));
+    good.position.set(-1.05 + (i % 5) * 0.52, 1.08, -0.28 + Math.floor(i / 5) * 0.55); g.add(good);
+  }
+  g.position.set(x, walkHeight(x, z), z); g.rotation.y = ry;
+  g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  scene.add(g); colliders.push({ x, z, r: 1.55 });
+}
+function laundryLine(x, z, ry, len = 6) {
+  const g = new THREE.Group();
+  for (const s of [-len / 2, len / 2]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.1, 6), mats.oakWoodMat);
+    post.position.set(s, 1.55, 0); post.castShadow = true; g.add(post);
+  }
+  const ropePts = [];
+  for (let i = 0; i <= 16; i++) { const t = i / 16;
+    ropePts.push(new THREE.Vector3(-len / 2 + t * len, 3.0 - Math.sin(t * Math.PI) * 0.34, 0)); }
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropePts), 24, 0.018, 5), mats.wroughtIronMat));
+  const cols = ['#e8e2d2', '#b8cfe0', '#e0b8b0', '#cfe0b8', '#f0dcb0'];
+  for (let i = 0; i < 4; i++) {
+    const t = 0.16 + i * 0.22;
+    const geo = new THREE.PlaneGeometry(0.95, 1.15, 6, 4); geo.translate(0, -0.57, 0);
+    const cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      color: new THREE.Color(cols[(i + Math.floor(rnd() * 5)) % 5]), roughness: 0.95, side: THREE.DoubleSide }));
+    cloth.position.set(-len / 2 + t * len, 3.0 - Math.sin(t * Math.PI) * 0.34, 0);
+    cloth.castShadow = true; g.add(cloth);
+    laundry.push({ mesh: cloth, base: geo.attributes.position.array.slice(), phase: rnd() * 9 });
+  }
+  g.position.set(x, walkHeight(x, z), z); g.rotation.y = ry;
+  scene.add(g);
+}
+function flowerBed(x, z, ry = 0) {
+  const g = new THREE.Group();
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.32, 1.1),
+    new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 1 }));
+  soil.position.y = 0.16; g.add(soil);
+  const cols = [0xe86a8a, 0xf2c14e, 0xffffff, 0xb07ad8, 0xe8543e];
+  for (let i = 0; i < 26; i++) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.34, 4),
+      new THREE.MeshStandardMaterial({ color: 0x4a7a34, roughness: 0.9 }));
+    const fx = -1.15 + rnd() * 2.3, fz = -0.42 + rnd() * 0.84;
+    stem.position.set(fx, 0.48, fz); g.add(stem);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6),
+      new THREE.MeshStandardMaterial({ color: cols[i % 5], roughness: 0.65, emissive: cols[i % 5], emissiveIntensity: 0.14 }));
+    head.position.set(fx, 0.68, fz); g.add(head);
+  }
+  g.position.set(x, walkHeight(x, z), z); g.rotation.y = ry;
+  g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  scene.add(g); colliders.push({ x, z, r: 1.25 });
+}
+function stoneLantern(x, z) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.3, 8), mats.limestoneMat); base.position.y = 0.15;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.95, 8), mats.limestoneMat); post.position.y = 0.78;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.46, 0.52), mats.limestoneMat); box.position.y = 1.48;
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.54),
+    new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa63e, emissiveIntensity: 1.5 }));
+  glow.position.y = 1.48;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.4, 4), mats.slateRoofMat);
+  cap.position.y = 1.92; cap.rotation.y = Math.PI / 4;
+  g.add(base, post, box, glow, cap);
+  g.position.set(x, walkHeight(x, z), z);
+  g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  scene.add(g); colliders.push({ x, z, r: 0.45 });
+}
+function fenceRun(x, z, ry, len = 8) {
+  const g = new THREE.Group();
+  const n = Math.floor(len / 1.6);
+  for (let i = 0; i <= n; i++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.05, 0.13), mats.oakWoodMat);
+    post.position.set(-len / 2 + i * 1.6, 0.52, 0); post.rotation.z = (rnd() - 0.5) * 0.05; g.add(post);
+  }
+  for (const y of [0.42, 0.82]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.06), mats.oakWoodMat);
+    rail.position.y = y; g.add(rail);
+  }
+  g.position.set(x, walkHeight(x, z), z); g.rotation.y = ry;
+  g.traverse((n2) => { if (n2.isMesh) { n2.castShadow = true; n2.receiveShadow = true; } });
+  scene.add(g);
+}
+function buildExtras() {
+  stall(-4.5, 22.5, 0.5, '#a83e2e'); stall(13.5, 26.5, -0.9, '#2e5a7a');
+  stall(28.5, 12.5, -2.2, '#4d7a3a'); stall(-19.5, -13.5, 1.1, '#8a5a2e');
+  laundryLine(-27, 15, 0.7); laundryLine(24, 33.5, -0.6); laundryLine(-33, -22, 1.9, 7);
+  flowerBed(-9.5, 7.5, 0.4); flowerBed(10.5, 12.5, -0.7); flowerBed(17, 19.5, 0.2); flowerBed(-15, 27, 1.2);
+  stoneLantern(-7, 18); stoneLantern(6, 24); stoneLantern(-11, 38); stoneLantern(15, 6); stoneLantern(-17, 46);
+  fenceRun(-38, -2, 1.25, 12); fenceRun(40, 24, 0.5, 10); fenceRun(-8, 44.5, 0.15, 9); fenceRun(33, -12, 1.0, 10);
+  barrel(14.8, 21.5); barrel(-6.2, 19.8); crate(-3.4, 24.6, 0.3); crate(26.8, 27.5, -0.4);
+  barrel(30.5, 20.8); crate(-21.5, -9.5, 0.8); barrel(-12.8, -22.5);
+  // 廣場/街道邊緣碎石與草叢過渡（石板-草地交界不生硬）
+  const stoneGeo = new THREE.DodecahedronGeometry(0.22, 0);
+  const stones = new THREE.InstancedMesh(stoneGeo, mats.limestoneMat, 240);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (let i = 0; i < 240; i++) {
+    let x, z;
+    if (i < 130) { const a = rnd() * Math.PI * 2, r = 17.3 + rnd() * 2.4; x = Math.cos(a) * r; z = 2 + Math.sin(a) * r; }
+    else { const t = (rnd() - 0.5) * 62, side = rnd() > 0.5 ? 4.1 : -4.1;
+      x = t * 0.707 + side * 0.707; z = t * 0.707 - side * 0.707; }
+    e.set(rnd() * 3, rnd() * 3, rnd() * 3); q.setFromEuler(e);
+    const s2 = 0.32 + rnd() * 0.85; sc.set(s2, s2 * 0.62, s2);
+    v.set(x, walkHeight(x, z) + 0.05, z);
+    m4.compose(v, q, sc); stones.setMatrixAt(i, m4);
+  }
+  stones.castShadow = stones.receiveShadow = true; scene.add(stones);
+  // 遠景山巒＋浮島剪影（霧中層次）
+  const mtnMat = new THREE.MeshStandardMaterial({ color: 0x93a9bf, roughness: 1, flatShading: true });
+  const mtnMat2 = new THREE.MeshStandardMaterial({ color: 0x7d94ad, roughness: 1, flatShading: true });
+  for (let i = 0; i < 15; i++) {
+    const a = i / 15 * Math.PI * 2 + rnd() * 0.24, r = 420 + rnd() * 110;
+    const h = 42 + rnd() * 58;
+    const mtn = new THREE.Mesh(new THREE.ConeGeometry(58 + rnd() * 55, h, 6), i % 2 ? mtnMat : mtnMat2);
+    mtn.position.set(Math.cos(a) * r, h / 2 - 34, Math.sin(a) * r);
+    mtn.rotation.y = rnd() * 3; scene.add(mtn);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = rnd() * Math.PI * 2, r = 210 + rnd() * 130;
+    const isl = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(16 + rnd() * 12, 5, 7, 8), mtnMat);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(5, 20 + rnd() * 12, 7), mtnMat2);
+    tip.rotation.x = Math.PI; tip.position.y = -13;
+    isl.add(top, tip);
+    isl.position.set(Math.cos(a) * r, 6 + rnd() * 26, Math.sin(a) * r);
+    scene.add(isl);
+  }
+  // 雲影（大片柔影緩移）
+  const shadowTex = canvasTex(256, 256, (ctx, w, h) => {
+    for (let i = 0; i < 30; i++) {
+      const x = w / 2 + (rnd() - 0.5) * w * 0.6, y = h / 2 + (rnd() - 0.5) * h * 0.6, r = 30 + rnd() * 66;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(24,34,44,0.30)'); gr.addColorStop(1, 'rgba(24,34,44,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    }
+  });
+  for (let i = 0; i < 5; i++) {
+    const cs = new THREE.Mesh(new THREE.PlaneGeometry(85, 62),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.5, depthWrite: false }));
+    cs.rotation.x = -Math.PI / 2; cs.rotation.z = rnd() * 3;
+    cs.position.set((rnd() - 0.5) * 190, 0.32 + i * 0.012, (rnd() - 0.5) * 190);
+    cs.renderOrder = 2; scene.add(cs); cloudShadows.push(cs);
+  }
+  // 漂移花瓣/草屑粒子（隨 NW 風往 SE）
+  const COUNT = isMobile ? 220 : 420;
+  const posArr = new Float32Array(COUNT * 3); petalData = new Float32Array(COUNT * 2);
+  for (let i = 0; i < COUNT; i++) {
+    posArr.set([(rnd() - 0.5) * 90, 0.4 + rnd() * 7, (rnd() - 0.5) * 90 + 6], i * 3);
+    petalData.set([rnd() * 9, 0.5 + rnd()], i * 2);
+  }
+  const pgeo = new THREE.BufferGeometry();
+  pgeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  petalPoints = new THREE.Points(pgeo, new THREE.PointsMaterial({
+    color: 0xfff2d8, size: 0.13, transparent: true, opacity: 0.75, depthWrite: false, sizeAttenuation: true }));
+  petalPoints.frustumCulled = false; scene.add(petalPoints);
+}
+
+/* ---------------- 嵐台旅店（可進室內） ---------------- */
+let inn = null;
+function innLocal(x, z) {
+  if (!inn) return null;
+  const dx = x - inn.x, dz = z - inn.z;
+  const c = Math.cos(-inn.ry), s2 = Math.sin(-inn.ry);
+  return { x: dx * c - dz * s2, z: dx * s2 + dz * c };
+}
+function insideInn(x, z) {
+  const l = innLocal(x, z);
+  return !!l && Math.abs(l.x) < 3.65 && Math.abs(l.z) < 3.15;
+}
+function buildInn() {
+  const W = 8, D = 7, H = 3.4, ry = -Math.PI * 0.75, ix = 20, iz = 24;
+  const g = new THREE.Group();
+  const wallMat = mats.tudorMat.clone(); wallMat.color = new THREE.Color(0xe8dcc4);
+  const innerMat = new THREE.MeshStandardMaterial({ map: mats.oakWoodMat.map, color: 0xc9a878, roughness: 0.9 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.18, D),
+    new THREE.MeshStandardMaterial({ ...loadPbrSet('oak_wood', 3, 2), color: 0x9a744e, roughness: 0.8 }));
+  floor.position.y = 0.13; floor.receiveShadow = true; g.add(floor);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.5, D + 0.5), mats.limestoneMat);
+  base.position.y = -0.2; g.add(base);
+  const wall = (w2, h2, x, y, z, ry2 = 0, mat = wallMat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, 0.24), mat);
+    m.position.set(x, y, z); m.rotation.y = ry2; m.castShadow = m.receiveShadow = true; g.add(m); return m;
+  };
+  // 前牆（門洞 x∈[-0.65,0.65]、門楣上方補齊）
+  wall(3.35, H, -2.325, H / 2 + 0.18, D / 2); wall(3.35, H, 2.325, H / 2 + 0.18, D / 2);
+  wall(1.3, H - 2.35, 0, 0.18 + 2.35 + (H - 2.35) / 2, D / 2);
+  wall(W, H, 0, H / 2 + 0.18, -D / 2);                       // 後牆
+  wall(D, H, -W / 2, H / 2 + 0.18, 0, Math.PI / 2);          // 側牆
+  wall(D, H, W / 2, H / 2 + 0.18, 0, Math.PI / 2);
+  // 二樓外觀＋屋頂（室內只做一樓挑高，樓板封頂）
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(W, 0.16, D), innerMat);
+  ceil.position.y = H + 0.26; g.add(ceil);
+  for (const bx of [-2.6, 0, 2.6]) {   // 室內天花樑
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, D - 0.3), mats.oakWoodMat);
+    beam.position.set(bx, H + 0.12, 0); g.add(beam);
+  }
+  for (const [wx, wz, wry, wlen] of [[0, -D / 2 + 0.16, 0, W - 0.4], [-W / 2 + 0.16, 0, Math.PI / 2, D - 0.4],
+                                     [W / 2 - 0.16, 0, Math.PI / 2, D - 0.4]]) {
+    const wains = new THREE.Mesh(new THREE.BoxGeometry(wlen, 1.05, 0.07), mats.oakWoodMat);
+    wains.position.set(wx, 0.72, wz); wains.rotation.y = wry; wains.receiveShadow = true; g.add(wains);
+  }
+  const upper = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 2.5, D - 0.4), wallMat);
+  upper.position.y = H + 1.6; upper.castShadow = true; g.add(upper);
+  const roofH = 2.3, slopeLen = Math.hypot(D / 2 + 0.7, roofH);
+  for (const sgn of [-1, 1]) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 1.3, 0.16, slopeLen), mats.terracottaMat);
+    slab.position.set(0, H + 2.85 + roofH / 2, sgn * (D / 4 + 0.25));
+    slab.rotation.x = sgn * Math.atan2(roofH, D / 2 + 0.7);
+    slab.castShadow = slab.receiveShadow = true; g.add(slab);
+  }
+  // 樑柱＋招牌＋窗（前牆兩扇、側牆一扇，暖光）
+  for (const bx of [-3.9, -1.35, 1.35, 3.9]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, H, 0.3), mats.oakWoodMat);
+    beam.position.set(bx, H / 2 + 0.18, D / 2 + 0.04); beam.castShadow = true; g.add(beam);
+  }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 0.09),
+    new THREE.MeshStandardMaterial({ map: signTexture('嵐台旅店'), roughness: 0.85 }));
+  sign.position.set(2.1, 3.15, D / 2 + 0.35); g.add(sign);
+  const addWin = (x, y, z, ry2) => {
+    const wg = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.28, 0.1), mats.oakWoodMat);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.12), windowGlowMat); glass.position.z = 0.06;
+    const mv = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.12, 0.04), mats.oakWoodMat); mv.position.z = 0.08;
+    const mh = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.04), mats.oakWoodMat); mh.position.z = 0.08;
+    wg.add(frame, glass, mv, mh); wg.position.set(x, y, z); wg.rotation.y = ry2; g.add(wg);
+  };
+  addWin(-2.4, 1.95, D / 2 + 0.1, 0); addWin(2.4, 1.95, D / 2 + 0.1, 0);
+  addWin(W / 2 + 0.1, 1.95, -0.8, Math.PI / 2); addWin(-W / 2 - 0.1, 1.95, 0.8, -Math.PI / 2);
+  addWin(0, 4.7, D / 2 - 0.1, 0);
+  // 門（鉸鏈 pivot，互動開關）
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(-0.65, 0.18, D / 2);
+  const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.35, 0.09), mats.oakWoodMat);
+  doorMesh.position.set(0.65, 1.175, 0); doorMesh.castShadow = true; doorPivot.add(doorMesh);
+  for (const hy of [0.5, 1.85]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.09, 0.03), mats.wroughtIronMat);
+    strap.position.set(0.65, hy, 0.07); doorPivot.add(strap);
+  }
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mats.brassMat);
+  knob.position.set(1.12, 1.15, 0.1); doorPivot.add(knob);
+  g.add(doorPivot);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 0.9), mats.limestoneMat);
+  step.position.set(0, 0.08, D / 2 + 0.55); step.receiveShadow = true; g.add(step);
+  /* 室內陳設 */
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6),
+    new THREE.MeshStandardMaterial({ color: 0x8a3b34, roughness: 1 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(-0.6, 0.2, 0.4); rug.receiveShadow = true; g.add(rug);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.08, 0.85), mats.oakWoodMat);
+  counter.position.set(2.0, 0.72, -2.55); counter.castShadow = counter.receiveShadow = true; g.add(counter);
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.09, 1.0),
+    new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.6 }));
+  counterTop.position.set(2.0, 1.3, -2.55); g.add(counterTop);
+  for (let i = 0; i < 4; i++) {   // 櫃台後酒瓶架
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.07, 0.34), mats.oakWoodMat);
+    shelf.position.set(2.0, 1.75 + i * 0.52, -3.28); g.add(shelf);
+    for (let j = 0; j < 6; j++) {
+      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.34, 7),
+        new THREE.MeshStandardMaterial({ color: [0x4a7a4e, 0x8a5a2e, 0x5a7a9a, 0xa84a3e][(i + j) % 4],
+          roughness: 0.25, emissive: 0x221108, emissiveIntensity: 0.4 }));
+      bottle.position.set(0.65 + j * 0.54, 1.96 + i * 0.52, -3.28); g.add(bottle);
+    }
+  }
+  const tableAt = (tx, tz) => {
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 14), mats.oakWoodMat);
+    top.position.set(tx, 0.92, tz); top.castShadow = top.receiveShadow = true; g.add(top);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.74, 8), mats.oakWoodMat);
+    leg.position.set(tx, 0.55, tz); g.add(leg);
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + tx;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.44), mats.oakWoodMat);
+      seat.position.set(tx + Math.cos(a) * 1.02, 0.62, tz + Math.sin(a) * 1.02);
+      seat.rotation.y = -a; seat.castShadow = true; g.add(seat);
+      const sleg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.45, 0.38), mats.oakWoodMat);
+      sleg.position.set(seat.position.x, 0.4, seat.position.z); g.add(sleg);
+    }
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.13, 8), mats.brassMat);
+    mug.position.set(tx + 0.3, 1.03, tz - 0.2); g.add(mug);
+    const candle = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa63e, emissiveIntensity: 2.2 }));
+    candle.position.set(tx - 0.25, 1.06, tz + 0.22); g.add(candle);
+  };
+  tableAt(-2.3, 0.9); tableAt(-0.4, -1.5); tableAt(2.5, 1.4);
+  // 壁爐（西牆）＋火焰＋暖光
+  const hearth = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.5, 2.0), mats.limestoneMat);
+  hearth.position.set(-3.6, 1.43, -1.6); hearth.castShadow = hearth.receiveShadow = true; g.add(hearth);
+  const firebox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.0, 1.15),
+    new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 1 }));
+  firebox.position.set(-3.35, 0.72, -1.6); g.add(firebox);
+  window.__flames = [];
+  for (let i = 0; i < 5; i++) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14 - i * 0.014, 0.62, 7),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffa63e : 0xffd97a, transparent: true, opacity: 0.9 }));
+    flame.position.set(-3.3, 0.62, -1.95 + i * 0.18); g.add(flame); window.__flames.push(flame);
+  }
+  for (let i = 0; i < 3; i++) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.8, 7), mats.oakWoodMat);
+    log.rotation.x = Math.PI / 2; log.rotation.z = i * 0.5;
+    log.position.set(-3.32, 0.32 + i * 0.09, -1.6); g.add(log);
+  }
+  const fireLight = new THREE.PointLight(0xff9a4e, 14, 11, 1.8);
+  fireLight.position.set(-2.9, 1.3, -1.6); g.add(fireLight); window.__fireLight = fireLight;
+  const lampLight = new THREE.PointLight(0xffd9a8, 9, 12, 1.8);
+  lampLight.position.set(-0.9, 2.85, -0.7); g.add(lampLight);
+  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.26, 12, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.6, side: THREE.DoubleSide }));
+  lampShade.position.set(-0.9, 3.18, -0.7); g.add(lampShade);
+  // 樓梯（往二樓示意，欄杆擋住）＋木桶
+  for (let i = 0; i < 6; i++) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.14, 0.42), mats.oakWoodMat);
+    st.position.set(-3.35, 0.35 + i * 0.42, 2.7 - i * 0.44); st.castShadow = st.receiveShadow = true; g.add(st);
+  }
+  const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 3.4), mats.oakWoodMat);
+  stringer.position.set(-2.78, 1.55, 1.6); stringer.rotation.x = -0.76; g.add(stringer);
+  const stairRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.4, 6), mats.oakWoodMat);
+  stairRail.position.set(-2.78, 2.35, 1.6); stairRail.rotation.x = Math.PI / 2 - 0.76; g.add(stairRail);
+  g.position.set(ix, 0, iz); g.rotation.y = ry;
+  scene.add(g);
+  inn = { x: ix, z: iz, ry, doorPivot, doorOpen: false, doorAngle: 0, floorY: 0.24,
+          doorWorld: new THREE.Vector3(ix + Math.sin(ry) * (D / 2 + 0.6), 0, iz + Math.cos(ry) * (D / 2 + 0.6)) };
+  // 牆體/家具碰撞（local→world 圓形近似，門洞留空）
+  const toWorld = (lx, lz) => ({
+    x: ix + lx * Math.cos(ry) + lz * Math.sin(ry),
+    z: iz - lx * Math.sin(ry) + lz * Math.cos(ry) });
+  for (let lx = -3.9; lx <= 3.91; lx += 0.95) {
+    if (Math.abs(lx) > 0.95) { const wpos = toWorld(lx, D / 2); colliders.push({ ...wpos, r: 0.52 }); }
+    const bpos = toWorld(lx, -D / 2); colliders.push({ ...bpos, r: 0.52 });
+  }
+  for (let lz = -3.2; lz <= 3.21; lz += 0.95) {
+    colliders.push({ ...toWorld(-W / 2, lz), r: 0.52 });
+    colliders.push({ ...toWorld(W / 2, lz), r: 0.52 });
+  }
+  for (const [lx, lz, r] of [[2.0, -2.55, 1.5], [-2.3, 0.9, 0.95], [-0.4, -1.5, 0.95],
+                             [2.5, 1.4, 0.95], [-3.55, -1.6, 0.95], [-3.35, 1.9, 0.8]])
+    colliders.push({ ...toWorld(lx, lz), r });
+}
+
+/* ---------------- 角色 / 地標 / Boss（共用 GLB） ---------------- */
+let rigLoader = null;
+const player = { pos: new THREE.Vector3(0, 0, 14), yaw: Math.PI, speed: 0, walkPhase: 0,
+                 group: null, updatePose: null, vel: new THREE.Vector3() };
+const npcs = [];
+function colorCursor(color = 0x34e0a1) {
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 }));
+  m.scale.set(0.75, 1.4, 0.75);
+  return m;
+}
+async function loadCharacter(url, { height = 1.72, role = 'player', x = 0, z = 0, yaw = 0, cursor = 0x34e0a1 } = {}) {
+  const res = await rigLoader.loadModelFromUrl(url, { targetHeight: height, role });
+  if (!res) return null;
+  const g = res.group;
+  g.position.set(x, walkHeight(x, z), z);
+  g.rotation.y = yaw;
+  const blobTex = canvasTex(128, 128, (ctx, w, h) => {
+    const gr = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(10,14,10,0.5)'); gr.addColorStop(1, 'rgba(10,14,10,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h); });
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25),
+    new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.035; blob.renderOrder = 1; g.add(blob);
+  g.traverse((n) => { if (n.isMesh && n !== blob) { n.castShadow = true; } });
+  const cur = colorCursor(cursor);
+  cur.position.y = height + 0.42; g.add(cur);
+  scene.add(g);
+  return { group: g, updatePose: res.updatePose, cursor: cur, baseY: g.position.y, phase: rnd() * 9 };
+}
+async function loadCharacters() {
+  const p = await loadCharacter(F001_MODELS + 'player_swordsman.glb',
+    { height: 1.74, role: 'player', x: player.pos.x, z: player.pos.z, yaw: player.yaw, cursor: 0x7deaff });
+  if (p) { player.group = p.group; player.updatePose = p.updatePose; }
+  const sylvia = await loadCharacter(F001_MODELS + 'ally_rapier_fencer.glb',
+    { height: 1.66, role: 'ally', x: 2.5, z: 33.5, yaw: Math.PI * 0.92 });
+  if (sylvia) npcs.push({ ...sylvia, id: 'sylvia', x: 2.5, z: 33.5, label: '與風台管制員「席薇亞」對話' });
+  const guard = await loadCharacter(SHARED_MODELS + 'npcs/npc_town_gate_guard.glb',
+    { height: 1.82, role: 'npc_male', x: -13.5, z: 44, yaw: 0.3 });
+  if (guard) { npcs.push({ ...guard, id: 'guard', x: -13.5, z: 44, label: '與吊橋守衛對話', speaker: '吊橋守衛 // BRIDGE GUARD', line: '「過橋先看旗。旗面獵獵作響還好，旗面開始逆卷就退回來——那是陣風前兆，橋上風速能衝到 17。觀景台那具風鈴，別在陣風裡伸手。」' });
+    colliders.push({ x: -13.5, z: 44, r: 0.6 }); }
+  const merchant = await loadCharacter(SHARED_MODELS + 'npcs/npc_potion_crystal_merchant.glb',
+    { height: 1.7, role: 'npc_male', x: 25.5, z: 19.5, yaw: -2.2 });
+  if (merchant) { npcs.push({ ...merchant, id: 'merchant', x: 25.5, z: 19.5, label: '與雜貨商「巴特」對話', speaker: '雜貨商・巴特 // BART', line: '「抗風皮甲、防滑釘鞋、鉤繩錨環都在這。上回陣風把我三個貨箱吹進棧道背風凹地，裡頭是送風磨村的過冬衣物——你要是順路撈回來，行軍乾糧跟 2,000 Col 都是你的。」' });
+    colliders.push({ x: 25.5, z: 19.5, r: 0.6 }); }
+
+  const logan = await loadCharacter(F001_MODELS + 'npc_blacksmith.glb',
+    { height: 1.68, role: 'npc_male', x: -6.2, z: -16.2, yaw: 2.4 });
+  if (logan) { npcs.push({ ...logan, id: 'logan', x: -6.2, z: -16.2, label: '與裝備商「羅根」對話',
+    speaker: '裝備商・羅根 // LOGAN',
+    line: '「重劍在這層是累贅。我把刃身削薄、重心往後挪，揮出去才不會被側風帶偏——破風刀劍，嵐台鎮只此一家。護目鏡？風沙大的時候你就懂了。」' });
+    colliders.push({ x: -6.2, z: -16.2, r: 0.6 }); }
+  const meiling = await loadCharacter(SHARED_MODELS + 'npcs/npc_female_blacksmith_classic.glb',
+    { height: 1.64, role: 'npc_female', x: -16.8, z: -3.2, yaw: 1.1 });
+  if (meiling) { npcs.push({ ...meiling, id: 'meiling', x: -16.8, z: -3.2, label: '與料理人「美鈴」對話',
+    speaker: '料理人・美鈴 // MEILING',
+    line: '「雲上居今日特餐：雲莓燉風乾山雞，吃了站得穩、抗風平衡加成。陣風天生意最好——大家都躲進來等窗口，順便把湯喝完。」' });
+    colliders.push({ x: -16.8, z: -3.2, r: 0.6 }); }
+  const chiru = await loadCharacter(SHARED_MODELS + 'npcs/npc_intel_ranger.glb',
+    { height: 1.7, role: 'npc_male', x: -22.5, z: -13.5, yaw: 0.8 });
+  if (chiru) npcs.push({ ...chiru, id: 'chiru', x: -22.5, z: -13.5, label: '與道具工匠「奇爾」對話',
+    speaker: '道具工匠・奇爾 // CHIRU',
+    line: '「廢風車零件別丟，軸承、帆布、韌皮繩到我手裡都是鉤繩跟緩降帆布。看到我在鎮上跑來跑去？我在量每條街的風速，錨環要釘在對的位置才有用。」',
+    patrol: { ax: -22.5, az: -13.5, bx: -10.5, bz: -6.5, t: 0.3, dir: 1, speed: 0.045 } });
+
+  // 轉移門地標（共用模型，廣場北側）
+  const gate = await rigLoader.loadModelFromUrl(
+    SHARED_MODELS + 'landmarks/landmark_teleport_gate_arch.glb',
+    { targetHeight: 9.5, role: 'prop', enableAutoRig: false });
+  if (gate) {
+    gate.group.position.set(0, 0.15, -13);
+    gate.group.rotation.y = Math.PI / 4;
+    scene.add(gate.group);
+    colliders.push({ x: 0, z: -13, r: 3.2 });
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(2.1, 24),
+      new THREE.MeshBasicMaterial({ color: 0x7deaff, transparent: true, opacity: 0.28,
+        side: THREE.DoubleSide, depthWrite: false }));
+    glow.position.set(0, 3.4, -13); glow.rotation.y = Math.PI / 4;
+    scene.add(glow); window.__gateGlow = glow;
+  }
+  const board = await rigLoader.loadModelFromUrl(
+    SHARED_MODELS + 'props/prop_guild_quest_board.glb',
+    { targetHeight: 2.6, role: 'prop', enableAutoRig: false });
+  if (board) {
+    board.group.position.set(7.5, walkHeight(7.5, 4), 4);
+    board.group.rotation.y = -0.7;
+    scene.add(board.group); colliders.push({ x: 7.5, z: 4, r: 1.1 });
+  }
+  // 蒼嵐守望者：峽谷飛龍在 Boss 塔頂盤旋（v0.2 遠景，不可戰鬥）
+  const wyvern = await rigLoader.loadModelFromUrl(
+    SHARED_MODELS + 'monsters/monster_canyon_wyvern.glb',
+    { targetHeight: 7, role: 'boss', enableAutoRig: false });
+  if (wyvern) {
+    scene.add(wyvern.group);
+    window.__boss = wyvern.group;
+  }
+}
+
+/* ---------------- 驅鳥風鈴任務 ---------------- */
+const chimes = [];
+function buildChimes() {
+  const spots = [
+    [-46, -14, '梯田邊'], [-14, 93, '觀景台'], [26, -33, '風車下'],
+    [31, 22, '市集邊'], [-17.5, 47, '吊橋口']
+  ];
+  for (const [x, z, name] of spots) {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 7), mats.oakWoodMat);
+    post.position.y = 1.3; post.castShadow = true; g.add(post);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 6), mats.oakWoodMat);
+    arm.rotation.z = Math.PI / 2; arm.position.set(0.45, 2.55, 0); g.add(arm);
+    const bell = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42 - i * 0.04, 8), mats.brassMat);
+      const a = i / 5 * Math.PI * 2;
+      tube.position.set(Math.cos(a) * 0.13, -0.3, Math.sin(a) * 0.13);
+      tube.castShadow = true; bell.add(tube);
+    }
+    const capTop = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 10), mats.brassMat);
+    capTop.position.y = -0.02; bell.add(capTop);
+    bell.position.set(0.9, 2.5, 0); g.add(bell);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.75,
+        side: THREE.DoubleSide, depthWrite: false }));
+    halo.rotation.x = -Math.PI / 2; halo.position.set(0.9, 0.06, 0); g.add(halo);
+    g.position.set(x, walkHeight(x, z), z);
+    scene.add(g);
+    chimes.push({ group: g, bell, halo, x: x + 0.9, z, name, taken: false, phase: rnd() * 9 });
+  }
+}
+
+/* ---------------- 風系統（規格基準） ---------------- */
+const wind = { speed: 8, zone: '嵐台鎮・轉移門廣場', zoneKey: 'town',
+               gustState: 'calm', gustTimer: 14, gustPower: 0 };
+function zoneAt(x, z) {
+  if (insideInn(x, z)) return { key: 'indoor', name: '嵐台旅店・室內', base: [0.4, 1.8] };
+  if (Math.hypot(x - BRIDGE.x1, z - (BRIDGE.z1 + 7)) < 10 || (Math.abs(x + 14) < 3 && z > 48))
+    return { key: 'cliff', name: '雲海崖・吊橋', base: [13, 17] };
+  if (z > 40) return { key: 'cliff', name: '雲海崖邊', base: [15, 19] };
+  if (x < -36) return { key: 'field', name: '雲霧梯田', base: [8, 12] };
+  if (x > 52) return { key: 'field', name: '千帆風車塔群外圍', base: [11, 15] };
+  // 背風：建築東南側（風從 NW 來，SE 面是背風）
+  for (const c of colliders) {
+    if (c.r > 2.2 && x > c.x && z > c.z && Math.hypot(x - c.x, z - c.z) < c.r + 4.2)
+      return { key: 'lee', name: '背風區（建築東南面）', base: [2, 4] };
+  }
+  if (Math.hypot(x, z - 2) < 34) return { key: 'town', name: '嵐台鎮', base: [6, 10] };
+  return { key: 'field', name: '風車高台野外', base: [8, 12] };
+}
+let zoneShown = '';
+function updateWind(dt, t) {
+  const zone = zoneAt(player.pos.x, player.pos.z);
+  const base = zone.base[0] + (zone.base[1] - zone.base[0]) *
+    (0.5 + 0.5 * Math.sin(t * 0.23) * Math.sin(t * 0.071 + 2));
+  wind.gustTimer -= dt;
+  if (wind.gustState === 'calm' && wind.gustTimer <= 0) {
+    wind.gustState = 'warn'; wind.gustTimer = 1.2;
+    showGust('陣風接近', '風哨變高、旗面逆卷——找背風處！');
+    playChime(1560, 0.12);
+  } else if (wind.gustState === 'warn' && wind.gustTimer <= 0) {
+    wind.gustState = 'gust'; wind.gustTimer = 3.2;
+    showGust('陣風！', '壓低身形，別站在崖邊');
+  } else if (wind.gustState === 'gust' && wind.gustTimer <= 0) {
+    wind.gustState = 'calm'; wind.gustTimer = 16 + rnd() * 14;
+    hideGust();
+  }
+  const gustAdd = wind.gustState === 'gust'
+    ? Math.sin(Math.min(1, (3.2 - wind.gustTimer) / 0.7) * Math.PI / 2) * (zone.key === 'lee' ? 1.5 : zone.key === 'indoor' ? 0.2 : 6.5)
+    : 0;
+  wind.speed += ((base + gustAdd) - wind.speed) * Math.min(1, dt * 2.2);
+  wind.zone = zone.name; wind.zoneKey = zone.key; wind.gustPower = gustAdd;
+  $('hud-wind').textContent = `NW ${wind.speed.toFixed(1)} m/s`;
+  $('hud-wind').className = wind.speed > 14 ? 'warn' : '';
+  $('hud-zone').textContent = '區域：' + zone.name;
+  if (zone.name !== zoneShown && zoneShown !== '') showZone(zone.name);
+  zoneShown = zone.name;
+  if (grassUniforms) grassUniforms.uWind.value = THREE.MathUtils.clamp((wind.speed - 4) / 14, 0.1, 1.25);
+  setWindAudio(wind.speed);
+  setBgmMode(zone.key === 'indoor' ? 'indoor' : zone.key === 'cliff' ? 'cliff' : 'town');
+  if (bgm && wind.gustState === 'gust' && zone.key !== 'indoor')
+    bgm.master.gain.setTargetAtTime(muted ? 0 : 0.16, audioCtx.currentTime, 0.3);  // 陣風讓位風哨
+}
+function showGust(a, b) { $('gust-title').textContent = a; $('gust-sub').textContent = b; $('gust-banner').style.opacity = 1; }
+function hideGust() { $('gust-banner').style.opacity = 0; }
+let zoneTimeout = null;
+function showZone(name) {
+  $('zone-title').textContent = name.split('・')[0];
+  $('zone-sub').textContent = 'FLOOR 008 // ' + name;
+  $('zone-banner').style.opacity = 1;
+  clearTimeout(zoneTimeout);
+  zoneTimeout = setTimeout(() => $('zone-banner').style.opacity = 0, 2200);
+}
+
+/* ---------------- 音訊：風聲＋風鈴 ---------------- */
+let audioCtx = null, windGain = null, windFilter = null;
+function initAudio() {
+  if (audioCtx) return;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const len = audioCtx.sampleRate * 2;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.03 * w) / 1.03; d[i] = last * 3.2; }
+    const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+    windFilter = audioCtx.createBiquadFilter(); windFilter.type = 'bandpass';
+    windFilter.frequency.value = 480; windFilter.Q.value = 0.55;
+    windGain = audioCtx.createGain(); windGain.gain.value = 0.0;
+    src.connect(windFilter).connect(windGain).connect(audioCtx.destination);
+    src.start();
+    initBgm();
+  } catch (e) { console.warn('audio init failed', e); }
+}
+function setWindAudio(speed) {
+  if (!audioCtx || !windGain) return;
+  const t = audioCtx.currentTime;
+  windGain.gain.setTargetAtTime(muted ? 0 : Math.min(0.3, 0.025 + speed * 0.014), t, 0.4);
+  windFilter.frequency.setTargetAtTime(320 + speed * 46, t, 0.4);
+}
+function playChime(freq = 2093, dur = 0.5) {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.14, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+
+/* ---------------- BGM：WebAudio 程序化配樂（audio.md 規格） ----------------
+   主城《風向旗下的市集》104 BPM・6/8・G 大調：哨笛旋律＋吉他刷弦＋手風琴墊＋手鼓
+   崖邊《雲海棧道》92 BPM・4/4・A 小調：大提琴長音＋稀疏鋼琴，陣風時壓低讓位風哨
+   室內：同主城旋律，低通悶音。全部合成音色，無外部音檔。 */
+let bgm = null, muted = false;
+const NOTE = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function initBgm() {
+  if (bgm || !audioCtx) return;
+  const master = audioCtx.createGain(); master.gain.value = 0.0;
+  const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 6500;
+  master.connect(filter).connect(audioCtx.destination);
+  bgm = { master, filter, mode: 'town', step: 0, nextTime: audioCtx.currentTime + 0.1, timer: null };
+  master.gain.setTargetAtTime(muted ? 0 : 0.5, audioCtx.currentTime, 1.2);
+  bgm.timer = setInterval(scheduleBgm, 90);
+}
+function bgmTone({ t, midi, dur, type = 'sine', gain = 0.1, attack = 0.02, vibrato = 0, detune = 0 }) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+  o.type = type; o.frequency.value = NOTE(midi); o.detune.value = detune;
+  f.type = 'lowpass'; f.frequency.value = type === 'sawtooth' ? 1400 : 5200;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (vibrato) {
+    const lfo = audioCtx.createOscillator(), lg = audioCtx.createGain();
+    lfo.frequency.value = 5.4; lg.gain.setValueAtTime(0, t);
+    lg.gain.linearRampToValueAtTime(vibrato, t + Math.min(0.35, dur * 0.6));
+    lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.05);
+  }
+  o.connect(f).connect(g).connect(bgm.master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function bgmNoise({ t, dur = 0.09, gain = 0.05, freq = 900 }) {
+  const len = Math.floor(audioCtx.sampleRate * dur);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
+  const g = audioCtx.createGain(); g.gain.value = gain;
+  src.connect(f).connect(g).connect(bgm.master); src.start(t);
+}
+// 主城：G–C–Em–D，每小節 6 個八分音符；哨笛旋律（MIDI，0=休止）
+const TOWN_CHORDS = [[55, 59, 62, 67], [48, 52, 55, 60], [52, 55, 59, 64], [50, 54, 57, 62]];
+const TOWN_MELODY = [
+  79, 0, 76, 74, 0, 71,  72, 0, 74, 76, 0, 79,
+  76, 0, 74, 71, 0, 69,  74, 0, 0, 71, 0, 0];
+const CLIFF_CHORDS = [[45, 52, 57], [41, 48, 53], [48, 55, 60], [40, 47, 52]]; // Am F C E
+const CLIFF_MELODY = [69, 0, 0, 0, 67, 0, 64, 0, 65, 0, 0, 0, 64, 0, 0, 0];
+function scheduleBgm() {
+  if (!bgm || !audioCtx) return;
+  const ahead = audioCtx.currentTime + 0.28;
+  while (bgm.nextTime < ahead) {
+    const t = bgm.nextTime, step = bgm.step;
+    if (bgm.mode === 'cliff') {
+      const eighth = 60 / 92 / 2, bar = Math.floor(step / 8) % 4, beat = step % 8;
+      const chord = CLIFF_CHORDS[bar];
+      if (beat === 0) for (const m of chord)   // 大提琴長音
+        bgmTone({ t, midi: m, dur: eighth * 8.4, type: 'sawtooth', gain: 0.028, attack: 0.5 });
+      if (beat === 0) bgmTone({ t, midi: chord[0] - 12, dur: eighth * 8, type: 'triangle', gain: 0.07, attack: 0.08 });
+      const mel = CLIFF_MELODY[step % 16];
+      if (mel) bgmTone({ t, midi: mel + 12, dur: eighth * 3.4, type: 'triangle', gain: 0.075, attack: 0.008 });
+      bgm.nextTime += eighth;
+    } else {
+      const eighth = 60 / 104 / 2, bar = Math.floor(step / 6) % 4, beat = step % 6;
+      const chord = TOWN_CHORDS[bar];
+      if (beat === 0 || beat === 3) {          // 吉他刷弦（琶音錯開）＋低音
+        chord.forEach((m, i) => bgmTone({ t: t + i * 0.028, midi: m + 12, dur: eighth * 2.6,
+          type: 'triangle', gain: 0.045, attack: 0.006 }));
+        bgmTone({ t, midi: chord[0] - 12, dur: eighth * 2.8, type: 'sine', gain: 0.11, attack: 0.01 });
+        bgmNoise({ t, gain: beat === 0 ? 0.05 : 0.032, freq: beat === 0 ? 620 : 1150 });  // 手鼓
+      }
+      if (beat === 0) for (const m of chord.slice(1))   // 手風琴墊（雙失諧鋸齒）
+        for (const dt2 of [-6, 6])
+          bgmTone({ t, midi: m + 12, dur: eighth * 6.2, type: 'sawtooth', gain: 0.011, attack: 0.32, detune: dt2 });
+      const mel = TOWN_MELODY[step % 24];
+      if (mel) {                                // 愛爾蘭哨笛（正弦＋泛音＋顫音）
+        bgmTone({ t, midi: mel, dur: eighth * 1.9, type: 'sine', gain: 0.085, attack: 0.025, vibrato: 4.5 });
+        bgmTone({ t, midi: mel + 12, dur: eighth * 1.4, type: 'sine', gain: 0.018, attack: 0.03 });
+      }
+      bgm.nextTime += eighth;
+    }
+    bgm.step++;
+  }
+}
+function setBgmMode(mode) {
+  if (!bgm) return;
+  const t = audioCtx.currentTime;
+  window.__floor8.bgm = mode;
+  if (bgm.mode !== mode) { bgm.mode = mode; bgm.step = 0; bgm.nextTime = Math.max(bgm.nextTime, t + 0.05); }
+  const targetGain = muted ? 0 : mode === 'indoor' ? 0.3 : mode === 'cliff' ? 0.36 : 0.5;
+  bgm.master.gain.setTargetAtTime(targetGain, t, 0.8);
+  bgm.filter.frequency.setTargetAtTime(mode === 'indoor' ? 720 : 6500, t, 0.5);
+}
+$('btn-mute').addEventListener('click', () => {
+  muted = !muted;
+  $('btn-mute').textContent = muted ? '🔇' : '🔊';
+  initAudio();
+  if (bgm) bgm.master.gain.setTargetAtTime(muted ? 0 : 0.5, audioCtx.currentTime, 0.25);
+});
+
+/* ---------------- 對話 / 互動 ---------------- */
+let questCount = 0, questDone = false, sylviaIdx = 0, dialogueOpen = false;
+const SYLVIA_LINES = [
+  '「數據不會騙人，但陣風會要你的命。看清楚風向旗再踏出去——西北風，主城 6 到 10，崖邊 16 到 20，背風凹地只有 2 到 4。」',
+  '「下一波陣風我已經標在管制表上了：風哨音高先升、旗面先逆卷，約 1.2 秒後風壓才到。聽到哨音就往建築東南面靠。」',
+  '「起降窗口每小時發布一次。吊橋那段是全層風切最亂的地方，守衛在橋口不是擺好看的——他喊停，你就停。」',
+  '「東邊千帆塔群頂上那隻蒼嵐守望者，今天還在盤旋。攻略組還沒摸清牠的拍翼週期，別逞強，v0.2 先在鎮上把風讀懂。」'
+];
+function openDialogue(speaker, text) {
+  dialogueOpen = true;
+  $('dialogue-speaker').textContent = speaker;
+  $('dialogue-text').textContent = text;
+  $('dialogue-box').style.display = 'block';
+}
+function closeDialogue() { dialogueOpen = false; $('dialogue-box').style.display = 'none'; }
+$('dialogue-close').addEventListener('click', closeDialogue);
+$('dialogue-box').addEventListener('click', closeDialogue);
+
+function nearestInteract() {
+  if (inn && Math.hypot(player.pos.x - inn.doorWorld.x, player.pos.z - inn.doorWorld.z) < 2.7)
+    return { kind: 'door', label: inn.doorOpen ? '關上旅店門' : '打開嵐台旅店的門' };
+  for (const n of npcs) {
+    if (Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 3.4)
+      return { kind: 'npc', npc: n, label: n.label };
+  }
+  for (const c of chimes) {
+    if (!c.taken && Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 2.6)
+      return { kind: 'chime', chime: c, label: `拾取驅鳥風鈴（${c.name}）` };
+  }
+  return null;
+}
+function doInteract() {
+  if (dialogueOpen) { closeDialogue(); return; }
+  const it = nearestInteract();
+  if (!it) return;
+  initAudio();
+  if (it.kind === 'door') {
+    inn.doorOpen = !inn.doorOpen;
+    playChime(inn.doorOpen ? 880 : 660, 0.18);
+    return;
+  }
+  if (it.kind === 'chime') {
+    it.chime.taken = true;
+    it.chime.group.visible = false;
+    questCount++;
+    $('quest-count').textContent = `${questCount} / 5`;
+    playChime(2349, 0.7); setTimeout(() => playChime(3136, 0.6), 130);
+    if (questCount >= 5) {
+      questDone = true;
+      openDialogue('任務更新 // 守護梯田的迴音',
+        '五具驅鳥風鈴都回收了。帶回去給管制塔旁的席薇亞，她會等下一輪陣風驗收音頻。');
+    } else {
+      openDialogue('拾取 // 驅鳥風鈴',
+        `回收了${it.chime.name}的風鈴（${questCount}/5）。青銅管在風裡輕輕互撞——這是梯田霧裡的路標聲。`);
+    }
+    return;
+  }
+  const n = it.npc;
+  if (n.id === 'sylvia') {
+    if (questDone) {
+      questDone = false;
+      openDialogue('風台管制員・席薇亞 // SYLVIA',
+        '「五具全到了，音頻都對。下一輪陣風驗收過關，梯田今晚能睡個好覺——這是你的報酬，2,000 Col 和一張氣象通行證。記住，讀懂風的人，在這層活得最久。」');
+      playChime(1760, 0.8);
+    } else if (questCount > 0) {
+      openDialogue('風台管制員・席薇亞 // SYLVIA',
+        `「已經 ${questCount} 具了。剩下的位置我標過：梯田邊、觀景台、風車下、市集邊、吊橋口。陣風來時別站在崖邊撿東西。」`);
+    } else {
+      openDialogue('風台管制員・席薇亞 // SYLVIA', SYLVIA_LINES[sylviaIdx++ % SYLVIA_LINES.length]);
+    }
+  } else {
+    openDialogue(n.speaker || '鎮民', n.line || '「今天西北風，旗子看好再出門。」');
+  }
+}
+
+/* ---------------- 輸入：鍵盤 / 搖桿 / 拖曳視角 ---------------- */
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE') doInteract();
+});
+addEventListener('keyup', (e) => keys[e.code] = false);
+
+let camYaw = Math.PI, camPitch = 0.21, camDist = 8.2;
+let dragging = false, lastPX = 0, lastPY = 0, dragId = null;
+canvas.addEventListener('pointerdown', (e) => {
+  initAudio();
+  if (dragId !== null) return;
+  dragId = e.pointerId; dragging = true; lastPX = e.clientX; lastPY = e.clientY;
+});
+addEventListener('pointermove', (e) => {
+  if (!dragging || e.pointerId !== dragId) return;
+  camYaw -= (e.clientX - lastPX) * 0.0052;
+  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - lastPY) * 0.004, 0.06, 1.15);
+  lastPX = e.clientX; lastPY = e.clientY;
+});
+addEventListener('pointerup', (e) => { if (e.pointerId === dragId) { dragging = false; dragId = null; } });
+addEventListener('wheel', (e) => {
+  camDist = THREE.MathUtils.clamp(camDist + Math.sign(e.deltaY) * 1.1, 5, 16);
+}, { passive: true });
+
+// 手機搖桿
+const joyVec = { x: 0, y: 0 };
+if (isMobile) { $('joy').style.display = 'block'; $('btn-interact').style.display = 'block'; }
+{
+  const joy = $('joy'), knob = $('joy-knob');
+  let joyId = null;
+  const setKnob = (dx, dy) => knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.setPointerCapture(joyId); initAudio(); });
+  joy.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyId) return;
+    const r = joy.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy), max = 42;
+    if (len > max) { dx *= max / len; dy *= max / len; }
+    joyVec.x = dx / max; joyVec.y = dy / max;
+    setKnob(dx, dy);
+  });
+  const end = (e) => { if (e.pointerId === joyId) { joyId = null; joyVec.x = joyVec.y = 0; setKnob(0, 0); } };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  $('btn-interact').addEventListener('click', doInteract);
+}
+
+/* ---------------- 主迴圈 ---------------- */
+const clock = new THREE.Clock();
+let elapsed = 0, fpsAcc = 0, fpsN = 0, degraded = 0;
+window.__floor8 = { ready: false, elapsed: 0, windSpeed: 0, zone: '', quest: 0,
+                    player: [0, 0], gust: 'calm', errors: [] };
+addEventListener('error', (e) => window.__floor8.errors.push(String(e.message).slice(0, 160)));
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt; windUniform.value = elapsed;
+
+  // 自動降級（手機效能）：先降 pixelRatio，再降草量
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc >= 2.5 && fpsN >= 18) {
+    const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (fps < 24 && degraded === 0) {
+      degraded = 1; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); composer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); useBloom = false;
+    } else if (fps < 20 && degraded === 1 && grassMesh) {
+      degraded = 2; grassMesh.geometry.instanceCount = Math.floor(grassMesh.geometry.instanceCount * 0.45);
+    }
+  }
+
+  updateWind(dt, elapsed);
+
+  // 移動（相對鏡頭）＋陣風推擠（NW→SE）
+  let ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joyVec.x;
+  let iz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + joyVec.y;
+  const il = Math.hypot(ix, iz);
+  if (il > 1) { ix /= il; iz /= il; }
+  const sprint = keys.ShiftLeft || keys.ShiftRight;
+  const baseSpeed = sprint ? 8.2 : 4.6;
+  const windSlow = wind.zoneKey === 'lee' ? 1 : THREE.MathUtils.clamp(1.12 - wind.speed * 0.016, 0.62, 1);
+  const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+  const mx = (ix * cosY - iz * sinY), mz = (-ix * sinY - iz * cosY);
+  player.vel.x += (mx * baseSpeed * windSlow - player.vel.x) * Math.min(1, dt * 8);
+  player.vel.z += (mz * baseSpeed * windSlow - player.vel.z) * Math.min(1, dt * 8);
+  if (wind.gustState === 'gust' && wind.zoneKey !== 'lee' && wind.zoneKey !== 'indoor') {
+    const push = wind.gustPower * 0.34;
+    player.vel.x += push * 0.707 * dt * 3.2;
+    player.vel.z += push * 0.707 * dt * 3.2;
+  }
+  player.pos.x += player.vel.x * dt;
+  player.pos.z += player.vel.z * dt;
+  // 碰撞＋邊界（崖邊欄杆概念：非吊橋區 z 不超過 50.5）
+  for (const c of colliders) {
+    const dx = player.pos.x - c.x, dz = player.pos.z - c.z;
+    const d = Math.hypot(dx, dz), min = c.r + 0.42;
+    if (d > 0.001 && d < min) { player.pos.x = c.x + dx / d * min; player.pos.z = c.z + dz / d * min; }
+  }
+  const onBridge = Math.abs(player.pos.x + 14) < 2.3 && player.pos.z > 46;
+  if (!onBridge && player.pos.z > 50.5 && Math.hypot(player.pos.x + 14, player.pos.z - 93) > 9.5)
+    player.pos.z = 50.5;
+  if (onBridge) player.pos.x = THREE.MathUtils.clamp(player.pos.x, -16.1, -11.9);
+  const rr = Math.hypot(player.pos.x, player.pos.z);
+  if (rr > 104) { player.pos.x *= 104 / rr; player.pos.z *= 104 / rr; }
+  player.pos.y = insideInn(player.pos.x, player.pos.z) ? inn.floorY : walkHeight(player.pos.x, player.pos.z);
+
+  const speedNow = Math.hypot(player.vel.x, player.vel.z);
+  player.speed = speedNow;
+  if (speedNow > 0.4) {
+    const targetYaw = Math.atan2(player.vel.x, player.vel.z);
+    let dy = targetYaw - player.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    player.yaw += dy * Math.min(1, dt * 10);
+    player.walkPhase += dt * speedNow * 1.85;
+  }
+  if (player.group) {
+    player.group.position.copy(player.pos);
+    player.group.rotation.y = player.yaw;
+    if (player.updatePose) player.updatePose({
+      speed: speedNow, walkPhase: player.walkPhase, time: elapsed, combatReady: false });
+  }
+  if (grassUniforms) grassUniforms.uPlayer.value.copy(player.pos);
+
+  // 鏡頭
+  const camTarget = new THREE.Vector3(player.pos.x, player.pos.y + 1.75, player.pos.z);
+  const effDist = insideInn(player.pos.x, player.pos.z) ? Math.min(camDist, 4.6) : camDist;
+  const camPos = new THREE.Vector3(
+    camTarget.x - Math.sin(camYaw) * Math.cos(camPitch) * effDist,
+    camTarget.y + Math.sin(camPitch) * effDist,
+    camTarget.z - Math.cos(camYaw) * Math.cos(camPitch) * effDist);
+  camPos.y = Math.max(camPos.y, walkHeight(camPos.x, camPos.z) + 0.7);
+  camera.position.lerp(camPos, Math.min(1, dt * 7));
+  camera.lookAt(camTarget);
+
+  // 風車 / 旗幟 / 風鈴 / NPC / Boss / 雲
+  const rotorSpeed = 0.16 + wind.speed * 0.045;
+  for (const wm of windmills) wm.rotor.rotation.z -= rotorSpeed * wm.speedMul * dt * 2.4;
+  for (const f of flags) {
+    const posAttr = f.mesh.geometry.attributes.position;
+    const amp = 0.05 + wind.speed * 0.012 + (wind.gustState === 'gust' ? 0.14 : 0);
+    for (let i = 0; i < posAttr.count; i++) {
+      const bx = f.base[i * 3];
+      posAttr.setZ(i, Math.sin(elapsed * (5 + wind.speed * 0.55) + f.phase + bx * 3.4) * amp * (bx / 1.7));
+    }
+    posAttr.needsUpdate = true;
+  }
+  for (const c of chimes) {
+    if (c.taken) continue;
+    c.bell.rotation.z = Math.sin(elapsed * 2.6 + c.phase) * (0.08 + wind.speed * 0.012);
+    c.bell.rotation.x = Math.cos(elapsed * 2.1 + c.phase) * 0.08;
+    c.halo.material.opacity = 0.45 + 0.35 * Math.sin(elapsed * 3 + c.phase);
+    const s = 1 + 0.16 * Math.sin(elapsed * 3 + c.phase);
+    c.halo.scale.set(s, s, 1);
+  }
+  for (const n of npcs) {
+    let npcSpeed = 0;
+    if (n.patrol && n.group) {
+      const pt = n.patrol;
+      pt.t += pt.dir * pt.speed * dt * (dialogueOpen ? 0 : 1);
+      if (pt.t > 1) { pt.t = 1; pt.dir = -1; }
+      if (pt.t < 0) { pt.t = 0; pt.dir = 1; }
+      const nx = pt.ax + (pt.bx - pt.ax) * pt.t, nz = pt.az + (pt.bz - pt.az) * pt.t;
+      npcSpeed = Math.hypot(nx - n.x, nz - n.z) / Math.max(dt, 0.001);
+      n.group.rotation.y = Math.atan2((pt.bx - pt.ax) * pt.dir, (pt.bz - pt.az) * pt.dir);
+      n.x = nx; n.z = nz;
+      n.group.position.set(nx, walkHeight(nx, nz), nz);
+      n.walkPhase = (n.walkPhase || 0) + dt * npcSpeed * 1.85;
+    }
+    if (n.updatePose) n.updatePose({ speed: npcSpeed, walkPhase: n.walkPhase || 0, time: elapsed + n.phase, combatReady: false });
+    if (n.cursor) { n.cursor.rotation.y += dt * 2.2; n.cursor.position.y += Math.sin(elapsed * 2.4 + n.phase) * dt * 0.12; }
+  }
+  if (window.__boss) {
+    const a = elapsed * 0.11;
+    window.__boss.position.set(112 + Math.cos(a) * 26, 34 + Math.sin(elapsed * 0.5) * 2.4, -64 + Math.sin(a) * 26);
+    window.__boss.rotation.y = -a - Math.PI / 2;
+    window.__boss.rotation.z = 0.28;
+  }
+  if (window.__gateGlow) window.__gateGlow.material.opacity = 0.2 + 0.13 * Math.sin(elapsed * 2.2);
+  if (window.__windBall) window.__windBall.rotation.y += dt * (0.4 + wind.speed * 0.06);
+  if (window.__cloudPuffs) for (const sp of window.__cloudPuffs) {
+    sp.position.x += dt * (1.1 + wind.speed * 0.22);
+    sp.position.z += dt * (1.1 + wind.speed * 0.22);
+    if (sp.position.x > 330) sp.position.x = -330;
+    if (sp.position.z > 330) sp.position.z = -330;
+  }
+
+  // 旅店門 / 壁爐 / 晾衣 / 花瓣 / 雲影
+  if (inn) {
+    const target = inn.doorOpen ? -1.85 : 0;
+    inn.doorAngle += (target - inn.doorAngle) * Math.min(1, dt * 5);
+    inn.doorPivot.rotation.y = inn.doorAngle;
+  }
+  if (window.__flames) window.__flames.forEach((f, i) => {
+    const sc = 0.82 + 0.3 * Math.sin(elapsed * 11 + i * 1.7) * Math.sin(elapsed * 5.3 + i);
+    f.scale.set(1, Math.max(0.45, sc), 1);
+    f.rotation.y += dt * 2.4;
+  });
+  if (window.__fireLight) window.__fireLight.intensity = 13 + Math.sin(elapsed * 9.7) * 2.2 + Math.sin(elapsed * 23) * 1.1;
+  for (const l of laundry) {
+    const posAttr = l.mesh.geometry.attributes.position;
+    const amp = 0.06 + wind.speed * 0.016 + (wind.gustState === 'gust' ? 0.13 : 0);
+    for (let i = 0; i < posAttr.count; i++) {
+      const bx = l.base[i * 3], by = l.base[i * 3 + 1];
+      const hang = THREE.MathUtils.clamp(-by / 1.15, 0, 1);
+      posAttr.setZ(i, Math.sin(elapsed * (3.4 + wind.speed * 0.4) + l.phase + bx * 4 + by * 2) * amp * hang);
+      posAttr.setX(i, bx + hang * hang * (0.1 + wind.speed * 0.02));
+    }
+    posAttr.needsUpdate = true;
+  }
+  if (petalPoints) {
+    const arr = petalPoints.geometry.attributes.position.array;
+    const drift = 0.55 + wind.speed * 0.16 + (wind.gustState === 'gust' ? 1.6 : 0);
+    for (let i = 0; i < arr.length / 3; i++) {
+      const ph = petalData[i * 2], sp = petalData[i * 2 + 1];
+      arr[i * 3] += drift * sp * dt * 0.707;
+      arr[i * 3 + 2] += drift * sp * dt * 0.707;
+      arr[i * 3 + 1] += Math.sin(elapsed * 2 + ph) * dt * 0.35 - dt * 0.12;
+      if (arr[i * 3] - player.pos.x > 48) arr[i * 3] -= 96;
+      if (arr[i * 3 + 2] - player.pos.z > 48) arr[i * 3 + 2] -= 96;
+      if (arr[i * 3] - player.pos.x < -48) arr[i * 3] += 96;
+      if (arr[i * 3 + 2] - player.pos.z < -48) arr[i * 3 + 2] += 96;
+      if (arr[i * 3 + 1] < 0.25) arr[i * 3 + 1] = 5.5 + (ph % 3);
+      if (arr[i * 3 + 1] > 9) arr[i * 3 + 1] = 8.6;
+    }
+    petalPoints.geometry.attributes.position.needsUpdate = true;
+  }
+  for (const cs of cloudShadows) {
+    cs.position.x += dt * (0.8 + wind.speed * 0.14) * 0.707;
+    cs.position.z += dt * (0.8 + wind.speed * 0.14) * 0.707;
+    if (cs.position.x > 150) cs.position.x = -150;
+    if (cs.position.z > 150) cs.position.z = -150;
+  }
+
+  // 互動提示
+  const it = dialogueOpen ? null : nearestInteract();
+  $('interact-hint').style.display = it ? 'flex' : 'none';
+  if (it) $('interact-label').textContent = it.label;
+
+  window.__floor8.elapsed = elapsed;
+  window.__floor8.windSpeed = wind.speed;
+  window.__floor8.zone = wind.zone;
+  window.__floor8.quest = questCount;
+  window.__floor8.gust = wind.gustState;
+  window.__floor8.player = [player.pos.x, player.pos.y, player.pos.z];
+  window.__floor8.rotor = windmills.length ? windmills[0].rotor.rotation.z : 0;
+
+  if (aincradSky) {
+    aincradSky.update(skyClock.tick(dt), dt);
+    aincradSky.applyLighting({ sun, hemi, fog: scene.fog });
+    sun.intensity *= 1.38; hemi.intensity *= 1.3;   // 共用天空光照偏保守，樓層曝光補償
+    scene.fog.density = Math.min(scene.fog.density, 0.0019);
+  }
+  if (useBloom) composer.render(); else renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------------- 啟動 ---------------- */
+async function init() {
+  setLoad(18, '載入共用材質與模型載入器…');
+  const [townAssets, rig] = await Promise.all([
+    import(BASE + 'demos/floor-001/town-assets.js'),
+    import(BASE + 'shared/models/rig-loader.js')
+  ]);
+  townBuilders = townAssets;
+  rigLoader = rig;
+  mats = townAssets.createTownPBRMaterials(windUniform);
+  setLoad(38, '建造嵐台鎮與雲海崖…');
+  buildTerrain();
+  buildTown();
+  buildExtras();
+  buildInn();
+  buildBridge();
+  buildGrass();
+  buildChimes();
+  setLoad(58, '載入玩家與席薇亞…');
+  await loadCharacters();
+  setLoad(80, '接入全塔共用天空…');
+  try {
+    const [{ AincradClock }, skyMod] = await Promise.all([
+      import(BASE + 'shared/sky/sky-core.js'),
+      import(BASE + 'shared/sky/sky-render.js')]);
+    const preset = await skyMod.loadPreset(BASE + 'shared/sky/presets/floor-020.json');
+    aincradSky = new skyMod.AincradSky({ renderer, scene, camera, preset,
+      quality: isMobile ? 'mobile' : 'medium', autoQuality: true });
+    skyClock = new AincradClock();
+    fallbackSky.visible = false;   // 共用天空接管（失敗時保留漸層穹頂並記錄）
+    window.__floor8.sky = 'aincrad-shared';
+  } catch (err) {
+    console.error('shared sky failed, keeping gradient dome:', err);
+    window.__floor8.sky = 'fallback: ' + String(err && err.message || err).slice(0, 140);
+  }
+  setLoad(88, '校準風向旗…');
+  camera.position.set(player.pos.x, 6, player.pos.z + 12);
+  animate();
+  window.__floor8.ready = true; window.__floor8.npcs = npcs.length;
+  setLoad(100, 'LINK START');
+  setTimeout(() => {
+    const l = $('loading');
+    l.style.opacity = 0;
+    setTimeout(() => l.remove(), 750);
+    showZone('嵐台鎮・轉移門廣場');
+  }, AUTO ? 60 : 420);
+
+  if (!AUTO) {
+    const { launchLinkStartLogin } = await import(BASE + 'shared/link-start-login.js');
+    launchLinkStartLogin({
+      floorNumber: 8,
+      floorTitle: '風車高台／雲海崖',
+      floorSubtitle: 'FLOOR 008 // WINDMILL PLATEAU & SEA-OF-CLOUDS CLIFFS',
+      allowCustomId: true,
+      onComplete: ({ playerId }) => {
+        if (playerId) $('hud-player').textContent = playerId;
+        initAudio();
+      }
+    });
+  }
+  // 驗證用視角參數 ?view=cliff|boss|sylvia&gust=1
+  const view = params.get('view');
+  if (view === 'cliff') { player.pos.set(-14, 0, 58); camYaw = 0; }
+  if (view === 'boss') { player.pos.set(52, 0, -34); camYaw = -1.15; }
+  if (view === 'sylvia') { player.pos.set(2.5, 0, 29.5); camYaw = Math.PI; }
+  if (view === 'town') { player.pos.set(3.5, 0, 11); camYaw = Math.PI * 0.94; }
+  if (view === 'inn') { player.pos.set(21.6, 0, 22.4); camYaw = Math.PI * 0.72; camPitch = 0.3; if (inn) { inn.doorOpen = true; } }
+  if (view === 'bridge') { player.pos.set(-14, 0, 62); camYaw = 0; }
+  if (view === 'npcs') { player.pos.set(-13, 0, -8); camYaw = Math.PI * 1.18; }
+  if (params.has('gust')) { wind.gustState = 'warn'; wind.gustTimer = 0.4; }
+}
+init().catch((err) => {
+  console.error(err);
+  window.__floor8.errors.push(String(err && err.message || err).slice(0, 200));
+  setLoad(100, '載入失敗：' + (err && err.message || err));
+});
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@ vec3 aincradSlope(vec3 p, vec2 delta) {
 }
 float aincradContactAO(vec2 uv, int taps, float maxDist, float maxOcc) {
   float dCenter = texture2D(uDepthTex, uv).r;
-  if (dCenter >= 0.99995) return 1.0;
+  if (dCenter >= 0.999999) return 1.0;
   vec3 p = aincradEyePos(uv);
   float vz = -p.z;
   if (vz > maxDist) return 1.0;

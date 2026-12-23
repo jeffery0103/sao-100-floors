@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "drop",
+  "title": "掉落物出現",
+  "purpose": "敵人生成掉落物",
+  "description": "低頻小彈跳後接短金屬泛音，提示物件落地。",
+  "original": true,
+  "duration": 0.42,
+  "gain": 0.38,
+  "stackable": true,
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0, "duration": 0.19,
+      "frequency": { "from": 170, "to": 72, "curve": "exponential" }, "gain": 0.42,
+      "envelope": { "attack": 0.004, "decay": 0.08, "sustain": 0.24, "release": 0.12 },
+      "filter": { "type": "lowpass", "from": 2400, "to": 900, "q": 1 }
+    },
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0.055, "duration": 0.2,
+      "frequency": { "from": 1250, "to": 1660, "curve": "linear" }, "gain": 0.16,
+      "envelope": { "attack": 0.002, "decay": 0.07, "sustain": 0.12, "release": 0.14 },
+      "filter": { "type": "bandpass", "from": 4200, "to": 2400, "q": 2.5 }
+    },
+    {
+      "source": "noise", "start": 0, "duration": 0.06,
+      "frequency": { "from": 1800, "to": 900, "curve": "linear" }, "gain": 0.13,
+      "envelope": { "attack": 0.002, "decay": 0.035, "sustain": 0.05, "release": 0.02 },
+      "filter": { "type": "bandpass", "from": 2800, "to": 1200, "q": 1.8 }
+    }
+  ]
+}

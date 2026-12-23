@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared anime character outline (three.js injected). Tests (from the repository root): node --test \"docs/shared/outline/tests/*.test.mjs\""
+}

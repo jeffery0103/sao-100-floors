@@ -4,65 +4,60 @@ audio_pack_id: "audio-floor-090"
 composer_or_curator: "@tommykm"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "依層主 @tommykm 指定之 Valheim 蒼涼又溫暖配樂靈魂，結合 12 秒 × 38 Hz 遠景巨擺心跳與零版權 WebAudio 合成設計編寫"
+ai_role: "依層主 @tommykm 實機上線之 DEVLOG v5.7 全面更新：記錄 Google Lyria 3 三首 D 小調原木室內樂無縫組曲（含兩階段去高潮與留白調校突破）及 ElevenLabs 60 池／224 檔獨立本地 3D 空間音效引擎與 1A+2A+3C+4C 寫實混音架構"
 ---
 
-# 🎵 第 90 層音樂與聲景規格（Audio & Acoustic Spec v2.2）
+# 🎵 第 90 層配樂組曲與 224 檔獨立空間音場架構（Audio & Spatial Acoustic Spec v5.7）
 
-> ⚠️ 嚴禁使用官方商業原聲帶或《Valheim》等任何外部受版權保護音檔。本層全部配樂均為**原創編曲規格與瀏覽器 WebAudio 即時程序化合成腳本**，僅於美學氣質上致敬「北歐孤寂蒼涼 × 暖爐安心歸屬」的情感張力，採 `CC BY-SA 4.0`（規格）與 `MIT`（程式碼）釋出。
-
----
-
-## 0. 核心聽覺靈魂：蒼涼與溫暖的極致呼吸（*Valheim*-Inspired Frontier Soul）
-
-第 90 層的聽覺設計追求一種**「站上高空荒原時靜得能聽見自己心跳、推開酒館暖門時瞬間卸下兩年半防備」**的雙層反差：
-
-- **全層結構心跳（`12.0s × 38 Hz` 非樂音衝擊）**：頭頂壓頂冷白鋼巨鐘與低垂巨擺每隔 12 秒發出一聲極克制的 `38 Hz` 超低頻機械共鳴——實作時以低通濾波（`LPF ≤ 95 Hz`）疊加微弱非諧波金屬悶響，壓制成**不帶明確音高感（Atonal）的純打擊衝擊心跳**並安排於樂句留白處觸發，既完整保留全層招牌 `38 Hz` 頻率，又徹底避免與 `D 小調` 主和聲產生半音摩擦。
-- **結霜欄出征青銅名牌（`A5 / B5 / C#6 / E6` 五聲泛音）**：高空微風掠過 B 區鐵欄時響起稀疏清冷的青銅碰擊聲；陣風前 `1.2 秒` 齊聲變密預警。
+> ⚠️ **零侵權與獨立音場聲明**：本層嚴禁使用任何商業遊戲原聲帶。實機 `docs/demos/floor-090/` 已完整部署 **3 首 Google Lyria 3 原創純器樂 D 小調組曲**（各 `< 1.90 MB`，合規通過 `validate_demos.py`）以及 **60 個音效池、共 224 個 `.ogg` 獨立本地空間音效庫**（`10.59 MB`，100% 解除對 `floor-001` 的跨層音檔依賴）。文字規格採 `CC BY-SA 4.0`、引擎代碼採 `MIT` 釋出。
 
 ---
 
-## 1. 主城與觀景長廊主題曲：《八十九層燈火之上（Above Eighty-Nine Lanterns）》
+## 1. 核心聽覺哲學：低調耐聽的背景優先原則（*Valheim* 北歐原木室內樂美學）
 
-- **美學基調**：蒼涼又溫暖（北歐極簡原聲撥弦與孤獨大提琴的微涼底色，疊加星火大酒館壁爐般的寬厚木質和聲，克制不煽情、後勁悠長）。
-- **BPM / 拍號 / 調性**：`68 BPM` · `6/8 拍` · `D 小調 ↔ F 大調` 緩慢呼吸交替（刻意留白大量呼吸空隙，讓環境風聲與非樂音化處理的遠方 `38 Hz` 機械心跳於休止間隙自然融入樂曲，不與低音大提琴長音重疊打架）。
-- **主奏配器**：
-  - 鋼弦木吉他／低音魯特琴（極簡分解和弦，帶真實指腹擦弦暖意）
-  - 獨奏大提琴（帶松香質感，拉出蒼涼而堅定的長音旋律）
-  - 遠景弱音法國號／低音長號（偶爾如遠方號角般低鳴，提醒玩家這裡仍是決戰前線）
-  - 玻璃豎琴點綴高音（象徵雲海下 89 層萬家燈火）
-- **狀態旗標即時變奏（Adaptive Audio）**：
-  - `flag_f090_lantern_rim_preserved`（保留萬家燈火）：解鎖完整溫暖大調弦樂鋪底與星點玻璃豎琴，進入星火大酒館時木吉他與暖爐劈啪聲前移。
-  - `flag_f090_lantern_rim_cannibalized`（拆鏡改盾）：永久抽離玻璃豎琴與大調溫暖弦樂，僅剩冷冽孤獨的獨奏大提琴、低音號角與高空寒風，讓玩家用耳朵切身承受「萬家燈火熄滅」的重量。
-- **AI / 原創編曲參考 Prompt**：
-  `Desolate yet deeply comforting Nordic-inspired fantasy outpost theme high above the clouds, intimate acoustic folk guitar and low lute arpeggios, melancholic solo cello with warm rosin texture, distant muted French horn swells, subtle crystalline celesta notes evoking city lights far below, sparse breathing space for thin cold mountain wind and a faint deep 38Hz mechanical heartbeat every twelve seconds, 68 BPM, 6/8 time, D minor lifting softly to F major, bittersweet sanctuary before final battle, seamless loop`
+作為攻略組踏入最後 10 層前的高海拔嚴冬主城（`68.2 kPa`、`-6.0°C ～ -16.5°C`），第 90 層的配樂刻意捨棄滿編交響轟炸與電子合成音，改採**「不喧賓奪主、為三材質腳步與 3D 物理空間音場保留充足動態餘裕」**的背景優先設計：
+
+- **樂器編制與物理冷暖對照**：以**原木吉他、北歐古提琴／溫暖擦弦樂、獨奏大提琴與極輕微刷鼓**對應城內深胡桃木桁架與 3D 琥珀花窗的避風港暖意；以**高空寒風環境長音 Pad** 與每 `12.0 秒` 由天幕巨擺觸發的 **`38 Hz` 低頻機械心跳**對應頭頂渾天冷鋼巨構與深淵寒風，在小調和聲裡潛藏一絲決戰前的暗湧。
+- **原型盲測與兩次關鍵調校突破（實機踩坑紀錄）**：
+  1. **4 組 30 秒 A/B 盲測**：「原木室內樂＋D 小調寒風 Pad」基準組在冷暖平衡與物理材質感上勝出；淘汰過度悲傷慢板、強鼓昂揚風及過度童話化的豎琴／音樂盒編制。
+  2. **突破「30 秒前奏陷阱」與中段高潮膨脹**：將 30 秒原型擴展至 180 秒完整曲時，含 `Epic` 等戲劇推進詞彙會令模型套用預告片三幕劇推起激昂中段高潮；移除所有戲劇推進詞並強制鎖定 **平緩動態上限（No dramatic swells）** 後根治。
+  3. **破解「拍速 vs 音符密度」錯覺**：單純調降 BPM 後若保留 `Fingerpicked / Arpeggios`，吉他仍會填入密集滾動分解和弦而顯急促；改寫為**極慢速單音與長延音和弦、音符間留出自然餘韻消散停頓**後，取得從容耐聽的漫步呼吸感。
 
 ---
 
-## 2. 北門外《無銘試劍原》氛圍（The Nameless Crucible）
+## 2. 三首同調無縫城鎮組曲規格（`engine/bgm-player.js` ＋ `audio/bgm/`）
 
-- **極致淒涼靜默感**：跨出星樞北門防風重門，城內的木吉他暖意在 `1.5 秒` 內徹底淡出，世界轉為近乎真空的高空寂靜——僅留靴底踩碎薄霜的細碎喀嚓聲、高風刮過數千柄覆霜古劍刃口發出的極低沉金屬長嘆，以及偶爾響起的一段無伴奏冰冷低音提琴長弓。
-- **AI / 編曲參考 Prompt**：
-  `Hauntingly quiet desolate high-altitude stone plain filled with ancient frosted swords, sparse solo contrabass bowed drones, subtle metallic wind singing across steel blades, distant deep bell-like 38Hz structural resonance every twelve seconds, stark solemn atmosphere, minimalist cinematic ambient, loopable`
+三首曲目均鎖定 **D 小調**、每首約 `180 秒`（合計約 **9 分鐘**不重複城鎮聲景），首尾皆抽離打擊樂並收束於環境長音 Pad 與自然消散吉他和弦，實現跨曲目無縫互接：
+
+| 檔名 | 曲名 | 調性與首尾接點規格 | 線上實機體積（`libvorbis` 44.1kHz） |
+| :--- | :--- | :--- | :---: |
+| `hearthside_vigil.ogg` | **Hearthside Vigil** | D 小調 · 首尾去打擊樂收束於寒風長音 Pad 與吉他餘韻 | `1.88 MB` |
+| `before_the_first_snow.ogg` | **Before the First Snow** | D 小調 · 同調無縫互接規格 | `1.87 MB` |
+| `before_the_deep_snow.ogg` | **Before the Deep Snow** | D 小調 · 同調無縫互接規格 | `1.88 MB` |
+
+- **播放器架構（`engine/bgm-player.js`）**：
+  - 採用雙 `HTMLAudioElement` 交替串流播放、**Fisher–Yates 洗牌防連播**與 **2.5 秒等功率（`sin / cos`）首尾 Crossfade**，預設混音基準增益 `0.34`。
+  - 內建 `pendingCrossfade` 同步鎖與 `4.0s retryCooldown`（徹底防止瀏覽器未解鎖音訊時於 16ms 幀迴圈重複請求 `.ogg`），並完整連動 SAO 系統選單音量條、`visibilitychange` 背景暫停與 `pagehide` 資源釋放。
+  - **主線世界旗標變奏接口**：預留對應 `flag_f090_lantern_rim_cannibalized`（拆毀導光稜鏡熄滅 89 層燈火）之冷冽降溫混音掛鉤。
 
 ---
 
-## 3. 守層 Boss 戰配樂：《萬劍巡禮（Pilgrimage of a Hundred Blades）》
+## 3. 獨立 224 檔本地空間音效引擎（`engine/winter-audio.js` ＋ `audio/sfx/`）
 
-- **Phase 1（單手直劍＋重盾｜莊嚴騎士對決）**：`116 BPM` · `4/4 拍` · `D 小調` — 沉重定音鼓、低音銅管莊嚴宣示與俐落弦樂切分，搭配清脆真鐵劍交鋒敲擊。
-- **Phase 2（棄盾拔雙劍／細劍｜高速壓迫與反制 Switch）**：提速至 **`138 BPM`**，加入急促獨奏小提琴十六分音符與鋼板擊打節奏，營造神經緊繃的極限彈反壓迫。
-- **Phase 3（拔出 89 層巨型白鋼大劍｜悲壯終極試煉）**：轉為 **`146 BPM` 宏大史詩合唱＋全編制低音銅管與高亢大提琴齊奏**，把兩年半全服劍士的重量推向高潮；在 Boss 單膝跪地插劍致敬的瞬間，全樂團驟停，只留一聲極清越悠長的高空青銅餘韻散入星海。
-- **AI / 編曲參考 Prompt**：
-  `Tragic epic JRPG boss battle orchestral score on an unroofed starlight sword cairn, 116 BPM escalating to 146 BPM, D minor, solemn low brass fanfare, razor-sharp solo violin and relentless cello ostinato, realistic steel anvil strikes, soaring wordless choir in final phase, heroic bittersweet weight, no electronic dubstep, cinematic orchestral realism`
+自 `v5.7` 起，Floor 090 部署專屬本地音場庫（`audio/sfx/manifest.json` `17,008 B`，涵蓋 `60` 個音效池、共 `224` 個 `.ogg`，總計 `10.59 MB`）：`foley`（64）、`town`（54）、`outskirts`（42）、`ambient`（42）、`ui`（22）。
+
+- **非阻塞解碼與快取架構**：
+  - 100% 讀取本地 `manifest.json` 並內建預設索引（Tick-0 零漏拍），`fetch` 與解碼分離（Fast-Lane `14` ＋ 懶載入 `4`），採用 `OfflineAudioContext` ＋ `3500ms` timeout 防止無頭瀏覽器掛起；內建 `MAX_CACHED_BUFFERS = 96` LRU 快取與 Shuffle Bag 跨輪防連播。
+  - `main.js` 由 `megaclock.update()` 每 `12.0s` 精準呼叫 `winterAudio.triggerPendulumBeat()` 驅動 `38 Hz` 巨擺實體低頻心跳，並於日夜四時段切換時以邊緣觸發（`lastSyncedPhaseId`）同步 `winterAudio.setTimePreset()`。
+- **寫實混音收斂四原則（`1A + 2A + 3C + 4C`）**：
+  1. **地表腳步（`1A`）**：深炭石板主街與圓形廣場統一映射至清脆紮實的 `step_marble`（停用粗糙 `step_stone`）；厚雪地停用尖銳 `step_ice`，改用 `step_snow_deep` 搭配 `1650 Hz` 低通濾波（`Q = 0.52`）與 `0.84–0.90x` 微降音高；精準收緊木棧台與外懸鋼格柵感應半徑。
+  2. **純物理可見空間源（`2A`）**：在完整互動 NPC 進駐工位前，主動關閉隨機微事件與無人作業聲（如空工坊打鐵／風箱、空酒館喧嘩等 `.ogg` 保留於磁碟待後續啟用），僅啟用 **16 處肉眼可見的純物理設施音源**（暖爐柴火、浴場蒸氣水泡、高空風口等）並收窄半徑至 `15–25 m`（`smoothstep` 平滑漸入杜絕穿牆突兀）。
+  3. **動作防誤判（`3C`）**：裝備摩擦／起跳／落地壓至 `30%` 音量，嚴格綁定 `Space` 起跳意圖與陡降坡比門檻防止上下斜坡誤播；移除高頻干擾 `ui_hover`，並為 `sys_teleport` 補上 `0.65s` 防重入鎖。
+  4. **環境床退居 BGM 背後（`4C`）**：四時段風場、極光底吟、天幕巨輪轉動（限 `Y ≥ 23 m` 或 `Z ≤ 310 m`）與 `38 Hz` 巨擺音整體乘以 `0.40x`（壓低 `60%`），乾淨讓位予 3 首 D 小調城鎮組曲。
 
 ---
 
-## 4. Phase 2 瀏覽器 WebAudio 程序化聲景規格（零侵權實機合成）
+## 4. 北門外《無銘試劍原》與守層 Boss 戰聲景演進藍圖（Phase 2–3）
 
-供後續 `docs/demos/floor-090/` 無外部音檔即時合成 6 軌空間音場：
-1. **38 Hz 遠景巨擺心跳（非樂音低通脈衝）**：每 `12.0s` 觸發低通濾波（`LPF 88 Hz`）脈衝（`38 Hz` 鈍擊起振＋短暫非諧波金屬胸腔共振，衰減 `2.4s`）模擬遠處鋼構傳導；弱化明顯半音音高並與背景和弦進行閃避（Sidechain Ducking `-2.5 dB`），與 `D 小調` 和聲零衝突。
-2. **平流層風床**：雙 LFO 帶通濾波風噪，主城與星火酒館內自動衰減 `-14 dB`。
-3. **出征青銅名牌風鈴**：非整數金屬泛音比（`1 : 2.76`）五聲清冷合成，陣風前 `1.2s` 密度 ×4。
-4. ***Valheim* 風格暖廳撥弦與低音長音（Warm Sanctuary Pad）**：以柔和 Karplus-Strong / 低通三角波模擬木質撥弦五度空靈和聲（拆鏡旗標成立時自動抽離高音暖層）。
-5. **白鋼鑄鐘坊打鐵與高壓湯爐排氣**：依玩家與工坊／星火酒館距離動態空間衰減。
-6. **總控與 6 軌獨立混音推桿**。
+- **《無銘試劍原》高空靜默反差**：跨出星樞北門防風重門後，城內原木吉他暖意隨距離淡出，轉為平流層寒風掠過覆霜古劍碑林的清冷金屬氣流與靴底碎霜聲。
+- **守層 Boss《凜冬時獄王・克羅諾斯巨像》戰鬥聲景規劃**：配合其背負 `Ø3.40 m` 正反雙層星晷大齒輪與 `4.35 m` 刻度鐘擺巨斧，戰鬥配樂與音效將鎖定 `D 小調` 冷冽低音銅管、大提琴急奏與**真實擒縱棘輪咬合／發條急停倒轉蓄力音**（零電子 Dubstep、零魔法音效），讓玩家憑聽覺即可精準判讀發條倒轉大招前搖。

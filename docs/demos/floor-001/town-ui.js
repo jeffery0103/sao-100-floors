@@ -1,8 +1,8 @@
 import { createPractice } from './practice.js?v=3';
 import { mountBar, lessons, slotSummary } from './palette.js?v=2';
-import { Floor001TownWorld } from './town-world.js?v=33';
+import { Floor001TownWorld } from './town-world.js?v=39';
 import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
-import { registry } from './town-assets.js?v=16';
+import { registry } from './town-assets.js?v=17';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
 import { bindField, chime } from './controls.js?v=3';
 
@@ -91,6 +91,7 @@ function sync() {
   document.querySelector('.sao-hp-lv').textContent = `LV. ${level()}`;
   document.querySelector('.sao-hp-num').textContent = `${hp()} / ${hp()}`;
   world?.setQuality?.(prefs.quality);
+  world?.setReduceMotion?.(!motion());
   world?.setMuted(prefs.muted);
   world?.audio.setLevels(prefs.effects / 100, prefs.ambient / 100);
 }
@@ -480,7 +481,7 @@ const hud = {
     $('hud-layer').inert = false;
     $('hud-layer').classList.add('visible');
     if (returning) { world.teleportTo('gate'); returning = false; }
-    else banner('起點之鎮　·　轉移門廣場','FLOOR 01　 /　 INNER AREA');
+    else banner('起點之鎮　·　轉移門廣場', world?.christmasMode ? 'FLOOR 01　 /　 聖誕冬日祭 · INNER AREA' : 'FLOOR 01　 /　 INNER AREA');
     $('guide').textContent = coarse.matches ? '左移動　右轉向　點技能發動，長按管理' : 'WASD 移動　·　拖曳轉向　·　M 選單　·　K 配置技能';
     $('guide').classList.add('visible');
     clearTimeout(hintTimer);
@@ -495,7 +496,7 @@ const hud = {
     if (arriving) return;
     play(z==='plains' ? 'alert' : 'open');
     if (z === 'plains') banner('翡翠草原','OUTER AREA　 /　 已離開安全區');
-    else banner(z==='palace' ? '黑鐵宮' : '起點之鎮','INNER AREA　 /　 圈內');
+    else banner(z==='palace' ? '黑鐵宮' : '起點之鎮', world?.christmasMode && z==='town' ? 'INNER AREA　 /　 聖誕冬日祭' : 'INNER AREA　 /　 圈內');
   },
   updateCoords(x,z,zone) {
     arriving = false;

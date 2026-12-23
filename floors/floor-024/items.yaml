@@ -1,0 +1,597 @@
+# 第 24 層物品索引：供 scripts/item_index.py 收錄。
+# item_id 一律以 f024_ 開頭；game_id 是 demo 程式內使用的原始 id（不改名）。
+# 名稱以 docs/demos/floor-024/*-data.js 為準；裝備規格見 items/equipment.md。
+floor: 24
+items:
+  - item_id: f024_winter_wick
+    game_id: "winter-wick"
+    name_zh: "油蠟燈芯"
+    category: material
+    icon: docs/demos/floor-024/icons/winter-wick.webp
+  - item_id: f024_winter_horn
+    game_id: "winter-horn"
+    name_zh: "霜紋帆角"
+    category: material
+    icon: docs/demos/floor-024/icons/winter-horn.webp
+  - item_id: f024_winter_shade
+    game_id: "winter-shade"
+    name_zh: "船紋燈罩"
+    category: key
+    icon: docs/demos/floor-024/icons/winter-shade.webp
+  - item_id: f024_winter_soup
+    game_id: "winter-soup"
+    name_zh: "薑汁魚湯"
+    category: consumable
+    icon: docs/demos/floor-024/icons/winter-soup.webp
+  - item_id: f024_winter_lamp
+    game_id: "winter-lamp"
+    name_zh: "掌心歸帆燈"
+    category: key
+    icon: docs/demos/floor-024/icons/winter-lamp.webp
+  - item_id: f024_herb_white_seam
+    game_id: "herb-white-seam"
+    name_zh: "白縫葉"
+    category: material
+    icon: docs/demos/floor-024/icons/herb-white-seam.webp
+  - item_id: f024_herb_ladle_lily
+    game_id: "herb-ladle-lily"
+    name_zh: "杓心蓮"
+    category: material
+    icon: docs/demos/floor-024/icons/herb-ladle-lily.webp
+  - item_id: f024_herb_knot_sedge
+    game_id: "herb-knot-sedge"
+    name_zh: "結繩莎"
+    category: material
+    icon: docs/demos/floor-024/icons/herb-knot-sedge.webp
+  - item_id: f024_herb_grit_fern
+    game_id: "herb-grit-fern"
+    name_zh: "砂齒蕨"
+    category: material
+    icon: docs/demos/floor-024/icons/herb-grit-fern.webp
+  - item_id: f024_herb_blue_cup
+    game_id: "herb-blue-cup"
+    name_zh: "藍盞草"
+    category: material
+    icon: docs/demos/floor-024/icons/herb-blue-cup.webp
+  - item_id: f024_herb_moon_eye
+    game_id: "herb-moon-eye"
+    name_zh: "月眼芹"
+    category: material
+    icon: docs/demos/floor-024/icons/herb-moon-eye.webp
+  - item_id: f024_herb_sail_knotweed
+    game_id: "herb-sail-knotweed"
+    name_zh: "風帆蓼"
+    category: material
+    icon: docs/demos/floor-024/icons/herb-sail-knotweed.webp
+  - item_id: f024_potion_antidote
+    game_id: "potion-antidote"
+    name_zh: "解毒藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-antidote.webp
+  - item_id: f024_potion_clot
+    game_id: "potion-clot"
+    name_zh: "止血藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-clot.webp
+  - item_id: f024_potion_limber
+    game_id: "potion-limber"
+    name_zh: "舒筋藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-limber.webp
+  - item_id: f024_potion_alert
+    game_id: "potion-alert"
+    name_zh: "醒神藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-alert.webp
+  - item_id: f024_potion_attack
+    game_id: "potion-attack"
+    name_zh: "強攻藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-attack.webp
+  - item_id: f024_potion_guard
+    game_id: "potion-guard"
+    name_zh: "固守藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-guard.webp
+  - item_id: f024_potion_pace
+    game_id: "potion-pace"
+    name_zh: "輕步藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-pace.webp
+  - item_id: f024_potion_warm
+    game_id: "potion-warm"
+    name_zh: "抗寒藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-warm.webp
+  - item_id: f024_potion_night
+    game_id: "potion-night"
+    name_zh: "夜光藥"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-night.webp
+  - item_id: f024_recipe_potion
+    game_id: "recipe-potion"
+    name_zh: "回復藥水配方書"
+    category: key
+    icon: docs/demos/floor-024/icons/recipe-potion.webp
+  - item_id: f024_recipe_potion_rich
+    game_id: "recipe-potion-rich"
+    name_zh: "濃縮回復藥水配方書"
+    category: key
+    icon: docs/demos/floor-024/icons/recipe-potion-rich.webp
+  - item_id: f024_recipe_gear
+    game_id: "recipe-gear"
+    name_zh: "鋪料草藥手冊"
+    category: key
+    icon: docs/demos/floor-024/icons/recipe-gear.webp
+  - item_id: f024_lockpick
+    game_id: "lockpick"
+    name_zh: "撬鎖工具"
+    category: consumable
+    icon: docs/demos/floor-024/icons/lockpick.webp
+  - item_id: f024_unlocker
+    game_id: "unlocker"
+    name_zh: "開鎖工具"
+    category: consumable
+    icon: docs/demos/floor-024/icons/unlocker.webp
+  - item_id: f024_lure_fish
+    game_id: "lure-fish"
+    name_zh: "小魚乾"
+    category: consumable
+    icon: docs/demos/floor-024/icons/lure-fish.webp
+  - item_id: f024_lure_meat
+    game_id: "lure-meat"
+    name_zh: "肉乾"
+    category: consumable
+    icon: docs/demos/floor-024/icons/lure-meat.webp
+  - item_id: f024_gear_01
+    game_id: "f024_gear_01"
+    name_zh: "第一級釣具"
+    category: key
+    icon: docs/demos/floor-024/icons/f024_gear_01.webp
+  - item_id: f024_gear_02
+    game_id: "f024_gear_02"
+    name_zh: "第二級釣具"
+    category: key
+    icon: docs/demos/floor-024/icons/f024_gear_02.webp
+  - item_id: f024_gear_03
+    game_id: "f024_gear_03"
+    name_zh: "第三級釣具"
+    category: key
+    icon: docs/demos/floor-024/icons/f024_gear_03.webp
+  - item_id: f024_gear_04
+    game_id: "f024_gear_04"
+    name_zh: "第四級釣具"
+    category: key
+    icon: docs/demos/floor-024/icons/f024_gear_04.webp
+  - item_id: f024_pick
+    game_id: "f024_pick"
+    name_zh: "礦鎬"
+    category: key
+    icon: docs/demos/floor-024/icons/f024_pick.webp
+  - item_id: f024_fish_01
+    game_id: "f024_fish_01"
+    name_zh: "繩影鯽"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_01.webp
+  - item_id: f024_fish_02
+    game_id: "f024_fish_02"
+    name_zh: "霜燈鰷"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_02.webp
+  - item_id: f024_fish_03
+    game_id: "f024_fish_03"
+    name_zh: "穗尾鰍"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_03.webp
+  - item_id: f024_fish_04
+    game_id: "f024_fish_04"
+    name_zh: "螺線鯿"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_04.webp
+  - item_id: f024_fish_05
+    game_id: "f024_fish_05"
+    name_zh: "瓦背鯉"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_05.webp
+  - item_id: f024_fish_06
+    game_id: "f024_fish_06"
+    name_zh: "簷珠鱔"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_06.webp
+  - item_id: f024_fish_07
+    game_id: "f024_fish_07"
+    name_zh: "鈴紋鱒"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_07.webp
+  - item_id: f024_fish_08
+    game_id: "f024_fish_08"
+    name_zh: "岩裙鮈"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_08.webp
+  - item_id: f024_fish_09
+    game_id: "f024_fish_09"
+    name_zh: "閘齒鯰"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_09.webp
+  - item_id: f024_fish_10
+    game_id: "f024_fish_10"
+    name_zh: "回瀾銀鱘"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fish_10.webp
+  - item_id: f024_fail_potion
+    game_id: "f024_fail_potion"
+    name_zh: "浮葉濁汁"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_potion.webp
+  - item_id: f024_fail_potion_strong
+    game_id: "f024_fail_potion_strong"
+    name_zh: "藍盞沉渣"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_potion_strong.webp
+  - item_id: f024_fail_antidote
+    game_id: "f024_fail_antidote"
+    name_zh: "青灰浮沫"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_antidote.webp
+  - item_id: f024_fail_styptic
+    game_id: "f024_fail_styptic"
+    name_zh: "蓮瓣凝塊"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_styptic.webp
+  - item_id: f024_fail_limber
+    game_id: "f024_fail_limber"
+    name_zh: "纏絲稠液"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_limber.webp
+  - item_id: f024_fail_alert
+    game_id: "f024_fail_alert"
+    name_zh: "沉月絮團"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_alert.webp
+  - item_id: f024_fail_strength
+    game_id: "f024_fail_strength"
+    name_zh: "砂齒焦泥"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_strength.webp
+  - item_id: f024_fail_guard
+    game_id: "f024_fail_guard"
+    name_zh: "結繩硬膠"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_guard.webp
+  - item_id: f024_fail_swift
+    game_id: "f024_fail_swift"
+    name_zh: "薄葉酸漿"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_swift.webp
+  - item_id: f024_fail_warm
+    game_id: "f024_fail_warm"
+    name_zh: "赤褐鍋垢"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_warm.webp
+  - item_id: f024_fail_glow
+    game_id: "f024_fail_glow"
+    name_zh: "月眼混懸液"
+    category: material
+    icon: docs/demos/floor-024/icons/f024_fail_glow.webp
+  - item_id: f024_whet
+    game_id: "whet"
+    name_zh: "細齒磨刀石"
+    category: material
+    icon: docs/demos/floor-024/icons/whet.webp
+  - item_id: f024_brace
+    game_id: "brace"
+    name_zh: "疊鉚補強片"
+    category: material
+    icon: docs/demos/floor-024/icons/brace.webp
+  - item_id: f024_liner
+    game_id: "liner"
+    name_zh: "鰭骨輕量襯"
+    category: material
+    icon: docs/demos/floor-024/icons/liner.webp
+  - item_id: f024_saw
+    game_id: "saw"
+    name_zh: "鋸螯片"
+    category: material
+    icon: docs/demos/floor-024/icons/saw.webp
+  - item_id: f024_shell
+    game_id: "shell"
+    name_zh: "空螺殼"
+    category: material
+    icon: docs/demos/floor-024/icons/shell.webp
+  - item_id: f024_silver
+    game_id: "silver"
+    name_zh: "湖底銀沙"
+    category: material
+    icon: docs/demos/floor-024/icons/silver.webp
+  - item_id: f024_claw
+    game_id: "claw"
+    name_zh: "雙齒螯尖"
+    category: material
+    icon: docs/demos/floor-024/icons/claw.webp
+  - item_id: f024_scale
+    game_id: "scale"
+    name_zh: "帆紋鱗"
+    category: material
+    icon: docs/demos/floor-024/icons/scale.webp
+  - item_id: f024_spine
+    game_id: "spine"
+    name_zh: "透脊魚骨"
+    category: material
+    icon: docs/demos/floor-024/icons/spine.webp
+  - item_id: f024_fin
+    game_id: "fin"
+    name_zh: "完整帆鰭"
+    category: material
+    icon: docs/demos/floor-024/icons/fin.webp
+  - item_id: f024_fur
+    game_id: "fur"
+    name_zh: "蘆灰狼毛"
+    category: material
+    icon: docs/demos/floor-024/icons/fur.webp
+  - item_id: f024_nail
+    game_id: "nail"
+    name_zh: "硬爪"
+    category: material
+    icon: docs/demos/floor-024/icons/nail.webp
+  - item_id: f024_fang
+    game_id: "fang"
+    name_zh: "狼王利齒"
+    category: material
+    icon: docs/demos/floor-024/icons/fang.webp
+  - item_id: f024_mane
+    game_id: "mane"
+    name_zh: "銀背頸鬃"
+    category: material
+    icon: docs/demos/floor-024/icons/mane.webp
+  - item_id: f024_gel
+    game_id: "gel"
+    name_zh: "潮凝膠"
+    category: material
+    icon: docs/demos/floor-024/icons/gel.webp
+  - item_id: f024_pearl
+    game_id: "pearl"
+    name_zh: "凝層珠"
+    category: material
+    icon: docs/demos/floor-024/icons/pearl.webp
+  - item_id: f024_film
+    game_id: "film"
+    name_zh: "透明膠膜"
+    category: material
+    icon: docs/demos/floor-024/icons/film.webp
+  - item_id: f024_wood
+    game_id: "wood"
+    name_zh: "針葉硬木"
+    category: material
+    icon: docs/demos/floor-024/icons/wood.webp
+  - item_id: f024_pin
+    game_id: "pin"
+    name_zh: "舊閘釘"
+    category: material
+    icon: docs/demos/floor-024/icons/pin.webp
+  - item_id: f024_iron
+    game_id: "iron"
+    name_zh: "黑岩重鐵"
+    category: material
+    icon: docs/demos/floor-024/icons/iron.webp
+  - item_id: f024_wrench
+    game_id: "wrench"
+    name_zh: "刻號扳手"
+    category: material
+    icon: docs/demos/floor-024/icons/wrench.webp
+  - item_id: f024_gill
+    game_id: "gill"
+    name_zh: "回瀾鰓絲"
+    category: material
+    icon: docs/demos/floor-024/icons/gill.webp
+  - item_id: f024_core
+    game_id: "core"
+    name_zh: "鐘槌心核"
+    category: material
+    icon: docs/demos/floor-024/icons/core.webp
+  - item_id: f024_shard
+    game_id: "shard"
+    name_zh: "撞鐘背甲殼片"
+    category: key
+    icon: docs/demos/floor-024/icons/shard.webp
+  - item_id: f024_link
+    game_id: "link"
+    name_zh: "閘鏈節"
+    category: material
+    icon: docs/demos/floor-024/icons/link.webp
+  - item_id: f024_ratchet
+    game_id: "ratchet"
+    name_zh: "密齒棘輪"
+    category: material
+    icon: docs/demos/floor-024/icons/ratchet.webp
+  - item_id: f024_plate
+    game_id: "plate"
+    name_zh: "鏽衛面牌"
+    category: material
+    icon: docs/demos/floor-024/icons/plate.webp
+  - item_id: f024_plume
+    game_id: "plume"
+    name_zh: "霧翼羽"
+    category: material
+    icon: docs/demos/floor-024/icons/plume.webp
+  - item_id: f024_crest
+    game_id: "crest"
+    name_zh: "霧珠冠羽"
+    category: material
+    icon: docs/demos/floor-024/icons/crest.webp
+  - item_id: f024_beak
+    game_id: "beak"
+    name_zh: "長喙尖"
+    category: material
+    icon: docs/demos/floor-024/icons/beak.webp
+  - item_id: f024_moss_shell
+    game_id: "moss-shell"
+    name_zh: "苔殼片"
+    category: material
+    icon: docs/demos/floor-024/icons/moss-shell.webp
+  - item_id: f024_moss
+    game_id: "moss"
+    name_zh: "濕苔球"
+    category: material
+    icon: docs/demos/floor-024/icons/moss.webp
+  - item_id: f024_spiral
+    game_id: "spiral"
+    name_zh: "完整螺旋殼"
+    category: material
+    icon: docs/demos/floor-024/icons/spiral.webp
+  - item_id: f024_glow_dust
+    game_id: "glow-dust"
+    name_zh: "螢粉"
+    category: material
+    icon: docs/demos/floor-024/icons/glow-dust.webp
+  - item_id: f024_moth_wing
+    game_id: "moth-wing"
+    name_zh: "蛾翅片"
+    category: material
+    icon: docs/demos/floor-024/icons/moth-wing.webp
+  - item_id: f024_glow_sac
+    game_id: "glow-sac"
+    name_zh: "螢心囊"
+    category: material
+    icon: docs/demos/floor-024/icons/glow-sac.webp
+  - item_id: f024_wing_pair
+    game_id: "wing-pair"
+    name_zh: "整對螢翅"
+    category: material
+    icon: docs/demos/floor-024/icons/wing-pair.webp
+  - item_id: f024_gold_scale
+    game_id: "gold-scale"
+    name_zh: "金鱗片"
+    category: material
+    icon: docs/demos/floor-024/icons/gold-scale.webp
+  - item_id: f024_gold_spine
+    game_id: "gold-spine"
+    name_zh: "金脊魚骨"
+    category: material
+    icon: docs/demos/floor-024/icons/gold-spine.webp
+  - item_id: f024_gold_fin
+    game_id: "gold-fin"
+    name_zh: "整片金帆鰭"
+    category: material
+    icon: docs/demos/floor-024/icons/gold-fin.webp
+  - item_id: f024_potion
+    game_id: "potion"
+    name_zh: "回復藥水"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion.webp
+  - item_id: f024_potion_rich
+    game_id: "potion-rich"
+    name_zh: "濃縮回復藥水"
+    category: consumable
+    icon: docs/demos/floor-024/icons/potion-rich.webp
+  - item_id: f024_bun
+    game_id: "bun"
+    name_zh: "船工鹹卷"
+    category: consumable
+    icon: docs/demos/floor-024/icons/bun.webp
+  - item_id: f024_bait
+    game_id: "bait"
+    name_zh: "蟹肉餌"
+    category: consumable
+    icon: docs/demos/floor-024/icons/bait.webp
+  - item_id: f024_crystal_heal
+    game_id: "crystal-heal"
+    name_zh: "中階回復結晶"
+    category: consumable
+    icon: docs/demos/floor-024/icons/crystal-heal.webp
+  - item_id: f024_crystal_calm
+    game_id: "crystal-calm"
+    name_zh: "防麻痺結晶"
+    category: consumable
+    icon: docs/demos/floor-024/icons/crystal-calm.webp
+  - item_id: f024_crystal_warp
+    game_id: "crystal-warp"
+    name_zh: "轉移結晶"
+    category: consumable
+    icon: docs/demos/floor-024/icons/crystal-warp.webp
+  - item_id: f024_s1
+    game_id: "f024_s1"
+    name_zh: "岸尺"
+    name_en: "Quay Rule"
+    category: weapon
+    icon: docs/demos/floor-024/icons/f024_s1.webp
+  - item_id: f024_s2
+    game_id: "f024_s2"
+    name_zh: "分浪楔"
+    name_en: "Wake Wedge"
+    category: weapon
+    icon: docs/demos/floor-024/icons/f024_s2.webp
+  - item_id: f024_s3
+    game_id: "f024_s3"
+    name_zh: "斷纜脊"
+    name_en: "Hawser Ridge"
+    category: weapon
+    icon: docs/demos/floor-024/icons/f024_s3.webp
+  - item_id: f024_r1
+    game_id: "f024_r1"
+    name_zh: "穿葦針"
+    name_en: "Reed Needle"
+    category: weapon
+    icon: docs/demos/floor-024/icons/f024_r1.webp
+  - item_id: f024_r2
+    game_id: "f024_r2"
+    name_zh: "縫潮梭"
+    name_en: "Tide Shuttle"
+    category: weapon
+    icon: docs/demos/floor-024/icons/f024_r2.webp
+  - item_id: f024_r3
+    game_id: "f024_r3"
+    name_zh: "鷺喙稜"
+    name_en: "Heron Beak"
+    category: weapon
+    icon: docs/demos/floor-024/icons/f024_r3.webp
+  - item_id: f024_c1
+    game_id: "f024_c1"
+    name_zh: "短篷衫"
+    name_en: "Awning Jacket"
+    category: armor
+    icon: docs/demos/floor-024/icons/f024_c1.webp
+  - item_id: f024_c2
+    game_id: "f024_c2"
+    name_zh: "逆槳背心"
+    name_en: "Oarback Vest"
+    category: armor
+    icon: docs/demos/floor-024/icons/f024_c2.webp
+  - item_id: f024_c3
+    game_id: "f024_c3"
+    name_zh: "閘葉輕甲"
+    name_en: "Sluice Lamellar"
+    category: armor
+    icon: docs/demos/floor-024/icons/f024_c3.webp
+  - item_id: f024_a1
+    game_id: "f024_a1"
+    name_zh: "平結腕帶"
+    name_en: "Reef Knot Cuff"
+    category: trinket
+    icon: docs/demos/floor-024/icons/f024_a1.webp
+  - item_id: f024_a2
+    game_id: "f024_a2"
+    name_zh: "螺紋肩扣"
+    name_en: "Whorl Clasp"
+    category: trinket
+    icon: docs/demos/floor-024/icons/f024_a2.webp
+  - item_id: f024_a3
+    game_id: "f024_a3"
+    name_zh: "回聲舷扣"
+    name_en: "Echo Gunwale Clasp"
+    category: trinket
+    icon: docs/demos/floor-024/icons/f024_a3.webp
+  - item_id: f024_ticket
+    game_id: "ticket"
+    name_zh: "渡船票根"
+    category: key
+    source: docs/demos/floor-024/story-data.js
+  - item_id: f024_canal
+    game_id: "canal"
+    name_zh: "開渠紀錄"
+    category: key
+    source: docs/demos/floor-024/story-data.js
+  - item_id: f024_roster
+    game_id: "roster"
+    name_zh: "第二班點名單"
+    category: key
+    source: docs/demos/floor-024/story-data.js

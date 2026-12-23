@@ -6,20 +6,26 @@ title_zh: "六區風況微委託集（F1–F6 日常與生活玩法）"
 title_en: "Field District Dispatches (F1–F6 Short Contracts)"
 quest_type: "短篇支線集 / 生活採集與前線整建"
 estimated_duration_min: 50
-cross_floor_thread: "長線一：失落鍛造線（F079 雲裂）＆ 長線二：雲帆商隊經濟史"
+cross_floor_thread: "長線一：失落鍛造線（F079 雲裂）＆ 長線二：雲帆商隊經濟史 ＆ 三層主線（第 21、80、94 層）：蘇蘭的家歌和商隊拉車歌"
 prerequisites:
   - "抵達赫利奧斯破雲站並完成任意一位常駐角色（萊因哈特、卡蓮、修）的初次對話"
 world_flags_referenced:
   - "flag_f080_brazier_network_lit"
   - "flag_f080_acoustic_damper_choice"
   - "flag_f080_unwritten_roster_engraved"
+  - "flag_f021_soran_tune_heard"    # 三層主線：只讀
+  - "flag_f080_caravan_song_heard"  # 三層主線：D-6 寫入
+  - "flag_f080_smith_clue_linked"   # 三層主線：D-4 之後寫入
+world_flags_set:
+  - "flag_f080_caravan_song_heard"
+  - "flag_f080_smith_clue_linked"
 ai_assisted: true
 human_curator: "@jeffery0103"
 ---
 
 # 📜 六區風況微委託集（Field District Dispatches）
 
-> 對應 `map.yaml` v0.4 新增的六大野外區（F1–F6）。每份委託約 6–10 分鐘，**每 24 小時刷新一次（可重複接取）**；不新增世界旗標、不引入新物種，全部沿用 [`monsters.md`](../monsters.md) 既有四種敵對單位與主城三位常駐角色（[`reinhart.md`](../npcs/reinhart.md)、[`karen.md`](../npcs/karen.md)、[`shu.md`](../npcs/shu.md)），為生活玩家與攻略小隊提供可立即上陣的短循環目標。其中 `D-2` 免一次手工費、`D-3`《風道換向節拍表》與 `D-4` 井口標記限**首通領取一次（不疊加；節拍表遺失可付 `500 Col` 找修補抄）**。
+> 對應 `map.yaml` v0.4 新增的六大野外區（F1–F6）。每份委託約 6–10 分鐘，**每 24 小時刷新一次（可重複接取）**；除三層主線的兩個旗標（`flag_f080_caravan_song_heard`、`flag_f080_smith_clue_linked`）外不新增世界旗標、不引入新物種，全部沿用 [`monsters.md`](../monsters.md) 既有四種敵對單位與主城三位常駐角色（[`reinhart.md`](../npcs/reinhart.md)、[`karen.md`](../npcs/karen.md)、[`shu.md`](../npcs/shu.md)），為生活玩家與攻略小隊提供可立即上陣的短循環目標。其中 `D-2` 免一次手工費、`D-3`《風道換向節拍表》與 `D-4` 井口標記限**首通領取一次（不疊加；節拍表遺失可付 `500 Col` 找修補抄）**。
 
 | 編號 | 區域與座標 | 委託人 | 核心目標（6–10 分鐘） | 遭遇敵人（對齊 `monsters.md`） | 報酬（第 VIII 幕基準） |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -52,6 +58,7 @@ human_curator: "@jeffery0103"
 - **空間與五感**：西南 `(-540, -460)`、`floor-080-sw-retired-truss`。半傾斜的退役鋼拱橋殘段沉默插在底板上，風穿過鏽蝕鐵網發出空洞口哨，像是早年施工隊撤走後忘了關的通風口。
 - **委託內容**：卡蓮懷疑這座廢棄轉運橋和西南緣 **F079 維修通風井** 出自同一批早期鍛匠之手。玩家須穿過殘樑陣，於橋腹三處舊鉚釘座上拓印校準符號，期間須小心**霜甲攀桁獸**與仍在廢區遊蕩的巡檢型**風道重錘機偶**。
 - **跨層聯動**：完成後，卡蓮會把拓片與 F079 井口符號並排對照，確認皆指向第 79 層第四把無名試作刃「雲裂」（長線一），並為後續前往 F079 豎井的玩家標示安全落腳點。
+- **三層主線**：完成 D-4、也聽過拉車歌（`flag_f080_caravan_song_heard`）時，跟卡蓮對話多一個「說起拉車歌」。她把歌詞「刀上沒名只有印」、廢橋拓片和 F079 井口的記號連起來，猜歌裡的鐵匠是她追的大師，但說不準；寫入 `flag_f080_smith_clue_linked`。
 
 ## D-5｜開閘前的沉默點名（F5 主軸迎風廣場）
 - **空間與五感**：中央北側 `(0, 300)`、`floor-080-spine-plaza`。兩側 9 m 高防風擋牆仍擋不住從齒輪風道南入口正面灌出的氣流，腳下空心鋼板隨葉輪轉動持續傳來沉重共振。
@@ -62,3 +69,4 @@ human_curator: "@jeffery0103"
 - **空間與五感**：東中腹 `(580, 0)`、`floor-080-caravan-deck`。平坦鋼板分流坪上，兩座弧形帆布防風棚架被陣風拍得啪啪作響，棚底仍殘留著上一班商隊喝剩的熱薑椒湯餘溫。
 - **委託內容**：一班滿載星鐵與乾糧的雙軌拉車正準備經連接斜坡駛上東側外殼棧道，但 `shear_gale_front`（切風鋒面）距離抵達不到 10 分鐘。玩家須協助扳動三座手動分流轉轍桿讓輕車先走，並驅離趁亂俯衝搶奪乾糧袋的**星鐵掠風隼**。
 - **取捨與報酬**：優先保住乾糧車可獲得全額 Col 與**抗低壓緩衝藥劑 ×1**；若改先放行重型星鐵車，報酬額外加發**雲海高壓星鐵 ×1**，但商隊會少一箱熱湯原料，氣氛明顯緊繃。
+- **拉車歌**：轉轍桿扳好後，車要靠人拉上東斜坡，商隊邊拉邊唱《鐵匠往上走》（不管先放哪一輛，被拉上坡的車都會唱；規格見 [`audio.md`](../audio.md) 第 6 節）。第一次聽完第一句時寫入 `flag_f080_caravan_song_heard`。有 `flag_f021_soran_tune_heard` 時，第一句唱完出現提示「這段旋律，你在第 21 層的火塘邊聽過。」，走完後領唱的車夫會說「你那時候也在火塘邊。」

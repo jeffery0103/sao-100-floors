@@ -5,7 +5,8 @@
  * 100% Magic-Free Physical Spec (Act II · Lv. 26-30 · Steel Visibility 20%).
  */
 
-export const SAVE_KEY = 'sao_save_state';
+import { readProgress, writeProgress } from './progress.js';
+export { SAVE_KEY } from './progress.js';
 
 export const DEFAULT_WORLD_FLAGS = {
   flag_f015_salt_convoy_canyon_route: false,
@@ -163,7 +164,7 @@ export const LANDMARKS = {
     id: 'plaza',
     name: '布萊恩港・轉移門廣場',
     zone: 'brinehold',
-    x: -108, z: 0, elev: 32,
+    x: -98.5, z: 0, elev: 32,
     safe: true,
     note: '海拔 +32m 安全圈主城西側轉移門拱廊'
   },
@@ -219,7 +220,7 @@ export const LANDMARKS = {
     id: 'quench_vault',
     name: '隱藏：沉鐵淬火室',
     zone: 'quench_vault',
-    x: -44, z: 56, elev: 0.2,
+    x: -36, z: 56, elev: 0.2,
     safe: false,
     note: '最低潮 40 分鐘露口・無名鍛造大師古爐與 F033 銘文石碑'
   },
@@ -243,7 +244,7 @@ export const LANDMARKS = {
     id: 'anchorpost',
     name: '北岬避潮前哨・錨石站',
     zone: 'anchorpost',
-    x: 44, z: -124, elev: 22,
+    x: 45.5, z: -120.0, elev: 22,
     safe: true,
     note: '海拔 +22m 攻略前哨（高於滿潮 4m）・DKB/ALS 會師基地'
   },
@@ -254,8 +255,186 @@ export const LANDMARKS = {
     x: 0, z: -152, elev: 0.6,
     safe: false,
     note: '北口較主城提早 9m15s 湧潮・三座青銅絞盤通往克萊斯 Boss 廳'
+  },
+  west_bazaar: {
+    id: 'west_bazaar',
+    name: '海風市集・西崖貿易廣場',
+    zone: 'west_bazaar',
+    x: -198, z: 0, elev: 32,
+    safe: true,
+    note: '西側外環繁華市集・費利克斯雜貨、米娜鍛造攤與潮鐘禮拜堂'
+  },
+  nw_ruins: {
+    id: 'nw_ruins',
+    name: '北西古閘遺跡群 & 松嶺聚落',
+    zone: 'nw_ruins',
+    x: -115, z: -212, elev: 19,
+    safe: false,
+    note: '舊時代洩壓閘門遺跡・盤踞重裝守衛與洩壓閥燈陣機關'
+  },
+  reef_cove: {
+    id: 'reef_cove',
+    name: '礁灣漁村碼頭（西南海灣）',
+    zone: 'reef_cove',
+    x: -195, z: 165, elev: 18,
+    safe: true,
+    note: '鹽漬鮮魚排市集、停泊峽灣木船與走私鹽庫密碼箱'
+  },
+  windmill_town: {
+    id: 'windmill_town',
+    name: '東台風車鹽田鎮',
+    zone: 'windmill_town',
+    x: 216, z: 10, elev: 30,
+    safe: true,
+    note: '4 座旋轉抽鹵風車驅動梯田結晶鹽池・英格麗德駐守'
+  },
+  se_lighthouse: {
+    id: 'se_lighthouse',
+    name: '南東岬角大燈塔 & 松林村',
+    zone: 'se_lighthouse',
+    x: 225, z: 212, elev: 38,
+    safe: false,
+    note: '圓盤最高瞭望點・雙岬潮鐘和聲機關與 8.6km 峽灣全景'
+  },
+  south_atolls: {
+    id: 'south_atolls',
+    name: '南峽潮鐘環礁（海峽南端）',
+    zone: 'south_atolls',
+    x: 0, z: 212, elev: 5,
+    safe: false,
+    note: '低潮石堤直通峽灣南端玄武岩環礁與吊貨碼頭'
+  },
+  training_grounds: {
+    id: 'training_grounds',
+    name: '布萊恩港・劍技訓練場',
+    zone: 'brinehold',
+    x: -124.5, z: 0, elev: 32,
+    safe: true,
+    note: '安全圈內 3 座黃金甲冑訓練木人・可自由測試劍技連擊、格擋與爆氣'
   }
 };
+
+/* ============================================================================
+ * SAO SWORD SKILLS (10 Canonical Combat Arts across 4 Slots: dash/main/guard/burst)
+ * ============================================================================ */
+export const DEFAULT_EQUIPPED_SKILLS = Object.freeze({
+  dash: 'sonic_leap',
+  main: 'vertical_arc',
+  guard: 'guard',
+  burst: 'horizontal_square'
+});
+
+export const SWORD_SKILLS = Object.freeze([
+  // --- Slot: dash ([Z]) ---
+  {
+    id: 'sonic_leap', slot: 'dash', name: '音速衝擊', en: 'Sonic Leap',
+    color: '#5ab8ff', colorHex: 0x5ab8ff,
+    cd: 6.0, burstGain: 22, lunge: 18, reachBonus: 2.2, wake: true, heavy: true,
+    desc: '低姿突進疾躍重斬，留下藍白音爆光環與拖尾。',
+    hits: [
+      { at: 0.24, mult: 2.35, clip: 'SkillSlant', glyph: 'lens', scale: 2.8, chargeClip: 'SkillCharge' }
+    ]
+  },
+  {
+    id: 'rage_spike', slot: 'dash', name: '憤怒刺擊', en: 'Rage Spike',
+    color: '#7fe9ff', colorHex: 0x7fe9ff,
+    cd: 5.5, burstGain: 22, lunge: 19, reachBonus: 2.4, wake: true, heavy: true,
+    desc: '壓低重心如箭矢直線突刺，貫穿前方甲殼防線。',
+    hits: [
+      { at: 0.22, mult: 2.25, clip: 'SkillThrust', glyph: 'beam', scale: 3.4 }
+    ]
+  },
+  {
+    id: 'vorpal_strike', slot: 'dash', name: '奪命擊', en: 'Vorpal Strike',
+    color: '#ff3556', colorHex: 0xff3556,
+    cd: 8.5, burstGain: 28, lunge: 21, reachBonus: 2.8, wake: true, heavy: true,
+    desc: '蓄力右肩拉弓後釋放深紅超長距離貫穿突刺。',
+    hits: [
+      { at: 0.30, mult: 3.10, clip: 'SkillThrust', glyph: 'beam', scale: 4.2, chargeClip: 'SkillCharge' }
+    ]
+  },
+  // --- Slot: main ([R] / RMB) ---
+  {
+    id: 'vertical_arc', slot: 'main', name: '垂直弧斬', en: 'Vertical Arc',
+    color: '#7dd3fc', colorHex: 0x7dd3fc,
+    cd: 5.0, burstGain: 24, lunge: 9, reachBonus: 1.8, wake: false, heavy: true,
+    desc: '由上劈落再沿原線挑斬而上的經典雙段重弧劍技。',
+    hits: [
+      { at: 0.14, mult: 1.55, clip: 'SkillVertical', glyph: 'lens', scale: 2.6, rot: 1.57 },
+      { at: 0.38, mult: 2.20, clip: 'Slash3',        glyph: 'lens', scale: 3.1, rot: -1.35 }
+    ]
+  },
+  {
+    id: 'horizontal_arc', slot: 'main', name: '水平弧斬', en: 'Horizontal Arc',
+    color: '#5ab8ff', colorHex: 0x5ab8ff,
+    cd: 4.8, burstGain: 24, lunge: 8, reachBonus: 2.0, wake: false, heavy: true,
+    desc: '左右交替高速橫掃，範圍涵蓋前方扇形多目標。',
+    hits: [
+      { at: 0.14, mult: 1.50, clip: 'SkillHorizontal', glyph: 'lens', scale: 2.9, rot: 0.08 },
+      { at: 0.36, mult: 1.95, clip: 'Slash2',          glyph: 'lens', scale: 3.2, rot: -0.08 }
+    ]
+  },
+  {
+    id: 'sharp_nail', slot: 'main', name: '銳爪三連', en: 'Sharp Nail',
+    color: '#ff5842', colorHex: 0xff5842,
+    cd: 6.0, burstGain: 28, lunge: 10, reachBonus: 1.8, wake: false, heavy: true,
+    desc: '如猛獸利爪般疾速切出三道赤焰斬痕。',
+    hits: [
+      { at: 0.12, mult: 1.15, clip: 'Slash1',     glyph: 'lens', scale: 2.4, rot: 0.65 },
+      { at: 0.28, mult: 1.20, clip: 'Slash2',     glyph: 'lens', scale: 2.5, rot: -0.52 },
+      { at: 0.46, mult: 1.75, clip: 'SkillSlant', glyph: 'lens', scale: 3.1, rot: 0.15 }
+    ]
+  },
+  {
+    id: 'meteor_break', slot: 'main', name: '隕石碎殼擊', en: 'Meteor Break',
+    color: '#ffd27a', colorHex: 0xffd27a,
+    cd: 6.5, burstGain: 26, lunge: 11, reachBonus: 2.1, bonusShell: 1.30, wake: true, heavy: true,
+    desc: '結合衝撞與破甲重劈，對鹽甲與蟹殼具額外破壞力。',
+    hits: [
+      { at: 0.16, mult: 1.75, clip: 'AxeHeavyCleave', glyph: 'wave', scale: 3.0 },
+      { at: 0.42, mult: 2.55, clip: 'SkillSlant',     glyph: 'wave', scale: 3.8 }
+    ]
+  },
+  // --- Slot: guard ([X]) ---
+  {
+    id: 'guard', slot: 'guard', name: '格擋', en: 'Guard / Parry',
+    color: '#ffd27a', colorHex: 0xffd27a,
+    cd: 2.2, burstGain: 0, parryBurst: 30, holdSec: 0.75, parryWindow: 0.26, factor: 0.30,
+    desc: '架起武器防禦減傷 70%；於敵襲前 0.26s 舉劍觸發完美彈反（免傷＋30% 爆氣）。',
+    hits: []
+  },
+  // --- Slot: burst ([T], requires 100% Burst energy) ---
+  {
+    id: 'horizontal_square', slot: 'burst', name: '水平四方斬', en: 'Horizontal Square',
+    color: '#7fe9ff', colorHex: 0x7fe9ff,
+    cd: 10.0, burstCost: 100, burstGain: 0, lunge: 9, reachBonus: 2.4, wake: false, heavy: true,
+    desc: '四連高速水平斬擊，每一擊點亮四方光陣一邊，終擊炸裂重創！',
+    hits: [
+      { at: 0.14, mult: 1.65, clip: 'SkillHorizontal', glyph: 'square', param: 1, scale: 3.1 },
+      { at: 0.34, mult: 1.65, clip: 'Slash2',          glyph: 'square', param: 2, scale: 3.2 },
+      { at: 0.54, mult: 1.95, clip: 'Slash1',          glyph: 'square', param: 3, scale: 3.3 },
+      { at: 0.78, mult: 3.40, clip: 'SkillHorizontal', glyph: 'square', param: 4, scale: 3.8 }
+    ]
+  },
+  {
+    id: 'starburst_stream', slot: 'burst', name: '星爆氣流斬', en: 'Starburst Stream',
+    color: '#60b8ff', colorHex: 0x60b8ff,
+    cd: 12.0, burstCost: 100, burstGain: 0, lunge: 11, reachBonus: 2.6, wake: true, heavy: true,
+    desc: '六連疾風驟雨般的連攜亂舞，終擊綻放蒼藍五芒星破陣光輝！',
+    hits: [
+      { at: 0.10, mult: 1.10, clip: 'StarburstStream', glyph: 'lens', scale: 2.6, rot: 0.5 },
+      { at: 0.24, mult: 1.10, clip: 'DualSlash',       glyph: 'lens', scale: 2.7, rot: -0.6 },
+      { at: 0.38, mult: 1.20, clip: 'Slash1',          glyph: 'lens', scale: 2.8, rot: 1.1 },
+      { at: 0.52, mult: 1.25, clip: 'Slash2',          glyph: 'lens', scale: 2.9, rot: -0.3 },
+      { at: 0.66, mult: 1.45, clip: 'SkillSlant',      glyph: 'lens', scale: 3.2, rot: 0.8 },
+      { at: 0.86, mult: 3.20, clip: 'SkillThrust',     glyph: 'star', scale: 4.0 }
+    ]
+  }
+]);
+
+export const SWORD_SKILL_MAP = Object.freeze(
+  Object.fromEntries(SWORD_SKILLS.map((s) => [s.id, s]))
+);
 
 export const TIDE_PHASES = [
   { id: 'low_tide',     zh: '低潮通行窗',   en: 'LOW TIDE',     hours: 4.0, color: '#34e0a1', desc: '白殼鹽灘、鋼柱潮穴與迷宮底門全面開放' },
@@ -385,6 +564,75 @@ export const MONSTER_DEFS = {
     dropMat: 'sluice_gear_core',
     zone: 'labyrinth',
     desc: '守衛海閘中層配重絞盤的菁英甲獸；正面雙螯格擋，繞側或用西側洩水閥沖離！'
+  },
+  fjord_perch: {
+    id: 'fjord_perch',
+    name: '裂帆潮鱸',
+    en: 'Sailfin Fjord Perch',
+    lv: 26,
+    hpMax: 360,
+    atk: 58,
+    speed: 4.4,
+    aggroRange: 14,
+    attackRange: 2.8,
+    armored: false,
+    colReward: 120,
+    expReward: 145,
+    dropMat: 'salt_shell_shard',
+    zone: 'south_atolls',
+    desc: '隨潮汐游竄在南峽環礁與鹽沼淺水的凶猛鹹水魚魔物。'
+  },
+  sluice_scavenger: {
+    id: 'sluice_scavenger',
+    name: '拾閘地精',
+    en: 'Sluice Scavenger',
+    lv: 28,
+    hpMax: 440,
+    atk: 74,
+    speed: 4.8,
+    aggroRange: 16,
+    attackRange: 2.9,
+    armored: false,
+    colReward: 165,
+    expReward: 195,
+    dropMat: 'osprey_tendon',
+    zone: 'nw_ruins',
+    desc: '竊取舊海閘銅件與魚餌的狡猾地精掠奪者。'
+  },
+  highland_wolf: {
+    id: 'highland_wolf',
+    name: '松嶺霜狼',
+    en: 'Highland Salt-Wolf',
+    lv: 29,
+    hpMax: 520,
+    atk: 86,
+    speed: 5.2,
+    aggroRange: 18,
+    attackRange: 3.1,
+    armored: false,
+    colReward: 210,
+    expReward: 240,
+    dropMat: 'fen_leather',
+    zone: 'se_lighthouse',
+    desc: '成群遊蕩於東西外環松林高地的耐鹽巨狼。'
+  },
+  ruin_sentinel: {
+    id: 'ruin_sentinel',
+    name: '古閘重甲哨兵（菁英）',
+    en: 'Ancient Sluice Heavy Knight',
+    lv: 30,
+    hpMax: 920,
+    atk: 118,
+    speed: 3.1,
+    aggroRange: 16,
+    attackRange: 3.8,
+    armored: true,
+    elite: true,
+    colReward: 420,
+    expReward: 460,
+    dropMat: 'sluice_gear_core',
+    zone: 'nw_ruins',
+    desc: '鎮守北西古閘遺跡洩壓機關的重裝鎧甲守衛。'
   }
 };
 
@@ -404,7 +652,7 @@ export const NPC_DEFS = [
     name: '渡口鐵索匠・瑪爾塔',
     en: 'Marta the Cable-Master',
     role: '主懸索渡口總管（系統原住民）',
-    x: -57, z: 5.5, elev: 32, rotY: -1.1,
+    x: -60.0, z: 5.8, elev: 32, rotY: -1.1,
     coatHex: 0x3b424c, trimHex: 0xc28135, hairHex: 0x8b3a2b,
     catchphrase: '「紅旗掛上去就是 14 公尺側風，你拿一百萬柯爾來我也不鬆煞車閘！」',
     questIds: ['salt_convoy']
@@ -424,7 +672,7 @@ export const NPC_DEFS = [
     name: '防鏽鐵匠・克勞斯',
     en: 'Klaus the Brine-Smith',
     role: '鹽崖鍛造街首席鐵匠（系統原住民）',
-    x: -95, z: -21, elev: 32, rotY: 0.4,
+    x: -94.0, z: -23.8, elev: 32, rotY: 0.35,
     coatHex: 0x2b2320, trimHex: 0xe07a3c, hairHex: 0x9ca3af,
     catchphrase: '「普通水淬出來的刀，在這裡吹兩天海風就開始生紅斑。想讓高碳鋼咬住鹽峽，得用鹽去馴服它。」',
     questIds: ['quench_seal']
@@ -438,6 +686,69 @@ export const NPC_DEFS = [
     coatHex: 0x2f4b4a, trimHex: 0xeab308, hairHex: 0x2a2420,
     catchphrase: '「攻略可以慢，退路不能斷。下去之前，先告訴我你打算從哪一座石龕退回來。」',
     questIds: ['tide_niche_keeper']
+  },
+  {
+    id: 'felix',
+    name: '市集商人・費利克斯',
+    en: 'Felix the Bazaar Merchant',
+    role: '海風市集總管（S19 商店）',
+    x: -190, z: -8, elev: 32, rotY: 0.25,
+    coatHex: 0x4b3b2a, trimHex: 0x38bdf8, hairHex: 0x5c4632,
+    catchphrase: '「西崖海風市集天天有新貨！想寄急件鹽箱去東岸嗎？報酬絕不虧待！」',
+    shopId: 'brinehold_bazaar',
+    questIds: ['bazaar_delivery']
+  },
+  {
+    id: 'mina',
+    name: '見習鍛造師・米娜',
+    en: 'Mina the Apprentice Armorer',
+    role: '海風市集裝備坊 · 燈塔潮鐘委託',
+    x: -206, z: -16, elev: 32, rotY: -0.35,
+    coatHex: 0x6b2f3f, trimHex: 0xe2c894, hairHex: 0xd98aa0,
+    catchphrase: '「聽說南東岬角大燈塔的潮鐘跟西崖有和聲共鳴，能幫我去敲一次對音嗎？」',
+    shopId: 'smithy_exchange',
+    questIds: ['twin_beacon']
+  },
+  {
+    id: 'ingrid',
+    name: '風車鹽匠・英格麗德',
+    en: 'Ingrid the Millwright',
+    role: '東台風車鹽田鎮總工程師',
+    x: 212, z: 16, elev: 30, rotY: 2.3,
+    coatHex: 0x2e4a3d, trimHex: 0xf5b041, hairHex: 0x8b6239,
+    catchphrase: '「四座風車抽上來的滷水得跟海風合拍，來幫我抓準時機校準轉速閥吧！」',
+    questIds: ['windmill_sync']
+  },
+  {
+    id: 'baron',
+    name: '盾衛隊長・巴倫',
+    en: 'Captain Baron (DKB)',
+    role: '錨石站 DKB 先遣盾衛',
+    x: 45.5, z: -116.5, elev: 22, rotY: 2.8,
+    coatHex: 0xcbd5e1, trimHex: 0xb91c1c, hairHex: 0x475569,
+    catchphrase: '「北西古閘的舊洩壓閥突然紊亂，清掉那隻重裝哨兵並重設燈陣機關！」',
+    questIds: ['ruin_valves']
+  },
+  {
+    id: 'otto',
+    name: '斥候・奧托',
+    en: 'Scout Otto',
+    role: '西南鹽沼／礁灣漁村偵察員',
+    x: -102.5, z: 113.5, elev: 4, rotY: -0.9,
+    coatHex: 0x3b4d3b, trimHex: 0xa38b6d, hairHex: 0x52463a,
+    catchphrase: '「礁灣碼頭藏著一隻走私鹽庫密碼箱，聽說解開 1A2B 暗號就能打開它！」',
+    shopId: 'wharf_fishmonger',
+    questIds: ['smuggler_vault']
+  },
+  {
+    id: 'ren',
+    name: '先遣騎士・蓮',
+    en: 'Vanguard Knight Ren (ALS)',
+    role: '北東攻略組前進營指揮官',
+    x: 166, z: -140, elev: 25, rotY: 2.1,
+    coatHex: 0x1e293b, trimHex: 0x60a5fa, hairHex: 0x1f2937,
+    catchphrase: '「圓盤直徑整整 8.6 公里，我們正在東北部集結補給，準備支援海閘總攻！」',
+    questIds: []
   }
 ];
 
@@ -483,14 +794,14 @@ export const QUEST_CATALOG = {
   quench_seal: {
     id: 'quench_seal',
     type: '隱藏事件',
-    title: '退潮底谷的鍛造鐵印',
-    en: "The Forgemaster's Seal in the Low-Tide Vault",
+    title: '沉鐵淬火（退潮底谷的鍛造鐵印）',
+    en: "Sunken Iron Temper & The Forgemaster's Seal",
     giver: '防鏽鐵匠・克勞斯',
-    summary: '串聯 F014→F033《無名鍛造大師》長線！趁最低潮（水位 < 1.2m）潛入鋼柱潮穴西側「沉鐵淬火室」，選擇正面擊破巨螯蝦取礦，或敲碎入口鹽殼聲東擊西無傷拓印完整石碑銘文！',
+    summary: '串聯 F014→F033《無名鍛造大師》長線！退潮期間於白殼鹽灘收集 3 塊「潮蝕沉鐵」，並可潛入鋼柱潮穴西側「沉鐵淬火室」拓印石碑銘文，解鎖 24h 鹽浴回火！',
     objectives: [
-      '於最低潮（水位 < 1.2m）進入鋼柱潮穴西側裂縫「沉鐵淬火室」',
-      '選擇「敲碎入口鹽殼聲東擊西拓印（保全 F033 完整線索）」或「正面擊殺洞內巨螯蝦取礦」',
-      '將拓印回報給克勞斯，解鎖 24 小時鹽浴回火防鏽加工'
+      '於退潮狀態（水位 ≤ 1.65m）在白殼鹽灘採集 3 塊「潮蝕沉鐵」',
+      '於最低潮（水位 < 1.2m）進入鋼柱潮穴西側裂縫「沉鐵淬火室」拓印石碑或擊殺巨螯蝦',
+      '回報鹽崖鍛造街鐵匠克勞斯，解鎖 24 小時鹽浴回火防鏽加工'
     ]
   },
   tide_niche_keeper: {
@@ -505,6 +816,51 @@ export const QUEST_CATALOG = {
       '解決中央避潮石龕寄居蟹佔窩（武力清窩 vs 以鹽漬魚餌誘遷）',
       '向洛緹回報並決定優先完整修復「北龕（攻略組）」或「南龕（採鹽人與商隊）」'
     ]
+  },
+  bazaar_delivery: {
+    id: 'bazaar_delivery',
+    type: '市集跑商支線',
+    title: '西崖市集的急件鹽箱',
+    en: 'Express Salt Cargo from West Bazaar',
+    giver: '市集商人・費利克斯',
+    summary: '把海風市集的封印精鹽急件送交東岸索爾特崖鹽官托比亞斯，賺取豐厚柯爾與防鏽油！',
+    objectives: ['向西崖海風市集費利克斯接取急件', '前往東岸索爾特崖與托比亞斯交貨', '回報費利克斯領取 650 Col 與防鏽油 ×2']
+  },
+  windmill_sync: {
+    id: 'windmill_sync',
+    type: '機關校準支線',
+    title: '風車鹽田的轉速校準',
+    en: 'Windmill Brine-Pump Sync',
+    giver: '風車鹽匠・英格麗德',
+    summary: '前往東台風車鹽田鎮，使用共用「時機條」小遊戲校準抽鹵風車閥門！',
+    objectives: ['前往東台風車鹽田鎮對話英格麗德', '通過「時機條」轉速校準機關', '領取 800 Col、魚排 ×3 與精鋼碎塊 ×3']
+  },
+  ruin_valves: {
+    id: 'ruin_valves',
+    type: '遺跡挑戰支線',
+    title: '北西古閘的洩壓機關',
+    en: 'NW Ruins Pressure-Valve Array',
+    giver: '盾衛隊長・巴倫',
+    summary: '清理北西古閘遺跡的重裝哨兵，並破解 3×3「燈陣」洩壓機關！',
+    objectives: ['於錨石站對話巴倫接取任務', '前往北西古閘遺跡擊破或繞過重裝哨兵並解開「燈陣」', '回報領取 1,100 Col 與齒輪軸芯 ×2']
+  },
+  smuggler_vault: {
+    id: 'smuggler_vault',
+    type: '解謎尋寶支線',
+    title: '南西暗礁的走私鹽庫',
+    en: 'Smuggler Vault at Reef-Cove',
+    giver: '斥候・奧托',
+    summary: '前往西南礁灣漁村碼頭，破解走私鐵箱的 3 碼「1A2B」暗號鎖！',
+    objectives: ['於海霧鹽沼對話斥候奧托', '至礁灣漁村碼頭解開密碼鐵箱', '領取 950 Col 與稀有補給']
+  },
+  twin_beacon: {
+    id: 'twin_beacon',
+    type: '探索和聲支線',
+    title: '雙岬燈塔的潮鐘和聲',
+    en: 'Harmonic Chime of the Twin Beacons',
+    giver: '見習鍛造師・米娜',
+    summary: '登上圓盤最高點的南東岬角大燈塔，以「順序記憶」敲響 4 音潮鐘和聲！',
+    objectives: ['於海風市集對話米娜', '攀登南東岬角大燈塔並完成「順序記憶」鐘聲', '獲得 1,200 Col 與稱號「雙岬聽濤者」']
   }
 };
 
@@ -525,6 +881,7 @@ export function createDefaultState() {
     hasDial: false,
     hasFalchion: false,
     freeCablePass: false,
+    equippedSkills: { ...DEFAULT_EQUIPPED_SKILLS },
     title: '攻略先遣劍士',
     items: {
       'item-f015-salt-bath-oil': 2,
@@ -542,16 +899,24 @@ export function createDefaultState() {
       before_the_bell: { status: 'active', step: 0, winches: [false, false, false], valvePulled: false },
       bell_listener:   { status: 'available', pipes: [false, false, false], ladderRepaired: false },
       salt_convoy:     { status: 'available', choice: null, canyonKills: 0 },
-      quench_seal:     { status: 'available', choice: null, stealthLured: false, rubbed: false },
+      quench_seal:     { status: 'available', choice: null, stealthLured: false, rubbed: false, sunkenIron: 0 },
       tide_niche_keeper: {
         status: 'available',
         southInspected: false,
         northRopeFound: false,
         centralResolved: null, // 'force' | 'relocated'
         priority: null         // 'north' | 'south'
-      }
+      },
+      bazaar_delivery: { status: 'available', delivered: false },
+      windmill_sync:   { status: 'available', synced: false },
+      ruin_valves:     { status: 'available', solved: false },
+      smuggler_vault:  { status: 'available', opened: false },
+      twin_beacon:     { status: 'available', chimed: false }
     },
-    world_flags: { ...DEFAULT_WORLD_FLAGS }
+    world_flags: { ...DEFAULT_WORLD_FLAGS },
+    openedChests: {},
+    shops: {},
+    tideEvents: { lowGatherCount: 0, lowGatherClaimed: false, surgeRefugeClaimed: false }
   };
 }
 
@@ -582,7 +947,7 @@ function isFloor015WorldFlag(key) {
 export function loadPersistedState() {
   const st = createDefaultState();
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = readProgress();
     if (!raw) return st;
     const save = JSON.parse(raw);
     if (save.world_flags && typeof save.world_flags === 'object') {
@@ -617,6 +982,7 @@ export function loadPersistedState() {
       if (typeof w.hasFalchion === 'boolean') st.hasFalchion = st.hasFalchion || w.hasFalchion;
       if (typeof w.freeCablePass === 'boolean') st.freeCablePass = w.freeCablePass;
       if (w.title) st.title = w.title;
+      if (w.lifeSkills && typeof w.lifeSkills === 'object') st.lifeSkills = w.lifeSkills;
       if (w.items && typeof w.items === 'object') Object.assign(st.items, w.items);
       if (w.materials && typeof w.materials === 'object') Object.assign(st.materials, w.materials);
       if (w.quests && typeof w.quests === 'object') {
@@ -624,6 +990,15 @@ export function loadPersistedState() {
           if (w.quests[k]) Object.assign(st.quests[k], w.quests[k]);
         }
       }
+      if (w.openedChests && typeof w.openedChests === 'object') st.openedChests = { ...w.openedChests };
+      if (w.shops && typeof w.shops === 'object') st.shops = { ...w.shops };
+      if (w.equippedSkills && typeof w.equippedSkills === 'object') {
+        for (const slot of ['dash', 'main', 'guard', 'burst']) {
+          const id = w.equippedSkills[slot];
+          if (id && SWORD_SKILL_MAP[id]?.slot === slot) st.equippedSkills[slot] = id;
+        }
+      }
+      if (w.tideEvents && typeof w.tideEvents === 'object') Object.assign(st.tideEvents, w.tideEvents);
     }
     // Authoritative cross-floor sync from save.player (falls back to floor015_world or defaults when absent)
     const sharedPlayer = (save.player && typeof save.player === 'object') ? save.player : null;
@@ -672,7 +1047,7 @@ export function loadPersistedState() {
 
 export function persistState(st) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = readProgress();
     const save = raw ? JSON.parse(raw) : {};
     const prevPlayer = (save.player && typeof save.player === 'object') ? save.player : {};
     const handle = localStorage.getItem('sao_player_id') || prevPlayer.handle || 'KIRITO';
@@ -791,9 +1166,14 @@ export function persistState(st) {
       title: st.title,
       items: st.items,
       materials: st.materials,
-      quests: st.quests
+      quests: st.quests,
+      lifeSkills: st.lifeSkills || null,
+      openedChests: st.openedChests || {},
+      shops: st.shops || {},
+      equippedSkills: st.equippedSkills || { ...DEFAULT_EQUIPPED_SKILLS },
+      tideEvents: st.tideEvents || null
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    writeProgress(save);
   } catch {}
 }
 

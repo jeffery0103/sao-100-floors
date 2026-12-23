@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "dialogue-type",
+  "title": "對話逐字",
+  "purpose": "主線與路人對話逐字顯示",
+  "description": "45 毫秒柔和滴答，低量高頻可快速重複。",
+  "original": true,
+  "duration": 0.045,
+  "gain": 0.28,
+  "stackable": true,
+  "mix": { "lowpassHz": 4800, "echo": { "delayMs": 35, "feedback": 0.06, "mix": 0.03 }, "targetLoudnessDb": -26 },
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0, "duration": 0.018,
+      "frequency": { "from": 720, "to": 560, "curve": "linear" }, "gain": 0.22,
+      "envelope": { "attack": 0.001, "decay": 0.008, "sustain": 0.06, "release": 0.022 },
+      "filter": { "type": "bandpass", "from": 2600, "to": 1800, "q": 1.2 }
+    }
+  ]
+}

@@ -1,0 +1,756 @@
+{
+  "group": "hits",
+  "environment": "castle",
+  "sounds": {
+    "hit-fur": {
+      "for": "a blade on a wolf: cut through fur and a soft thump of the body",
+      "gain": 0.8,
+      "max": 0.45,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "leather",
+            "velocity": 14,
+            "intensity": 0.7
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.005,
+          "args": {
+            "foley_type": "punch",
+            "intensity": 0.55,
+            "velocity": 6
+          }
+        }
+      ],
+      "takes": [
+        {
+          "0": {
+            "direction": "left_to_right"
+          }
+        },
+        {
+          "0": {
+            "velocity": 17,
+            "direction": "right_to_left"
+          },
+          "1": {
+            "intensity": 0.65
+          }
+        },
+        {
+          "0": {
+            "velocity": 11,
+            "direction": "top_to_bottom"
+          },
+          "1": {
+            "intensity": 0.45
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-fur-heavy": {
+      "for": "a heavy blow on a wolf",
+      "gain": 0.9,
+      "max": 0.7,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "leather",
+            "velocity": 16,
+            "intensity": 0.95
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.005,
+          "args": {
+            "foley_type": "punch",
+            "intensity": 0.95,
+            "velocity": 9
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 19,
+            "direction": "right_to_left"
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-flesh": {
+      "for": "a blade on a goblin, heron, moth or the duel opponent: cut through cloth and skin with a dull body knock",
+      "gain": 0.8,
+      "max": 0.45,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "skin",
+            "velocity": 14,
+            "intensity": 0.7
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.005,
+          "args": {
+            "foley_type": "punch",
+            "intensity": 0.6,
+            "velocity": 7
+          }
+        }
+      ],
+      "takes": [
+        {
+          "0": {
+            "direction": "left_to_right"
+          }
+        },
+        {
+          "0": {
+            "velocity": 17,
+            "direction": "right_to_left",
+            "secondary_material": "cloth"
+          }
+        },
+        {
+          "0": {
+            "velocity": 11,
+            "direction": "top_to_bottom"
+          },
+          "1": {
+            "intensity": 0.5
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-flesh-heavy": {
+      "for": "a heavy blow on a goblin, heron, moth or the duel opponent",
+      "gain": 0.9,
+      "max": 0.7,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "skin",
+            "velocity": 16,
+            "intensity": 0.95
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.005,
+          "args": {
+            "foley_type": "punch",
+            "intensity": 1.0,
+            "velocity": 10
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 19,
+            "direction": "right_to_left"
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-chitin": {
+      "for": "a blade on a crab, frost crab or snail: a hard crack on shell",
+      "gain": 0.75,
+      "max": 0.5,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "wood",
+            "velocity": 14,
+            "intensity": 0.75
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "steel",
+            "secondary_material": "ceramic",
+            "scale": "small",
+            "intensity": 0.45,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 17,
+            "direction": "right_to_left"
+          },
+          "1": {
+            "intensity": 0.55
+          }
+        },
+        {
+          "0": {
+            "velocity": 11,
+            "secondary_material": "stone"
+          },
+          "1": {
+            "intensity": 0.4
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-chitin-heavy": {
+      "for": "a heavy blow on a crab shell",
+      "gain": 0.85,
+      "max": 0.8,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "stone",
+            "velocity": 16,
+            "intensity": 0.95
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "steel",
+            "secondary_material": "ceramic",
+            "scale": "medium",
+            "intensity": 0.75,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 19,
+            "secondary_material": "wood"
+          },
+          "1": {
+            "intensity": 0.85
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-armor": {
+      "for": "a blade on the lock guard's iron armour",
+      "gain": 0.7,
+      "max": 0.6,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "weapon_clash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "iron",
+            "velocity": 12,
+            "intensity": 0.65
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "weapon_type": "shortsword",
+            "intensity": 0.75
+          }
+        },
+        {
+          "0": {
+            "weapon_type": "greatsword",
+            "intensity": 0.55,
+            "secondary_material": "steel"
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-armor-heavy": {
+      "for": "a heavy blow on iron armour",
+      "gain": 0.8,
+      "max": 0.9,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "iron",
+            "velocity": 16,
+            "intensity": 0.95
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "steel",
+            "secondary_material": "iron",
+            "scale": "medium",
+            "intensity": 0.7,
+            "preset": "Historical Warfare"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 19
+          },
+          "1": {
+            "intensity": 0.8
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-wet": {
+      "for": "a blade on a perch, golden perch or slime: a wet slap",
+      "gain": 0.8,
+      "max": 0.5,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "skin",
+            "velocity": 13,
+            "intensity": 0.6
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "skin",
+            "secondary_material": "water",
+            "scale": "small",
+            "intensity": 0.5,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 16,
+            "direction": "right_to_left"
+          },
+          "1": {
+            "intensity": 0.6
+          }
+        },
+        {
+          "0": {
+            "velocity": 10
+          },
+          "1": {
+            "intensity": 0.4
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-wet-heavy": {
+      "for": "a heavy blow on a fish or slime",
+      "gain": 0.9,
+      "max": 0.8,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "skin",
+            "velocity": 16,
+            "intensity": 0.9
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "skin",
+            "secondary_material": "water",
+            "scale": "medium",
+            "intensity": 0.8,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 19
+          },
+          "1": {
+            "intensity": 0.9
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-wood": {
+      "for": "a blade on a training dummy of straw and wood",
+      "gain": 0.75,
+      "max": 0.45,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "wood",
+            "velocity": 13,
+            "intensity": 0.65
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "wood",
+            "secondary_material": "wood",
+            "scale": "small",
+            "intensity": 0.45,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 16,
+            "direction": "right_to_left"
+          },
+          "1": {
+            "intensity": 0.55
+          }
+        },
+        {
+          "0": {
+            "velocity": 10
+          },
+          "1": {
+            "intensity": 0.35
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-wood-heavy": {
+      "for": "a heavy blow on a training dummy",
+      "gain": 0.85,
+      "max": 0.7,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "heavy_chop",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "wood",
+            "velocity": 16,
+            "intensity": 0.95
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "wood",
+            "secondary_material": "wood",
+            "scale": "medium",
+            "intensity": 0.75,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 19
+          },
+          "1": {
+            "intensity": 0.85
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "crit": {
+      "for": "laid over a critical hit: a bright ring of the blade",
+      "gain": 0.45,
+      "max": 0.6,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "parry",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "steel",
+            "velocity": 20,
+            "intensity": 0.8
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "weapon_type": "shortsword",
+            "intensity": 0.9
+          }
+        },
+        {
+          "0": {
+            "weapon_type": "greatsword",
+            "intensity": 0.7
+          }
+        }
+      ],
+      "lead": 0.02
+    },
+    "whiff": {
+      "for": "MISS: a swing that met nothing, a soft rush of air",
+      "gain": 0.5,
+      "max": 0.4,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "swing",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "velocity": 8,
+            "intensity": 0.35
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 10,
+            "direction": "right_to_left"
+          }
+        },
+        {
+          "0": {
+            "velocity": 7,
+            "direction": "top_to_bottom"
+          }
+        }
+      ]
+    },
+    "hurt": {
+      "for": "the hero is struck: a body blow on leather and cloth",
+      "gain": 0.85,
+      "max": 0.5,
+      "layers": [
+        {
+          "tool": "foley",
+          "args": {
+            "foley_type": "punch",
+            "intensity": 0.9,
+            "velocity": 9,
+            "cloth_material": "leather"
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.01,
+          "args": {
+            "foley_type": "cloth_rustle",
+            "intensity": 0.6,
+            "cloth_material": "leather",
+            "has_armor_trim": true
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "foley_type": "kick",
+            "intensity": 0.85
+          }
+        },
+        {
+          "0": {
+            "intensity": 1.0,
+            "velocity": 11
+          },
+          "1": {
+            "cloth_material": "cloth"
+          }
+        }
+      ],
+      "lead": 0.02
+    },
+    "parry": {
+      "for": "a parry: steel turns steel aside with a long ring",
+      "gain": 0.8,
+      "max": 0.8,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "parry",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "steel",
+            "velocity": 16,
+            "intensity": 0.9
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "weapon_type": "shortsword",
+            "intensity": 1.0
+          }
+        },
+        {
+          "0": {
+            "weapon_type": "greatsword",
+            "intensity": 0.8,
+            "secondary_material": "iron"
+          }
+        }
+      ],
+      "lead": 0.02
+    },
+    "block": {
+      "for": "a guard that holds: a duller clang, the sword pushed back",
+      "gain": 0.75,
+      "max": 0.5,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "weapon_clash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "iron",
+            "velocity": 8,
+            "intensity": 0.5
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.01,
+          "args": {
+            "foley_type": "cloth_rustle",
+            "intensity": 0.4,
+            "cloth_material": "leather"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 10,
+            "secondary_material": "wood"
+          }
+        },
+        {
+          "0": {
+            "weapon_type": "shortsword",
+            "secondary_material": "steel"
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "kill": {
+      "for": "a monster falls down beaten",
+      "gain": 0.8,
+      "max": 0.9,
+      "layers": [
+        {
+          "tool": "foley",
+          "args": {
+            "foley_type": "body_impact",
+            "ground_material": "grass",
+            "actor_mass_kg": 60,
+            "intensity": 0.8
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "ground_material": "stone_slab",
+            "actor_mass_kg": 45
+          }
+        },
+        {
+          "0": {
+            "ground_material": "mud",
+            "actor_mass_kg": 80
+          }
+        }
+      ],
+      "lead": 0.06
+    }
+  }
+}

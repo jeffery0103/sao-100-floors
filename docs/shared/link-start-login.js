@@ -164,7 +164,9 @@ function createAudioHelper(muted) {
       }
     }
     if (ctx && ctx.state === 'suspended') {
-      try { ctx.resume(); } catch {}
+      // Skipping closes the context while resume() may still be pending; its promise then rejects, which try/catch cannot see.
+      const c = ctx;
+      try { c.resume()?.catch?.((error) => { if (c !== ctx) return; throw error; }); } catch {}
     }
     return ctx;
   }
@@ -210,8 +212,9 @@ function createAudioHelper(muted) {
     },
     close() {
       if (ctx) {
-        try { ctx.close(); } catch {}
+        const c = ctx;
         ctx = null;
+        try { c.close()?.catch?.((error) => { if (c.state !== 'closed') throw error; }); } catch {}
       }
     }
   };

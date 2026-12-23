@@ -1,0 +1,4 @@
+.fps-meter{position:fixed;left:50%;transform:translateX(-50%);z-index:9999;padding:2px 8px;border:0;border-radius:6px;background:#000a;color:#9f9;font:11px/1.4 ui-monospace,monospace;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.fps-meter,.fps-meter[data-position=top]{top:calc(env(safe-area-inset-top) + 4px);bottom:auto}
+.fps-meter[data-position=bottom]{top:auto;bottom:calc(env(safe-area-inset-bottom) + 4px)}
+@media (pointer:coarse){.fps-meter[data-position=auto]{top:auto;bottom:calc(env(safe-area-inset-bottom) + 4px)}}

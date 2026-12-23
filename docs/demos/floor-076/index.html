@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
 <title>第 76 層：弧光之層 Arcturia（風晶山貫通版）| SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：爐心市、遠征隊名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、鰭片林與導光迷宮塔。門不認鑰匙，只認光。"/>
+<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：爐心市、遠征隊名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、風晶山水晶洞與導光迷宮塔。門不認鑰匙，只認光。"/>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -57,6 +57,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #phaseBtns button,#muteBtn{background:var(--panel);color:var(--ivory);border:1px solid var(--line);border-radius:99px;padding:8px 13px;font-size:12.5px;letter-spacing:.14em;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px)}
 #phaseBtns button.active{background:rgba(63,185,221,.4);border-color:var(--arc)}
 #muteBtn{position:fixed;z-index:11;right:18px;bottom:62px}
+#bossBtn{position:fixed;z-index:11;right:18px;bottom:106px;background:rgba(60,14,14,.62);color:#ffd9d9;border:1px solid rgba(255,140,140,.55);border-radius:99px;padding:8px 13px;font-size:12.5px;letter-spacing:.14em;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px)}
 #prompt{left:50%;transform:translateX(-50%);bottom:24%;background:var(--panel);border:1px solid var(--brass);color:var(--ivory);border-radius:99px;padding:9px 20px;font-size:14px;letter-spacing:.1em;display:none;backdrop-filter:blur(8px);pointer-events:none;white-space:nowrap}
 #dialogue{left:50%;transform:translateX(-50%);bottom:9%;width:min(640px,92vw);background:rgba(6,11,20,.82);border:1px solid var(--line);border-radius:16px;padding:16px 20px 13px;display:none;backdrop-filter:blur(12px);cursor:pointer}
 #dlgName{color:var(--arc);font-size:13px;letter-spacing:.24em;margin-bottom:6px}
@@ -76,7 +77,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #joy{position:fixed;z-index:12;left:22px;bottom:22px;width:118px;height:118px;border-radius:50%;border:1px solid var(--line);background:rgba(8,14,24,.35);display:none;touch-action:none}
 #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(143,232,255,.35);border:1px solid var(--arc);transform:translate(-50%,-50%)}
 #interactBtn{position:fixed;z-index:12;right:24px;bottom:118px;width:66px;height:66px;border-radius:50%;border:1px solid var(--brass);background:rgba(216,184,126,.25);color:var(--ivory);font-size:22px;display:none;font-family:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
-@media(pointer:coarse){#joy{display:block}#interactBtn{display:block}#phaseBtns{bottom:auto;top:196px;flex-direction:column}#muteBtn{bottom:auto;top:330px}}
+@media(pointer:coarse){#joy{display:block}#interactBtn{display:block}#phaseBtns{bottom:auto;top:196px;flex-direction:column}#muteBtn{bottom:auto;top:330px}#bossBtn{bottom:auto;top:374px}}
 #start{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#16324e 0%,#0a1626 46%,#04070e 100%);text-align:center;padding:24px;transition:opacity .9s}
 #start.gone{opacity:0;pointer-events:none}
 #start .sys{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.42em;color:var(--arc)}
@@ -125,6 +126,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
   <button data-phase="0">靜弧</button><button data-phase="1">漲弧</button><button data-phase="2">滿弧</button><button data-phase="3">退弧</button>
 </div>
 <button id="muteBtn">音效：開</button>
+<button id="bossBtn" title="跳過前置，直接挑戰失控的遠征旗艦（試玩用）">⚔ 直接進 Boss 戰</button>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="dialogue"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext">E / 點擊 ▸</div></div>
 <div class="hud" id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
@@ -145,7 +147,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
   <h1>弧光之層</h1><div class="en">ARCTURIA — THE ARC-LIGHT STRATUM</div>
   <p>踏出轉移門，第一口氣吸不到底。整座城市由鋼鐵支架、巨大齒輪與蒸汽管線構成，下方是深不見底的雲海。<br/>工廠深處傳來斷斷續續的播報：「遠征人數八十名，歸還人數零名，任務尚未完成。」</p>
   <button id="startBtn">LINK START</button>
-  <button id="caveStartBtn" style="display:block;margin:12px auto 0;padding:8px 20px;border:1px solid #72c4d5;border-radius:18px;background:#142934;color:#dffbff;font:inherit;cursor:pointer">從拾晶棚洞口開始</button>
+  <button id="caveStartBtn" style="display:block;margin:12px auto 0;padding:8px 20px;border:1px solid #72c4d5;border-radius:18px;background:#142934;color:#dffbff;font:inherit;cursor:pointer">從風晶山水晶洞口開始</button>
+  <button id="bossStartBtn" style="display:block;margin:10px auto 0;padding:8px 20px;border:1px solid #d57a72;border-radius:18px;background:#341414;color:#ffe3df;font:inherit;cursor:pointer">⚔ 直接進 Boss 戰（跳過前置・試玩用）</button>
   <div class="foot">WASD / 虛擬搖桿移動・拖曳看四周・E 互動<br/>SAO 100 Floors 開源同人共創・非營利原創內容・CC BY-SA 4.0</div>
 </div>
 
@@ -274,7 +277,31 @@ const M={
   lamp:new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffa63d,emissiveIntensity:2.6}),
   window:new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffc23d,emissiveIntensity:2.6}),
 };
-const colliders=[]; // {x,z,r}
+const colliders=[]; /* {x,z,r} 圓形；{x,z,hw,hd,ry} 矩形（建築/工廠，v3.34） */
+function colliderLocal(c,px,pz){ /* 世界座標→矩形碰撞體 local 座標 */
+  const dx=px-c.x,dz=pz-c.z,cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+  return [dx*cs-dz*sn,dx*sn+dz*cs];
+}
+function colliderHit(c,px,pz,pad){ /* 點是否在碰撞體（外擴 pad）內，相機取樣用 */
+  if(c.r!==undefined)return Math.hypot(px-c.x,pz-c.z)<c.r+pad;
+  const [lx,lz]=colliderLocal(c,px,pz);
+  return Math.abs(lx)<c.hw+pad&&Math.abs(lz)<c.hd+pad;
+}
+function resolveColliders(){ /* 玩家推出碰撞體；多趟處理牆角/兩體交界（v3.34） */
+  for(let pass=0;pass<3;pass++)for(const c of colliders){
+    if(c.r!==undefined){
+      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
+      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    }else{
+      const pad=.7,hw=c.hw+pad,hd=c.hd+pad;
+      let [lx,lz]=colliderLocal(c,player.pos.x,player.pos.z);
+      if(Math.abs(lx)>=hw||Math.abs(lz)>=hd)continue;
+      if(hw-Math.abs(lx)<hd-Math.abs(lz))lx=lx<0?-hw:hw;else lz=lz<0?-hd:hd;
+      const cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+      player.pos.x=c.x+lx*cs+lz*sn;player.pos.z=c.z-lx*sn+lz*cs;
+    }
+  }
+}
 function box(w,h,d,mat,x,y,z,ry=0,parent=scene,shadow=true){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
@@ -884,7 +911,7 @@ function building(x,z,w,d,h,roofMat,signText,ry=0){h*=2.1;
     const mt=new THREE.Mesh(ge,parts[0].material);mt.castShadow=parts[0].castShadow;mt.receiveShadow=parts[0].receiveShadow;
     g.add(mt);parts.forEach(o=>{o.geometry.dispose();o.removeFromParent();});
   }
-  colliders.push({x,z,r:Math.max(w,d)*.62});
+  colliders.push({x,z,hw:w/2+.8,hd:d/2+.8,ry}); /* 矩形貼合牆面，門口走得到（v3.34） */
   return g;
 
 }
@@ -1144,7 +1171,7 @@ const gears=[],factorySmoke=[];
       const win=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.4),M.window);
       win.position.set(x-w/2+4+i*(w-8)/4,4.5+j*5.4,z-10.1);win.rotation.y=Math.PI;scene.add(win);
     }
-    colliders.push({x,z,r:w*.58});
+    colliders.push({x,z,hw:w/2+.6,hd:10.6,ry:0}); /* 矩形貼合廠房（v3.34） */
   }
   /* 高聳煙囪群＋動態煙霧 */
   const smokeTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;
@@ -1557,7 +1584,7 @@ function buildCrystalMountain(){
   const lantern=new THREE.Mesh(new THREE.OctahedronGeometry(.42),M.lamp);lantern.position.set(1.85,4.54,1.65);stall.add(lantern);
   const lamp=new THREE.PointLight(0xffc480,105,15,1.75);lamp.position.copy(lantern.position);stall.add(lamp);
   colliders.push({x:CAVE.x-11.4,z:CAVE.z+2.15,r:2.27});
-  const a=sign('拾晶棚・風晶山',11.0);a.position.set(0,11.9,24.75);group.add(a);
+  const a=sign('風晶山・水晶洞',11.0);a.position.set(0,11.9,24.75);group.add(a);
   const b=sign('往風晶礦島',8.6);b.rotation.y=Math.PI/2;b.position.set(24.7,10.9,0);group.add(b);
   CAVE.shards=list.length;
 }
@@ -1724,7 +1751,7 @@ npc('葛倫・星鋼',40,146,0x5e4630,-1.57,'glen');
 npc('茶屋老闆娘・阿篠',-38,116,0x6e4a3a,1.57,'sera');
 npc('鐵匠鋪老闆・鐵心',20,128,0x4e3a30,-1.2,'glen');
 npc('拾晶人・老陳',-16,150,0x5e5a3a,1.2,'glen');
-{const[ndx,ndz]=DELTA(150,-96);npc('拾晶棚・小滿',150+ndx-8,-96+ndz+6,0x4e6e5a,-2.2,'sera');}
+{const[ndx,ndz]=DELTA(150,-96);npc('風晶山・小滿',150+ndx-8,-96+ndz+6,0x4e6e5a,-2.2,'sera');}
 /* 第三人稱：桐人模型（共用 GLB） */
 (async()=>{
   try{
@@ -1744,7 +1771,7 @@ npc('拾晶人・老陳',-16,150,0x5e5a3a,1.2,'glen');
 
     const MAP={'伊恩・維爾':'F076_Ian','瑟拉・繫風':'F076_Sera','葛倫・星鋼':'F076_Glen',
       '鐵匠鋪老闆・鐵心':'F076_Tiexin','茶屋老闆娘・阿篠':'F076_Shino',
-      '拾晶人・老陳':'F076_Chen','拾晶棚・小滿':'F076_Xiaoman','守冊機・零號':'F076_Zero'};
+      '拾晶人・老陳':'F076_Chen','風晶山・小滿':'F076_Xiaoman','守冊機・零號':'F076_Zero'};
     /* GLB 原點在腳底；爐心市地面是梯田石階頂面 y≈1.95，島外（瑟拉/小滿/零號）地面 y=0 */
     const TOWN=new Set(['F076_Ian','F076_Glen','F076_Shino','F076_Tiexin','F076_Chen']);
     for(const n of npcs){
@@ -1914,6 +1941,37 @@ const bossWings=[];
   const core=new THREE.Mesh(new THREE.OctahedronGeometry(2.2),M.crystal);
   core.position.set(0,-4.5,0);boss.add(core);window.__flagCore=core;
   const name=textSprite('失控的遠征旗艦',{scale:1.15});name.position.y=31;boss.add(name);
+}
+
+/* ============ 防衛系統控制台（競技場東側）：Boss 後手動解除回航鎖扣 ============ */
+const DEFENSE_CONSOLE={x:76,z:-388};
+let defenseCoreMat,defenseLight,defenseLever;
+{
+  const g=new THREE.Group();g.position.set(DEFENSE_CONSOLE.x,0,DEFENSE_CONSOLE.z);
+  g.rotation.y=Math.atan2(52.5-DEFENSE_CONSOLE.x,-399-DEFENSE_CONSOLE.z);scene.add(g);
+  box(7,1.2,5,M.steelDark,0,.6,0,0,g);
+  box(4.6,4.6,3,M.steel,0,3.4,0,0,g);
+  const panel=box(5.2,3.4,.7,M.steelDark,0,6.4,.9,0,g);panel.rotation.x=-.42;
+  defenseCoreMat=new THREE.MeshStandardMaterial({color:0xff6a4a,emissive:0xff2a1a,emissiveIntensity:2.4,roughness:.3,metalness:.2});
+  const core=new THREE.Mesh(new THREE.OctahedronGeometry(1.5),defenseCoreMat);
+  core.position.set(0,8.6,0);g.add(core);window.__defenseCore=core;
+  for(const s of[-1,1])cyl(.22,.22,3.4,M.brass,s*1.9,7.4,0,8,g);
+  defenseLever=new THREE.Group();defenseLever.position.set(2.9,5.2,.6);g.add(defenseLever);
+  cyl(.16,.16,3,M.steelDark,0,1.5,0,8,defenseLever);
+  const knob=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10),
+    new THREE.MeshStandardMaterial({color:0xb03a2e,roughness:.45,metalness:.3}));
+  knob.position.y=3.1;defenseLever.add(knob);
+  defenseLever.rotation.x=-.7; /* 未解除：拉桿朝上（鎖定） */
+  defenseLight=new THREE.PointLight(0xff5544,90,42);defenseLight.position.set(0,9.5,2);g.add(defenseLight);
+  const s=textSprite('防衛系統控制台',{scale:.62});s.position.y=12.4;g.add(s);
+  colliders.push({x:DEFENSE_CONSOLE.x,z:DEFENSE_CONSOLE.z,r:4.2});
+}
+function applyDefenseState(){ /* 存檔還原/解除後：核心轉暖、拉桿放下 */
+  if(!flags.defenseOff)return;
+  defenseCoreMat.color.setHex(0xffd9a0);defenseCoreMat.emissive.setHex(0xffb84d);
+  defenseCoreMat.emissiveIntensity=1.5;
+  defenseLight.color.setHex(0xffc98a);defenseLight.intensity=45;
+  defenseLever.rotation.x=.75;
 }
 
 /* ============ 弧流光帶 ============ */
@@ -2264,7 +2322,7 @@ const PHASES=[
   {id:'still', name:'靜弧', dur:30, desc:'光帶退至外緣，電弧稀疏。全層移動最安全，市集最熱鬧。', bandFrom:-520,bandTo:-430,intensity:.34,bell:196},
   {id:'rising',name:'漲弧', dur:20, desc:'光帶向中央推進，風壓上升。鋼橋與棧道開始積電，導光機關逐格充能。', bandFrom:-430,bandTo:-60,intensity:.72,bell:262},
   {id:'full',  name:'滿弧', dur:15, desc:'光帶橫貫中央——導光迷宮塔的門，現在開著。裸露金屬持續積電。', bandFrom:-60,bandTo:60,intensity:1.25,bell:392},
-  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在鰭片根部凝結，採集效率最高。', bandFrom:60,bandTo:520,intensity:.5,bell:147},
+  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在風晶山的岩縫間凝結，採集效率最高。', bandFrom:60,bandTo:520,intensity:.5,bell:147},
 ];
 let phaseIdx=0,phaseT=0,bandX=PHASES[0].bandFrom;
 const phaseBtns=[...document.querySelectorAll('#phaseBtns button')];
@@ -2315,7 +2373,20 @@ document.getElementById('muteBtn').addEventListener('click',e=>{
 
 
 /* ============ 劇情・對話・互動 ============ */
-const flags={talkedIan:false,roster:null,enteredGate:false};
+const flags={talkedIan:false,roster:null,enteredGate:false,bossDown:false,defenseOff:false,logTaken:false,
+  sq:{chen:0,tetsu:0,shino:0,xiaoman:0,sera:0}}; /* 支線階段：0未接 1進行 2待回報 3完成 */
+/* 五位 NPC 支線差異化：各自有觸發、跑腿點與獎勵（v3.33） */
+const SQ_INFO={
+  chen:['拾晶的理由','去風晶山水晶洞口，找老陳刻了名字的標記石'],
+  tetsu:['師兄弟','把第 47 號刻痕的舊錘交給葛倫'],
+  shino:['等商隊的人','去雲帆商隊碼頭，看看貨箱裡有沒有商隊留下的東西'],
+  xiaoman:['想離開的人','去測弧觀測島，替小滿看一眼雲海穿破點的方向'],
+  sera:['情報的價格','去東側迷宮死路盡頭，確認回航燈殘骸的情報'],
+};
+function sqAccept(key){flags.sq[key]=1;saveGame();
+  showBanner('支線《'+SQ_INFO[key][0]+'》','已接取——'+SQ_INFO[key][1],4200);ringBell(659);}
+function sqComplete(key,reward){flags.sq[key]=3;saveGame();
+  showBanner('支線完成《'+SQ_INFO[key][0]+'》',reward,4800);ringBell(880);}
 let dlgQueue=[],dlgOpen=false;
 function say(name,lines,onDone){
   saveGame(); /* 對話開始即存檔：涵蓋各 NPC 首遇 flag 與記名選擇（enteredGate 不入存檔，見 saveGame） */
@@ -2345,13 +2416,17 @@ function showBanner(big,small,dur){
 }
 function updateObjective(){
   const el=document.getElementById('objectiveText');
-  if(flags.bossDown)el.textContent='遠征旗艦已墜落——LA「旗艦的航行日誌」入手。76 層，攻略完成。名冊上的人，一個都沒少。';
+  if(flags.logTaken)el.textContent='防衛系統已解除，LA「旗艦的航行日誌」入手。76 層，攻略完成。名冊上的人，一個都沒少。';
+  else if(flags.defenseOff)el.textContent='防衛系統已解除，回航訊號恢復。回到競技場東側的控制台，取下 LA「旗艦的航行日誌」。';
+  else if(flags.bossDown)el.textContent='遠征旗艦已墜落，但防衛系統還在運作——回航鎖扣未解，播報聲未停。前往競技場東側的防衛系統控制台，手動關閉它。';
   else if(flags.enteredGate)el.textContent='守層 Boss 戰——失控的遠征旗艦！躲開俯衝紅圈，它低空懸停、核心外露時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
   else if(!flags.talkedIan)el.textContent='《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。';
   else if(!flags.roster&&crystalCount<8)el.textContent=`《歸還人數》——收集八枚蒼穹風晶（${crystalCount} / 8，不消耗），才能在遠征隊名冊牆記名。`;
   else if(!flags.roster)el.textContent='八枚風晶齊了。回爐心市名冊牆前，寫下歸還欄的第一行。';
   else if(crystalCount<18)el.textContent=`${flags.roster==='blank'?'名冊暫留白，已可前往競技場':'歸還人數：一名'}。蒼穹風晶能削弱旗艦的動力核心（${crystalCount} / 18）——集齊十八枚，遠征旗艦將因核心共振而衰弱；也可直接北上，踏入競技場它即降臨迎戰，不必等滿弧。`;
   else el.textContent='十八枚風晶齊了，遠征旗艦已因核心共振大幅衰弱。沿水管迷宮往北，踏入競技場它即降臨迎戰——不必等滿弧。';
+  const act=Object.keys(SQ_INFO).find(k=>flags.sq[k]===1||flags.sq[k]===2);
+  if(act)el.textContent+='｜支線《'+SQ_INFO[act][0]+'》：'+(flags.sq[act]===1?SQ_INFO[act][1]:'回去向委託人回報');
 }
 const modal=document.getElementById('modal');
 document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',()=>{
@@ -2369,7 +2444,7 @@ const INTERACTS=[
     if(flags.roster)say('遠征隊名冊牆',['歸還欄的第一行已經寫下。牆下的油燈還亮著——八十個名字，正在等剩下的人回來。']);
     else if(crystalCount<8)say('遠征隊名冊牆',[
       '八十個名字刻在牆上，歸還欄全是空白。牆下刻著一行小字：「持八枚蒼穹風晶者，方能記名。」',
-      `目前持有：${crystalCount} / 8。風晶是工廠動力核心的碎片，不會被消耗。鰭片林、拾晶棚與迷宮死路盡頭都有。`]);
+      `目前持有：${crystalCount} / 8。風晶是工廠動力核心的碎片，不會被消耗。雲緣草甸北邊、風晶山水晶洞一帶與迷宮死路盡頭都有。`]);
     else modal.style.display='flex';
   }},
   {x:13,z:103,r:11,label:'伊恩・維爾（測弧員）',action(){
@@ -2377,9 +2452,10 @@ const INTERACTS=[
       say('伊恩・維爾',[
         '新面孔。先說好，我左手小指沒知覺了——它先麻，代表弧流比時刻表早到。比任何儀器都準。',
         '這座爐心市是八十人遠征隊建的，在我們抵達之前。工廠停工多年，動力系統失控，弧流就是它週期性的放電。八十個人全失蹤了，只剩一具機械在工廠深處播報歸還人數。',
-        '名冊牆上八十個名字，歸還欄全空。要持有八枚蒼穹風晶——工廠動力核心的碎片——才寫得上去，不消耗。還有，北邊那艘遠征旗艦是遠征隊留下的——失控後一直繞著爐心市漂流，自動砲塔還在運作，怕核心碎片的共振，集齊十八枚它會大幅衰弱。鰭片林、拾晶棚、迷宮死路盡頭都有。',
+        '名冊牆上八十個名字，歸還欄全空。要持有八枚蒼穹風晶——工廠動力核心的碎片——才寫得上去，不消耗。還有，北邊那艘遠征旗艦是遠征隊留下的——失控後一直繞著爐心市漂流，自動砲塔還在運作，怕核心碎片的共振，集齊十八枚它會大幅衰弱。雲緣草甸北邊、風晶山水晶洞一帶、迷宮死路盡頭都有。',
       ]);
-    }else if(flags.bossDown)say('伊恩・維爾',['播報聲停了，你聽見了嗎？幾十年來第一次。……走吧，77 層見。記得回來添一行。']);
+    }else if(flags.bossDown&&!flags.defenseOff)say('伊恩・維爾',['旗艦倒了，但播報聲還沒停——防衛系統還在運作，回航鎖扣沒解。競技場東側有座控制台，去手動把它關掉。']);
+    else if(flags.bossDown)say('伊恩・維爾',['播報聲停了，你聽見了嗎？幾十年來第一次。……走吧，77 層見。記得回來添一行。']);
     else if(crystalCount<8)say('伊恩・維爾',[`風晶 ${crystalCount} / 8。退弧去撿，滿弧躲銅柱。工廠的播報聲……你也聽見了吧。`]);
     else if(!flags.roster)say('伊恩・維爾',['八枚齊了。去名冊牆，替八十個人把歸還欄的第一行寫上。']);
     else if(crystalCount<18)say('伊恩・維爾',[`歸還人數：一名。遠征旗艦還在北邊漂流，風晶 ${crystalCount} / 18，集齊能讓它衰弱。`]);
@@ -2390,17 +2466,34 @@ const INTERACTS=[
       say('瑟拉・繫風',[
         '哎呀，新面孔。情報的價值，等於你少挨的電。伊恩的時刻表精確但貴，我的民間估計便宜一半、誤差大一倍——趕時間的人都買我的。',
         '我以前是攻略組的斥候，61 層那次探路，整隊只回來我一個。從那之後我不進迷宮了，改賣情報——這座工廠八十個人沒回來，我太懂那種感覺了。',
-        '免費送你一條：找風晶別只盯著鰭片林，水管迷宮的死路盡頭藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
+        '免費送你一條：找風晶別只盯著草甸北邊，風晶山的水晶洞裡和水管迷宮的死路盡頭都藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
       ]);
-    }else if(flags.bossDown)say('瑟拉・繫風',['遠征旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。播報聲停了，八十個人終於可以休息了。']);
+    }else if(flags.sq.sera===0){
+      say('瑟拉・繫風',[
+        '有條情報，我自己驗證不了——61 層之後，我不進迷宮了。東側水管死路的盡頭，據說有一盞回航燈的殘骸。真的話，代表遠征隊曾經想回來，而且試過。',
+        '你去替我看一眼。情報的價格我先說好：驗證回來，旗艦俯衝的破綻我免費告訴你——那可是能救命的東西。',
+      ],()=>sqAccept('sera'));
+    }else if(flags.sq.sera===1)say('瑟拉・繫風',['東側死路盡頭，回航燈殘骸。看清楚燈芯的狀態，那決定這條情報值多少錢。']);
+    else if(flags.sq.sera===2){
+      say('瑟拉・繫風',[
+        '燈芯還溫著……那不是殘骸，是有人定期去點的。謝了，這條情報我不賣了——有些東西賣了會折壽。',
+        '約好的破綻：旗艦俯衝落地後，核心外露的時間比看起來長。別急著砍第一下，等它喘完那口氣，你能多砍好幾劍。',
+      ],()=>sqComplete('sera','瑟拉的情報：旗艦俯衝後核心外露時間延長'));
+    }else if(flags.bossDown&&!flags.defenseOff)say('瑟拉・繫風',['旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。不過播報還沒停，防衛系統還鎖著——競技場東側的控制台，記得去關。這條也免費。']);
+    else if(flags.bossDown)say('瑟拉・繫風',['遠征旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。播報聲停了，八十個人終於可以休息了。']);
     else if(crystalCount>=18)say('瑟拉・繫風',['十八枚全齊？我的情報網都沒你快。那艘旗艦現在怕得要命，去吧，我在這裡等你的好消息——這條情報，免費。']);
     else say('瑟拉・繫風',[
-      `風晶 ${crystalCount} / 18。死路盡頭、鰭片林、拾晶棚，就這三個地方。`,
+      `風晶 ${crystalCount} / 18。草甸北邊、風晶山水晶洞、迷宮死路盡頭，就這三個地方。`,
       '滿弧時站在外緣喊的話會被弧流帶得很遠——信不信隨你，反正買的人很多。',
     ]);
   }},
   {x:40,z:146,r:11,label:'葛倫・星鋼（鍛造師）',action(){
-    if(weaponForged){
+    if(flags.sq.tetsu===1){flags.sq.tetsu=2;saveGame();
+      say('葛倫・星鋼',[
+        '這把錘……握柄上第 47 號的刻痕。是我弟弟帶上旗艦的工具。鐵心那傢伙，替他收了幾十年？',
+        '他當年沒拉住人，我也沒等到人。……替我跟他說，錘子我收下了。師兄弟之間，不欠了。',
+      ]);
+    }else if(weaponForged){
       say('葛倫・星鋼',['……這把舊錘，握柄上有第 47 號的刻痕。是我弟弟帶上旗艦的工具。鐵心那傢伙……原來一直替他收著。','他說出發前最後一盞回航燈，是他修好的。那盞燈後來亮過嗎？——算了，劍先拿去。雲穹鈦鋼劍用得還順手吧？刃口的導光溝槽會自己洩電，砍那艘旗艦正好。']);
     }else if(crystalCount>=6){
       say('葛倫・星鋼',[
@@ -2422,7 +2515,7 @@ const INTERACTS=[
     }else{
       say('葛倫・星鋼',[
         '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
-        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。鰭片林、拾晶棚、迷宮死路盡頭都有——退弧去撿，別在滿弧逞強。`,
+        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。雲緣草甸北邊、風晶山水晶洞一帶、迷宮死路盡頭都有——退弧去撿，別在滿弧逞強。`,
         '不過先說好：風晶也是那艘旗艦的剋星，集齊十八枚它就弱得像沒了動力的廢船。拿來鍛劍，還是留著壓制它，你自己選。',
       ]);
     }
@@ -2434,6 +2527,18 @@ const INTERACTS=[
         '我丈夫是商隊的，雲帆商隊跑上跑下，一年見不到幾次面。所以我把茶屋開在驛站口，他回來第一眼就能看到燈。',
         '避弧茶一杯 950 Col，喝了低壓不適會輕一點。不過你剛來，這杯我請——活著回來再付。',
       ]);
+    }else if(flags.sq.shino===0){
+      say('阿篠',[
+        '雲帆商隊這趟過期三天了。往常再怎麼耽擱，碼頭貨箱裡都會留一封信或一塊茶磚，報個平安。',
+        '我走不開——滿弧的時候全鎮的人都擠在這裡。你能替我去商隊碼頭看一眼貨箱嗎？有信的話，帶回來給我。',
+      ],()=>sqAccept('shino'));
+    }else if(flags.sq.shino===1)say('阿篠',['商隊碼頭在爐心市東邊，沿水管路走就到。貨箱上刻著雲帆的記號，很好認。']);
+    else if(flags.sq.shino===2){
+      say('阿篠',[
+        '信在，茶磚也在——他們被弧流耽擱在下層，人沒事，下一趟就到。……謝謝你跑這一趟。等人的滋味，最怕的是沒消息。',
+        '這壺避弧茶你帶著，常備在身上。低壓不適會輕很多，滿弧的時候也比較不難受——算茶屋的謝禮。',
+      ],()=>{playerHP=PLAYER_MAXHP;updateHP();
+        sqComplete('shino','避弧茶常備：積電傷害降低・HP 全回復');});
     }else if(flags.bossDown)say('阿篠',['聽說你把那艘旗艦擊沉了！今晚茶屋免費，我丈夫的商隊也快到了，雙喜臨門。']);
     else say('阿篠',['茶還熱著。集風晶累了就回來坐坐，滿弧的時候別在外面逞強，銅柱和茶屋都是你的朋友。']);
   }},
@@ -2444,26 +2549,60 @@ const INTERACTS=[
         '我和葛倫是同門師兄弟，他繼承了師父的爐子，我自己出來開店。別看我這樣，年輕時也跟攻略組跑過前線，盾牌就是我打的。',
         '你的劍刃口有點鈍了。去挑戰那艘旗艦之前，先集風晶削弱牠，再來我這裡把劍磨利——順序別搞反。',
       ]);
+    }else if(flags.sq.tetsu===0){
+      say('鐵心',[
+        '有件東西，我收了幾十年，一直不敢還。葛倫弟弟的舊錘——出發前最後一盞回航燈，是他用這把錘修好的。',
+        '當年我沒拉住他，之後就更沒臉見葛倫。你替我把錘子交給他，什麼都不用多說，他看刻痕就懂。',
+      ],()=>sqAccept('tetsu'));
+    }else if(flags.sq.tetsu===1)say('鐵心',['葛倫在鍛造鋪那邊。錘子交給他就好——師兄弟的事，讓錘子自己說。']);
+    else if(flags.sq.tetsu===2){
+      say('鐵心',[
+        '他收下了，還說不欠了……幾十年了，就等這一句。謝了。',
+        '你的甲我重新補過了，襯了雲穹鈦鋼的邊。往後挨電、挨打，都能多撐一口氣。',
+      ],()=>{PLAYER_MAXHP=120;playerHP=Math.min(PLAYER_MAXHP,playerHP+20);updateHP();
+        sqComplete('tetsu','鐵心的補甲：HP 上限 100 → 120');});
     }else if(flags.bossDown)say('鐵心',['聽說你把遠征旗艦擊沉了。劍拿來我看看——刃口還好，葛倫的手藝確實沒話說。下次維修免費，算我請的。']);
-    else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心鰭片伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
+    else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心水晶洞裡的伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
   }},
   {x:-16,z:150,r:11,label:'拾晶人・老陳',action(){
     if(!flags.metChen){flags.metChen=true;
       say('老陳',[
-        '我在拾晶棚撿了半輩子風晶，年輕時還跟攻略組跑過前線。現在腰不行了，就在鎮上曬曬太陽，給年輕人指指路。',
-        '風晶這東西，退弧的時候在鰭片根部凝結，亮得跟星星一樣。撿的時候輕手輕腳，鰭片伏蛛就在旁邊結網。',
+        '我在風晶山一帶撿了半輩子風晶，年輕時還跟攻略組跑過前線。現在腰不行了，就在鎮上曬曬太陽，給年輕人指指路。',
+        '風晶這東西，退弧的時候在風晶山的岩縫間凝結，亮得跟星星一樣。撿的時候輕手輕腳，水晶洞裡的伏蛛就在旁邊結網。',
         '名冊牆那邊……我老伴的名字在下層的牆上。這層的牆，希望寫的都是活人。',
       ]);
-    }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，老頭子的經驗談，免費。`]);
+    }else if(flags.sq.chen===0){
+      say('老陳',[
+        '你問我撿了半輩子風晶，圖什麼？不賣錢。磨成粉，添進名冊牆下的油燈——燈亮著，回來的人才找得到路。我老伴的名字在下層的牆上，我懂等不到人的滋味。',
+        '風晶山水晶洞口有塊標記石，是我年輕時和老伴刻了名字的。腰不行了，爬不上去。你替我看一眼，它還在不在。',
+      ],()=>sqAccept('chen'));
+    }else if(flags.sq.chen===1)say('老陳',['標記石在風晶山水晶洞口附近，石面朝東。刻痕淺了的話，替我摸一摸，告訴我還認不認得出來。']);
+    else if(flags.sq.chen===2){
+      say('老陳',[
+        '還在，名字還認得出來……好，好。那我這輩子撿的晶，沒白撿。',
+        '這是我半輩子的標記圖，哪裡還凝著風晶，我都記在上面。往後你在小地圖上就能看見剩下的風晶——替老頭子，把它們都撿回來，添進燈裡。',
+      ],()=>sqComplete('chen','老陳的標記圖：小地圖顯示未撿的風晶'));
+    }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，撿回來的晶添進燈裡——回來的人找得到路。`]);
   }},
-  {x:254.5,z:-267,r:11,label:'拾晶棚・小滿',action(){
+  {x:254.5,z:-267,r:11,label:'風晶山・小滿',action(){
     if(!flags.metXiaoman){flags.metXiaoman=true;
       say('小滿',[
-        '我是小滿，拾晶棚最年輕的採晶者！老陳是我師父，他說我撿晶的速度比逐弧狼還快。',
+        '我是小滿，風晶山最年輕的採晶者！老陳是我師父，他說我撿晶的速度比逐弧狼還快。',
         '這附近的風晶我都標記過了，你撿走沒關係——反正退弧之後還會再凝結。',
         '等我攢夠錢，我要去 80 層看雲海穿破點。聽說那裡的風大到能把人吹回 76 層呢！',
       ]);
-    }else say('小滿',['退弧快到了，鰭片根部開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
+    }else if(flags.sq.xiaoman===0){
+      say('小滿',[
+        '我想離開這裡。不是討厭風晶山——是想去 80 層看雲海穿破點，親眼看看雲是怎麼被風撕開的。師父說我撿晶比逐弧狼快，可我連這層的邊都沒摸過。',
+        '測弧觀測島的觀測儀能看到穿破點的方向。你替我去看一眼，告訴我那邊的雲，真的像傳說中那樣亮嗎？',
+      ],()=>sqAccept('xiaoman'));
+    }else if(flags.sq.xiaoman===1)say('小滿',['觀測島在繫風營西邊，沿水管路一直走。觀測儀對著北方，雲海穿破點就在那個方向。']);
+    else if(flags.sq.xiaoman===2){
+      say('小滿',[
+        '真的亮著啊……那我更要去了。不過不是現在——等這層攻略完，名冊寫滿，我再走。風晶山還需要有人守著，師父也還在。',
+        '教你採晶者的步法：在岩縫間跳慣了，腳程自然快。往後你跑起來，會比以前輕快一點。',
+      ],()=>sqComplete('xiaoman','採晶者步法：移動速度 +12%'));
+    }else say('小滿',['退弧快到了，風晶山的岩縫開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
   }},
   {x:-580,z:295,r:10,label:'航海羅盤（遺物）',action(){
     flags.relicCompass=true;saveGame();
@@ -2482,7 +2621,11 @@ const INTERACTS=[
     say('測試燈',['工廠牆上的測試燈還在閃：兩短，一長。兩短，一長。','零號的播報卡住時，它就閃這個節奏。像在說什麼，又像在等誰回答。']);
   }},
   {x:-595,z:307.5,r:13,label:'守冊機・零號',action(){
-    if(flags.bossDown)say('守冊機・零號',[
+    if(flags.bossDown&&!flags.defenseOff)say('守冊機・零號',[
+      '「遠征人數八十名，歸還人數零名。防衛系統……仍在運作。」',
+      '它的眼帶閃爍了一下。「旗艦已墜落。控制台在競技場東側。請……親手關閉它。回來的人，要活著。」',
+    ]);
+    else if(flags.bossDown)say('守冊機・零號',[
       '「遠征人數八十名。回航訊號……已恢復。任務完成。」',
       '機械緩緩低下頭，胸口的燈光第一次變成溫暖的顏色。「謝謝你們回來。接下來，換我休息了。」',
     ]);
@@ -2502,6 +2645,29 @@ const INTERACTS=[
     const p=PHASES[phaseIdx];
     say('弧流時刻表',[`現在是${p.name}。${p.desc}`,`本週期還剩約 ${Math.ceil(p.dur-phaseT)} 秒（Demo 加速換算）。時刻表只賣當週期，過期作廢。`]);
   }},
+  {x:DEFENSE_CONSOLE.x,z:DEFENSE_CONSOLE.z,r:13,label:'防衛系統控制台',action(){
+    if(!flags.bossDown)say('防衛系統控制台',[
+      '控制台的核心燒著紅光，拉桿被電磁鎖扣死死咬住，推不動。',
+      '「回航申請：遭拒。防衛系統運作中。」——它和天上那艘旗艦連著。旗艦還在，這裡就關不掉。',
+    ]);
+    else if(!flags.defenseOff){
+      flags.defenseOff=true;applyDefenseState();saveGame();
+      say('防衛系統控制台',[
+        '旗艦墜落後，鎖扣的咬合力弱了。拉桿推得動——但要手動推到底，系統不會自己停。',
+        '（金屬摩擦聲……兩短，一長。測試燈的節奏在核心上閃過最後一次。）',
+        '「回航申請：核准。自動砲塔停機。回航鎖扣解除。」核心的紅光退去，變成溫暖的顏色。',
+      ],()=>{showBanner('防衛系統・解除','回航訊號已恢復——八十個人，可以回家了',5200);
+        [0,240,700].forEach((ms,i)=>setTimeout(()=>ringBell(i<2?392:784),ms));updateObjective();});
+    }else if(!flags.logTaken){
+      flags.logTaken=true;saveGame();
+      say('旗艦的航行日誌',[
+        '控制台下方的紀錄匣彈開了。裡面是旗艦的航行日誌，紙頁邊緣被電弧燒得焦黃。',
+        '最後幾筆：「第 77 層：確認抵達 80 人。回航申請：遭拒。」「防衛系統判定：回航即暴露航線。鎖扣維持。」',
+        '再下一行，字跡很輕：「等回程燈亮了，我們就回來。」',
+      ],()=>{showBanner('CONGRATULATIONS','第 76 層「弧光之層」攻略完成——LA「旗艦的航行日誌」入手',5600);
+        [523,659,784,1046].forEach((f,i)=>setTimeout(()=>ringBell(f),i*180));updateObjective();});
+    }else say('旗艦的航行日誌',['日誌已經取下。最後一頁只剩半句話，銜接 77 層的探索——名冊上的人，一個都沒少。']);
+  }},
   {x:52.5,z:-399,r:16,label:'導光迷宮塔・塔門',action(){
     if(!flags.roster){
       say('導光迷宮塔',[crystalCount<18
@@ -2513,6 +2679,26 @@ const INTERACTS=[
       setTimeout(startBossFight,2600);
       say('伊恩・維爾（遠方）',['76 層的門，開了。名冊上的人，一個都沒少。——去吧，上面見。']);
     }
+  }},
+  {x:270,z:-280,r:12,label:'標記石（風晶山水晶洞口）',action(){
+    if(flags.sq.chen===1){flags.sq.chen=2;saveGame();
+      say('標記石',['石面朝東，刻著兩個名字，筆畫被風磨淺了，但還認得出來。石腳堆著一小圈風晶粉，是年年有人來添的痕跡。','回去告訴老陳：還在。']);
+    }else say('標記石',['石面朝東，刻著兩個名字。石腳有一小圈風晶粉——有人年年來添。']);
+  }},
+  {x:577,z:227,r:16,label:'商隊貨箱（雲帆商隊碼頭）',action(){
+    if(flags.sq.shino===1){flags.sq.shino=2;saveGame();
+      say('商隊貨箱',['貨箱上刻著雲帆的記號。裡面有一封信和一塊茶磚——商隊被弧流耽擱在下層，人平安，下一趟就到。','把信和茶磚帶回茶屋給阿篠。']);
+    }else say('商隊貨箱',['貨箱上刻著雲帆的記號，繩結打得很牢。商隊的東西，等商隊的人來開。']);
+  }},
+  {x:-577,z:-472,r:16,label:'觀測儀（測弧觀測島）',action(){
+    if(flags.sq.xiaoman===1){flags.sq.xiaoman=2;saveGame();
+      say('觀測儀',['觀測儀對著北方。雲海在遠處被風撕開一道口子，光從裂縫裡漏出來，亮得像另一層天。','那就是 80 層雲海穿破點的方向。回去告訴小滿：真的亮著。']);
+    }else say('觀測儀',['觀測儀對著北方，雲海深處有一道發亮的裂縫——80 層雲海穿破點的方向。']);
+  }},
+  {x:504,z:-4,r:12,label:'回航燈殘骸（迷宮死路）',action(){
+    if(flags.sq.sera===1){flags.sq.sera=2;saveGame();
+      say('回航燈殘骸',['死路盡頭立著一盞回航燈，燈罩裂了，燈芯卻還溫著——有人定期來點它。','遠征隊曾經想回來，而且試過。回去告訴瑟拉，這條情報是真的。']);
+    }else say('回航燈殘骸',['一盞回航燈立在死路盡頭，燈芯還溫著。有人定期來點它。']);
   }},
 ];
 let nearInteract=null;
@@ -2537,7 +2723,7 @@ function updateChargeUI(){
 
 
 /* ============ 玩家 HP・風晶收集・守層 Boss 戰 ============ */
-let playerHP=100;const PLAYER_MAXHP=100;
+let playerHP=100;let PLAYER_MAXHP=100; /* 鐵心支線補甲後 120 */
 function updateHP(){
   document.getElementById('hpBar').style.width=Math.max(0,playerHP/PLAYER_MAXHP*100)+'%';
   document.getElementById('hpBar').className=playerHP<=30?'low':'';
@@ -2634,6 +2820,9 @@ function loadGame(){
     const d=JSON.parse(raw);if(!d||d.v!==1)return;
     if(d.flags&&typeof d.flags==='object')Object.assign(flags,d.flags);
     flags.enteredGate=false;flags.bossDown=!!d.bossDown;
+    flags.sq={chen:0,tetsu:0,shino:0,xiaoman:0,sera:0,...(flags.sq||{})};
+    if(flags.sq.tetsu>=3){PLAYER_MAXHP=120;playerHP=Math.min(PLAYER_MAXHP,playerHP+20);updateHP();}
+    flags.defenseOff=!!flags.defenseOff;flags.logTaken=!!flags.logTaken;
     rosterChoice=flags.roster||null;drawRoster();
     if(Array.isArray(d.crystals))for(const i of d.crystals){
       const c=crystals[i];if(c){c.got=true;c.m.visible=false;c.glow.visible=false;}
@@ -2643,6 +2832,7 @@ function loadGame(){
     weaponForged=!!d.weaponForged;
     if(weaponForged)applyForgedSword();
     if(flags.bossDown){boss.visible=false;bossFight.active=false;bossFight.state='gone';}
+    applyDefenseState();
     updateObjective();
   }catch(e){/* 存檔損毀或無法存取：當無存檔 */}
 }
@@ -2670,9 +2860,9 @@ function bossHitCheck(){
     if(hpBefore>bossFight.maxHp/2&&bossFight.hp<=bossFight.maxHp/2)showBanner('遠征旗艦','艦橋閃出兩短一長——和工廠測試燈一樣的節奏。船上的系統還在等人回來');
     if(bossFight.hp<=0){
       flags.bossDown=true;bossFight.active=false;bossFight.state='fall';bossFight.t=0;
-      bossFight.dissolve=null;bossFight.congrats=false;
+      bossFight.dissolve=null;bossFight.defensePrompt=false;
       document.getElementById('bossBox').style.display='none';
-      showBanner('遠征旗艦墜落','日誌最後一筆：「第 77 層：確認抵達 80 人。回航申請：遭拒。」');
+      showBanner('遠征旗艦墜落','但防衛系統仍在運作——回航鎖扣未解，播報聲未停');
       ringBell(1046);updateObjective();saveGame();
     }else if(bossFight.state==='tired'&&bossFight.hp%4===0){
       bossFight.state='hover';bossFight.t=0; /* 受創後拉開距離 */
@@ -2730,7 +2920,7 @@ function updateBoss(dt){
       break;}
     case 'tired':
       moveTo(bossFight.tx,7.5+Math.sin(elapsed*3)*.8,bossFight.tz,1.2);facePlayer();
-      if(bossFight.t>3.4){bossFight.state='hover';bossFight.t=0;}
+      if(bossFight.t>(flags.sq.sera>=3?5.2:3.4)){bossFight.state='hover';bossFight.t=0;} /* 瑟拉情報：核心外露延長 */
       break;
     case 'fall':{
       /* SAO 式碎片消散：艦體下沉傾斜，青色多邊形碎片自艦身剝離上升 */
@@ -2764,10 +2954,10 @@ function updateBoss(dt){
         p.needsUpdate=true;
         d.points.material.opacity=Math.max(0,.95-bossFight.t*.16);
       }
-      if(bossFight.t>3.2&&!bossFight.congrats){
-        bossFight.congrats=true;
-        showBanner('CONGRATULATIONS','第 76 層「弧光之層」攻略完成——LA「旗艦的航行日誌」入手',5600);
-        [523,659,784,1046].forEach((f,i)=>setTimeout(()=>ringBell(f),i*180));
+      if(bossFight.t>3.2&&!bossFight.defensePrompt){
+        bossFight.defensePrompt=true;
+        showBanner('防衛系統仍在運作','前往競技場東側的控制台，手動解除回航鎖扣',5200);
+        [0,240,700].forEach((ms,i)=>setTimeout(()=>ringBell(i<2?392:784),ms));
       }
       if(bossFight.t>7){
         if(bossFight.dissolve){scene.remove(bossFight.dissolve.points);
@@ -2828,12 +3018,14 @@ function drawMinimap(){
   dot(0,140,7,'#d8b87e','爐心市');
   dot(0,102,5,'#fff2cf','名冊牆');
   dot(-311,-23,5,'#c9a0dc','繫風營');
-  dot(262,-273,5,'#7fe3ff','拾晶棚');
+  dot(262,-273,5,'#7fe3ff','風晶山');
   dot(52,-427,8,'#ff8a8a','迷宮塔');
   dot(-577,-472,6,'#c9a0dc','觀測島');dot(612,-542,6,'#7fe3ff','礦島');
   dot(577,227,6,'#d8b87e','碼頭');dot(-595,297,6,'#b8c4cc','遺跡');
   dot(0,-735,6,'#ffe9a8','外塔');
   if(bossFight.active)dot(boss.position.x,boss.position.z,7,'#ff4444','BOSS');
+  if(flags.bossDown&&!flags.logTaken)dot(DEFENSE_CONSOLE.x,DEFENSE_CONSOLE.z,6,'#ff7766','控制台');
+  if(flags.sq.chen>=3)for(const c of crystals)if(!c.got)dot(c.x,c.z,3.5,'#7fe3ff'); /* 老陳標記圖 */
   /* 玩家箭頭 */
   mm.save();mm.translate(px(player.pos.x),pz(player.pos.z));mm.rotate(-player.yaw);
   mm.beginPath();mm.moveTo(0,-11);mm.lineTo(7,8);mm.lineTo(-7,8);mm.closePath();
@@ -2844,6 +3036,7 @@ function drawMinimap(){
 
 /* ============ 主迴圈 ============ */
 const clock=new THREE.Clock();
+let camBackSmooth=17; /* 相機距離平滑狀態（v3.34） */
 let elapsed=0;
 function animate(){
   requestAnimationFrame(animate);
@@ -2920,7 +3113,7 @@ function animate(){
   if(started&&chargeTimer>.5){
     chargeTimer=0;
     if(nearPillar&&charge>0){charge--;updateChargeUI();}
-    if(started&&charge>=5)hurtPlayer(3,'charge');
+    if(started&&charge>=5)hurtPlayer(flags.sq.shino>=3?1:3,'charge'); /* 避弧茶常備：積電傷害降低 */
     if(started&&nearPillar&&playerHP<PLAYER_MAXHP){playerHP=Math.min(PLAYER_MAXHP,playerHP+1.2);updateHP();}
     else if(inBand&&!nearPillar){
       if(p.id==='full'&&charge<5){charge++;updateChargeUI();}
@@ -2932,7 +3125,7 @@ function animate(){
   if(started&&modal.style.display!=='flex'){
     const oldCaveX=player.pos.x,oldCaveZ=player.pos.z;
     const run=keys.ShiftLeft||keys.ShiftRight;
-    let speed=run?22:12;if(dashT>0)speed=48;
+    let speed=(run?22:12)*(flags.sq.xiaoman>=3?1.12:1);if(dashT>0)speed=48; /* 採晶者步法 */
     if(charge>=5)speed*=.62;
     let ix=0,iz=0;
     if(keys.KeyW||keys.ArrowUp)iz-=1;
@@ -2942,25 +3135,27 @@ function animate(){
     ix+=joyVec.x;iz+=joyVec.y;
     if(dashT>0&&Math.abs(ix)<.08&&Math.abs(iz)<.08)iz=-1;
     const len=Math.hypot(ix,iz);
+    let mvx=0,mvz=0;
     if(len>.08){
       ix/=Math.max(1,len);iz/=Math.max(1,len);
       const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
-      player.pos.x+=(ix*cos+iz*sin)*speed*dt;
-      player.pos.z+=(iz*cos-ix*sin)*speed*dt;
+      mvx+=(ix*cos+iz*sin)*speed*dt;
+      mvz+=(iz*cos-ix*sin)*speed*dt;
       window.__faceYaw=Math.atan2(-(ix*cos+iz*sin),-(iz*cos-ix*sin));
       player.bob+=dt*speed*.55;
     }
     if(lungeDelay>0)lungeDelay-=dt;
     else if(lungeVel>.4){ /* 踏步向前：揮砍帶動身體前衝 */
-      player.pos.x+=-Math.sin(player.yaw)*lungeVel*dt;
-      player.pos.z+=-Math.cos(player.yaw)*lungeVel*dt;
+      mvx+=-Math.sin(player.yaw)*lungeVel*dt;
+      mvz+=-Math.cos(player.yaw)*lungeVel*dt;
       lungeVel*=Math.pow(.0018,dt);
     }
     if(comboTimer>0)comboTimer-=dt;
-    /* 碰撞與邊界 */
-    for(const c of colliders){
-      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
-      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    /* 碰撞與邊界：位移切 substep（單步 ≤0.6），衝刺/掉幀不穿薄碰撞體（v3.34） */
+    const steps=Math.max(1,Math.ceil(Math.hypot(mvx,mvz)/.6));
+    for(let i=0;i<steps;i++){
+      player.pos.x+=mvx/steps;player.pos.z+=mvz/steps;
+      resolveColliders();
     }
     if(player.pos.y>=-.5 && !caveSegmentClear(oldCaveX,oldCaveZ,player.pos.x,player.pos.z)){
       const x=player.pos.x,z=player.pos.z;
@@ -2991,13 +3186,16 @@ function animate(){
   }
   const shake=charge>=5?Math.sin(elapsed*46)*.045:0;
   const caveClose=Math.hypot(player.pos.x-CAVE.x,player.pos.z-CAVE.z)<29;
-  let camBack=caveClose?8.5:17;const camUp=caveClose?3.9:8.5;
-  for(let s=3;s<=camBack;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
+  let camTarget=caveClose?8.5:17;const camUp=caveClose?3.9:8.5;
+  for(let s=3;s<=camTarget;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
     const cx=player.pos.x+Math.sin(player.yaw)*s,cz=player.pos.z+Math.cos(player.yaw)*s;
     let hit=caveClose&&caveSolid(cx,cz);
-    for(const c of colliders){if(Math.hypot(cx-c.x,cz-c.z)<c.r+1.5){hit=true;break;}}
-    if(hit){camBack=Math.max(caveClose?1.1:4,s-2);break;}
+    if(!hit)for(const c of colliders){if(colliderHit(c,cx,cz,1.5)){hit=true;break;}}
+    if(hit){camTarget=Math.max(caveClose?1.1:4,s-2);break;}
   }
+  /* 相機距離平滑：拉近快（防穿牆）、拉遠慢（v3.34） */
+  camBackSmooth+=(camTarget-camBackSmooth)*Math.min(1,dt*(camTarget<camBackSmooth?18:4));
+  const camBack=camBackSmooth;
   camera.position.set(
     player.pos.x+Math.sin(player.yaw)*Math.cos(player.pitch)*camBack,
     6.3+player.pos.y+camUp-Math.sin(player.pitch)*camBack+shake,
@@ -3079,6 +3277,8 @@ function animate(){
     a.ship.position.set(Math.cos(ang)*a.r,a.h+Math.sin(elapsed*.4+a.phase)*3,140+Math.sin(ang)*a.r);
     a.ship.rotation.y=-ang;a.prop.rotation.x+=dt*9;}
   if(window.__machineCore)window.__machineCore.material.emissiveIntensity=1.6+Math.sin(elapsed*2.2)*.9;
+  if(window.__defenseCore){const dc=window.__defenseCore;dc.rotation.y+=dt*1.4;
+    dc.scale.setScalar(flags.defenseOff?1:1+Math.sin(elapsed*5)*.12);}
   for(const n of npcs){
     if(n.liteModel)continue;
     if(n.glb&&n.glb.updatePose)n.glb.updatePose({idle:1,time:elapsed+n.phase});
@@ -3136,12 +3336,13 @@ animate();
   const views={
     town:[10,140,.1,-.04],roster:[0,116,0,.02],tower:[52,-330,0,.16],
     fin:[175,-145,.7,-.02],camp:[-285,0,1.15,0],sheds:[262.5,-244,0,-.02],cave:[258,-270,-Math.PI/2,-.02],
-    gate:[0,158,0,.05],aerial:[0,520,0,-.55,170],
+    gate:[0,158,0,.05],aerial:[0,520,0,-.55,170],console:[66,-383,-1.11,-.02],chen:[-16,158,0,-.02],marker:[270,-272,0,-.02],
   };
   if(views[q.get('view')]){const[x,z,yaw,pitch,y=0]=views[q.get('view')];
     player.pos.x=x;player.pos.z=z;player.pos.y=y;player.yaw=yaw;player.pitch=pitch;}
   if(q.get('phase')!==null)setPhase(Math.min(3,Math.max(0,+q.get('phase')||0)),false);
   if(q.get('autostart'))setTimeout(()=>document.getElementById('startBtn').click(),60);
+  if(q.get('boss'))setTimeout(()=>document.getElementById('bossStartBtn').click(),60);
 }
 
 let entering=false;
@@ -3160,6 +3361,26 @@ document.getElementById('caveStartBtn').addEventListener('click',()=>{
   entering=true;player.pos.set(CAVE.x,0,CAVE.z+31);
   player.yaw=0;player.pitch=-.04;
   enterWorld();
+});
+function jumpToBoss(){ /* 試玩捷徑：跳過記名/風晶前置直接開打（不改存檔進度） */
+  if(bossFight.active||dlgOpen||modal.style.display==='flex')return;
+  playerHP=PLAYER_MAXHP;updateHP();
+  if(flags.bossDown){ /* 已擊墜：傳送到控制台前，接續解除/取日誌 */
+    player.pos.set(DEFENSE_CONSOLE.x-13,0,DEFENSE_CONSOLE.z+7);
+    player.yaw=Math.atan2(-(DEFENSE_CONSOLE.x-player.pos.x),-(DEFENSE_CONSOLE.z-player.pos.z));
+    player.pitch=-.04;
+    showBanner('防衛系統控制台',flags.logTaken?'第 76 層已攻略完成':flags.defenseOff?'取下 LA「旗艦的航行日誌」':'手動解除回航鎖扣');
+    updateObjective();return;
+  }
+  player.pos.set(52.5,0,-340);player.yaw=0;player.pitch=.1;
+  flags.enteredGate=true;
+  showBanner('失控的遠征旗艦','試玩捷徑——跳過前置，直接開打');
+  setTimeout(startBossFight,900);
+  updateObjective();
+}
+document.getElementById('bossBtn').addEventListener('click',jumpToBoss);
+document.getElementById('bossStartBtn').addEventListener('click',()=>{
+  if(entering||started)return;entering=true;enterWorld();jumpToBoss();
 });
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>

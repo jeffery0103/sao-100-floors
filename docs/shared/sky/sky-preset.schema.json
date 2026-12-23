@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://waterdolphinkiller.github.io/sao-100-floors/shared/sky/sky-preset.schema.json",
   "title": "Aincrad Shared Sky — Floor Preset",
-  "description": "Per-floor overrides for the shared sky (docs/shared/sky). Every field is optional except floor. Time, sun, moon, stars and meteors are the tower's and cannot be moved here; a preset only changes how this floor's projection shows them, and where its overhead is projection or physical structure. Everything that styles the projection (time, atmosphere, fog.color, fog.horizonHaze, clouds, weather particles, stars, sun, moon, specials, dome.edgeFeatherM, dome.seams, dome.lightingFrom) acts only where a 'projection' area exists. With no projection area (only 'blocked' areas, or []) those fields have no effect: the open sky is the tower's and a floor cannot restyle it. What still applies then: dome.areas and dome.heightM (where the floor's own structure is), fog.density, fog.densityCurve and fog.heightM, weather.type/intensity (floor fog density only, no rain or snow particles) and edge; the floor is lit by the real sun.",
+  "description": "Per-floor overrides for the shared sky (docs/shared/sky). Every field is optional except floor. Time, sun, moon, stars and meteors are the tower's and cannot be moved here; a preset only changes how this floor's projection shows them, and where its overhead is projection or physical structure. Everything that styles the projection (time, atmosphere, fog.color, fog.horizonHaze, clouds, weather particles, stars, sun, moon, specials, dome.edgeFeatherM, dome.seams, dome.lightingFrom) acts only where a 'projection' area exists. With no projection area (only 'blocked' areas, or []) those fields have no effect: the open sky is the tower's and a floor cannot restyle it. What still applies then: dome.areas and dome.heightM (where the floor's own structure is), fog.density, fog.densityCurve and fog.heightM, weather.type/intensity (floor fog density only, no rain or snow particles), edge, and clouds.style (how the main cloud layer's base is drawn from below, on the high and medium tiers); the floor is lit by the real sun.",
   "type": "object",
   "required": [
     "floor"
@@ -152,28 +152,34 @@
               "center": {
                 "type": "array",
                 "items": {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
                 },
                 "minItems": 2,
                 "maxItems": 2
               },
               "radiusM": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 10000000
               },
               "innerM": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 10000000
               },
               "outerM": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 10000000
               },
               "size": {
                 "type": "array",
                 "items": {
                   "type": "number",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 10000000
                 },
                 "minItems": 2,
                 "maxItems": 2
@@ -253,7 +259,7 @@
                 }
               }
             ],
-            "description": "A disk needs radiusM > 0, a ring innerM and outerM (innerM < outerM, checked by validatePreset), a rect size [width, depth] > 0. An area without them is reported and left out."
+            "description": "A disk needs radiusM > 0, a ring innerM and outerM (innerM < outerM, checked by validatePreset), a rect size [width, depth] > 0. The centre's x and z coordinates each range from -1e7 to +1e7 m relative to the floor's centre. Width, depth and each radius can be up to 1e7 m (10 000 km). These bounds are well inside what the GPU's 32-bit floats hold. An area with a missing required size or an out-of-range coordinate or size is reported and left out."
           }
         },
         "edgeFeatherM": {
@@ -277,7 +283,7 @@
             "dome",
             "real"
           ],
-          "description": "Which sun lights the floor: the projection's or the open sky's. Default: dome if the projection has a look of its own (time.lock/offsetHours, atmosphere, clouds, stars, sun, moon, specials.aurora, fog.color, fog.horizonHaze or dome.seams), otherwise real: such a projection shows the real sky. Without a projection area the floor is always lit by the open sky's (real) sun."
+          "description": "Which sun lights the floor: the projection's or the open sky's. Default: dome if the projection has a look of its own (time.lock/offsetHours, atmosphere, clouds other than clouds.style, stars, sun, moon, specials.aurora, fog.color, fog.horizonHaze or dome.seams), otherwise real: such a projection shows the real sky. Without a projection area the floor is always lit by the open sky's (real) sun."
         }
       }
     },
@@ -454,9 +460,16 @@
         },
         "color": {
           "$ref": "#/$defs/hex"
+        },
+        "style": {
+          "enum": [
+            "sculpted",
+            "soft"
+          ],
+          "description": "How clouds are drawn: 'sculpted' (default) = torn edges with a lit and a shaded side, 'soft' = the smooth clouds of v0.3. Also applies to the main cloud layer seen from below at the rim, and does not by itself give the projection a look of its own."
         }
       },
-      "description": "Projection only: no effect without a 'projection' area."
+      "description": "Projection only (except style): no effect without a 'projection' area."
     },
     "weather": {
       "type": "object",

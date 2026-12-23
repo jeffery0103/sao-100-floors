@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "victory",
+  "title": "第二班，明早見",
+  "scene": "戰鬥／任務勝利與主線結尾",
+  "description": "D 大調三角波木琴完成港口二拍後的三拍終止，重啟時仍以清楚的小節邊界循環。",
+  "original": true,
+  "bpm": 96,
+  "timeSignature": [4, 4],
+  "key": { "tonic": "D", "scale": "major" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 64 },
+  "instruments": {
+    "mallet": {
+      "waveform": "triangle",
+      "range": [60, 92],
+      "gain": 0.18,
+      "envelope": { "attack": 0.004, "decay": 0.14, "sustain": 0.2, "release": 0.42 },
+      "filterHz": 6200
+    },
+    "warm": {
+      "waveform": "sine",
+      "range": [40, 76],
+      "gain": 0.13,
+      "envelope": { "attack": 0.12, "decay": 0.32, "sustain": 0.48, "release": 0.8 },
+      "filterHz": 2500
+    },
+    "barrel": {
+      "waveform": "triangle",
+      "range": [30, 60],
+      "gain": 0.11,
+      "envelope": { "attack": 0.003, "decay": 0.07, "sustain": 0.08, "release": 0.12 },
+      "filterHz": 4200
+    }
+  },
+  "patterns": {
+    "malletA": [[0, 74, 0.75, 0.7], [1, 78, 0.5, 0.6], [2, 81, 1, 0.76]],
+    "malletB": [[0.5, 78, 0.5, 0.6], [1.5, 76, 0.75, 0.64], [2.5, 74, 1, 0.72]],
+    "malletC": [[0, 81, 0.5, 0.72], [0.75, 83, 0.5, 0.62], [1.5, 85, 0.75, 0.78], [2.75, 81, 0.75, 0.66]],
+    "malletD": [[0, 78, 0.5, 0.64], [1, 76, 0.5, 0.58], [2, 74, 1.5, 0.76]],
+    "warmA": [[0, 50, 2, 0.54], [0, 57, 2, 0.34], [2, 45, 2, 0.5], [2, 52, 2, 0.32]],
+    "warmB": [[0, 47, 2, 0.52], [0, 54, 2, 0.34], [2, 43, 2, 0.5], [2, 50, 2, 0.3]],
+    "warmC": [[0, 45, 2, 0.52], [0, 52, 2, 0.34], [2, 40, 2, 0.5], [2, 47, 2, 0.3]],
+    "barrelA": [[0, 48, 0.12, 0.55], [1.25, 52, 0.12, 0.5]],
+    "barrelB": [[0, 48, 0.12, 0.55], [1.25, 52, 0.12, 0.5], [2.5, 55, 0.12, 0.58]],
+    "barrelEnd": [[0, 48, 0.12, 0.5], [1, 52, 0.12, 0.52], [2, 55, 0.2, 0.62]]
+  },
+  "voices": [
+    {
+      "instrument": "mallet",
+      "sequence": ["malletA", "malletB", "malletC", "malletD", "malletA", "malletC", "malletB", "malletD", "malletC", "malletA", "malletB", "malletD", "malletA", "malletC", "malletB", "malletD"]
+    },
+    {
+      "instrument": "warm",
+      "sequence": ["warmA", "warmA", "warmB", "warmA", "warmC", "warmB", "warmA", "warmC", "warmA", "warmB", "warmC", "warmA", "warmB", "warmC", "warmB", "warmA"]
+    },
+    {
+      "instrument": "barrel",
+      "sequence": ["barrelA", "barrelA", "barrelB", "barrelA", "barrelB", "barrelA", "barrelB", "barrelB", "barrelA", "barrelB", "barrelA", "barrelB", "barrelB", "barrelA", "barrelB", "barrelEnd"]
+    }
+  ]
+}

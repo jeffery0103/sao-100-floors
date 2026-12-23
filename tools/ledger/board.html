@@ -1,113 +1,625 @@
-<!doctype html>
-<html lang="zh-CN">
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>攻略组贡献排行榜 · SAO 100 Floors</title>
-<meta name="description" content="按交付、评审、维护、互助查看 SAO 100 Floors 公开贡献记录、每日趋势、计分依据和原始 GitHub 链接。">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#091018">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E">
+<title>攻略組貢獻排行榜 · SAO 100 Floors</title>
+<meta name="description" content="按交付、評審、維護、互助查看 SAO 100 Floors 公開貢獻紀錄、前 10 名 GitHub 個人連結、每週快照漲跌與原始稽核依據。">
+<link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/">
+<link rel="describedby" href="https://waterdolphinkiller.github.io/sao-100-floors/llms.txt">
+<link rel="alternate" type="text/markdown" href="index.md" title="Markdown Companion">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SAO 100 Floors">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/">
+<meta property="og:title" content="攻略組貢獻排行榜 · SAO 100 Floors">
+<meta property="og:description" content="公開可查證的艾恩葛朗特開源貢獻榜（v1.1 共同作品先計分）：前 10 名榮譽席附 GitHub 連結、每週快照漲跌與完整稽核明細。">
+<meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="SAO 100 Floors 攻略組貢獻排行榜">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="攻略組貢獻排行榜 · SAO 100 Floors">
+<meta name="twitter:description" content="公開可查證的 SAO 100 Floors 貢獻排名、前 10 名 GitHub 個人連結與每週快照趨勢。">
+<meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<script type="application/ld+json">__JSON_LD__</script>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#ecf3fa;background:#091018;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;--a:#69e0cf;--g:#f2c17b;--line:#263647;--dim:#9cafc3;font-variant-numeric:tabular-nums}main{margin:auto;width:min(1380px,94%);padding:24px 0}header,.row,nav,.flex,.tabs,.stat,.legend{display:flex;align-items:center;gap:12px}header,.flex,nav{justify-content:space-between;flex-wrap:wrap}header{padding:4px 0 20px;border-bottom:1px solid var(--line)}svg{color:var(--g)}h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:1px}h2{font-size:19px}small,.dim,footer,summary{font-size:12px;color:var(--dim)}.mono{font:12px/1.5 Consolas,monospace;letter-spacing:1.4px;color:var(--g)}.stat{display:grid;grid-template-columns:repeat(5,1fr);padding:22px 0}.stat div{border-left:2px solid #314859;padding-left:16px}.stat b{font-size:27px;font-weight:600;margin-right:9px}.stat small{display:block}button,select,input{color:#dfeaf6;background:#131f2c;border:1px solid #324355;border-radius:6px;padding:9px 12px;font:inherit;min-width:0}button,select,summary{cursor:pointer}button:hover,select:hover,input:focus,button:focus-visible{border-color:var(--a)}button.active{background:var(--a);color:#0a1d23;border-color:var(--a);font-weight:600}nav{padding:12px 0}.tabs{gap:5px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:1.04fr 1fr;gap:16px;align-items:start}section,details{background:#0e1824;border:1px solid var(--line);border-radius:10px;overflow:hidden}section>div:first-child,aside{padding:18px}.legend{flex-wrap:wrap;margin:12px 0 0;gap:14px}.legend i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:2px}#q{width:160px}.list{overflow:auto;max-height:740px;scrollbar-color:#364958 #101a26}.person{display:grid;grid-template-columns:30px minmax(125px,1.4fr) 1fr 64px;gap:8px;width:100%;align-items:center;text-align:left;border:0;border-radius:0;border-top:1px solid #1b2c3b;background:transparent;padding:14px 17px}.person:hover,.selected{background:#172b37}.selected{box-shadow:inset 3px 0 var(--a)}.person strong{overflow-wrap:anywhere;font-weight:500}.person b{text-align:right;color:#d8f4f0}.gold{color:var(--g)}.bar{height:8px;border-radius:3px;background:#1b2b3a;display:flex;overflow:hidden}.bar i{height:100%}#profile{background:linear-gradient(115deg,#142837,#101c29)}.trend{display:flex;gap:3px;height:66px;align-items:end;border-bottom:1px solid #344457;margin-top:14px}.trend div{flex:1;display:flex;justify-content:center;height:100%;align-items:end}.trend i{width:80%;max-width:35px;background:var(--a);border-radius:3px 3px 0 0}.big{font-size:22px;color:var(--a)}article{padding:13px 18px;border-top:1px solid var(--line);overflow-wrap:anywhere}.entry{display:flex;gap:10px;justify-content:space-between;align-items:start;margin:5px 0}.entry b{white-space:nowrap;color:var(--a)}a{color:#e1ebf4;text-decoration:none}a:hover{text-decoration:underline;color:var(--a)}#events{max-height:490px}#events small{display:block;overflow-wrap:anywhere}details{padding:12px 16px;margin:8px 0 14px;line-height:1.9}summary{color:#c3d1df;font-size:13px}details p{margin-top:7px;color:#b7c9da}#filter{max-width:100%;flex:1}aside{padding:12px 18px;flex-wrap:wrap}footer{padding:15px 0}.empty{padding:32px;color:var(--dim)}#profile h2{overflow-wrap:anywhere}label{white-space:nowrap}input[type=checkbox]{accent-color:var(--a)}@media(max-width:920px){.grid{grid-template-columns:1fr}.stat{grid-template-columns:repeat(3,1fr)}#people{max-height:360px}#events{max-height:520px}.stat b{font-size:22px}nav .row{flex-wrap:wrap}}@media(max-width:550px){main{width:95%}h1{font-size:20px}.person{grid-template-columns:23px minmax(100px,1fr) .55fr 52px;padding:12px 10px;gap:5px}.stat{gap:9px}.stat div{padding-left:7px}.stat b{display:block}.stat small{display:none}button,select,input{padding:7px 9px}#q{width:136px}#profile h2{font-size:17px}.row{gap:7px}.tabs button{font-size:13px}#filter{min-width:150px}}
-.links{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;padding:0 0 18px}
-.links a{color:var(--a)}.links a:last-child{color:var(--g);margin-left:auto}
-#stamp{color:var(--a)}.links small{margin-right:auto}
-@media(max-width:600px){.links small{order:4;width:100%}.links{font-size:13px}}
+*{box-sizing:border-box}
+body{margin:0;color:#ecf3fa;background:#091018;font:14px/1.6 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif;--a:#69e0cf;--g:#f2c17b;--p:#91a8ff;--m:#ec92b3;--line:#263647;--dim:#9cafc3;--card:#0e1824;font-variant-numeric:tabular-nums}
+main{margin:auto;width:min(1380px,94%);padding:22px 0 36px}
+header,.row,nav,.flex,.tabs,.legend{display:flex;align-items:center;gap:12px}
+header,.flex,nav{justify-content:space-between;flex-wrap:wrap}
+header{padding:4px 0 18px;border-bottom:1px solid var(--line)}
+svg.logo{color:var(--g)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,29px);letter-spacing:.8px}h2{font-size:18px}
+small,.dim,footer,summary{font-size:12px;color:var(--dim)}
+.mono{font:11px/1.5 Consolas,monospace;letter-spacing:1.4px;color:var(--g)}
+.links{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;padding:0 0 14px;font-size:13px}
+.links a{color:var(--a)}.links a.gold-link{color:var(--g);margin-left:auto}.links small{margin-right:auto}
+#stamp{color:var(--a);font-size:13px}
+.lead{margin:16px 0 4px;padding:13px 16px;background:rgba(17,35,49,.72);border-left:3px solid var(--a);border-radius:0 8px 8px 0;color:#d6e4f0;line-height:1.7}
+.stat{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:18px 0}
+.stat div{border-left:2px solid #314859;padding-left:14px}
+.stat b{font-size:26px;font-weight:600;margin-right:8px;color:#f5fafd}
+.stat span{font-size:13px;color:#d4e2ee}
+.stat small{display:block}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.panel-pad{padding:16px 18px}
+.honor-sec{margin:6px 0 16px;padding:16px 18px}
+.honor-note{font-size:12px;color:var(--dim);margin:6px 0 12px}
+.honor-note code{color:var(--g)}
+.podium-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.honor-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.honor-card{background:#101e2b;border:1px solid #24384a;border-radius:8px;padding:12px 13px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.honor-card.featured{background:linear-gradient(135deg,#162b3a,#0f1c29);border-color:#355168}
+.honor-card.rank-1{border-color:#a5844d;box-shadow:inset 0 2px var(--g)}
+.honor-head{display:flex;align-items:center;gap:9px;min-width:0}
+.honor-head img{border-radius:50%;border:1px solid #355066;flex:0 0 auto;background:#162533}
+.rank-badge{font:700 12px/1 Consolas,monospace;color:var(--dim);min-width:26px}
+.rank-badge.r1{color:var(--g);font-size:14px}.rank-badge.r2{color:#cde1ee}.rank-badge.r3{color:#e2a878}
+.honor-id{min-width:0;flex:1}
+.gh-name{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#eef6fc;overflow-wrap:anywhere;font-size:14px}
+.gh-name span{color:var(--a);font-size:12px}
+.honor-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.role-tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#1b2f40;color:#b8d0e2}
+.role-tag.owner{background:rgba(242,193,123,.14);color:var(--g);border:1px solid rgba(242,193,123,.32)}
+.honor-score{color:var(--a);font-size:17px;white-space:nowrap}
+.honor-meta{display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--dim)}
+.honor-links{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.pill,.ext-chip,.link-btn{font-size:11px;padding:2px 7px;border-radius:4px;border:1px solid #2e465b;background:#132331;color:#8ee8dd;cursor:pointer;line-height:1.4}
+.pill:hover,.ext-chip:hover,.link-btn:hover{border-color:var(--a);text-decoration:none}
+.ext-chip{color:var(--g);border-color:#5b4b32}
+.link-btn{color:#cfe0ee;margin-left:auto}
+.delta{font:600 10.5px/1.2 Consolas,monospace;padding:1px 5px;border-radius:3px;margin-left:4px;white-space:nowrap}
+.delta.up{color:#0b2321;background:var(--a)}.delta.down{color:#350e20;background:var(--m)}.delta.new{color:#291d07;background:var(--g)}.delta.flat{color:var(--dim);background:#1b2b39}
+.weekly-sec{margin:0 0 14px;padding:14px 18px}
+.weekly-svg{width:100%;max-height:118px;display:block;margin-top:8px}
+button,select,input{color:#dfeaf6;background:#131f2c;border:1px solid #324355;border-radius:6px;padding:8px 11px;font:inherit;min-width:0}
+button,select,summary{cursor:pointer}
+button:hover,select:hover,input:focus,button:focus-visible{border-color:var(--a)}
+button.active{background:var(--a);color:#0a1d23;border-color:var(--a);font-weight:600}
+button.ghost{font-size:12px;padding:5px 9px}
+nav.controls{padding:10px 0 8px}
+.tabs{gap:5px;flex-wrap:wrap}
+details.drawer{padding:11px 16px;margin:8px 0 14px;line-height:1.8}
+details.drawer summary{color:#c9d8e6;font-size:13px}
+details.drawer p{margin-top:7px;color:#b7c9da}
+.audit-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;align-items:start}
+.legend{flex-wrap:wrap;margin:10px 0 0;gap:12px;font-size:12px;color:var(--dim)}
+.legend i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:2px}
+#q{width:155px}
+.list{overflow:auto;max-height:740px;scrollbar-color:#364958 #101a26}
+table.people-table{width:100%;border-collapse:collapse;table-layout:fixed}
+table.people-table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+table.people-table th{text-align:left;font-size:11.5px;color:var(--dim);font-weight:500;padding:8px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#0c151f;position:sticky;top:0;z-index:1}
+table.people-table th.num,table.people-table td.person-score{text-align:right;width:68px}
+table.people-table th.col-rank{width:40px}
+table.people-table th.col-bar{width:34%}
+.person-row{cursor:pointer;border-bottom:1px solid #192a38}
+.person-row:hover,.person-row.selected{background:#172b37}
+.person-row.selected{box-shadow:inset 3px 0 var(--a)}
+.person-row td{padding:11px 12px;vertical-align:middle}
+.person-name{overflow-wrap:anywhere}
+.person-name strong{font-weight:500;color:#ecf4fc}
+.row-ext{color:var(--a);font-size:12px;margin-left:3px;padding:1px 3px;border-radius:3px}
+.row-ext:hover{background:#1d3948;text-decoration:none}
+.gold{color:var(--g)}
+.bar{height:8px;border-radius:3px;background:#1b2b3a;display:flex;overflow:hidden}
+.bar i{height:100%}
+#profile{background:linear-gradient(115deg,#142837,#101c29);padding:18px}
+#profile h2{overflow-wrap:anywhere;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.profile-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.floor-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.trend{display:flex;gap:3px;height:66px;align-items:end;border-bottom:1px solid #344457;margin-top:14px}
+.trend div{flex:1;display:flex;justify-content:center;height:100%;align-items:end}
+.trend i{width:80%;max-width:34px;background:var(--a);border-radius:3px 3px 0 0}
+.big{font-size:22px;color:var(--a)}
+aside.toolbar{padding:11px 18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#filter{max-width:100%;flex:1;min-width:150px}
+article.ev{padding:12px 18px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.entry{display:flex;gap:10px;justify-content:space-between;align-items:start;margin:4px 0}
+.entry b{white-space:nowrap;color:var(--a)}
+#events{max-height:520px}
+#events small{display:block;overflow-wrap:anywhere}
+.load-more{display:block;width:calc(100% - 36px);margin:12px 18px 16px;text-align:center}
+a{color:#e1ebf4;text-decoration:none}a:hover{text-decoration:underline;color:var(--a)}
+.faq-sec{margin-top:18px;padding:16px 18px}
+.faq-item{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:10px 0}
+.faq-item:first-of-type{margin-top:8px}
+.faq-item summary{font-size:13.5px;color:#e3edf6;font-weight:500}
+.faq-item p{margin-top:6px;font-size:13px;color:#b4c7da;line-height:1.7}
+footer{padding:18px 0 4px;display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;border-top:1px solid var(--line);margin-top:18px}
+.empty{padding:26px;color:var(--dim);text-align:center}
+label.chk{white-space:nowrap;font-size:12px;color:var(--dim);display:inline-flex;align-items:center;gap:5px}
+input[type=checkbox]{accent-color:var(--a)}
+.hidden{display:none!important}
+@media(max-width:1060px){.podium-grid{grid-template-columns:1fr 1fr}.honor-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.stat{grid-template-columns:repeat(3,1fr)}#people-wrap{max-height:380px}#events{max-height:520px}.stat b{font-size:22px}}
+@media(max-width:600px){main{width:95%}h1{font-size:20px}.podium-grid,.honor-grid{grid-template-columns:1fr}.stat{grid-template-columns:repeat(2,1fr);gap:10px}.stat div{padding-left:10px}table.people-table th.col-bar,table.people-table td.person-bar{display:none}.links small{order:5;width:100%}.links a.gold-link{margin-left:0}}
 </style>
+</head>
+<body>
 <main>
-<div class="links"><a href="../">← 百层图谱</a><a href="../#monument-panel">黑铁宫 · 生命之碑</a><small>每 6 小时更新 · 不影响称号与玩家卡</small><a href="scoring.html">计分说明与权重 ↗</a></div>
-<header><div class="row"><svg width="46" height="54" viewBox="0 0 46 54" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M23 2 44 28 23 52 2 28Z M12 26 23 12 34 26 23 31Z M10 32 23 38 36 32 M18 41 23 44 28 41 M23 12V31"/></svg><div><div class="mono">AINCRAD &nbsp; / &nbsp; 100 FLOORS</div><h1>攻略组贡献排行榜</h1></div></div><div><div id="stamp"></div><small id="ref"></small></div></header>
-<div class="stat" id="stats"></div>
-<details><summary id="summary"></summary><div id="rules"></div></details>
-<nav><div class="tabs" id="lanes"></div><div class="row"><select id="window" aria-label="时间窗口"></select><select id="mode" aria-label="计分方案"><option value="normal">v1.1 · 共同作品先计分</option><option value="legacy">v1.0 · 旧规则对照</option><option value="equal">模拟 · 交付统一 8 分</option></select><button id="download">导出明细 ↓</button></div></nav>
-<p id="method" class="dim" style="margin-bottom:14px" aria-live="polite"></p>
+<nav class="links" aria-label="站內導覽">
+  <a href="../">← 百層圖譜</a>
+  <a href="../#monument-panel">黑鐵宮 · 生命之碑</a>
+  <a href="weekly/">週報歸檔</a>
+  <a href="index.md">Markdown</a>
+  <small>每 6 小時排程檢查 · 不影響稱號與玩家卡</small>
+  <a class="gold-link" href="scoring.html">計分說明與權重 ↗</a>
+</nav>
+
+<header>
+  <div class="row">
+    <svg class="logo" width="44" height="52" viewBox="0 0 46 54" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M23 2 44 28 23 52 2 28Z M12 26 23 12 34 26 23 31Z M10 32 23 38 36 32 M18 41 23 44 28 41 M23 12V31"/></svg>
+    <div>
+      <div class="mono">AINCRAD &nbsp; / &nbsp; 100 FLOORS</div>
+      <h1>攻略組貢獻排行榜</h1>
+    </div>
+  </div>
+  <div>
+    <div id="stamp">__STAMP__</div>
+    <small id="ref">__REF__</small>
+  </div>
+</header>
+
+<p class="lead">__LEAD_SUMMARY__</p>
+<div class="stat" id="stats">__KPIS__</div>
+
+<section class="honor-sec" aria-labelledby="top10-title">
+  <div class="flex">
+    <h2 id="top10-title">前 10 名攻略組榮譽席</h2>
+    <label class="chk"><input type="checkbox" id="community-only"> 僅看社群貢獻者（隱藏專案發起人）</label>
+  </div>
+  <div id="top10">__TOP10_HTML__</div>
+</section>
+
+<section class="weekly-sec" aria-labelledby="weekly-title">
+  <div class="flex">
+    <h2 id="weekly-title">每週總貢獻快照趨勢 <small>（已封存 __WEEK_COUNT__ 週）</small></h2>
+    <a href="weekly/" class="ghost">查看週報歸檔 →</a>
+  </div>
+  <div id="weekly-chart">__WEEKLY_TREND_SVG__</div>
+  <small id="weekly-note">__WEEKLY_NOTE__</small>
+</section>
+
+<details class="drawer">
+  <summary id="summary">__RULES_SUMMARY__</summary>
+  <div id="rules">__RULES_HTML__</div>
+  <div class="audit-tools">
+    <label for="mode" class="dim">計分方案對照：</label>
+    <select id="mode" aria-label="計分方案">
+      <option value="normal">v1.1 · 共同作品先計分（預設）</option>
+      <option value="legacy">v1.0 · 舊規則對照（按需載入）</option>
+      <option value="equal">模擬 · 交付統一 8 分（按需載入）</option>
+    </select>
+    <button type="button" id="download">匯出目前篩選 JSON ↓</button>
+    <a class="pill" href="ledger.json" download>下載稽核帳本 JSON</a>
+    <a class="pill" href="snapshots/index.json" download>下載週快照索引</a>
+    <small id="mode-status" aria-live="polite"></small>
+  </div>
+</details>
+
+<nav class="controls" aria-label="榜單篩選">
+  <div class="tabs" id="lanes"></div>
+  <div class="row">
+    <select id="window" aria-label="時間視窗">__WINDOW_OPTIONS__</select>
+  </div>
+</nav>
+<p id="method" class="dim" style="margin-bottom:10px" aria-live="polite">v1.1 · 單人和各作者組合分開計分，團隊份額不占個人額度。首頁僅載入輕量彙總，個人明細與模擬模式按需懶載入。</p>
+
 <div class="grid">
-<section><div><div class="flex"><h2>贡献排行 <small id="count"></small></h2><input type="search" id="q" placeholder="查找账号" aria-label="查找账号"></div><div class="legend" id="legend"></div></div><div id="people" class="list"></div></section>
-<section id="right"><div id="profile"></div><aside class="row"><input id="filter" type="search" placeholder="搜标题、#编号、楼层或分类" aria-label="搜索此人明细"><label><input type="checkbox" id="zero" checked> 含零分</label><small id="amount"></small></aside><div id="events" class="list"></div></section>
+  <section>
+    <div class="panel-pad">
+      <div class="flex">
+        <h2>貢獻排行 <small id="count">__COUNT__</small></h2>
+        <input type="search" id="q" placeholder="查找帳號" aria-label="查找帳號">
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div id="people-wrap" class="list">
+      <table class="people-table" id="people-table">
+        <caption>SAO 100 Floors 攻略組貢獻排行總表</caption>
+        <thead>
+          <tr>
+            <th class="col-rank">#</th>
+            <th>帳號</th>
+            <th class="col-bar">四項佔比</th>
+            <th class="num">綜合分</th>
+          </tr>
+        </thead>
+        <tbody id="people">__PEOPLE_ROWS__</tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="right">
+    <div id="profile"><p class="empty">點選左側任一帳號即可載入個人趨勢與得分明細</p></div>
+    <aside class="toolbar">
+      <input id="filter" type="search" placeholder="搜標題、#編號、樓層或分類" aria-label="搜尋此人明細">
+      <label class="chk"><input type="checkbox" id="zero"> <span id="zero-label">顯示零分留檔</span></label>
+      <small id="amount"></small>
+    </aside>
+    <div id="events" class="list"></div>
+    <button type="button" id="load-more" class="load-more hidden">載入更多紀錄</button>
+  </section>
 </div>
-<footer>只反映可追溯的协作活动。个人趋势按日显示，标题链接指向 GitHub。导出包含当前时段与分榜内匹配账号的全部记录，含零分。</footer>
+
+<section class="faq-sec" aria-labelledby="faq-title">
+  <h2 id="faq-title">常見問題與口徑邊界</h2>
+  __FAQ_HTML__
+</section>
+
+<footer>
+  <span>內容最後變動：__LAST_MOD__ · 演算法名稱與規則維持 v1.1 · 共同作品先計分</span>
+  <div class="row" style="gap:14px;flex-wrap:wrap">
+    <a href="scoring.html">計分說明</a>
+    <a href="index.md">Markdown 伴侶頁</a>
+    <a href="weekly/">每週歸檔</a>
+    <a href="ledger.json" download>ledger.json</a>
+    <a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/tools/ledger" target="_blank" rel="noopener">計算程式 ↗</a>
+  </div>
+</footer>
 </main>
-<script type="application/json" id="data">__DATA__</script>
+
+<script type="application/json" id="summary-data">__SUMMARY__</script>
 <script>
 'use strict'
 __SETTLE__
-const $=id=>document.getElementById(id),D=JSON.parse($('data').textContent),R=D.rules,S=D.stats
-const colors={'交付':'#69e0cf','评审':'#91a8ff','维护':'#f2c17b','互助':'#ec92b3'},lanes=Object.keys(colors)
-const num=n=>String(+n.toFixed(2)),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const link=(url,label)=>/^https:\/\/github\.com\//.test(url)?'<a rel="noopener noreferrer" target="_blank" href="'+esc(url)+'">'+esc(label)+'</a>':esc(label)
-let lane='综合',selected='',rows=[],shown=[],days,first
-$('stamp').textContent='快照 · '+new Date(Date.parse(D.asOf)+R.utcOffset*3600000).toISOString().slice(0,16).replace('T',' ')+' UTC+'+R.utcOffset
-$('ref').textContent=D.repo+'  /  '+D.head.slice(0,7)
-$('stats').innerHTML=[[S.merged,'已合并 PR',S.authors+' 位 PR 作者'],[S.direct,'主线独立变更',S.total+' 次 Git 提交'],[S.reviews,'评审记录','含机器人及重复评审'],[S.issues,'Issues',S.claims+' 个带认领标签'],[S.comments,'协作留言','含 '+S.discussions+' 个讨论中的回复']].map(x=>'<div><b>'+x[0]+'</b>'+x[1]+'<small>'+x[2]+'</small></div>').join('')
-$('summary').textContent='计分规则 v'+R.version+'　·　全库统计不随筛选变化　·　'+D.warnings.length+' 项待核对　▾'
-$('rules').innerHTML='<p>'+esc(Object.entries(R.weights).map(([k,v])=>k+' '+v).join('　/　'))+'</p><p>按主线变更归账。跨领域取最高一类。同日同类同楼层重复交付依次乘 '+esc(R.repeatFactors.join('、'))+'，之后沿用末档。多层或无楼层合并为一组。按 UTC+'+R.utcOffset+' 自然日分项封顶，超出按比例分摊。'+esc(Object.entries(R.dailyCaps).map(([k,v])=>k+' '+v).join(' / '))+'。v1.1 单人和各固定作者组合独立计算交付额度，团队先计分再均分或按复核比例分配。</p><p>同人同主题的留言与评审只取最高一次。普通留言至少 '+R.commentMin+' 个非空白字符，排除链接、机器人和本人回复。认领、未合并 PR 和未确认的提案只留档。计分基于路径与可观察行为，无法自动判断作品质量。统一 8 分模拟仅调整非人工复核的交付基分。</p>'+D.warnings.map(s=>'<p class="gold">'+esc(s)+'</p>').join('')
-$('window').innerHTML=[...new Set([R.windowDays,30,7,0])].map(n=>'<option value="'+n+'">'+(n?'近 '+n+' 天':'全部历史')+'</option>').join('')
-const labels=tot=>lanes.map(k=>'<span><i style="background:'+colors[k]+'"></i>'+k+(tot?' '+num(tot[k]||0):'')+'</span>').join('')
-$('legend').innerHTML=labels()
-const legacy=settle(D.events.map(e=>({...e})),R,false,'1.0')
-const oldPoints=new Map(legacy.map(e=>[e.id+'/'+e.name,e.points]))
-const previous=e=>oldPoints.get(e.id+'/'+e.name)
-function render(){
-  $('lanes').innerHTML=['综合',...lanes].map(k=>'<button class="'+(lane===k?'active':'')+'">'+k+'</button>').join('')
-  const g=new Map(),end=Date.parse(D.today)
-  const mode=$('mode').value
-  const all=mode==='legacy'?legacy:mode==='equal'?settle(D.events.map(x=>({...x})),R,true):D.events
-  $('method').textContent=mode==='legacy'?'旧规则对照 · 用同一份数据先均分，再套用个人递减与日限。此处不是历史快照。':mode==='equal'?'模拟 · 按 v1.1 结算，将未复核的有效交付统一设为 8 分。':'v1.1 · 单人和各作者组合分开计分，团队份额不占个人额度。查看个人明细可对比 v1.0。'
-  days=+$('window').value||Math.max(1,...all.map(e=>1+(end-Date.parse(e.date))/86400000))
-  first=end-(days-1)*86400000
-  rows=all.filter(e=>Date.parse(e.date)>=first&&Date.parse(e.date)<=end&&(lane==='综合'||e.lane===lane))
-  for(const e of rows){
-    const name=e.name||'待核对',k=name.toLowerCase()
-    if(!g.has(k))g.set(k,{name,items:[],total:0,parts:{},daily:{}})
-    const a=g.get(k)
-    a.items.push(e);a.total+=e.points;a.parts[e.lane]=(a.parts[e.lane]||0)+e.points;a.daily[e.date]=(a.daily[e.date]||0)+e.points
-  }
-  const list=[...g.values()].sort((a,b)=>Math.round(b.total*100)-Math.round(a.total*100)||a.name.localeCompare(b.name))
-  list.forEach((a,i)=>a.rank=!a.total?'–':i&&num(list[i-1].total)===num(a.total)?list[i-1].rank:i+1)
-  shown=list.filter(a=>a.name.toLowerCase().includes($('q').value.trim().toLowerCase().replace(/^@/,'')))
-  $('count').textContent=shown.length+' 人'
-  if(!shown.some(a=>a.name===selected))selected=shown[0]?.name
-  const max=list[0]?.total||1
-  $('people').innerHTML=shown.map((a,i)=>'<button data-i="'+i+'" class="person '+(selected===a.name?'selected':'')+'"><span class="'+(a.rank<=3?'gold':'dim')+'">'+a.rank+'</span><strong>'+esc(a.name)+'</strong><span class="bar">'+lanes.map(k=>'<i style="background:'+colors[k]+';width:'+100*(a.parts[k]||0)/max+'%"></i>').join('')+'</span><b>'+num(a.total)+'</b></button>').join('')||'<p class="empty">没有匹配的账号</p>'
-  profile()
+const $=id=>document.getElementById(id)
+const D=JSON.parse($('summary-data').textContent),R=D.rules
+const colors={'交付':'#69e0cf','评审':'#91a8ff','维护':'#f2c17b','互助':'#ec92b3'}
+const laneKeys=Object.keys(colors)
+const laneLabel={'交付':'交付','评审':'評審','维护':'維護','互助':'互助'}
+const catLabel={'共用系统':'共用系統','可玩楼层':'可玩樓層','世界与叙事':'世界與敘事','美术与音频':'美術與音訊','测试与工具':'測試與工具','站点与文档':'站點與文件','正式评审':'正式評審','简短评审':'簡短評審','简短意见':'簡短意見','不计评审':'不計評審','合并维护':'合併維護','结案维护':'結案維護','问题报告':'問題報告','采纳解答':'採納解答','协作留言':'協作留言','简短留言':'簡短留言','作者回复或折叠':'作者回覆或摺疊','楼层认领':'樓層認領','提案与问题':'提案與問題','发起讨论':'發起討論','已结案待复核':'已結案待複核','待合并':'待合併','未合并':'未合併','草稿':'草稿','自动产物':'自動產物','待核对':'待核對'}
+const srcLabel={'已合并 PR':'已合併 PR','主线提交':'主線提交','Issue 结案':'Issue 結案','PR 留言':'PR 留言','Issue 留言':'Issue 留言','讨论回复':'討論回覆'}
+const noteLabel={'未计入主线交付':'未計入主線交付','仅生成文件或空变更':'僅生成檔或空變更','留档，可人工复核':'留檔，可人工覆核','标记 bug 且由他人完成关闭':'標記 bug 且由他人完成關閉','同一主题已计分':'同一主題已計分','相同文字已计分':'相同文字已計分'}
+const PAGE_SIZE=30
+const DAY_MS=86400000
+const num=n=>String(+(Number(n||0)).toFixed(2))
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const tCat=k=>catLabel[k]||k
+const tSrc=k=>srcLabel[k]||k
+const tNote=s=>!s?'':noteLabel[s]?noteLabel[s]:s.startsWith('复核 · ')?'覆核 · '+s.slice(5):s
+const link=(url,label)=>/^https:\/\/github\.com\//.test(url)?'<a rel="noopener" target="_blank" href="'+esc(url)+'">'+esc(label)+'</a>':esc(label)
+const debounce=(fn,ms=120)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}}
+
+// URL query state (canonical remains /leaderboard/)
+const params=new URLSearchParams(location.search)
+let lane=laneKeys.includes(params.get('lane'))?params.get('lane'):'综合'
+let win=D.rankings[params.get('window')]?params.get('window'):String(R.windowDays)
+let selected=(params.get('user')||'').toLowerCase()
+let mode='normal'
+let communityOnly=params.get('community')==='1'
+let shown=[],activeList=[],shownItems=[],visibleCount=PAGE_SIZE
+
+const detailCache=new Map()
+let slimPromise=null,expandedEvents=null,legacyEvents=null,equalEvents=null,legacyByKey=null
+
+function syncUrl(){
+  const p=new URLSearchParams()
+  if(lane!=='综合') p.set('lane',lane)
+  if(win!==String(R.windowDays)) p.set('window',win)
+  if(selected&&selected!==(activeList[0]?.key||'')) p.set('user',selected)
+  if(communityOnly) p.set('community','1')
+  const qs=p.toString()
+  history.replaceState(null,'',location.pathname+(qs?'?'+qs:''))
 }
-function profile(){
-  const a=shown.find(a=>a.name===selected)
-  if(!a){$('profile').textContent='请选择账号';$('events').innerHTML='';$('amount').textContent='';return}
-  const start=Math.max(first,Date.parse(D.today)-89*86400000,Math.min(...D.events.map(e=>Date.parse(e.date))))
-  const peak=Math.max(0,...Object.entries(a.daily).filter(([d])=>Date.parse(d)>=start).map(([,v])=>v))
+
+function expandCompact(payload){
+  const base=payload.repoBase||'https://github.com/'+D.repo+'/'
+  const titles=payload.titles||[]
+  return (payload.events||[]).map(e=>{
+    const u=typeof e.u==='string'?(/^https:\/\//.test(e.u)?e.u:base+e.u):''
+    return {
+      ...e,
+      title:e.title!==undefined?e.title:(titles[e.ti]||''),
+      url:e.url||u,
+      manual:Boolean(e.manual),
+      note:e.note||'',
+      blocked:e.blocked||'',
+    }
+  })
+}
+
+async function ensureSlim(){
+  if(expandedEvents) return expandedEvents
+  if(!slimPromise){
+    $('mode-status').textContent='正在載入壓縮帳本…'
+    slimPromise=fetch('ledger.slim.json').then(r=>{
+      if(!r.ok) throw Error('無法載入 ledger.slim.json')
+      return r.json()
+    }).then(data=>{
+      expandedEvents=expandCompact(data)
+      $('mode-status').textContent=''
+      return expandedEvents
+    }).catch(err=>{
+      slimPromise=null
+      $('mode-status').textContent='載入失敗：'+err.message
+      throw err
+    })
+  }
+  return slimPromise
+}
+
+async function fetchDetail(key){
+  if(detailCache.has(key)) return detailCache.get(key)
+  const p=fetch('details/'+encodeURIComponent(key)+'.json').then(r=>{
+    if(!r.ok) throw Error('HTTP '+r.status)
+    return r.json()
+  }).then(expandCompact)
+  detailCache.set(key,p)
+  return p
+}
+
+function expandRankingRows(w,l){
+  const tuples=D.rankings[w]?.[l]||[]
+  const li=l==='综合'?-1:laneKeys.indexOf(l)
+  return tuples.map(t=>{
+    const [rank,key,total,pArr,events,zeroEvents,delta]=t
+    const meta=D.authors[key]||{name:key,login:null,floors:[],demoFloors:[],role:'參與記錄',isGitHub:false,isMaintainer:false}
+    const parts={'交付':pArr[0]||0,'评审':pArr[1]||0,'维护':pArr[2]||0,'互助':pArr[3]||0}
+    const rawDaily=D.daily[key]||{}
+    const daily={}
+    for(const [d,arr] of Object.entries(rawDaily)){
+      const v=li<0?(arr[0]+arr[1]+arr[2]+arr[3]):(arr[li]||0)
+      if(v>0) daily[d]=+(v.toFixed(2))
+    }
+    return {
+      rank,key,total,parts,events,zeroEvents,daily,
+      name:meta.name,login:meta.login,floors:meta.floors||[],demoFloors:meta.demoFloors||[],
+      role:meta.role,isGitHub:meta.isGitHub,isMaintainer:meta.isMaintainer,extraLinks:meta.extraLinks||[],
+      ...(delta?{isNew:delta[0]===1,rankDelta:delta[1],scoreDelta:delta[2]}:{}),
+    }
+  })
+}
+
+function computeFromEvents(allEvents){
+  const end=Date.parse(D.today)
+  const wNum=Number(win)
+  const minTs=allEvents.length?Math.min(...allEvents.map(e=>Date.parse(e.date))):end
+  const days=wNum||Math.max(1,1+Math.round((end-minTs)/DAY_MS))
+  const first=end-(days-1)*DAY_MS
+  const map=new Map()
+  for(const e of allEvents){
+    const t=Date.parse(e.date)
+    if(t<first||t>end||(lane!=='综合'&&e.lane!==lane)) continue
+    const name=e.name||'待核對'
+    const key=name==='待核對'?'_unverified':name.toLowerCase().replace(/[^a-z0-9-]/g,'_')
+    if(!map.has(key)){
+      const ref=D.authors[key]
+      map.set(key,{
+        key,name,login:e.name||null,total:0,parts:{},events:0,zeroEvents:0,
+        floors:ref?.floors||[],demoFloors:ref?.demoFloors||[],role:ref?.role||'參與記錄',
+        isGitHub:ref?.isGitHub||false,isMaintainer:ref?.isMaintainer||false,extraLinks:ref?.extraLinks||[],daily:{},items:[],
+      })
+    }
+    const a=map.get(key)
+    a.items.push(e)
+    a.total+=e.points||0
+    a.parts[e.lane]=(a.parts[e.lane]||0)+(e.points||0)
+    a.daily[e.date]=+(Number(a.daily[e.date]||0)+(e.points||0)).toFixed(2)
+    a.events++
+    if(!(e.points>0)) a.zeroEvents++
+  }
+  const list=[...map.values()].map(a=>({...a,total:+(a.total.toFixed(2))})).sort((a,b)=>Math.round(b.total*100)-Math.round(a.total*100)||a.name.localeCompare(b.name))
+  list.forEach((a,i)=>{a.rank=!a.total?'–':i&&num(list[i-1].total)===num(list[i].total)?list[i-1].rank:i+1})
+  return list
+}
+
+const labels=tot=>laneKeys.map(k=>'<span><i style="background:'+colors[k]+'"></i>'+laneLabel[k]+(tot?' '+num(tot[k]||0):'')+'</span>').join('')
+const deltaBadge=a=>a.isNew?'<span class="delta new" title="本週新進榜">NEW</span>':typeof a.rankDelta==='number'&&a.rankDelta>0?'<span class="delta up" title="較上週上升 '+a.rankDelta+' 名">▲'+a.rankDelta+'</span>':typeof a.rankDelta==='number'&&a.rankDelta<0?'<span class="delta down" title="較上週下降 '+Math.abs(a.rankDelta)+' 名">▼'+Math.abs(a.rankDelta)+'</span>':typeof a.scoreDelta==='number'&&a.scoreDelta!==0?'<span class="delta flat" title="較上週 '+(a.scoreDelta>0?'+':'')+num(a.scoreDelta)+' 分">–</span>':''
+
+$('legend').innerHTML=labels()
+$('window').value=win
+$('community-only').checked=communityOnly
+
+function applyCommunityFilter(){
+  document.querySelectorAll('#top10 article[data-maintainer="1"]').forEach(el=>{
+    el.classList.toggle('hidden',communityOnly)
+  })
+}
+
+async function render(){
+  $('lanes').innerHTML=['综合',...laneKeys].map(k=>'<button type="button" data-lane="'+k+'" class="'+(lane===k?'active':'')+'">'+(k==='综合'?'綜合':laneLabel[k])+'</button>').join('')
+  $('method').textContent=mode==='legacy'
+    ?'舊規則對照 · 用同一份資料先均分，再套用個人遞減與日限。此處不是歷史快照。'
+    :mode==='equal'
+      ?'模擬 · 按 v1.1 結算，將未覆核的有效交付統一設為 8 分。'
+      :'v1.1 · 單人和各作者組合分開計分，團隊份額不占個人額度。首頁僅載入輕量彙總，個人明細與模擬模式按需懶載入。'
+
+  if(mode==='normal'){
+    activeList=expandRankingRows(win,lane)
+  }else{
+    const base=await ensureSlim()
+    if(mode==='legacy'){
+      if(!legacyEvents){
+        legacyEvents=settle(base.map(x=>({...x})),R,false,'1.0')
+        legacyByKey=new Map(legacyEvents.map(e=>[e.id+'/'+e.name,e.points]))
+      }
+      activeList=computeFromEvents(legacyEvents)
+    }else{
+      if(!equalEvents) equalEvents=settle(base.map(x=>({...x})),R,true,'1.1')
+      activeList=computeFromEvents(equalEvents)
+    }
+  }
+
+  const q=$('q').value.trim().toLowerCase().replace(/^@/,'')
+  shown=activeList.filter(a=>(!communityOnly||!a.isMaintainer)&&a.name.toLowerCase().includes(q))
+  $('count').textContent=shown.length+' 人'
+  if(!shown.some(a=>a.key===selected)) selected=shown[0]?.key||''
+
+  const max=activeList[0]?.total||1
+  $('people').innerHTML=shown.map(a=>{
+    const barTip=laneKeys.map(k=>laneLabel[k]+' '+num(a.parts[k]||0)).join(' / ')
+    const bars=laneKeys.map(k=>'<i style="background:'+colors[k]+';width:'+((a.parts[k]||0)/max)*100+'%"></i>').join('')
+    const isTop10=typeof a.rank==='number'&&a.rank<=10
+    const ext=isTop10&&a.isGitHub?' <a class="row-ext" href="https://github.com/'+encodeURIComponent(a.login)+'" target="_blank" rel="noopener" title="前往 '+esc(a.login)+' 的 GitHub 主頁" aria-label="前往 '+esc(a.login)+' 的 GitHub 主頁">↗</a>':''
+    return '<tr class="person-row'+(selected===a.key?' selected':'')+'" data-key="'+esc(a.key)+'" tabindex="0"><td class="'+(typeof a.rank==='number'&&a.rank<=3?'gold':'dim')+'">'+a.rank+'</td><td class="person-name"><strong>'+esc(a.name)+'</strong>'+ext+deltaBadge(a)+'</td><td class="person-bar"><span class="bar" title="'+esc(barTip)+'">'+bars+'</span></td><td class="person-score"><b>'+num(a.total)+'</b></td></tr>'
+  }).join('')||'<tr><td colspan="4" class="empty">沒有符合條件的帳號</td></tr>'
+
+  applyCommunityFilter()
+  syncUrl()
+  renderProfile()
+}
+
+function renderEventSlice(){
+  const slice=shownItems.slice(0,visibleCount)
+  $('events').innerHTML=slice.map(e=>{
+    const id=e.url.match(/\/(?:pull|issues|discussions)\/(\d+)/)?.[1]
+    const mult=(e.factor<1?' × '+e.factor:'')+(e.ratio<1?' × 日限 '+num(e.ratio*100)+'%':'')
+    let formula=e.blocked?tNote(e.blocked):(!e.base?'僅留檔':'基分 '+e.base+(e.share>1?' ÷ '+e.share+' 人':'')+mult)
+    if(e.team) formula='整筆 '+e.base+mult+' → 團隊 '+num(e.team.points)+' 分 × 個人份額 '+e.team.weight+'/'+e.team.total
+    if(mode==='normal'&&legacyByKey){
+      const old=legacyByKey.get(e.id+'/'+e.name)
+      if(old!==undefined&&(e.team||e.points!==old)) formula+=' · v1.0 得 '+num(old)+' 分'
+    }
+    const pCnt=e.pc!==undefined?e.pc:e.paths?.length
+    const cCnt=e.cc!==undefined?e.cc:e.commits?.length
+    const proof=pCnt!==undefined?pCnt+' 個路徑 · '+(cCnt||0)+' 次提交':e.length!==undefined?e.length+' 字元'+(e.inline?' · '+e.inline+' 條行內意見':''):''
+    return '<article class="ev"><small>'+esc(e.date)+'　<span style="color:'+colors[e.lane]+'">'+esc(tCat(e.category))+'</span>　'+esc(tSrc(e.source))+' '+(id?'#'+id:esc(e.sha?.slice(0,7)||''))+'</small><div class="entry">'+link(e.url,e.title)+'<b>+'+num(e.points)+'</b></div><small>'+esc(formula)+(e.note&&!e.blocked?' · '+esc(tNote(e.note)):'')+'</small><small class="dim">'+esc(e.id)+(proof?'　·　'+esc(proof):'')+'</small></article>'
+  }).join('')||'<p class="empty">目前條件下沒有得分紀錄（可勾選「顯示零分留檔」查看完整稽核）</p>'
+
+  const remain=shownItems.length-slice.length
+  const btn=$('load-more')
+  btn.classList.toggle('hidden',remain<=0)
+  if(remain>0) btn.textContent='載入更多紀錄（剩餘 '+remain+' 筆）'
+}
+
+async function renderProfile(){
+  const a=shown.find(x=>x.key===selected)
+  if(!a){
+    $('profile').innerHTML='<p class="empty">請選擇左側帳號</p>'
+    $('events').innerHTML=''
+    $('amount').textContent=''
+    $('load-more').classList.add('hidden')
+    return
+  }
+
+  const end=Date.parse(D.today)
+  const wNum=Number(win)
+  const start=Math.max(wNum?end-(wNum-1)*DAY_MS:Date.parse(D.minDate),end-89*DAY_MS,Date.parse(D.minDate))
+  const peak=Math.max(0,...Object.entries(a.daily||{}).filter(([d])=>Date.parse(d)>=start).map(([,v])=>v))
   let chart='',from=''
-  for(let t=start;t<=Date.parse(D.today);t+=86400000){
-    const date=new Date(t).toISOString().slice(0,10),v=a.daily[date]||0
-    if(!from)from=date
+  for(let t=start;t<=end;t+=DAY_MS){
+    const date=new Date(t).toISOString().slice(0,10),v=(a.daily||{})[date]||0
+    if(!from) from=date
     chart+='<div title="'+date+' · '+num(v)+' 分"><i style="height:'+(v?Math.max(3,v*100/peak):0)+'%"></i></div>'
   }
-  $('profile').innerHTML='<div class="flex"><h2>'+esc(a.name)+'</h2><b class="big">'+num(a.total)+' 分</b></div><div class="legend">'+labels(a.parts)+'</div><div class="trend">'+chart+'</div><div class="flex"><small>'+from+'</small><small>日峰值 '+num(peak)+'</small><small>'+D.today+'</small></div>'
-  const q=$('filter').value.trim().toLowerCase()
-  if($('mode').value==='normal'){
-    const old=a.items.reduce((sum,e)=>sum+previous(e),0), diff=Math.round((a.total-old)*100)/100
-    $('profile').insertAdjacentHTML('beforeend','<small>同一数据按 v1.0 计 '+num(old)+' 分 · '+(diff?'变化 '+(diff>0?'+':'')+num(diff):'总分不变')+'</small>')
+  const ghBtn=a.isGitHub?'<a class="pill" href="https://github.com/'+encodeURIComponent(a.login)+'" target="_blank" rel="noopener">GitHub 主頁 ↗</a>':''
+  const extra=(a.extraLinks||[]).map(x=>'<a class="ext-chip" href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.label)+' ↗</a>').join('')
+  const floorPills=(a.floors||[]).slice(0,8).map(f=>{
+    const m=D.floorMeta?.[f]
+    return m?'<a class="pill" href="'+esc(m.href)+'" title="'+esc(m.name)+'">F'+esc(f)+(m.hasDemo?' ▶':'')+'</a>':'<span class="role-tag">F'+esc(f)+'</span>'
+  }).join('')
+  const weekLine=a.isNew?'<small class="gold">本週新進榜</small>':typeof a.scoreDelta==='number'?'<small>較上週 '+(a.scoreDelta>0?'+':'')+num(a.scoreDelta)+' 分'+(a.rankDelta?' · '+(a.rankDelta>0?'▲'+a.rankDelta:'▼'+Math.abs(a.rankDelta)):'')+'</small>':''
+
+  $('profile').innerHTML='<div class="flex"><h2>'+esc(a.name)+' <span class="role-tag">'+esc(a.role)+'</span>'+(a.isMaintainer?'<span class="role-tag owner">專案發起人</span>':'')+'</h2><b class="big">'+num(a.total)+' 分</b></div>'
+    +'<div class="legend">'+labels(a.parts)+'</div>'
+    +'<div class="profile-actions">'+ghBtn+extra+'<button type="button" class="ghost" id="copy-link">複製戰績連結</button>'+weekLine+'</div>'
+    +(floorPills?'<div class="floor-pills">'+floorPills+'</div>':'')
+    +'<div class="trend">'+chart+'</div><div class="flex"><small>'+from+'</small><small>日峰值 '+num(peak)+'</small><small>'+D.today+'</small></div>'
+
+  const copyBtn=$('copy-link')
+  if(copyBtn) copyBtn.onclick=()=>{
+    const u=location.href
+    navigator.clipboard?.writeText(u).then(()=>{copyBtn.textContent='已複製 ✓';setTimeout(()=>copyBtn.textContent='複製戰績連結',1500)}).catch(()=>{copyBtn.textContent='請複製網址列'})
   }
-  const items=a.items.filter(e=>($('zero').checked||e.points>0)&&[e.id,e.title,e.category,e.source,e.note,e.floors,e.tags,'#'+e.url.split('/').pop().split('#')[0]].join(' ').toLowerCase().includes(q))
-  $('amount').textContent=items.length+' 条'
-  $('events').innerHTML=items.map(e=>{
-    const id=e.url.match(/\/(?:pull|issues|discussions)\/(\d+)/)?.[1]
-    const multiplier=(e.factor<1?' × '+e.factor:'')+(e.ratio<1?' × 日限 '+num(e.ratio*100)+'%':'')
-    let formula=e.blocked||(!e.base?'仅留档':'基分 '+e.base+(e.share>1?' ÷ '+e.share+' 人':'')+multiplier)
-    if(e.team) formula='整笔 '+e.base+multiplier+' → 团队 '+num(e.team.points)+' 分 × 个人份额 '+e.team.weight+'/'+e.team.total
-    if($('mode').value==='normal'&&(e.team||e.points!==previous(e))) formula+=' · v1.0 得 '+num(previous(e))+' 分'
-    const proof=e.paths?e.paths.length+' 个路径 · '+e.commits.length+' 次提交':e.length!==undefined?e.length+' 字符'+(e.inline?' · '+e.inline+' 条行内意见':''):''
-    return '<article><small>'+e.date+'　<span style="color:'+colors[e.lane]+'">'+esc(e.category)+'</span>　'+esc(e.source)+' '+(id?'#'+id:esc(e.sha?.slice(0,7)))+'</small><div class="entry">'+link(e.url,e.title)+'<b>+'+num(e.points)+'</b></div><small>'+esc(formula)+(e.note&&!e.blocked?' · '+esc(e.note):'')+'</small><small>'+esc(e.id)+(proof?'　·　'+esc(proof):'')+'</small></article>'
-  }).join('')||'<p class="empty">当前条件下没有记录</p>'
+
+  $('zero-label').textContent='顯示零分留檔'+(a.zeroEvents?'（另有 '+a.zeroEvents+' 筆）':'')
+  $('events').innerHTML='<p class="empty">正在載入個人明細…</p>'
+  $('load-more').classList.add('hidden')
+
+  const targetKey=a.key
+  let items
+  try{
+    if(mode==='normal'){
+      const all=await fetchDetail(a.key)
+      const first=wNum?end-(wNum-1)*DAY_MS:-Infinity
+      items=all.filter(e=>{
+        const t=Date.parse(e.date)
+        return t>=first&&t<=end&&(lane==='综合'||e.lane===lane)
+      })
+    }else{
+      items=a.items||[]
+    }
+  }catch(err){
+    if(selected===targetKey) $('events').innerHTML='<p class="empty">明細載入失敗（'+esc(err.message)+'），請稍後再試或下載 ledger.json。</p>'
+    return
+  }
+  if(selected!==targetKey) return
+
+  const fq=$('filter').value.trim().toLowerCase()
+  const showZero=$('zero').checked
+  shownItems=items.filter(e=>(showZero||e.points>0)&&(!fq||[e.id,e.title,e.category,tCat(e.category),e.source,tSrc(e.source),e.note,e.floors,e.tags,'#'+e.url.split('/').pop().split('#')[0]].join(' ').toLowerCase().includes(fq)))
+  $('amount').textContent='共 '+shownItems.length+' 筆'
+  visibleCount=PAGE_SIZE
+  renderEventSlice()
   $('events').scrollTop=0
 }
-$('people').onclick=e=>{const b=e.target.closest('button');if(!b)return;selected=shown[b.dataset.i].name;$('filter').value='';$('people').querySelector('.selected')?.classList.remove('selected');b.classList.add('selected');profile();if(innerWidth<=920)$('right').scrollIntoView()}
-$('lanes').onclick=e=>{if(e.target.tagName==='BUTTON'){lane=e.target.textContent;selected='';$('filter').value='';$('people').scrollTop=0;render()}}
-for(const k of ['q','mode','window'])$(k).oninput=()=>{$('people').scrollTop=0;render()}
-$('filter').oninput=$('zero').onchange=profile
-$('download').onclick=()=>{
-  const mode=$('mode').value
-  const blob=new Blob([JSON.stringify({repo:D.repo,asOf:D.asOf,head:D.head,mode,lane,days,rules:{...R,version:mode==='legacy'?'1.0':R.version},events:shown.flatMap(a=>a.items)},null,2)],{type:'application/json'})
+
+$('top10').onclick=e=>{
+  const btn=e.target.closest('button[data-select]')
+  if(!btn) return
+  selected=btn.dataset.select
+  $('filter').value=''
+  render()
+  $('right').scrollIntoView({behavior:'smooth',block:'start'})
+}
+$('people').onclick=e=>{
+  if(e.target.closest('a.row-ext')) return
+  const row=e.target.closest('tr[data-key]')
+  if(!row) return
+  selected=row.dataset.key
+  $('filter').value=''
+  $('people').querySelector('.selected')?.classList.remove('selected')
+  row.classList.add('selected')
+  syncUrl()
+  renderProfile()
+  if(innerWidth<=920) $('right').scrollIntoView({behavior:'smooth',block:'start'})
+}
+$('people').onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){
+    const row=e.target.closest('tr[data-key]')
+    if(row&&!e.target.closest('a')){e.preventDefault();row.click()}
+  }
+}
+$('lanes').onclick=e=>{
+  const b=e.target.closest('button[data-lane]')
+  if(!b) return
+  lane=b.dataset.lane
+  selected=''
+  $('filter').value=''
+  $('people-wrap').scrollTop=0
+  render()
+}
+$('window').onchange=()=>{win=$('window').value;$('people-wrap').scrollTop=0;render()}
+$('mode').onchange=()=>{mode=$('mode').value;$('people-wrap').scrollTop=0;render()}
+$('community-only').onchange=()=>{communityOnly=$('community-only').checked;$('people-wrap').scrollTop=0;render()}
+$('q').oninput=debounce(()=>{$('people-wrap').scrollTop=0;render()},120)
+$('filter').oninput=debounce(()=>renderProfile(),120)
+$('zero').onchange=()=>{visibleCount=PAGE_SIZE;renderProfile()}
+$('load-more').onclick=()=>{visibleCount+=PAGE_SIZE;renderEventSlice()}
+$('download').onclick=async()=>{
+  const all=mode==='legacy'?legacyEvents:mode==='equal'?equalEvents:await ensureSlim()
+  const end=Date.parse(D.today),wNum=Number(win)
+  const first=wNum?end-(wNum-1)*DAY_MS:-Infinity
+  const q=$('q').value.trim().toLowerCase().replace(/^@/,'')
+  const allow=new Set(shown.map(a=>a.key))
+  const filtered=all.filter(e=>{
+    const t=Date.parse(e.date)
+    const key=!e.name?'_unverified':e.name.toLowerCase().replace(/[^a-z0-9-]/g,'_')
+    return t>=first&&t<=end&&(lane==='综合'||e.lane===lane)&&(!q||e.name?.toLowerCase().includes(q))&&allow.has(key)
+  })
+  const blob=new Blob([JSON.stringify({repo:D.repo,asOf:D.asOf,head:D.head,mode,lane,windowDays:wNum,rules:{...R,version:mode==='legacy'?'1.0':R.version},events:filtered},null,2)],{type:'application/json'})
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ledger-'+D.today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 render()
 </script>
+</body>
 </html>

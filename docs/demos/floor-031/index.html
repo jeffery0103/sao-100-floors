@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 31 層：灰石鎮與雙徽要塞（3D 地圖）| SAO 100 Floors</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #141c24;
+      --glass: rgba(16, 20, 26, 0.84);
+      --ivory: #ebe7df;
+      --dim: #b5b0a4;
+      --gold: #c8a96a;
+      --cyan: #8ba8b8;
+      --safe: #6fb58e;
+      --danger: #d46a6a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--ivory);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      user-select: none;
+    }
+    #world-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+    #world-canvas:active { cursor: grabbing; }
+
+    #hud-title {
+      position: fixed; top: 16px; left: 16px; z-index: 10;
+      background: var(--glass); border: 1px solid rgba(139, 168, 184, 0.35);
+      backdrop-filter: blur(10px); border-radius: 8px; padding: 10px 14px;
+    }
+    #hud-title h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
+    #hud-title .sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+
+    #hud-top-right {
+      position: fixed; top: 16px; right: 16px; z-index: 10;
+      display: flex; gap: 8px; align-items: center;
+    }
+    .pill {
+      background: var(--glass); border: 1px solid rgba(200, 169, 106, 0.42);
+      color: var(--ivory); text-decoration: none; font-size: 12px;
+      padding: 6px 12px; border-radius: 999px; backdrop-filter: blur(10px);
+    }
+    .pill:hover { border-color: var(--gold); color: var(--gold); }
+    .pill strong { color: var(--gold); font-weight: 600; }
+
+    #hud-info {
+      position: fixed; top: 62px; right: 16px; width: 290px; z-index: 10;
+      background: var(--glass); border: 1px solid rgba(200, 169, 106, 0.38);
+      border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(12px);
+    }
+    #hud-info .title-zh { font-size: 14px; font-weight: 700; }
+    #hud-info .title-en { font-size: 11px; color: var(--cyan); margin-top: 2px; }
+    .badge {
+      display: inline-block; margin: 8px 0 6px; padding: 2px 8px; border-radius: 4px;
+      font-size: 10.5px; font-weight: 600;
+    }
+    .badge-safe { background: rgba(111, 181, 142, 0.16); border: 1px solid var(--safe); color: #a6dfbf; }
+    .badge-danger { background: rgba(212, 106, 106, 0.16); border: 1px solid var(--danger); color: #f0a3a3; }
+    #hud-info p { font-size: 12px; line-height: 1.55; color: #dbd5ca; }
+    #hud-stats {
+      margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(235, 231, 223, 0.12);
+      font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--dim);
+    }
+    #load-error {
+      position: fixed; top: 16px; left: 50%; z-index: 20; max-width: min(680px, calc(100vw - 32px));
+      transform: translateX(-50%); padding: 10px 14px; border: 1px solid var(--danger);
+      border-radius: 8px; background: rgba(48, 18, 22, 0.94); color: #ffd9d9;
+      font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+    }
+
+    #hud-bottom {
+      position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 10;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px;
+      pointer-events: none;
+    }
+    .bar-group { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
+    .btn {
+      background: var(--glass); border: 1px solid rgba(235, 231, 223, 0.24);
+      color: var(--ivory); font-size: 11.5px; padding: 6px 10px; border-radius: 6px;
+      cursor: pointer; backdrop-filter: blur(8px); transition: 0.15s ease;
+    }
+    .btn:hover, .btn.active {
+      border-color: var(--gold); background: rgba(200, 169, 106, 0.24);
+    }
+    @media (max-width: 720px) {
+      #hud-info { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world-canvas"></canvas>
+
+  <div id="hud-title">
+    <h1>第 31 層：灰石鎮與雙徽要塞</h1>
+    <div class="sub">FLOOR 031 // DIRECT GLB SCENE</div>
+  </div>
+
+  <div id="hud-top-right">
+    <span class="pill">Lv. <strong>46–50</strong></span>
+    <a class="pill" href="./map.html">2D 地形圖 Map</a>
+  </div>
+
+  <aside id="hud-info">
+    <div class="title-zh">灰石鎮與雙徽要塞</div>
+    <div class="title-en">Greystone Village &amp; Twin-Crest Citadel</div>
+    <div class="badge badge-safe">GLB SCENE</div>
+    <p>Orbit to inspect the loaded Floor 31 model. Use Fit Model to restore the full view.</p>
+    <div id="hud-stats">Floor 031 · loading model…</div>
+  </aside>
+
+  <div id="load-error" role="alert" hidden></div>
+
+  <div id="hud-bottom">
+    <div class="bar-group">
+      <button class="btn" id="fit-model" type="button">Fit Model</button>
+    </div>
+    <div class="bar-group" id="weather-bar"></div>
+  </div>
+
+  <script type="module">
+    import { FLOOR_META, WEATHER_PRESETS } from './world-data.js';
+    import { startFloor31Viewer } from './world-engine.js';
+
+    const statsEl = document.getElementById('hud-stats');
+    const weatherBar = document.getElementById('weather-bar');
+    const loadError = document.getElementById('load-error');
+
+    let lastStatsTick = 0;
+    const viewer = startFloor31Viewer(document.getElementById('world-canvas'), {
+      onLoadError(message) {
+        loadError.textContent = message;
+        loadError.hidden = false;
+      },
+      onStats({ calls, tris }) {
+        const now = performance.now();
+        if (now - lastStatsTick < 500) return;
+        lastStatsTick = now;
+        statsEl.textContent = `seed=${FLOOR_META.seed} · draws=${calls} · tris=${tris.toLocaleString()}`;
+      },
+    });
+
+    document.getElementById('fit-model').addEventListener('click', () => viewer.frameModel());
+
+    for (const [key, w] of Object.entries(WEATHER_PRESETS)) {
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (key === 'canopy_gloom' ? ' active' : '');
+      btn.textContent = w.label;
+      btn.addEventListener('click', () => {
+        weatherBar.querySelectorAll('.btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        viewer.setWeather(key);
+      });
+      weatherBar.appendChild(btn);
+    }
+
+    window.__FLOOR31_VIEWER__ = viewer;
+  </script>
+</body>
+</html>
+

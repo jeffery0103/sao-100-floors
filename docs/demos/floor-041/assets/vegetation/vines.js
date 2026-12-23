@@ -1,20 +1,21 @@
-import {BufferGeometry,Float32BufferAttribute,IcosahedronGeometry,OctahedronGeometry} from '../../three.module.min.js'
+import {vines} from './bushes.js'
+import {BufferGeometry,Float32BufferAttribute,IcosahedronGeometry} from '../../three.module.min.js'
 
 // Each cluster is one instance. Share the irregular foliage, alternating
-// berries and flower spikes across all rows without instancing every bud.
+// berries across all rows without instancing every bud.
 const sphere = new IcosahedronGeometry(1,0).attributes.position
-const spike = new OctahedronGeometry(1,0).attributes.position
-function clump(draw,stone=sphere) {
-  const xyz=[]
-  function bud(x,y,z,w,h=w,d=w,lean=0) {
-    for(let j=0;j<stone.count;j++) {
-      xyz.push(x+w*stone.getX(j)+lean*stone.getY(j),y+h*stone.getY(j),z+d*stone.getZ(j))
+function clump(draw) {
+  const xyz=[], round=[]
+  function bud(x,y,z,w,h=w,d=w) {
+    for(let j=0;j<sphere.count;j++) {
+      xyz.push(x+w*sphere.getX(j),y+h*sphere.getY(j),z+d*sphere.getZ(j))
+      round.push(sphere.getX(j),sphere.getY(j),sphere.getZ(j))
     }
   }
   draw(bud)
   const g=new BufferGeometry()
   g.setAttribute('position',new Float32BufferAttribute(xyz,3))
-  g.computeVertexNormals()
+  g.setAttribute('normal',new Float32BufferAttribute(round,3))
   g.userData.smoothFinish=true
   return g
 }
@@ -29,23 +30,7 @@ const grapes=[0,1].map(side=>clump(bud=>{
     }
   }
 }))
-const canopy=clump(bud=>{
-  for(let i=0;i<8;i++) {
-    bud(.16*cos(i*2.3),.075*sin(i*4),i*.165-.56,.305,.255,.263,.065*sin(i))
-  }
-})
-const blades=clump(bud=>{
-  for(let i=0;i<19;i++) {
-    const a=i*2.4
-    bud(.22*cos(a),.16,.48*sin(a),.067,.235+.082*cos(4*a),.116,.163*cos(a))
-  }
-},spike)
-const heads=[0,1].map(k=>clump(bud=>{
-  for(let i=k;i<15;i+=2) {
-    const a=i*2.4
-    bud(.34*cos(a),.365+.083*sin(a*5),.51*sin(a),.043,.137,.053,.045*cos(a))
-  }
-},spike))
+for(const g of grapes) g.userData.workshop=6
 export function vineyard({obj,rod,leaf}) {
   function bunch(x,y,z,a) {
     rod([x,y+.15,z],[x,y,z],.012,0x6e782d)
@@ -54,14 +39,13 @@ export function vineyard({obj,rod,leaf}) {
       z-s*.071*sin(a),.098,.022,.073,0,a,-s*.38)
   }
   function vine(x,y,z,a,k) {
-    obj(canopy,0x557f38,x,y+1.09,z,1,1,1,0,a)
-    obj(canopy,k%3?0x86a339:0x9abf42,x+.08,y+1.26,z,1,1,1,0,a+PI)
+    // Leafy arms trained along the wire, with younger growth above.
+    const along=t=>[x+t*sin(a),z+t*cos(a)]
+    const [u,v]=along(-.08), [s,t]=along(.1)
+    obj(vines[k%3],0x5f8c38,u,y+1,v,.44,.42,.62,0,a)
+    obj(vines[(k+1)%3],k%3?0x8fb546:0xa6c64c,s,y+1.24,t,.4,.38,.6,0,a+PI)
     const side=k%2?-1:1
     bunch(x+.32*side*cos(a),y+.927,z-.32*side*sin(a),a)
   }
-  function lavender(x,y,z,a,k) {
-    obj(blades,0x5d824c,x,y,z,1,1,1,0,a)
-    for(let i=0;i<2;i++)obj(heads[i],i?0xd5aff9:k?0x8e68c5:0x7563bf,x,y,z,1,1,1,0,a)
-  }
-  return {bunch,vine,lavender}
+  return {bunch,vine}
 }

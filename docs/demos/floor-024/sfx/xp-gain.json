@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "xp-gain",
+  "title": "經驗值獲得",
+  "purpose": "短暫經驗值數字或經驗條更新",
+  "description": "兩點極短上挑，足以確認而不干擾戰鬥。",
+  "original": true,
+  "duration": 0.18,
+  "gain": 0.34,
+  "stackable": true,
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0, "duration": 0.09,
+      "frequency": { "from": 720, "to": 920, "curve": "exponential" }, "gain": 0.3,
+      "envelope": { "attack": 0.002, "decay": 0.025, "sustain": 0.2, "release": 0.04 },
+      "filter": { "type": "lowpass", "from": 9000, "to": 5400, "q": 0.6 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.055, "duration": 0.08,
+      "frequency": { "from": 920, "to": 1180, "curve": "linear" }, "gain": 0.2,
+      "envelope": { "attack": 0.002, "decay": 0.02, "sustain": 0.16, "release": 0.04 },
+      "filter": { "type": "lowpass", "from": 8200, "to": 5000, "q": 0.7 }
+    }
+  ]
+}

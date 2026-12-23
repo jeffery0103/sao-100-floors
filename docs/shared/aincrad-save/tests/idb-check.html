@@ -1,0 +1,108 @@
+<!DOCTYPE html><meta charset="utf-8"><title>aincrad-save IDB check</title><!-- AI-assisted (Claude Code). 在 repo 根目錄執行 python -m http.server 8000 --bind 127.0.0.1，開啟 http://127.0.0.1:8000/docs/shared/aincrad-save/tests/idb-check.html --><pre id="out">running…</pre>
+<script type="module">
+import { openSave, idbAdapter, createDefault, SLOT, STORE, hasKeyItem } from '../save.js';
+const out = [], ok = (c, m) => out.push((c ? 'PASS ' : 'FAIL ') + m);
+const name = 'aincrad-save-test-' + Date.now();
+const fake = new Map(); const legacy = { getItem: k => fake.get(k) ?? null, setItem: (k, v) => fake.set(k, v) };
+try {
+  const a = idbAdapter({ name });
+  const s80 = openSave({ floor: 80, adapter: a, legacy, channel: null, dev: false });
+  const s21 = openSave({ floor: 21, adapter: a, legacy, channel: null, dev: false });
+  ok((await s80.load()).status === 'empty', 'empty at start');
+  await s80.patch(w => { w.setFlag('flag_f080_caravan_song_heard', true); w.addKeyItem({ item_id: 'item-f021-soran-heirloom-flute' }); });
+  // 兩個 session 同時寫，交易不能互相蓋掉
+  await Promise.all([
+    s21.patch(w => w.setFlag('flag_f021_soran_tune_heard', true)),
+    s80.patch(w => w.setFlag('flag_f080_keepsake_identified', true)),
+  ]);
+  const d = (await s80.load()).doc;
+  ok(d.world_flags.flag_f021_soran_tune_heard && d.world_flags.flag_f080_keepsake_identified && d.world_flags.flag_f080_caravan_song_heard, 'concurrent patches both kept');
+  ok(hasKeyItem(d, 'item-f021-soran-heirloom-flute'), 'key item persisted');
+  ok(d.save_meta.rev === 3, 'rev=3, got ' + d.save_meta.rev);
+  const rej = await s80.patch(w => w.setFlag('flag_f021_x', 1));
+  ok(rej.status === 'rejected' && (await s80.load()).doc.save_meta.rev === 3, 'rejected patch aborts transaction');
+  ok(JSON.parse(fake.get('sao_save_state')).save_meta.rev === 3, 'legacy mirror updated');
+  const def = openSave({ floor: 1, legacy: null, channel: null, dev: false, readOnly: true });
+  const st = await def.storageStatus();
+  ok(st.backend === 'indexeddb' && st.persistent === true, 'default backend is IndexedDB');
+
+  // 真實 IndexedDB 交易在 put 之後被中止：回呼只跑一次，正式主檔不變，改存在記憶體
+  const abortNextPut = () => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (v, k) {
+      const r = put.call(this, v, k);
+      if (k === SLOT) { IDBObjectStore.prototype.put = put; const tx = this.transaction; queueMicrotask(() => tx.abort()); }
+      return r;
+    };
+  };
+  for (const action of ['patch', 'replace']) {
+    const n2 = name + '-' + action;
+    const b = idbAdapter({ name: n2 });
+    const seed = createDefault(24, 'PROTECTED'); seed.key_items = [{ item_id: 'flute', qty: 1 }];
+    await b.update(() => ({ puts: [[SLOT, JSON.stringify(seed)]] }));
+    let calls = 0, notes = 0;
+    const s = openSave({ floor: 24, adapter: b, legacy: null, channel: null, dev: false, onStorageIssue: () => notes++ });
+    await s.load();
+    abortNextPut();
+    const r = action === 'patch'
+      ? await s.patch(w => { calls++; w.setFlag('flag_f024_count', calls); return calls; })
+      : await s.replace(JSON.stringify(createDefault(24, 'OTHER')), { confirmed: true });
+    const kept = JSON.parse(await b.read()).player.handle;
+    if (action === 'patch') ok(r.ok && r.persistent === false && calls === 1 && notes === 1 && kept === 'PROTECTED' && hasKeyItem((await s.load()).doc, 'flute'), 'aborted patch: callback ran once, stored save untouched, kept in memory');
+    else ok(!r.ok && r.status === 'unavailable' && notes === 1 && kept === 'PROTECTED' && (await s.load()).doc.player.handle === 'PROTECTED', 'aborted replace: reports failure, stored save untouched');
+    indexedDB.deleteDatabase(n2);
+  }
+
+  // 資料庫版本比要求的新（打不開）：不當成沒有主檔，不讀舊鍵、不鏡像
+  const n3 = name + '-v2';
+  await new Promise((res, rej) => { const q = indexedDB.open(n3, 2); q.onupgradeneeded = () => q.result.createObjectStore(STORE).put('{}', SLOT); q.onsuccess = () => { q.result.close(); res(); }; q.onerror = () => rej(q.error); });
+  const stale = JSON.stringify(createDefault(15, 'STALE'));
+  const leg2 = new Map([['sao_save_state', stale]]); let reads = 0;
+  const legacy2 = { getItem: k => { reads++; return leg2.get(k) ?? null; }, setItem: (k, v) => leg2.set(k, v) };
+  const vb = openSave({ floor: 24, adapter: idbAdapter({ name: n3 }), legacy: legacy2, channel: null, dev: false });
+  const vr = await vb.load();
+  const vp = await vb.patch(w => w.setFlag('flag_f024_b', true));
+  ok(vr.status === 'unavailable' && vp.ok && vp.persistent === false && leg2.get('sao_save_state') === stale && reads <= 1, 'version-blocked database: no legacy import, no mirror');
+  indexedDB.deleteDatabase(n3);
+
+  // 別的分頁用版本 2 升級同名資料庫：舊連線要關閉，不擋升級；正在寫的那一筆照常存好，之後的寫入降級
+  const upgrade = (n) => new Promise((res, rej) => { const q = indexedDB.open(n, 2); q.onblocked = () => res('blocked'); q.onsuccess = () => { const g = q.result.transaction(STORE).objectStore(STORE).get(SLOT); g.onsuccess = () => { q.result.close(); res(JSON.parse(g.result)); }; }; q.onerror = () => rej(q.error); });
+  for (const busy of [false, true]) {
+    const n4 = `${name}-vc-${busy}`;
+    const ad4 = idbAdapter({ name: n4 });
+    await ad4.update(() => ({ puts: [[SLOT, JSON.stringify(createDefault(24, 'KEEP'))]] }));
+    let notes = 0, up = null;
+    const s = openSave({ floor: 24, adapter: ad4, legacy: null, channel: null, dev: false, onStorageIssue: () => notes++ });
+    await s.load();
+    const first = busy ? await s.patch(w => { up ||= upgrade(n4); w.setFlag('flag_f024_vc', true); }) : null;
+    const main = await (up ||= upgrade(n4));
+    const next = await s.patch(w => w.setFlag('flag_f024_vc2', true));
+    const seen = (await s.load()).doc.world_flags;
+    ok(main !== 'blocked' && main.player.handle === 'KEEP' && next.ok && next.persistent === false && notes === 1 && seen.flag_f024_vc2 === true
+      && (!busy || (first.persistent === true && main.world_flags.flag_f024_vc === true && seen.flag_f024_vc === true)), `database upgraded by another tab (${busy ? 'while writing' : 'idle'}): not blocked, session degraded once`);
+    indexedDB.deleteDatabase(n4);
+  }
+
+  // 連續送出四筆寫入，第一筆進行中別的分頁升級資料庫：最後看到的進度要包含全部四筆
+  {
+    const n5 = name + '-burst';
+    const ad5 = idbAdapter({ name: n5 });
+    await ad5.update(() => ({ puts: [[SLOT, JSON.stringify(createDefault(24, 'BURST'))]] }));
+    let notes = 0, up;
+    const s = openSave({ floor: 24, adapter: ad5, legacy: null, channel: null, dev: false, onStorageIssue: () => notes++ });
+    const col0 = (await s.load()).doc.player.col;
+    const rs = await Promise.all([0, 1, 2, 3].map(async (n) => {
+      const r = await s.patch(w => { if (n === 0) up = upgrade(n5); w.setPlayer({ col: w.get().player.col + 1 }); });
+      await s.load();
+      return r;
+    }));
+    const main = await up;
+    const end = (await s.load()).doc.player.col - col0, exported = JSON.parse(await s.exportJSON()).player.col - col0;
+    const saved = rs.filter(r => r.ok && r.persistent).length;
+    ok(rs.every(r => r.ok) && end === 4 && exported === 4 && main.player.col - col0 === saved && notes <= 1, `four queued writes during an upgrade: all kept in this tab, ${saved} saved to disk and reported as saved`);
+    indexedDB.deleteDatabase(n5);
+  }
+} catch (e) { ok(false, 'exception ' + e); }
+indexedDB.deleteDatabase(name);
+document.getElementById('out').textContent = out.join('\n');
+</script>

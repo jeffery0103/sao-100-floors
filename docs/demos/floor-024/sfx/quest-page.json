@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "quest-page",
+  "title": "任務板翻頁",
+  "purpose": "任務板切換列表或卡片",
+  "description": "紙刷中頻後接一點木邊，短而可連續翻動。",
+  "original": true,
+  "duration": 0.16,
+  "gain": 0.36,
+  "stackable": true,
+  "layers": [
+    {
+      "source": "noise", "start": 0, "duration": 0.1,
+      "frequency": { "from": 2400, "to": 800, "curve": "linear" }, "gain": 0.22,
+      "envelope": { "attack": 0.004, "decay": 0.05, "sustain": 0.08, "release": 0.03 },
+      "filter": { "type": "bandpass", "from": 3400, "to": 1200, "q": 1.1 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.075, "duration": 0.045,
+      "frequency": { "from": 320, "to": 260, "curve": "linear" }, "gain": 0.18,
+      "envelope": { "attack": 0.001, "decay": 0.014, "sustain": 0.08, "release": 0.025 },
+      "filter": { "type": "lowpass", "from": 2400, "to": 1500, "q": 0.8 }
+    }
+  ]
+}

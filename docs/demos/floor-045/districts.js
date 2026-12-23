@@ -1,6 +1,6 @@
 // MIT · F045 streets, shores and biomes. Dimensions in metres.
 import * as T from '../floor-041/three.module.min.js';
-import {isRidge,ground,wet,hits,roads,lakes,trunks,branches,gorgeEdges,places,block,canWalk,R} from './map.mjs';
+import {profiles,isRidge,ground,wet,hits,roads,lakes,trunks,branches,gorgeEdges,places,block,canWalk,R} from './map.mjs';
 const {PI,sin,cos,hypot,abs}=Math;
 const city=(x,z)=>z< -550&&z> -1610&&x> -1190&&x<1050;
 const town=(x,z)=>city(x,z)||hypot(x,z)<205;
@@ -31,6 +31,23 @@ export function furnish({box,add,post,hedge}){
  const iron=0x394d50,brass=0xb88a55,stone=0xa99377,wood=0x6b4934;
  const safe=(x,z,r)=>hypot(x,z)<R-4&&!hits(x,z,roads,r)&&canWalk(x,z)&&
   !places.some(([,a,b])=>hypot(x-a,z-b)<6+r);
+ // One continuous stone cheek per flight. Keep the walking lane at
+ // most eight metres wide even on a broad boulevard, and leave pads open.
+ for(const a of profiles.values()){
+  const rows=a.sections;
+  for(let i=0;i<rows.length;i++){
+   const first=rows[i];
+   if(first.kind!=='step')continue;
+   while(rows[i+1]?.kind==='step')i++;
+   const last=rows[i],run=last.r-first.l,dy=last.y+last.rise-first.y;
+   for(const side of [-1,1]){
+    const [x,z]=a.point((first.l+last.r)/2,side*(Math.min(8,a.width)/2-.11));
+    const angle=Math.atan2(a.dx,a.dz),pitch=-Math.atan2(dy,run);
+    box(stone,x,first.y+dy/2+.06,z,.22,.55,hypot(run,dy),angle,pitch);
+    box(brass,x,first.y+dy/2+.36,z,.24,.065,hypot(run,dy),angle,pitch);
+   }
+  }
+ }
  // Regular bay lengths along each bridge, shortened at junctions.
  for(const e of roads){
   if(isRidge(e))continue;
@@ -45,21 +62,21 @@ export function furnish({box,add,post,hedge}){
    for(const s of [-1,1]){
     const X=a+s*dz*(w*.5+.18),Z=b-s*dx*(w*.5+.18);
     if(roads.some(f=>f!==e&&hits(X,Z,[f],l*.6)))continue;
-    const y=ground(X,Z)+.52;
+    const y=profiles.get(e).level(l*(i+.5));
     if(span){
      // Paired stone piers and a transverse bearer every third bay.
      if(i%3===1){
       const px=X-s*dz*.87,pz=Z+s*dx*.87;
       post(0x686352,px,y-1.32,pz,.97,2.44,.97);
       box(stone,px,y-.8,pz,1.25,.29,1.25,angle);
-      if(s===1)box(wood,a,ground(a,b)-.28,b,w+.14,.33,.55,angle);
+      if(s===1)box(wood,a,y-.35,b,w+.14,.33,.55,angle);
      }
-     const delta=ground(X+dx*l/2,Z+dz*l/2)-ground(X-dx*l/2,Z-dz*l/2);
-     const rail=(c,h,t,d)=>box(c,X,y+h,Z,t,d,hypot(l,delta)+.02,angle,-Math.atan2(delta,l));
+
+     const rail=(c,h,t,d)=>box(c,X,y+h,Z,t,d,l+.02,angle);
      rail(stone,-.26,.52,.69);rail(wood,.53,.115,.13);rail(brass,.98,.18,.12);
      const px=X-dx*l/2,pz=Z-dz*l/2;
-     box(iron,px,y-delta/2+.38,pz,.32,1.46,.32,angle);
-     box(brass,px,y-delta/2+1.13,pz,.43,.13,.43,angle);
+     box(iron,px,y+.38,pz,.32,1.46,.32,angle);
+     box(brass,px,y+1.13,pz,.43,.13,.43,angle);
     }else if(s===(Math.floor(i/(built?8:22))%2?1:-1)&&safe(X,Z,.08)&&!wet(X,Z,.4)){
      const high=built?3.55:1.18;
      box(stone,X,y-.24,Z,.55,1.28,.55,angle);

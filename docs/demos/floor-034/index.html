@@ -13,20 +13,6 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }</script>
-  <meta name="description" content="SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。" />
-  <meta name="robots" content="index, follow, max-image-preview:large" />
-  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="SAO 100 Floors" />
-  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/" />
-  <meta property="og:title" content="第 34 層・哨站鎮 3D — 競獵之森與獸道哨站" />
-  <meta property="og:description" content="SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。" />
-  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="第 34 層・哨站鎮 3D — 競獵之森與獸道哨站" />
-  <meta name="twitter:description" content="SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。" />
-  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 34 層・哨站鎮 3D — 競獵之森與獸道哨站","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/","description":"SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -36,9 +22,9 @@
   <h1>競獵之森與獸道哨站</h1>
   <p class="desc">踏出轉移門，松脂與獸皮的氣味先撞上來。哨站鎮的告示板上只寫一句話：<br>
   <b>獵場不是無主之地，獵得太狠，整層樓會反過來獵你。</b><br>
-  找獵場監哈洛・芬恩領你的第一張獵照。</p>
+  找獵場監哈洛・芬恩領你的第一張獵照。出城門即五獵區——魔物巡邏、族群指數決定獸群多寡，崩落時獸群會衝向城牆。</p>
   <button id="link-start-btn" type="button">LINK START</button>
-  <div class="fine">WASD 移動・滑鼠拖曳視角・Shift 疾跑・E 互動・F 攻擊・Q 切換武器・M 地圖・Esc 選單・觸控搖桿支援<br>
+  <div class="fine">WASD 移動・滑鼠拖曳視角・左鍵點擊攻擊（武器平時斜背後背，攻擊自動拔劍）・空白鍵跳躍・Shift 疾跑・E 互動・F 攻擊・Q 切換武器・M 地圖・Esc 選單・觸控搖桿支援<br>
   生態狀態機 2D 原型：<a href="./board.html">board.html</a></div>
 </div>
 
@@ -48,7 +34,7 @@
     <div class="np-body">
       <div id="player-name"><span id="player-id">PLAYER</span></div>
       <div class="hp-wrap"><div id="hp-bar"></div></div>
-      <div class="hp-num"><span>HP 18450 / 18450</span><span class="lv">Lv.48</span></div>
+      <div class="hp-num"><span id="hp-num-text">HP 18450 / 18450</span><span class="lv">Lv.48</span></div>
     </div>
   </div>
 </div>
@@ -79,11 +65,12 @@
 <div class="hud" id="prompt"></div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="status-line"></div>
-<div class="hud" id="controls-help" hidden>WASD 移動・拖曳視角・滾輪縮放<br>Shift 疾跑・E 互動・M 地圖・Esc 選單</div>
+<div class="hud" id="controls-help" hidden>WASD 移動・拖曳視角・左鍵攻擊（自動拔劍，約 3 秒收回後背）・空白鍵跳躍<br>Shift 疾跑・E 互動・M 地圖・Esc 選單・出城門進五獵區</div>
 <div id="joystick"><div id="joystick-knob"></div></div>
 <button id="interact-btn" type="button" hidden>互動</button>
 <button id="attack-btn" type="button" hidden>攻擊</button>
 <button id="weapon-btn" type="button" hidden>武器</button>
+<button id="jump-btn" type="button" hidden>跳躍</button>
 <div id="teleport-flash" aria-hidden="true"></div>
 
 <section class="panel" id="dialog-panel" aria-live="polite">
@@ -113,6 +100,14 @@
   <h2>轉移門</h2>
   <div class="role">TELEPORT GATE・第 34 層傳送點</div>
   <div class="choices" id="teleport-choices"></div>
+</section>
+
+<!-- 圖克工坊：鍛造共用模組 S20 皮革防具訂製 -->
+<section class="panel" id="forge-panel" aria-live="polite">
+  <button class="close-x" data-close="forge-panel" type="button" aria-label="關閉">✕</button>
+  <h2>圖克工坊・皮革防具訂製</h2>
+  <div class="role">TUKE WORKSHOP・鍛造共用模組（S20）</div>
+  <div id="forge-body"></div>
 </section>
 
 <!-- 全螢幕地圖：Canvas 程序繪製（鎮平面圖／安全區／五區指數／NPC 即時位置） -->
@@ -168,13 +163,19 @@
         </div>
         <div class="side-label">配樂</div>
         <div class="seg"><button type="button" id="menu-music-btn">♪ 配樂：開</button></div>
+        <div class="side-label">音效（SoundForge）</div>
+        <div class="seg"><button type="button" id="menu-sfx-btn">🔊 音效：開</button></div>
+        <div class="side-label">天空（Shared Sky・JST 同步）</div>
+        <div class="seg"><button type="button" id="menu-flicker-btn">減少閃爍：自動</button></div>
         <div class="side-label">操作說明</div>
         <table class="help-table">
           <tr><th>移動</th><td>WASD（鏡頭相對）／觸控左下搖桿</td></tr>
-          <tr><th>視角</th><td>滑鼠或手指拖曳畫面・滾輪縮放</td></tr>
+          <tr><th>視角</th><td>滑鼠或手指拖曳畫面（拖曳不攻擊）・滾輪縮放</td></tr>
           <tr><th>疾跑</th><td>Shift</td></tr>
           <tr><th>互動</th><td>E／靠近 NPC 或告示板點右下「對話」按鈕；轉移門旁開傳送選單</td></tr>
-          <tr><th>攻擊</th><td>F／J／右下「攻擊」按鈕；Q 或「武器」按鈕切換武器</td></tr>
+          <tr><th>攻擊</th><td>滑鼠左鍵點擊／F／J／右下「攻擊」按鈕；武器非使用時斜背後背，攻擊自動拔到右手，約 3 秒無攻擊收回；Q 或「武器」按鈕切換武器（切換後先背後）</td></tr>
+          <tr><th>獵區</th><td>出三城門或轉移門傳送進 A–E 五獵區；魔物依族群指數增減，擊殺累積獵壓並掉落素材，E 區禁獵</td></tr>
+          <tr><th>跳躍</th><td>空白鍵／右下「跳躍」按鈕（空中可移動與攻擊）</td></tr>
           <tr><th>地圖</th><td>M／工具列「地圖」／點小地圖</td></tr>
           <tr><th>選單</th><td>Esc／工具列「選單」；↑↓ 切換分頁</td></tr>
         </table>
@@ -184,6 +185,5 @@
 </section>
 
 <script type="module" src="./main.js"></script>
-  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

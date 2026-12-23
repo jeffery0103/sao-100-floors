@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "town-night",
+  "title": "帕納雷澤・燈下航簿",
+  "scene": "帕納雷澤主城夜晚",
+  "description": "以 D Dorian 泛音與稀疏低音延續白天共同音，呈現潮濕而安靜的棧橋夜色。",
+  "original": true,
+  "bpm": 64,
+  "timeSignature": [4, 4],
+  "key": { "tonic": "D", "scale": "Dorian" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 64 },
+  "instruments": {
+    "glass": {
+      "waveform": "sine",
+      "range": [60, 88],
+      "gain": 0.13,
+      "envelope": { "attack": 0.04, "decay": 0.3, "sustain": 0.3, "release": 0.9 },
+      "filterHz": 7600
+    },
+    "bass": {
+      "waveform": "triangle",
+      "range": [36, 60],
+      "gain": 0.12,
+      "envelope": { "attack": 0.03, "decay": 0.18, "sustain": 0.56, "release": 0.8 },
+      "filterHz": 1500
+    },
+    "pad": {
+      "waveform": "sine",
+      "range": [48, 76],
+      "gain": 0.09,
+      "envelope": { "attack": 0.8, "decay": 0.5, "sustain": 0.58, "release": 1.2 },
+      "filterHz": 2600
+    }
+  },
+  "patterns": {
+    "glassA": [[0.5, 74, 1.25, 0.48], [2.5, 77, 0.75, 0.42], [3.5, 74, 0.5, 0.36]],
+    "glassB": [[0, 76, 1.5, 0.44], [2, 72, 0.75, 0.4], [3, 69, 0.75, 0.36]],
+    "glassC": [[0.5, 81, 1, 0.48], [2, 77, 1.25, 0.42], [3.5, 76, 0.5, 0.34]],
+    "glassD": [[0, 72, 1, 0.4], [1.5, 74, 0.75, 0.44], [2.5, 69, 1.25, 0.38]],
+    "bassA": [[0, 38, 3.5, 0.5]],
+    "bassB": [[0, 43, 2, 0.48], [2.5, 41, 1.25, 0.4]],
+    "bassC": [[0, 40, 3.5, 0.48]],
+    "padA": [[0, 57, 4, 0.34], [0, 62, 4, 0.28]],
+    "padB": [[0, 55, 4, 0.32], [0, 60, 4, 0.27]],
+    "padC": [[0, 53, 4, 0.3], [0, 57, 4, 0.28]]
+  },
+  "voices": [
+    {
+      "instrument": "glass",
+      "sequence": ["glassA", "glassB", "glassA", "glassC", "glassD", "glassB", "glassC", "glassA", "glassB", "glassD", "glassA", "glassC", "glassD", "glassB", "glassA", "glassD"]
+    },
+    {
+      "instrument": "bass",
+      "sequence": ["bassA", "bassA", "bassB", "bassA", "bassC", "bassC", "bassB", "bassA", "bassA", "bassB", "bassC", "bassA", "bassB", "bassC", "bassB", "bassA"]
+    },
+    {
+      "instrument": "pad",
+      "sequence": ["padA", "padA", "padB", "padA", "padC", "padC", "padB", "padA", "padA", "padB", "padC", "padA", "padB", "padC", "padB", "padA"]
+    }
+  ]
+}

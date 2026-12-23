@@ -3,7 +3,7 @@ import * as T from '../floor-041/three.module.min.js';
 import {meadow} from './understory.js';
 import {buildGardens} from './gardens.js';
 import {buildMarket} from './market.js';
-import {arrivalTilt,plateau,R,eye,roofY,places,roads,branches,trunks,lakes,waterColors,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
+import {arrivalTilt,plateau,R,eye,roofY,places,roads,branches,trunks,lakes,waterColors,landingNear,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
 import {createAincradCinemaPipeline} from './cinema.js';
 import {buildWorks} from './waterworks.js';
 import {build} from './landscape.js';
@@ -13,7 +13,14 @@ const scene=new T.Scene();
 const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
 const canvas=renderer.domElement;
 document.body.append(canvas);
-renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.25:1.55));
+canvas.tabIndex=0;
+let boost=false,photo=false,tap=null;
+function pixelRatio(){
+ const normal=Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.25:1.55);
+ // Bound the offscreen HDR buffers on high-density tablets.
+ return boost?Math.max(normal,Math.min(devicePixelRatio,Math.sqrt(4194304/(innerWidth*innerHeight)))):normal;
+}
+renderer.setPixelRatio(pixelRatio());
 const sun=new T.DirectionalLight(0xffedd0,2.15);
 scene.background=new T.Color(0xc9e3eb);
 const skyLight=new T.HemisphereLight(0xe4f3ff,0xc3ada0,1.55);
@@ -129,6 +136,7 @@ $('dusk').onclick=()=>{
 function resize(){
  cachedMap=null;
  const w=innerWidth,h=innerHeight;
+ if(renderer.getPixelRatio()!==pixelRatio())renderer.setPixelRatio(pixelRatio());
  renderer.setSize(w,h);alternate?.resize();pov.aspect=w/h;pov.fov=w<h?75:63;pov.updateProjectionMatrix();
  span=R*2/Math.min(w*.91,h*.79)/zoom;
  Object.assign(atlas,{left:-w*span/2,right:w*span/2,top:h*span/2,bottom:-h*span/2});
@@ -188,11 +196,19 @@ function stop(){
  keys.clear();fingers.clear();stick.set(0,0);rise=0;
  $('pad').firstElementChild.style.transform='';
 }
-function switchMode(next){
+function switchMode(next,teleport=false){
 
  stop();
  cachedMap=null;
- if(next==='walk')spawn(place);
+ if(next==='walk'){
+  if(!teleport&&mode==='fly'){
+   const spot=landingNear(cursor.x,cursor.z);
+   if(!spot)return;
+   const [x,z]=spot;
+   cursor.set(x,height(x,z)+eye,z);
+   tilt=clamp(tilt,-.35,.35);travelled=0;refreshHud=true;
+  }else if(teleport||mode!=='walk')spawn(place);
+ }
  if(next==='fly'){
   if(mode==='map')cursor.set(center.x,Math.max(215,ground(center.x,center.z)+42),center.z);
   else if(mode==='walk')cursor.y=Math.max(cursor.y+65,ground(cursor.x,cursor.z)+8);
@@ -222,7 +238,7 @@ function switchMode(next){
 function land(i){
  place=i;
  if($('dest').open)$('dest').close();
- switchMode('walk');
+ switchMode('walk',true);
 }
 const labels=places.map(([name,x,z,,desc],i)=>{
  const row=document.createElement('button');
@@ -267,16 +283,58 @@ $('close').onclick=()=>$('dest').close();
 $('reset').onclick=()=>switchMode('map');
 $('plus').onclick=()=>setZoom(zoom*1.6);
 $('minus').onclick=()=>setZoom(zoom/1.6);
+function returnFocus(e){
+ if(!alternate&&e.target.closest?.('button')&&!document.querySelector('dialog[open]'))canvas.focus({preventScroll:true});
+}
+document.addEventListener('click',returnFocus);
 window.onresize=resize;window.onblur=stop;
-window.onkeydown=e=>{if(!alternate&&!$('dest').open)keys.add(e.code)};
+function setPhoto(active){
+ stop();tap=null;photo=active;
+ canvas.focus({preventScroll:true});
+ document.body.toggleAttribute('data-photo',active);
+ grid.visible=!photo&&gridOn&&mode==='map';
+ cachedMap=null;refreshHud=true;
+}
+$('settings').onclick=()=>{stop();$('options').showModal()};
+$('dismiss').onclick=()=>$('options').close();
+$('photo').onclick=()=>{$('options').close();setPhoto(true)};
+$('boost').onclick=()=>{
+ boost=!boost;
+ $('boost').ariaPressed=String(boost);
+ $('boost').firstElementChild.textContent=boost?'開啟':'關閉';
+ resize();invalidate();
+};
+const editable=el=>el?.isContentEditable||el?.matches?.('input,textarea,select');
+function lostFocus(){
+ if(document.hidden||editable(document.activeElement))stop();
+}
+document.addEventListener('visibilitychange',lostFocus);
+document.addEventListener('focusin',lostFocus);
+window.onkeydown=e=>{
+ if(alternate||e.isComposing||e.keyCode===229||!document.hasFocus()||document.hidden||
+    document.querySelector('dialog[open]')||editable(document.activeElement)||e.composedPath().some(editable))return;
+ if(![canvas,document.body].includes(document.activeElement))return;
+ if(e.code==='KeyP'||photo&&e.code==='Escape'){
+  if(!e.repeat)setPhoto(!photo);
+  e.preventDefault();return;
+ }
+ keys.add(e.code);
+};
 window.onkeyup=e=>keys.delete(e.code);
 canvas.onwheel=e=>{if(!alternate&&mode==='map')setZoom(zoom*Math.exp(-e.deltaY*.0015))};
 canvas.onpointerdown=e=>{
  if(alternate)return;
+ canvas.focus({preventScroll:true});
+ tap=photo&&!fingers.size?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
  canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY));
 };
 canvas.onlostpointercapture=e=>fingers.delete(e.pointerId);
+canvas.onpointerup=e=>{
+ if(tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<7)setPhoto(false);
+ tap=null;
+};
 canvas.onpointermove=e=>{
+ if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=7)tap=null;
  const p=fingers.get(e.pointerId);if(!p)return;
  const dx=e.clientX-p.x,dy=e.clientY-p.y;
  if(mode==='map'){
@@ -362,7 +420,7 @@ function frame(now){
    routes.setAttribute('viewBox',[center.x-w/2,center.z-h/2,w,h].join(' '));
   }
   atlas.position.set(center.x,8000,center.z+.001);atlas.lookAt(center);
- }else if(!$('dest').open){
+ }else if(!$('dest').open&&!$('options').open){
   const steps=Math.max(1,Math.ceil(dt*60));
   for(let i=0;i<steps;i++)travel(dt/steps);
  }
@@ -373,7 +431,7 @@ function frame(now){
  const village=!map&&Math.hypot(cursor.x+1000,cursor.z+900)<400;
  gardens.update(village,close,now,map?null:cursor);
  ceiling.userData.flow.value=now*.001;
- ceiling.userData.frontages(map?null:cursor);
+ ceiling.userData.frontages(map?null:cursor,map?null:camera,boost);
  const occluded=mode==='walk'&&cursor.x<170&&cursor.x>36&&Math.abs(cursor.z+234)<33&&cursor.y<54&&Math.sin(yaw)>.23;
  undergrowth(mode==='walk'&&!occluded?cursor:null);
  works.update(map?null:cursor,mode==='walk',dusk,now,occluded);
@@ -423,20 +481,26 @@ export function dispose(){
  disposed=true;
  alternate=null;
  renderer.setAnimationLoop(null);
+ document.removeEventListener('visibilitychange',lostFocus);
+ document.removeEventListener('focusin',lostFocus);
+ document.removeEventListener('click',returnFocus);
  window.removeEventListener('pagehide',leave);
  window.onkeydown=window.onkeyup=window.onresize=window.onblur=null;
  stop();
  for(const el of document.querySelectorAll('button,#pad,canvas')){
-  el.onclick=el.onpointerdown=el.onpointermove=el.onlostpointercapture=el.onwheel=null;
+  el.onclick=el.onpointerdown=el.onpointerup=el.onpointermove=el.onlostpointercapture=el.onwheel=null;
  }
  $('labels').replaceChildren();
  $('list').replaceChildren();
+ if($('options').open)$('options').close();
+ document.body.removeAttribute('data-photo');
  if($('dest').open)$('dest').close();
  const resources=new Set();
  scene.traverse(o=>{
   if(o.isInstancedMesh)o.dispose();
   if(o.geometry)resources.add(o.geometry);
   if(o.material)resources.add(o.material);
+  if(o.material?.map?.isCanvasTexture)resources.add(o.material.map);
  });
  for(const resource of resources)resource.dispose();
  cinema.dispose();probe.dispose();works.dispose();
@@ -446,5 +510,6 @@ export function dispose(){
  timer?.dispose();
  renderer.dispose();
  canvas.remove();
+ routes.remove();
  return {...renderer.info.memory};
 }

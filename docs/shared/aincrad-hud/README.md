@@ -1,8 +1,15 @@
+---
+ai_assisted: true
+ai_role: "協助調整觸控預設版面與相容性測試"
+human_curator: "@jeffery0103"
+human_reviewed: false
+---
+
 # 共用觸控 HUD（aincrad-hud）
 
 [試驗頁 Demo](index.html) · 討論：Issue #355 · 動作識別碼：[RFC-0004](../../../rfcs/0004-unified-desktop-input.md) · 事件約定：#355「共用動作事件對照表 v0.1 · Draft」
 
-> 狀態：**第一版**，依 #355 站長定案製作：獨立模組（跟 `aincrad-ui` 分開）、橫向為建議預設並有直向版面、遵守 safe-area、搖桿常駐半透明且按下處即起點、動作一律用 RFC-0004 識別碼、不為單一樓層加按鈕、互動提示不擋右下拇指區、玩家可自訂位置／大小／透明度並可恢復預設。還沒有樓層接入；本模組不修改 `aincrad-ui`。
+這個模組提供橫向與直向的觸控版面，依安全區定位、使用 RFC-0004 動作識別碼，並支援玩家調整位置、大小和透明度。
 
 ## 檔案
 
@@ -76,13 +83,13 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 | `move.forward/left/back/right` | 左半邊浮動搖桿 | 各軸除以半徑並夾在 [−1,1]（右正、下正），長度 ≤ 0.18 歸零，正規化後分量 ≥ sin(π/8) 即啟用該軸，八向。方向改變時依 forward、left、back、right 順序先送所有 `stop` 再送 `start`。多個來源（觸控、WASD）同一方向時，第一個來源送 `start`、最後一個離開才送 `stop`。被拒的 `start` 不送孤立 `stop`。 |
 | `camera.look` | 右半邊空白處拖曳 | 按下只記起點；每筆非零位移送 `fire`，附 `dx`、`dy`（CSS px，右正下正，不乘裝置像素比或幀時間）；放開不送。 |
 | `world.interact` | 角色旁的提示 | 只認第一個來源。觸控在同一顆按鈕內放開才送一次 `fire`（附 `target`）；滑出即作廢，滑回不復活；放開時再用放開座標和按鈕當下的範圍核對一次，在外面放開（包括手指沒動、提示跟著角色移走）同樣作廢。鍵盤 F 按下立即送 `fire`。按著的目標消失時 HUD 先撤銷這根手指。 |
-| `move.sprint` | 閃避鍵 | 首按到最後放開共用計時。**B**（預設）：按下送 `tap`，達 180 ms 送 `hold`，最後放開時若 `hold` 已受理送 `stop`。**A**：達 180 ms 送 `hold`、放開送 `stop`；未達門檻放開才送 `tap`。滑出按鈕即取消該來源。 |
+| `move.sprint` | 閃避鍵 | 首按到最後放開共用計時。**B**（預設）：按下送 `tap`，達 180 ms 送 `hold`，最後放開時若 `hold` 已受理送 `stop`。**A**：達 180 ms 送 `hold`、放開送 `stop`；未達門檻放開才送 `tap`。滑出按鈕即取消該來源。觸控來源的 `hold` 可能延後送出，等待餘裕最多 150 ms（見下方「與對照表的差異」）。 |
 
 - 沒有 `cancel` 階段。旋轉、切到背景、失焦時送 `{type:'reset', reason}`（`orientation`／`hidden`／`blur`），橋接器清空所有來源後呼叫 `adapter.reset(reason)`，不再派送 `stop`。
 - 單一手指的系統取消（`pointercancel`）只釋放這根手指持有的操作。
 - 手指「滑出」以按鈕外框再加 12 px 判定；閃避鍵在外面放開等同滑出。
 - `move.sprint` 的 `hold` 附 `thresholdMs`（判定門檻）、`graceMs`（這次多等的時間）、`heldMs`（送出當下距按下的時間），判定門檻和實際派送延遲分開記錄。`grace` 只用在觸控來源：只有鍵盤 Shift 按著時不延後。
-- **與對照表的差異（待討論）**：低階手機主執行緒忙時，放開事件可能晚 30–100 ms 才送到。HUD 量測最近 16 筆按下／放開的送達延遲，`tick` 附上 `grace`（上限 150 ms），橋接器等到 `180 + grace` ms 才主動送 `hold`；短長按仍只依事件時間戳判定。
+- **與對照表的差異（已核准，#355 維護者 2026-12-20 定案）**：判定門檻仍是對照表的 180 ms，短長按只依事件時間戳判定；差別只在「主動送 `hold` 的時機」可能比 180 ms 晚。入門機主執行緒忙時，放開事件可能晚 30–100 ms 才送到，若照常數在 180 ms 就送 `hold`，已經放開的短按會被誤判成長按。因此 HUD 記錄最近 16 筆離散指標事件（按下、放開）從發生到處理的延遲，取最大值當等待餘裕 `grace`，上限 150 ms，隨 `tick` 送給橋接器；橋接器等到 `180 + grace` ms 仍沒收到放開才送 `hold`（最晚 330 ms）。放開時若依時間戳已達 180 ms，會先補送 `hold` 再處理放開。實際多等的時間記在 `hold` 的 `graceMs`。只有觸控來源套用 `grace`，鍵盤 Shift 照常在 180 ms 送出；裝置不延遲時 `grace` 趨近 0，行為和對照表相同。
 
 ### 表外的動作（依 RFC-0004，還沒進 v0.1 對照表）
 
@@ -95,30 +102,31 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 ## 版面
 
-- **橫向（建議預設）**：HP 與選單鍵在左上；搖桿在左下（常駐半透明，閒置降到 35% 但不消失，按下處即起點）；右下拇指區採常見的手機動作遊戲配置：攻擊最大、偏右下，閃避在最角落，跳躍在攻擊右上，輪盤在攻擊上方偏左，劍技與爆發在攻擊左側；小地圖槽在右上，隊友頭像排在小地圖左邊一橫排；互動提示貼在角色右側。
-- **直向**：同一組按鍵依畫面寬度等比縮小（不小於 0.36 倍草圖比例），所有觸控目標仍 ≥ 48 CSS px；若碰到搖桿待機位置就把待機位置往上移。隊友頭像改成右側一欄（排在小地圖下方）；互動提示改到角色正下方，並夾在拇指區與搖桿上方。HP 條寬度限制在畫面 44%。
-- 隊友頭像的排法由程式判斷：右側放得下一欄就一欄，放不下就右上一橫排（實測橫向 941×415 一欄只有 167 px，4 位要 216 px）。
-- **safe-area**：所有位置都避開 `env(safe-area-inset-*)`。實機量測：ROG Phone 6D 全螢幕直向 411×932、橫向 932×411，四邊都是 0（無瀏海、全螢幕時手勢條隱藏）；有瀏海或打孔鏡頭的手機還沒在實機量過。
+- **橫向與直向**顯示小地圖時，地圖預設在左上，選單鍵在旁，HP 條在下方。樓層未提供小地圖或關閉小地圖時，HP 和讀數沿用左上選單右側的預設位置。已自訂的選單和小地圖優先保留位置，HP 和讀數會避開它們。
+- **隊友頭像**預設在右側直排一欄。高度受限時先收窄間距，保留 48 CSS px 頭像。若仍與未自訂的跳躍鍵相交且左側有空位，跳躍鍵稍向左讓位。已自訂的位置優先，右欄放不下時向內讓位。可用高度不足以容納頭像時，才隨高度縮小頭像。
+- **搖桿與動作鍵**沿用左下搖桿、右下動作區。直向仍依畫面寬度調整動作鍵的間距與搖桿待機位置。互動提示在橫向從角色右側、直向從角色下方開始尋找空位，避開隊友與動作鍵。
+- 請使用 `viewport-fit=cover`，讓 HUD 取得 `env(safe-area-inset-*)` 的安全區數值。
 - 按鍵外層只用 `transform: translate3d` 定位（合成層、不重排）；按下時只有內層 `.th-face` 變色與微縮，位置不動。
-- **小地圖槽**：HUD 不畫地圖，只在右上角提供圓形容器。樓層用 `setMinimap(el)` 放入自己的小地圖，再依自己的設定（例如共用選單的 `prefs.radar`）呼叫 `showMinimap(true／false)`。容器不接觸控，在上面拖曳照樣轉鏡頭。
+- **小地圖槽**供樓層使用 `setMinimap(el)` 放入地圖，並透過 `showMinimap(true／false)` 跟隨樓層或共用選單的雷達設定。觸控可穿過小地圖繼續轉鏡頭。
 
 ## 玩家自訂（位置、大小、透明度）
 
 - `hud.editLayout(true)` 進入編輯模式：遊戲輸入暫停（先送 `reset`，放開所有按著的鍵），拖曳任何按鍵即可移動；點一下選取後可調大小（60–160%）、透明度（20–100%）或「重設這一項」；「全部恢復預設」重設目前方向；「完成」離開。拖出畫面時會夾回 safe-area 內。
 - 可調項目：搖桿、攻擊、劍技、爆發、閃避、跳躍、輪盤、選單、隊友頭像（整組）、小地圖槽。
 - **直向、橫向各存一份**，因為兩種方向的預設位置完全不同。
-- 存在瀏覽器 `localStorage` 的 **`aincrad-hud.layout.v1`**，跨樓層共用，跟樓層存檔（例如 `sao_save_state`）分開，只存版面。格式：`{ v:1, portrait:{ 項目:{dx,dy,scale,opacity} }, landscape:{…} }`，`dx`／`dy` 是相對預設位置的 CSS px。資料壞掉或版本不符時回到預設；跟預設相同的項目不存，全部是預設時刪掉這個鍵。
+- 版面存在瀏覽器 `localStorage` 的 **`aincrad-hud.layout.v1`**，跨樓層共用，與樓層進度分開。原有的 `{v:1, portrait:{項目:{dx,dy,scale,opacity}}, landscape:{…}}` 仍可讀取。已自訂的選單、小地圖和隊友保留原有錨點，重設該項後才使用新預設。
+- 新拖曳的選單、小地圖及隊友可帶 `anchor:'safe-area'`，其 `dx`／`dy` 以各方向的安全區為基準。首次只調整大小或透明度時，選單、小地圖、隊友及跳躍以 `anchor:'auto'` 保留自動定位。資料壞掉或版本不符時回到預設。全部恢復預設時移除版面鍵。
 - 其他 API：`hud.resetLayout('portrait'|'landscape')`（不給參數＝兩個方向都重設）、`hud.editing`、`hud.layoutPrefs`。
 - **入口**：試驗頁放在「測試清單」裡（`?edit=1` 可直接進入）。如果站長覺得合適，或許可以在 `aincrad-ui` 的設定頁加一個「調整觸控按鍵」項目，按下時呼叫 `hud.editLayout(true)`；本模組不會去改 `aincrad-ui`，這只是建議。
 
 ## 測試
 
-- 測試（不需要安裝套件，Node 22 以上；HUD 與鍵盤的測試會用本機的 Chrome 無頭模式跑，找不到 Chrome 時自動略過，可用 `CHROME_PATH` 指定）：`node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`。涵蓋橋接器（八向、多來源、短長按 A／B、grace、滑出、跳躍、互動、`ui.back`、重設、adapter 例外）、版面偏好（讀寫、壞資料、範圍、直橫分開、恢復預設、夾在畫面內），以及 HUD 與鍵盤（放開座標核對、輪盤開啟被拒、輪盤放開時重算方向、按住時銷毀再重建、組合鍵／組字、文字輸入類與按鈕類焦點、編輯模式停用遊戲鍵與 Esc、停用時取消鍵盤閃避來源但保留觸控來源、焦點切換不卡鍵）。
+- 執行 `node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`（Node 22 以上）。測試涵蓋橋接器、鍵盤與觸控輸入、版面偏好、新舊版面及地圖收合。HUD 的瀏覽器測試使用本機的 Chrome 無頭模式，可用 `CHROME_PATH` 指定安裝位置。
 - 試驗頁：`?debug=1` 顯示指標、派送紀錄、safe-area、重設次數；`?party=0` 單人樓層；`?radar=0` 關閉小地圖；`?dodge=a` 切換閃避方案；`?edit=1` 直接進入編輯模式。
 
 ## 尚未包含
 
-攻擊、技能、輪盤的實際戰鬥；長按頭像切換並放爆發（`party.burst`）；雙指縮放鏡頭；落下鍵（`move.drop`）；改鍵；滑鼠右鍵疾跑與鎖鼠轉鏡；樓層接入（第 1 層的左下雷達還沒搬進小地圖槽）；有瀏海手機的實機 safe-area 量測。
+攻擊、技能、輪盤的實際戰鬥、長按頭像切換並放爆發（`party.burst`）、雙指縮放鏡頭、落下鍵（`move.drop`）、改鍵、滑鼠右鍵疾跑與鎖鼠轉鏡。
 
 ## 授權
 
@@ -126,4 +134,4 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 ---
 
-**English summary.** `aincrad-hud` is a shared touch HUD kept apart from `aincrad-ui`. The HUD draws every touch control and only calls `bridge.send(msg)`; `createActionBridge(adapter)` turns finger and key sources into RFC-0004 actions per the #355 mapping table v0.1 (8-way `move.*` start/stop, `camera.look` fire with CSS-px deltas, `world.interact` on release inside, `move.sprint` with a shared 180 ms timer and schemes A/B). Outside the table: `move.jump` start/stop, `combat.attack`, `combat.skill`/`combat.burst` (E/Q), the `ui.wheel` direction wheel, `party.select` avatars (only when a floor registers a party) and `ui.back` from the top-left menu button, Esc and, with `trapBack`, the Android back gesture. Landscape is the recommended default; portrait scales the thumb cluster, stacks party avatars in a column and moves the interaction prompt below the character. Safe-area insets are respected. A floor-provided minimap goes into a top-right slot. Players can drag, resize and fade every control in an edit mode (`hud.editLayout(true)`), with per-item and full reset; the layout is stored per orientation in `localStorage` under `aincrad-hud.layout.v1`, separate from floor saves. Unit tests: `node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`.
+**English summary.** The shared touch HUD sends RFC-0004 actions through `createActionBridge(adapter)`. A visible minimap sits at the upper left with the menu beside it and HP below. Without a visible minimap, HP and the readout sit to the right of the default menu. Party avatars form one column at the right and shift inward to leave room for the action buttons. `hud.editLayout(true)` lets players drag, resize and fade touch controls. Preferences use `aincrad-hud.layout.v1` by orientation. Existing custom positions take priority and resetting a control restores its current default. The layout uses safe-area insets and applies when the floor mounts the touch HUD. Approved difference from the v0.1 mapping table (#355, 2026-12-20): the long-press threshold stays 180 ms by event timestamps, but for touch sources the bridge may send `hold` later, waiting an extra grace equal to the largest of the last 16 discrete pointer-event delays, capped at 150 ms (reported as `graceMs`); the keyboard is not delayed.

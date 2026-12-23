@@ -2,7 +2,7 @@
 # 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
 # glTF / Three.js 統一轉換：X = map.x（東）、Y = map.floor_z（上）、Z = -map.y（北為 -Z）
 floor: 90
-map_version: "3.0"
+map_version: "5.8"
 name_zh: "第 90 層：蒼穹迴廊"
 name_en: "Floor 90: Celestial Corridor"
 strata_act: 9
@@ -21,9 +21,11 @@ dimensions:
   area_km2: 1.89
   slab_thickness_m: 35.0             # 厚 35 m 實心岩鐵底板，東谷(-10m)與調音室(-18m)全包於內絕不穿透第 89 層
   slab_bottom_z_m: -35.0
-  ceiling_z_m: 220.0
-  floor_91_radius_m: 750.0           # 外圈 750–775 m 為 25 m 無遮蔽平流層星海帶
-  floor_91_truss_bottom_z_m: 204.0   # 遮天不規則冷白鋼天文巨鐘與低垂巨擺由此懸掛（遮蔽 65%+ 天空）
+  ceiling_z_m: 322.0                 # 實機第 91 層承重頂板高度 Y = 322.0 m（world-data.js / ceiling-megaclock.js v2.0）
+  floor_91_radius_m: 626.0           # 完整無缺口圓盤（圓心偏南 y=-118m / Three.js Z=+118m，使正北星海劍塚自然直通星海）
+  floor_91_truss_bottom_z_m: 314.0   # v2.0《渾天星殿巨構》22 顆 Y 輻條巨輪與 125m 星盤巨擺懸掛桁架底高
+  megaclock_pendulum_lowest_z_m: 80.5 # Ø37m 極座標星盤八芒巨擺最低點嚴守 Y = 80.50 m
+  lower_89_abyss_z_range_m: [-2240.0, -195.0] # v3.1 1–89 層 7 環同軸實心巨塔深淵（4,600 雪屋 × 30,000 萬家燈火）
   steel_visibility_percent: 90
   tower_cone_geometry: "艾恩葛朗特為下寬（10 km）上窄（1.55 km）開放通風正圓錐，南緣俯瞰下方 1–89 層必呈向外凸（Convex）階梯外坡"
 
@@ -42,7 +44,7 @@ art_scale_compliance:
   door_size_m: [1.5, 2.4]
   max_town_house_stories: 3              # 嚴禁現代高樓！一般民居限 2–3 層低矮歐風斜頂白石屋
   boss_arena_diameter_m: 96.0
-  boss_arena_ceiling_m: 220.0            # 無頂星海劍塚直通平流層天穹
+  boss_arena_ceiling_m: 322.0            # 無頂星海劍塚直通平流層天穹
   male_height_m: 1.72
   female_height_m: 1.62
   eye_height_m: 1.58
@@ -160,10 +162,10 @@ zones:
     safe_zone: false
     center: { x: 0.0, y: 120.0 }
     floor_z: 18.0                       # 北荒原高台基準 +18 m
-    top_z: 204.0
+    top_z: 314.0
     radius_m: 195.0
     landmarks:
-      - { id: "overhead-megaclock-pendulum", name: "壓頂遮天冷白鋼巨鐘＆低垂黑鋼巨擺（12.0s × 38 Hz 全層視覺與聽覺心跳）", pos: { x: 0.0, y: 110.0, floor_z: 18.0, pivot_z: 204.0 } }
+      - { id: "overhead-megaclock-pendulum", name: "壓頂遮天冷白鋼巨鐘＆低垂黑鋼巨擺（12.0s × 38 Hz 全層視覺與聽覺心跳）", pos: { x: 0.0, y: 110.0, floor_z: 18.0, pivot_z: 314.0 } }
       - { id: "last-camp-before-blade", name: "劍前最後孤營（城外孤寂微地標 #3：孤火、雙聯軍戰旗與磨刀石箱）", pos: { x: -24.0, y: 380.0, floor_z: 22.0 } }
       - { id: "resonance-gate-1", name: "第一劍技共鳴門（斬擊衝量鎖＋試劍偶與原生古劍架）", pos: { x: 0.0, y: -15.0, floor_z: 18.0 } }
       - { id: "resonance-gate-2", name: "第二劍技共鳴門（突刺衝量鎖）", pos: { x: 0.0, y: 85.0, floor_z: 18.0 } }
@@ -231,7 +233,7 @@ zones:
     sealed_on_entry: true
     center: { x: 0.0, y: 505.0 }
     floor_z: 24.0
-    top_z: 220.0
+    top_z: 322.0
     diameter_m: 96.0
     radius_m: 48.0
     mechanics_geometry:

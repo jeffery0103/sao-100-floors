@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "id": "fish-strain",
+  "title": "張力警告",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.28,
+  "gain": 0.933756,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0,
+      "duration": 0.092,
+      "frequency": {
+        "from": 780,
+        "to": 1040,
+        "curve": "exponential"
+      },
+      "gain": 0.4,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.038333,
+        "sustain": 0.32,
+        "release": 0.032857
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.145,
+      "duration": 0.092,
+      "frequency": {
+        "from": 850,
+        "to": 1220,
+        "curve": "exponential"
+      },
+      "gain": 0.44,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.038333,
+        "sustain": 0.32,
+        "release": 0.032857
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.15,
+      "duration": 0.09,
+      "frequency": {
+        "from": 1700,
+        "to": 2010,
+        "curve": "exponential"
+      },
+      "gain": 0.12,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0375,
+        "sustain": 0.32,
+        "release": 0.032143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

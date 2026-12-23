@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<title>尼德拉特與清流石窟｜第 085 層 · 試玩 v0.3</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"../floor-041/three.module.min.js","three/addons/":"../floor-010/vendor/"}}</script>
+<meta name="description" content="SAO 100 Floors 第 85 層「尼德拉特與清流石窟」瀏覽器試玩：轉移門廣場、霧林道、豐饒林道、迷樹、幻燈湖畔、流水迴廊與清流石窟。原創補完場景。">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0c1a26;font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#f4f1e6;touch-action:none;-webkit-user-select:none;user-select:none}
+#stage canvas{display:block}
+.panel:not(:where(#menu *)){position:fixed;background:rgba(14,30,40,.62);border:1px solid rgba(220,240,255,.35);border-radius:10px;backdrop-filter:blur(6px)}
+header.panel{left:12px;top:12px;padding:8px 14px}
+header.panel small{letter-spacing:.15em;color:#9fd8e8;font-size:11px}
+header.panel h1{margin:2px 0 4px;font-size:16px}
+#zone{font-size:14px;color:#ffe6a8}
+#coords,#fps{font-size:11px;color:#b8cdd6}
+.btns{position:fixed;right:12px;top:192px;display:flex;flex-direction:column;gap:8px}
+button{font:inherit;font-size:13px;color:#f4f1e6;background:rgba(14,30,40,.7);border:1px solid rgba(220,240,255,.4);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:36px}
+button[aria-pressed=true]:not(.round){background:#2a6f8a}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+#help{left:12px;bottom:12px;padding:6px 12px;font-size:12px;color:#cfe0e6}
+#joy,#runbtn{display:none}
+body.touch #joy{display:block;position:fixed;left:24px;bottom:28px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4)}
+#joy i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
+body.touch #runbtn{display:block;position:fixed;right:28px;bottom:40px;width:72px;height:72px;border-radius:50%}
+body.touch #help{display:none}
+/* 訊息、Boss 血條與字幕的位置和寬度由 hud-layout.js 決定 */
+#toast{position:fixed;left:0;top:18%;box-sizing:border-box;padding:10px 22px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;color:#fff7dc}
+#toast.on{opacity:1}
+#mapview{position:fixed;inset:0;display:none;background:rgba(6,14,20,.82);z-index:20;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box}
+#mapview.on{display:flex}
+#bigmap{width:min(78vh,62vw);height:min(78vh,62vw);background:#f8f4e6;border-radius:12px}
+#minimapCanvas{display:block;border-radius:50%;cursor:pointer}
+#side{display:flex;flex-direction:column;gap:6px;max-height:90vh;overflow:auto}
+#side h2{margin:0 0 6px;font-size:16px}
+#travel button{display:block;width:100%;text-align:left;margin-bottom:6px}
+@media (max-aspect-ratio:1/1){#mapview{flex-direction:column}#bigmap{width:92vw;height:92vw}.btns{top:140px}header.panel{padding:6px 10px}header.panel h1{font-size:13px}#zone{font-size:12px}}
+body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0c1a26;z-index:30;font-size:15px}
+#pbar{position:fixed;left:12px;bottom:46px;width:min(300px,60vw);padding:8px 10px;font-size:12px}
+.bar{height:10px;background:rgba(0,0,0,.45);border-radius:5px;overflow:hidden;margin:3px 0}
+.bar i{display:block;height:100%;width:100%;background:#5bd06a;transition:width .12s}
+#spfill{background:#4fb6ff}
+#pbar .row{display:flex;justify-content:space-between;color:#d8e8ee}
+#pstatus{color:#ffb4a0;min-height:14px}
+#bossbar{position:fixed;left:0;top:12px;box-sizing:border-box;width:min(520px,60vw);padding:8px 12px;display:none;z-index:5}
+#bossbar.on{display:block}
+#bossbar h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
+#bhpfill{background:#d8434a}
+#bheads{display:flex;gap:6px;font-size:12px;flex-wrap:wrap}
+#bheads span{border:2px solid;border-radius:6px;padding:1px 6px}
+#bheads span.broken{opacity:.55;text-decoration:line-through}
+#bseal{font-size:12px;color:#9dff9a;min-height:14px}
+#foebar{position:fixed;left:0;top:0;width:100px;height:6px;background:rgba(0,0,0,.5);border-radius:3px;display:none;pointer-events:none}
+#foebar i{display:block;height:100%;background:#e04a3a}
+#foebar::before{content:attr(data-name);position:absolute;top:-15px;left:0;font-size:11px;white-space:nowrap;text-shadow:0 1px 2px #000}
+#dmg,#headtags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;left:0;top:0;font-weight:700;font-size:18px;text-shadow:0 1px 3px #000;opacity:0;white-space:nowrap}
+.pop.crit{color:#ffd24a;font-size:21px}.pop.block{color:#a8b8c8}.pop.hurt{color:#ff6b5a}.pop.ok{color:#9dff9a}.pop.skill{color:#7fe0ff;font-size:16px}
+.htag{position:absolute;left:0;top:0;display:none;padding:2px 8px;border:2px solid;border-radius:6px;background:rgba(10,20,30,.75);font-size:13px;font-weight:700}
+#tracker{position:fixed;left:12px;top:132px;max-width:260px;padding:8px 12px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+#tracker b{color:#ffe6a8;font-size:12px}#tracker small{color:#a8c4cc}
+#prompt{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);display:none;z-index:6;background:rgba(40,80,60,.85)}
+#prompt.on{display:block}
+#dialog{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(640px,92vw);padding:12px 16px;display:none;z-index:15}
+#dialog.on{display:block}
+#dwho{color:#ffd27a;font-weight:700;margin-bottom:4px}
+#dtext{font-size:15px;line-height:1.6;min-height:48px}
+#dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+#dchoices{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+#deadview,#result{position:fixed;inset:0;display:none;z-index:25;align-items:center;justify-content:center;background:rgba(40,0,0,.45);font-size:22px}
+#deadview.on,#result.on{display:flex}
+#result{background:rgba(6,14,24,.7)}
+#result .panel{position:static;padding:18px 26px;font-size:15px;min-width:280px}
+#result h2{margin:0 0 8px;color:#bff2ff;letter-spacing:.1em}
+#result .sub{font-size:12px;color:#a8c4cc}
+#actpad{display:none}
+body.touch #actpad{display:grid;position:fixed;right:12px;bottom:122px;grid-template-columns:repeat(3,58px);gap:8px;z-index:4}
+#b-potion.off{opacity:.4}#journal ul.bag .use{margin-left:6px;padding:0 8px;min-height:26px;font-size:12px}#journal ul.bag .dur{display:block;font-size:11px;opacity:.75}
+#actpad button{width:58px;height:58px;border-radius:50%;padding:0;font-size:12px;position:relative}
+#actpad #b-attack{background:rgba(150,40,40,.75)}
+#actpad small{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:#fff;background:rgba(0,0,0,.35);border-radius:50%;pointer-events:none}
+#actpad small:empty{display:none}#actpad #potion-n{inset:auto 0 4px 0;background:none;font-size:11px;display:block}
+body.touch #pbar{bottom:auto;top:184px;width:200px}
+body.touch #prompt{bottom:270px}
+/* R25 手機 UI：觸控按鈕至少 44px；對話時收起搖桿與動作鍵；直向互動提示移到動作鍵上方；橫向重排避免重疊 */
+body.touch .btns button,body.touch #dialog .acts button,body.touch #prompt{min-height:44px}
+#dialog{box-sizing:border-box}
+body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
+@media (max-aspect-ratio:1/1){body.touch #prompt{bottom:330px}}
+@media (min-aspect-ratio:1/1) and (max-height:500px){
+  body.touch .btns{top:8px;right:auto;left:50%;transform:translateX(-50%);flex-direction:row;gap:6px}
+  body.touch .btns button{padding:4px 8px}
+  body.touch #pbar{top:60px;left:50%;transform:translateX(-50%);width:200px}
+  body.touch #actpad{right:10px;bottom:10px}
+  body.touch #runbtn{right:214px;bottom:16px}
+  body.touch #prompt{bottom:150px}
+  body.touch #tracker{top:118px;max-width:190px}
+}
+@media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}}
+#life{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(680px,98vw);max-height:96vh;max-height:96dvh;overflow:auto;padding:8px 10px;z-index:61}#life.on{display:block}#life h2{margin:0 0 6px;font-size:15px}#closelife{float:right}#life canvas{max-width:100%;height:auto}@media (orientation:landscape) and (max-height:500px){#life{width:min(820px,98vw);padding:6px 8px}#life h2{font-size:13px;margin:0 0 4px}#life .mg-panel{display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto auto 1fr;column-gap:8px;padding:6px}#life .mg-panel canvas{grid-row:1/4;max-height:calc(100dvh - 70px);width:auto;max-width:100%;justify-self:center}#life .mg-panel .mg-msg{margin-top:0;font-size:13px}#life .mg-panel .mg-row{margin-top:4px;align-content:flex-start}#life .mg-panel .mg-row button{flex:1 1 90px}}
+#shop{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(460px,96vw);max-height:92vh;max-height:92dvh;overflow:auto;padding:10px 14px;z-index:60}#closeshop{position:sticky;top:0;float:right;z-index:1}@media (orientation:landscape) and (max-height:500px){#shop{width:min(760px,96vw)}#shop ul.shop{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#shop .sline img{width:40px;height:40px}}#shop.on{display:block}#shop h2{margin:0 0 6px;font-size:16px}#shop h3{margin:8px 0 4px;font-size:14px}#shop .sline{display:flex;gap:8px;align-items:center;font-size:13px}#shop .sline img{width:56px;height:56px;border-radius:8px;object-fit:cover}#shop .col{font-size:13px;margin:6px 0}ul.shop{list-style:none;margin:0;padding:0}ul.shop li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}ul.shop img{width:32px;height:32px;border:2px solid #776;border-radius:6px}ul.shop span{flex:1}ul.shop small{margin-left:6px;opacity:.7}
+#journal .cxchips{position:sticky;top:-14px;z-index:1;display:flex;flex-wrap:wrap;gap:4px;padding:6px 0;background:#1c252e}#journal .cxchips button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:16px}#journal h3[id^=cx-]{scroll-margin-top:84px}#journal ul.codex li.locked{opacity:.6;font-style:italic}
+#journal{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:78vh;overflow:auto;padding:14px 16px;z-index:30}
+#journal.on{display:block}#journal h2{margin:0 0 8px;font-size:16px}#journal h3{margin:10px 0 4px;font-size:14px}#journal h3 small{opacity:.7;margin-left:6px}
+#journal ol{margin:0;padding-left:20px;font-size:13px}#journal li.done{opacity:.55;text-decoration:line-through}#journal li.now{color:#ffd27a}#journal .rw{font-size:12px;opacity:.8}
+#journal ul.bag{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}#journal ul.bag li{display:flex;align-items:center;gap:6px;font-size:12px}#journal ul.bag img{width:32px;height:32px;border-radius:4px;border:2px solid #ccc;background:#1a2630;padding:1px}#journal ul.bag b{margin-left:auto;opacity:.8}
+#subtitle{position:fixed;left:0;top:70%;box-sizing:border-box;padding:8px 16px;border-radius:8px;background:rgba(8,16,22,.62);color:#f4f1e6;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:25}
+#subtitle.on{opacity:1}#subtitle b{color:#ffd27a;margin-right:8px}
+#dportrait{display:none;position:absolute;left:8px;bottom:100%;width:128px;height:128px;margin-bottom:-12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));pointer-events:none}#dportrait.on{display:block}
+#journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:20;transition:opacity .4s ease-out}#fade.cut{opacity:1;transition:none}
+/* 觸控時拿掉本層面板按鈕上的鍵盤提示字 */
+.btns kbd,#mapview kbd,#life kbd,#shop kbd,#journal kbd{font:inherit}
+body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
+/* 介面用第 24 層同一套共用外框（hud-frame.js）。本層原本的按鈕列、搖桿、動作鍵、標題框、HP 條與任務追蹤只留著給程式讀寫，不顯示 */
+:is(.btns,#help,#joy,#runbtn,#actpad,#prompt,header.panel,#pbar,#tracker,#foebar){display:none!important}
+/* 手機打 Boss 時收起任務面板；血條改成三行以內，封印提示換到名稱那一行 */
+@media (pointer:coarse),(max-width:640px){
+  body:has(#bossbar.on) aside.hf{visibility:hidden}
+  #bossbar{padding:4px 8px}#bossbar h3{font-size:12px;white-space:nowrap}#bheads{gap:4px;font-size:11px;flex-wrap:nowrap;white-space:nowrap}#bheads span{padding:0 4px}
+  #toast{padding:6px 12px;font-size:14px}#subtitle{padding:5px 10px;font-size:14px}
+  #bseal{position:absolute;left:8px;top:4px;min-height:0;line-height:1.4}#bossbar:has(#bseal:not(:empty)) h3 span:first-child{visibility:hidden}
+}
+/* 矮的直式手機開 ?hud=shared 時空位不夠，打 Boss 時連地名與等級也收起 */
+@media (max-width:640px) and (min-height:521px) and (max-height:700px){[data-hud=shared] body:has(#bossbar.on) header.hf{visibility:hidden}}
+/* 瀏海與圓角：視窗左右都讓出安全區；商販與生活技能的底色加深，後面的介面不會透出來干擾閱讀 */
+:is(#menu,#shop,#life,#dialog,#journal){max-width:calc(100vw - 2*max(8px,var(--sl,0px),var(--sr,0px)))}
+#mapview{padding-left:max(16px,var(--sl,0px));padding-right:max(16px,var(--sr,0px))}
+:is(#shop,#life).panel{background:rgba(14,30,40,.95)}
+/* 對話時收起搖桿、動作鍵與互動鍵 */
+body:has(#dialog.on) :is(#stick,#combat,#inspect){visibility:hidden}
+body:has(#menu[open])>:not(#stage):not(#menu){visibility:hidden}
+/* 任務日誌放在共用 SAO 選單視窗裡：白底深字 */
+#menu #journal{position:static;transform:none;display:block;width:auto;box-sizing:border-box;max-height:min(460px,calc(100dvh - 150px));overflow:auto;padding:2px 4px;z-index:auto;color:#0f172a;font-size:14px}
+#menu #journal>h2,#menu #closejournal{display:none}
+#menu #journal li.now{color:#b45309;font-weight:600}#menu #journal .cxchips{background:#fff;top:0}
+#menu #journal button{color:#0f172a;background:#e0f2fe;border-color:#7dd3fc}#menu #journal ul.bag img{background:#e2e8f0;border-color:#94a3b8}
+/* 除錯資訊（fps、輸入延遲）只在 ?debug 時顯示 */
+html:not([data-debug]) :is(#fps,.th-stats){display:none!important}
+/* ?hud=shared：本層沒有跳躍；用滑鼠時收起共用觸控介面的觸控區與搖桿 */
+[data-hud=shared] .th-jump{display:none}
+@media (pointer:fine) and (hover:hover){[data-hud=shared] :is(.th-zone,.th-stick){display:none}}
+/* 合照（S37）：相機鈕在頂列；拍照期間只留畫面、預覽與快門白閃 */
+html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidden!important}
+.round.gp-desk{width:44px;height:44px;color:#fff;background:#132933f2;border:1px solid #8babae}
+</style>
+<!-- 共用介面外框（第 24 層同款）與 SAO 選單視窗，放在本層樣式之後 -->
+<link rel="stylesheet" href="../../shared/status-hud/frame.css">
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+</head>
+<body>
+<div id="stage"></div>
+<header class="panel"><small>FLOOR 085 / v0.3</small><h1>尼德拉特與清流石窟</h1><div id="zone">載入中…</div><div id="coords"></div><div id="fps"></div></header>
+<canvas id="minimapCanvas" width="200" height="200" aria-label="小地圖，點擊開啟全層地圖"></canvas>
+<div class="btns">
+<button id="mapbtn">地圖<kbd> M</kbd></button>
+<button id="nightbtn" aria-pressed="false">夜晚<kbd> N</kbd></button>
+<button id="mutebtn" aria-pressed="false">音樂 開</button>
+<button id="journalbtn" aria-pressed="false">日誌<kbd> O</kbd></button>
+<button id="herobtn" aria-label="切換主角">主角 桐人<kbd> Tab</kbd></button>
+<a href="../../#atlas"><button tabindex="-1">百層塔圖</button></a>
+</div>
+<div id="help" class="panel">WASD 移動・Shift 奔跑・J 攻擊・K/L 劍技・Space 閃避・Tab 切換主角・Q 格擋（按住）・E 互動・M 地圖・O 日誌・N 日夜</div>
+<div id="joy"><i></i></div>
+<button id="runbtn" aria-pressed="false">奔跑</button>
+<div id="toast" class="panel"></div>
+<div id="mapview" role="dialog" aria-label="全層地圖">
+<canvas id="bigmap"></canvas>
+<div id="side" class="panel" style="position:static;padding:12px"><h2>全層地圖・傳送</h2><div id="travel"></div><button id="closemap">關閉<kbd> Esc</kbd></button></div>
+</div>
+<div id="pbar" class="panel"><div class="row"><span>HP</span><span id="hptext"></span></div><div class="bar"><i id="hpfill"></i></div><div class="bar" style="height:6px"><i id="spfill"></i></div><div id="pstatus"></div></div>
+<div id="life" class="panel" role="dialog" aria-label="生活技能"><button id="closelife">離開<kbd> Esc</kbd></button><h2></h2><div class="mg-host"></div></div>
+<div id="shop" class="panel" role="dialog" aria-label="商販"><button id="closeshop">離開<kbd> Esc</kbd></button><h2>商販</h2><div class="sline"><img id="shopportrait" alt=""><span id="shopline"></span></div><div id="shoplist"></div></div>
+<div id="journal" class="panel" role="dialog" aria-label="任務日誌"><h2>任務日誌</h2><div id="jlist"></div><button id="closejournal">關閉<kbd> O</kbd></button></div>
+<div id="fade"></div>
+<div id="subtitle" aria-live="polite"><b></b><span></span></div>
+<div id="tracker" class="panel" aria-live="polite"></div>
+<div id="bossbar" class="panel"><h3><span>三頭漩渦 The Maelstrom Of Trihead</span><span id="bbars"></span></h3><div class="bar"><i id="bhpfill"></i></div><div id="bheads"></div><div id="bseal"></div></div>
+<div id="foebar" data-name=""><i></i></div>
+<div id="dmg"></div><div id="headtags"></div>
+<button id="prompt"></button>
+<div id="dialog" class="panel" role="dialog" aria-label="對話"><img id="dportrait" alt=""><div id="dwho"></div><div id="dtext"></div><div id="dchoices"></div><div class="acts"><button id="dskip">跳過</button><button id="dnext">下一句 ▶</button></div></div>
+<div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">閃避</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button><button id="b-potion">藥<small id="potion-n"></small></button></div>
+<div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
+<div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
+<dialog id="menu" aria-label="選單"></dialog>
+<div id="loading">連線至第 85 層…</div>
+<script type="module">
+import { startPhone } from './phone.js';
+import { launchLinkStartLogin } from '../../shared/link-start-login.js';
+startPhone();
+const q = new URLSearchParams(location.search);
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+if (!q.has('nologin') && location.hash !== '#map') {
+  await launchLinkStartLogin({ floorNumber: 85, floorTitle: '尼德拉特與清流石窟', playerId: 'VISITOR' });
+}
+await import('./world.js');
+</script>
+</body>
+</html>

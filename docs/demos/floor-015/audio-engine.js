@@ -9,9 +9,26 @@
  *   Anvil carapace clang, Parry sparks, Switch call, Polygon Shatter & E-Dorian Victory Cello.
  */
 
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+
 export class Floor015AudioEngine {
   constructor() {
     this.ctx = null;
+    this.bgm = new BgmCrossfader({
+      tracks: {
+        phase1: '../floor-001/audio/floor-001-field-combat.ogg',
+        phase2: '../floor-001/audio/floor-001-boss-illfang.ogg',
+        phase3: '../floor-001/audio/floor-001-boss-illfang.ogg'
+      },
+      baseVolumes: {
+        phase1: 0.34,
+        phase2: 0.42,
+        phase3: 0.48
+      },
+      fadeInMs: 900,
+      fadeOutMs: 800,
+      onFallback: () => { this._startSynthBgm(this.bgmPhase); }
+    });
     this.master = null;
     this.bgmBus = null;
     this.bgmFilter = null;
@@ -55,6 +72,7 @@ export class Floor015AudioEngine {
 
   setMuted(flag) {
     this.muted = !!flag;
+    this.bgm?.setMuted?.(this.muted);
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.04);
     }
@@ -429,7 +447,19 @@ export class Floor015AudioEngine {
 
   /* Adaptive 3-Phase Boss BGM: Phase 1 (126 BPM D minor), Phase 2 (134 BPM water LPF), Phase 3 (146 BPM E minor) */
   startBgm(phase = 1) {
-    this.stopBgm();
+    this.bgmPhase = phase;
+    if (this.bgm) {
+      this._stopSynthBgm();
+      this.bgm.unlock?.();
+      this.bgm.play?.(`phase${phase}`, { fadeInMs: 900, fadeOutMs: 700 });
+      this.bgm.setIntensity?.(phase === 3 ? 1.12 : (phase === 2 ? 1.04 : 0.96), 800);
+      return;
+    }
+    this._startSynthBgm(phase);
+  }
+
+  _startSynthBgm(phase = 1) {
+    this._stopSynthBgm();
     const ctx = this.ensure();
     if (!ctx) return;
     this.bgmPhase = phase;
@@ -522,10 +552,20 @@ export class Floor015AudioEngine {
     }
   }
 
-  stopBgm() {
+  _stopSynthBgm() {
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
+  }
+
+  stopBgm() {
+    this._stopSynthBgm();
+    this.bgm?.stop?.({ fadeMs: 500 });
+  }
+
+  dispose() {
+    this._stopSynthBgm();
+    this.bgm?.destroy?.();
   }
 }

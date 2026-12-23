@@ -4,7 +4,10 @@
 const load = 400, release = 450, near = {laptop:100,phone:70}, deck = 2.5, walk = .85;
 export const lower = walk-deck;
 // The bells of the buoys, in metres from the centre of the isles (+x east, +z south), as the model has them.
-export const buoys = [[-13,22],[0,26],[13,22]];
+// The fourth floats beside the turn of the long bridge from the duel island, on the right of a walker coming in.
+export const buoys = [[-13,22],[0,26],[13,22],[-49,13]];
+// How much the fog may cover the willow at most: its crown stays a silhouette above the isles.
+export const willowFog = .6;
 // Extra fog over the lake around the isles; the bridge decks keep a view of a few dozen metres.
 export const fogPeak = .011, fogFrom = 80, fogTo = 220;
 
@@ -32,6 +35,23 @@ export function placeMist(scene, centre) {
       // The buoys float on the water itself, not on the lowered deck.
       model.traverse(o => { if (/^Buoy/.test(o.name)) o.position.y -= lower; if (o.isMesh) o.receiveShadow = true; });
       model.name = part;
+      // A copy of the first buoy rides at the bend of the long bridge.
+      const first = model.getObjectByName('Buoy_A');
+      if (first) {
+        const bend = first.clone();
+        bend.name = 'Buoy_Bend';
+        bend.position.set(buoys[3][0],first.position.y,buoys[3][1]);
+        first.parent.add(bend);
+      }
+      model.getObjectByName('Willow')?.traverse(o => {
+        if (!o.isMesh) return;
+        o.material = o.material.clone();
+        o.material.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>',
+            T.ShaderChunk.fog_fragment.replace('fogColor, fogFactor','fogColor, min(fogFactor, '+willowFog.toFixed(2)+')'));
+        };
+        o.material.customProgramCacheKey = () => 'willow-fog';
+      });
       group.add(model);
     }
     scene.add(group);

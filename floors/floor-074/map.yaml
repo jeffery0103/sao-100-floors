@@ -1,0 +1,223 @@
+# V0.1 原創施工草案，非官方地圖、無既有遊戲資產。
+# 格式參考鄰近樓層 map.yaml，非全塔已定案的共用 API。
+floor: 74
+map_version: "0.1"
+status: "draft"
+floor_keeper: "@waqas86812"
+pioneer_draft: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 協助規劃原創區域尺度、路網、高程及原創觀景支路，待新層主人工審校"
+human_curator: "@waqas86812"
+human_reviewed: false
+source_design: "README.md 與 environment.yaml 先驅設計；所有座標、尺寸（除既有樓層直徑與場地尺規外）、道路及望台均為新提案"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上，單位公尺"
+  z_zero: "主城廣場可行走地面基準"
+  gltf_axes: "Three.js/glTF: X=x, Y=z, Z=-y"
+  geometry_note: "center/radius_m 為區域包絡，不是精確碰撞、多邊形或可行走面；相鄰景觀包絡可重疊，安全／限制區需另設明確邊界。"
+
+dimensions:
+  diameter_m: 2700
+  radius_m: 1350
+  ceiling_z_m: 310
+  steel_visibility_percent: 65
+
+# 同一坐標系；鄰層快照未見明確座標，先做暫定值而非宣稱已對齊。
+vertical_alignment:
+  status: "pending-neighbor-review"
+  labyrinth_tower:
+    center: { x: 600, y: 840 }
+    radius_m: 155
+    entrance_z: 50
+  upward_stair_exit:
+    center: { x: 600, y: 840 }
+    z: 310
+    connects_to_floor: 75
+  floor_073_exit: null
+  floor_075_tower: null
+  note: "座標留在 F075 圓盤內且有外緣緩衝；與 F073 出口及 F075 塔實際位置待協調，本次不修改兩層。上行 z 為樓層天幕基準的暫定接口，不代表已建造或跨層可用。"
+
+# 地圖以區域拓撲及施工參照為主，精確道路接地與建築輪廓在 3D PR 量測。
+zones:
+  - id: "kamdet-plaza"
+    name_zh: "主城廣場與補給區"
+    name_en: "Town Plaza and Supply District"
+    sub_zone_id: "floor-074-kamdet"
+    type: "main_town"
+    safe_zone: true
+    center: { x: -650, y: -850 }
+    radius_m: 210
+    floor_z: 0
+    top_z: 18
+    connections: ["hillway"]
+    npcs: ["npc-f074-maren-tova", "npc-f074-bruno-heavy-rivet"]
+    note: "既有原創補給服務留在同一地區，中央預留步行廣場及服務街；安全區實際邊界待定。"
+
+  - id: "hillway"
+    name_zh: "丘陵行路區"
+    name_en: "Hillway"
+    sub_zone_id: "floor-074-hills-plains"
+    type: "field"
+    safe_zone: false
+    center: { x: -520, y: -190 }
+    radius_m: 360
+    floor_z: 20
+    top_z: 75
+    connections: ["kamdet-plaza", "windridge-lookout", "woodland-way"]
+    note: "保留長距視線、緩坡和雙向主路；坡度需實機驗證。"
+
+  - id: "windridge-lookout"
+    name_zh: "風脊望台"
+    name_en: "Windridge Lookout"
+    sub_zone_id: "floor-074-hills-plains"
+    type: "field"
+    safe_zone: false
+    center: { x: -940, y: 60 }
+    radius_m: 45
+    floor_z: 68
+    top_z: 74
+    connections: ["hillway"]
+    note: "本次原創可選景觀點：乾砌石凳、風向布帶與低矮護欄，遠望丘陵和返城路；往返同一支路，不放置必要任務、資源或傳送。"
+
+  - id: "woodland-way"
+    name_zh: "林地測繪區"
+    name_en: "Woodland Survey Way"
+    sub_zone_id: "floor-074-old-forest"
+    type: "field"
+    safe_zone: false
+    center: { x: -140, y: 280 }
+    radius_m: 300
+    floor_z: 30
+    top_z: 58
+    connections: ["hillway", "meadow"]
+    npcs: ["npc-f074-ian-surveyline"]
+    note: "主路保持可回溯；路標兼用形狀與文字，避免只憑顏色辨識。"
+
+  - id: "meadow"
+    name_zh: "草甸開闊區"
+    name_en: "Meadow Clearing"
+    sub_zone_id: "floor-074-blue-meadow"
+    type: "field"
+    safe_zone: false
+    center: { x: 300, y: 590 }
+    radius_m: 190
+    floor_z: 38
+    top_z: 48
+    connections: ["woodland-way", "retreat-camp", "labyrinth-entrance"]
+    note: "用視線與風聲引導往來方向，不保證任何稀有生物固定刷新。"
+
+  - id: "retreat-camp"
+    name_zh: "退路營"
+    name_en: "Retreat Camp"
+    sub_zone_id: "floor-074-blue-meadow"
+    type: "field"
+    safe_zone: false
+    center: { x: 200, y: 530 }
+    radius_m: 35
+    floor_z: 38
+    top_z: 44
+    connections: ["meadow"]
+    quests: ["quest-f074-blue-meadow-retreat"]
+    note: "草甸包絡內的既有原創前哨；是區域內嵌據點而非獨立安全區。"
+
+  - id: "labyrinth-entrance"
+    name_zh: "迷宮入口與塔區"
+    name_en: "Labyrinth Entrance and Tower"
+    sub_zone_id: "floor-074-labyrinth"
+    type: "labyrinth"
+    safe_zone: false
+    center: { x: 600, y: 840 }
+    radius_m: 155
+    floor_z: 50
+    top_z: 310
+    connections: ["meadow", "labyrinth-refuge"]
+    note: "塔區施工包絡；內部樓層採垂直分區。詳細關卡與建築平面未定。"
+
+  - id: "labyrinth-refuge"
+    name_zh: "迷宮休整區"
+    name_en: "Labyrinth Refuge"
+    sub_zone_id: "floor-074-labyrinth"
+    type: "labyrinth_safe_area"
+    safe_zone: true
+    center: { x: 600, y: 840 }
+    radius_m: 24
+    floor_z: 135
+    top_z: 145
+    connections: ["labyrinth-entrance", "boss-room"]
+    note: "在塔包絡內的不同高程；僅示意互通；安全區邊界以實際觸發區為準。"
+
+  - id: "boss-room"
+    name_zh: "守層關卡"
+    name_en: "Floor Encounter"
+    sub_zone_id: "floor-074-boss-room"
+    type: "boss_room"
+    safe_zone: false
+    anti_crystal_zone: true
+    center: { x: 600, y: 840 }
+    radius_m: 28
+    floor_z: 250
+    top_z: 278
+    connections: ["labyrinth-refuge"]
+    note: "直徑與挑高沿用先驅 boss.md 的計畫尺規；具體內部建築與動線尚待原創設計。上行解鎖為條件狀態，不是普通道路。"
+
+# points 是施工中線節點 (x, y, z)，僅示意主路；最終依地形重採樣。
+outdoor_routes:
+  - id: "supply-to-hills"
+    from: "kamdet-plaza"
+    to: "hillway"
+    bidirectional: true
+    width_m: 6
+    points:
+      - {x: -650, y: -850, z: 0}
+      - {x: -480, y: -615, z: 6}
+      - {x: -730, y: -390, z: 14}
+      - {x: -520, y: -190, z: 20}
+  - id: "hills-to-woodland"
+    from: "hillway"
+    to: "woodland-way"
+    bidirectional: true
+    width_m: 4
+    points:
+      - {x: -520, y: -190, z: 20}
+      - {x: -700, y: 30, z: 34}
+      - {x: -440, y: 170, z: 30}
+      - {x: -140, y: 280, z: 30}
+  - id: "lookout-detour"
+    from: "hillway"
+    to: "windridge-lookout"
+    bidirectional: true
+    width_m: 3
+    points:
+      - {x: -520, y: -190, z: 20}
+      - {x: -850, y: -140, z: 42}
+      - {x: -1010, y: -90, z: 62}
+      - {x: -940, y: 60, z: 68}
+  - id: "woodland-to-meadow"
+    from: "woodland-way"
+    to: "meadow"
+    bidirectional: true
+    width_m: 3
+    points:
+      - {x: -140, y: 280, z: 30}
+      - {x: -40, y: 500, z: 34}
+      - {x: 120, y: 650, z: 36}
+      - {x: 300, y: 590, z: 38}
+  - id: "meadow-to-camp"
+    from: "meadow"
+    to: "retreat-camp"
+    bidirectional: true
+    width_m: 3
+    points:
+      - {x: 300, y: 590, z: 38}
+      - {x: 200, y: 530, z: 38}
+  - id: "meadow-to-entrance"
+    from: "meadow"
+    to: "labyrinth-entrance"
+    bidirectional: true
+    width_m: 4
+    points:
+      - {x: 300, y: 590, z: 38}
+      - {x: 500, y: 670, z: 44}
+      - {x: 600, y: 840, z: 50}

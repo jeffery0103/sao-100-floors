@@ -2,6 +2,8 @@
 // 效能密度包：批次化 InstancedMesh、世界空間風化 shader、生活痕跡、GPU 海面、觀眾降頻。
 // 風化＋接地（B 包）：onBeforeCompile 注入世界座標噪聲（鹽蝕／污漬／鏽痕）、牆腳接地壓暗與微顆粒，
 // 不加貼圖檔、去塑膠感與飄浮感。materials 每項 [材質, 強度, 色調, 接地高度 groundY=0]。
+import { buildCrystalRing, buildCrystalRingLegacy, parseCoreFlags } from './emissive-core.js';
+
 export function applyWeathering(materials) {
   for (const [material, strength, tint, groundY = 0] of materials) {
     if (!material || material.userData.weathered) continue;
@@ -85,7 +87,6 @@ export const FRONT_STAIR = { halfW: 4.5, zBottom: -54.6, zTop: -64, baseY: .55, 
 export function buildCasino(THREE, mat, mesh) {
   const casino = new THREE.Group();
   casino.position.set(0, 4, -78); // 北移貼山體：與鬥技場中心距 58->78m，高台南面 z=-64、北面 -92 入山腳；南低北高：賭場抬高 4m 成天際線主角，下方高台＋大石階銜接大道（非懸空）
-  const crystalLights = [];
 
   mesh(new THREE.BoxGeometry(30, 4, 28), mat.stone, 0, -2, 0, casino); // 摩納哥式高台：頂面 y=4，南面 z=-64
   mesh(new THREE.BoxGeometry(31, .5, 29), mat.white, 0, -.23, 0, casino); // 高台簷口（頂面高出高台 .02，免共面閃爍破圖）
@@ -174,12 +175,14 @@ export function buildCasino(THREE, mat, mesh) {
     mesh(new THREE.ConeGeometry(2.3, 5, 8), mat.cobalt, sx, 12.7, 0, casino);
     mesh(new THREE.SphereGeometry(.4, 10, 8), mat.gold, sx, 15.5, 0, casino);
   }
-  // 發光水晶燈串（取代霓虹）：夜賽 emissive 拉高。
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * Math.PI * 2;
-    crystalLights.push(mesh(new THREE.OctahedronGeometry(.45), mat.crystal, Math.cos(a) * 13.2, 9.6, Math.sin(a) * 13.2, casino));
-  }
-  return { group: casino, crystalLights };
+  // 發光水晶燈串（取代霓虹）：body/core/frame 三層分離（emissive-core.js），
+  // 調亮只動 core；層×材質合批 3 個 InstancedMesh，core 不投陰影。
+  // ?coreLayering=0 退回單層；?coreLayer=body|core|frame 隔離檢視。
+  const coreFlags = parseCoreFlags(globalThis.location?.search ?? '');
+  const crystalFx = coreFlags.layering
+    ? buildCrystalRing(THREE, casino, coreFlags)
+    : buildCrystalRingLegacy(THREE, casino);
+  return { group: casino, crystalLights: crystalFx.crystalLights, crystalFx };
 }
 
 // 白屋佈局（單一真相源：建模／接地貼花／index 碰撞共用，避免公式漂移）。

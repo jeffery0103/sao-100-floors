@@ -9,11 +9,22 @@
 工具使用 Node.js 24、Git 和已登入的 GitHub CLI。從倉庫根目錄執行，需完整歷史且 HEAD 與遠端 main 一致。
 
 ```sh
-node --test tools/ledger/score.test.mjs
-node tools/ledger/run.mjs ../sao-ledger-report
+node --test tools/ledger/score.test.mjs tools/ledger/publish.test.mjs
+node tools/ledger/run.mjs ../sao-ledger-report --docs docs --snapshots ../sao-ledger-snapshots
 ```
 
-輸出 index.html、scoring.html、ledger.json，請勿把原始採集資料提交到倉庫。調整權重時請更新版本及相關說明，計分表和示例數值由同一份設定生成。
+輸出：
+- `index.html`（靜態預渲染 `<main>`、前 10 名榮譽席含並列與 GitHub 外鏈、完整 SEO／OG／`@graph` JSON-LD、輕量 `summary.json` 內嵌）
+- `index.md`（UTF-8 無 BOM Markdown 伴侶頁）
+- `scoring.html`（繁中 `zh-Hant` 計分規則與 `FAQPage`／`TechArticle` JSON-LD）
+- `summary.json`、`meta.json`（供首屏 hydration 與 `scripts/build_seo_files.py` 同步 `sitemap.xml`／`llms.txt`）
+- `ledger.json`（精簡稽核帳本，以 `pathCount`／`commitCount` 取代冗長陣列；若需原始 `paths`／`commits` 陣列可加 `--full-ledger`）
+- `ledger.slim.json`（去重標題字典＋相對 URL＋省略預設欄位的壓縮帳本，供 `v1.0`／統一 8 分模擬與匯出時懶載入）
+- `details/<key>.json`（依帳號拆分的懶載入個人明細，預設隱藏零分並分頁 30 筆）
+- `snapshots/index.json`、`snapshots/YYYY-Www.json`（熱冷分離、已結束週次唯讀不可篡改的每週快照；CI 永久保存於獨立 `ledger-snapshots` orphan 分支）
+- `weekly/index.html`、`weekly/YYYY-Www/index.html`（自設 canonical 的靜態週報歸檔頁）
+
+可選設定 `tools/ledger/links.json` 供經 PR 確認的前 10 名貢獻者掛載自願公開的 `https://` 個人網站（寫入 `sameAs` 與榮譽卡外鏈）。請勿把原始採集資料或 `docs/leaderboard/` 提交到 `main` 分支。調整權重時請更新版本及相關說明，計分表和示例數值由同一份設定生成。
 
 ## 怎么记
 

@@ -1,8 +1,8 @@
 # 全感官環境規格（Sensory Environment Spec v0.1）
-# 第 46 層：藏春園城與天青水園 — 主城區
+# 第 46 層：藏春城與天青水園 — 主城區
 floor: 46
 zone_id: "floor-046-hidden-spring-town"
-zone_name: "藏春鎮與天青水園"
+zone_name: "藏春城與天青水園"
 human_curator: "@olivervvvv"
 ai_assisted: true
 
@@ -37,7 +37,7 @@ lighting:
 
 sensory_details:
   olfactory_scents:
-    - source: "藏春鎮溫泉明渠"
+    - source: "藏春城溫泉明渠"
       intensity: 0.5
       note: "淡淡的硫磺與溫熱礦物水氣"
     - source: "天青水園"

@@ -1,9 +1,9 @@
-# 第 5 層引擎可載入數值規格（Floor 5 Design Spec v0.1）
+# 第 5 層引擎可載入數值規格（Floor 5 Design Spec v1.0，自評待核驗）
 # 出處分層：卡爾路因、地下遺跡、遺物為原著錨點；其餘（菌毯、無菌圈、培養系統、Boss、數值）為本計畫原創。
-# 全部數值為 v0.1 暫定，對齊 systems/progression-curve.yaml 第一幕（F001–F010）與鄰層 F009/F010 的 Boss 規模；未實機驗證。
+# 尺度分層：上方為全層規格數值（對齊 systems/progression-curve.yaml 第一幕）；文末 demo_implementation 並列 3D Demo 切片實作與跨頁機制。
 floor: 5
 spec_id: "design-spec-floor-005"
-version: "0.1"
+version: "1.0"
 human_curator: "@Dawnowo1101"
 ai_assisted: true
 ai_role: "AI 協助整理數值表與一致性核對，經層主審校"
@@ -101,3 +101,75 @@ economy_anchors_col:    # Act I base_inn_night_col [40,180]
   sterilizer_crystal: 260
   vat_rental_small_day: 60
   vat_rental_large_day: 150
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Demo 實作規格（與上方全層規格值並列對照，來源：docs/demos/floor-005/）
+# ─────────────────────────────────────────────────────────────────────────────
+demo_implementation:
+  source: "docs/demos/floor-005/ (floor005-common.js, floor005-state.js, teleport-fx.js, world.js, labyrinth.js)"
+  demo_version: "v0.6 / v0.7"
+  scale_relation: "全層規格面向直徑 9.6 km 完整樓層（Boss 72,000 HP／4 條血條、培養 4–12 小時）；本段並列記錄 3D Demo 切片（大世界 467 m 長軸＋獨立迷宮與 Boss 房，全程 785.1 m）的可玩流程、原型數值、跨頁狀態與傳送過場，不替代上方正式平衡數值。"
+
+  playable_loop:
+    - stage: "culture"
+      name_zh: "無菌圈培養"
+      note: "於廣場培養槽 (13.4, -10.5) 培養菌株取得培養抑制劑等道具"
+    - stage: "overworld"
+      name_zh: "野外探索與挖掘場"
+      note: "經北熏蒸門進入螢光菌毯外環與遠北遺跡挖掘場，採集大世界野生菌株（3 處）"
+    - stage: "teleport_circle"
+      name_zh: "隱藏傳送陣"
+      note: "於大世界挖掘場 (48.0, -417.0) 觸發傳送過場切入獨立迷宮頁"
+    - stage: "labyrinth"
+      name_zh: "7×16 五色地標迷宮"
+      note: "循青→藍→紫→緋→琥珀地標推進主路（32 格／240 m），沿途可採迷宮野生菌株（5 處）"
+    - stage: "boss_and_alcove"
+      name_zh: "菌膜門→Boss 房→後方龕室"
+      note: "穿過菌膜門 (z=-195.0) 進入 34×30 m Boss 房，以培養抑制劑分段清除菌母後，至後方龕室領取活織圓盾並經傳送光碑回城"
+
+  culture_vat:
+    position_xz: [13.4, -10.5]
+    interact_radius_m: 2.5
+    culture_duration_sec: 20         # Demo 演示值；全層規格原設見上方 culture_system.strains（4h／8h／12h）
+    strains:
+      - { id: "stillmoss", name_zh: "靜苔", yields: "培養抑制劑", spec_culture_hours: 12 }
+      - { id: "glowcup", name_zh: "螢盞菌", yields: "菌燈油", spec_culture_hours: 4 }
+      - { id: "rustthread", name_zh: "鐵鏽絲", yields: "礦脈探測液", spec_culture_hours: 8 }
+
+  teleport_transition:               # 對齊 floor005-common.js TELEPORT_CIRCLE_SPEC 與 teleport-fx.js
+    pages: ["index.html", "labyrinth.html"]
+    interact_radius_m: 4.0
+    cooldown_sec: 1.0
+    overworld_xz: [48.0, -417.0]
+    overworld_return_xz: [46.8, -414.2]
+    maze_xz: [500.0, -53.2]
+    maze_arrival_xz: [500.0, -56.5]
+    outgoing_fx:
+      duration_sec: 1.45
+      sequence: "藍青光柱升起 → 上升光粒加速 → 全畫面光暈淡出 → 頁面切換"
+    arrival_fx:
+      duration_sec: 1.25
+      sequence: "維持全畫面不透明遮罩至 window load 與 3D 場景就緒 → 反向落粒淡入"
+
+  cross_page_state:                  # 對齊 floor005-state.js
+    storage_backend: "localStorage (same-origin)"
+    storage_keys:
+      inventory: "sao_f005_inventory"
+      collected_strains: "sao_f005_collected_strains"
+      boss: "sao_f005_boss"
+      spawn_flag: "sao_f005_spawn_flag"
+    wild_strains_total: 8
+    wild_strains_breakdown: { overworld: 3, labyrinth: 5 }
+    persisted_boss_fields: ["hp", "state", "rewardGranted"]
+
+  boss_prototype:                    # 對齊 labyrinth.js；與上方 progression（72,000 HP／4 條血條）分欄並列
+    spec_boss_hp_total: 72000
+    spec_boss_hp_bars: 4
+    demo_boss_max_hp: 3
+    breath_period_sec: 6.0
+    push_amp_by_hp_m: [0, 2.2, 2.9, 3.5]
+    inhibitor_hit_effect: "每瓶培養抑制劑扣除 1 HP 段，分段熄滅（外翼→中段→中央核心）"
+    membrane_door_z: -195.0
+    arena_bounds: { x_range: [483, 517], z_range: [-227, -197] }
+    rear_alcove_bounds: { x_range: [494, 506], z_range: [-235, -227] }
+    rear_alcove_reward: "活織圓盾"

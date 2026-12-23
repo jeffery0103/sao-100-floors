@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared dynamic resolution controller (pure ES module, no DOM, no three.js). Tests (from the repository root): node --test \"docs/shared/dynres/tests/*.test.mjs\""
+}

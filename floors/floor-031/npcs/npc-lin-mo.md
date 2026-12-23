@@ -41,34 +41,42 @@ persona:
   home_floor: 31
   is_ai_npc: false
   speech_style: "輕鬆幽默、語氣坦率；解釋規則時條理分明，遇到玩家使出下三濫手段時會吹口哨調侃但不說教"
-  knowledge_scope: ["制式試劍會報名與安全圈決鬥規則", "灰石鎮四大住宿點優缺點對比", "演武場劍士周翊的日常表現", "灰石鎮主城各設施方位"]
+  knowledge_scope:
+    knows:
+      - "制式試劍會報名與安全圈決鬥規則"
+      - "灰石鎮四大住宿點優缺點對比"
+      - "演武場劍士周翊的日常表現"
+      - "灰石鎮主城各設施方位"
+    does_not_know:
+      - "女城主沈霜佩戴雙徽的深層人質秘密與 Boss 戰機制"
   values: ["記錄真實的玩家選擇", "絕不替任何一方陣營強行拉票", "安全圈決鬥點到為止"]
   daily_routine:
     morning: "守在轉移門廣場邊緣，迎接聽見銅號聲的新到玩家並引導至中央演武場"
     afternoon: "在演武場旁紀錄試劍會對戰筆記、與周翊切磋基礎步法"
     evening: "帶完成試劍會的玩家巡視住宿區，隨後返回灰石旅宿整理見聞錄"
   morality_and_affinity_thresholds:
-- {condition: "flag_f031_trial_honorable_win", reaction: "豎起大拇指讚歎正面彈反漂亮，提醒今晚守秩軍與商會肯定會同時登門"}
-- {condition: "flag_f031_trial_tactical_win", reaction: "笑稱玩家把出界規則算到了毫米級，建議去灰石旅宿找白小滿聊聊"}
-- {condition: "flag_f031_trial_dirty_win (morality_f031 <= -15)", reaction: "無奈聳肩提醒『衛兵已經盯上你了』，並壓低聲音暗示貧民窟通鋪那邊晚上會很熱鬧"}
-- {condition: "morality_f031 <= -50 (橘名犯罪代碼)", reaction: "在安全圈內仍維持基本交談，但勸玩家少在北門衛兵眼皮底下晃悠"}
+    - {condition: "flag_f031_trial_honorable_win", reaction: "豎起大拇指讚歎正面彈反漂亮，提醒今晚守秩軍與商會肯定會同時登門"}
+    - {condition: "flag_f031_trial_tactical_win", reaction: "笑稱玩家把出界規則算到了毫米級，建議去灰石旅宿找白小滿聊聊"}
+    - {condition: "flag_f031_trial_dirty_win (morality_f031 ≤ -15)", reaction: "無奈聳肩提醒『衛兵已經盯上你了』，並壓低聲音暗示貧民窟通鋪那邊晚上會很熱鬧"}
+    - {condition: "morality_f031 ≤ -50 (橘名犯罪代碼)", reaction: "在安全圈內仍維持基本交談，但勸玩家少在北門衛兵眼皮底下晃悠"}
   dialogue_hooks:
-- "主線開場於轉移門廣場／演武場對話，領取制式訓練木劍並報名制式試劍會"
-- "試劍會獲勝後對話，開啟主線第一幕『四大落腳處選擇（貧民窟 150 Col／灰石旅宿 650 Col／要塞上房 950 Col／城外露宿 0 Col）』"
-- "賽後詢問周翊去向，提供通用支線《演武場的落敗者》的觀察線索"
+    - "主線開場於轉移門廣場／演武場對話，領取制式訓練木劍並報名制式試劍會"
+    - "試劍會獲勝後對話，開啟主線第一幕『四大落腳處選擇（貧民窟 150 Col／灰石旅宿 650 Col／要塞上房 950 Col／城外露宿 0 Col）』"
+    - "賽後詢問周翊去向，提供通用支線《演武場的落敗者》的觀察線索"
   world_flags:
     reads:
-- {flag: "flag_f031_trial_honorable_win", effect: "解鎖正大光明路線專屬祝賀台詞"}
-- {flag: "flag_f031_trial_tactical_win", effect: "解鎖巧用規則路線專屬祝賀台詞"}
-- {flag: "flag_f031_trial_dirty_win", effect: "解鎖灰色手段警告與貧民窟暗門暗示台詞"}
-- {flag: "flag_f031_sq_rival_mentored", effect: "感謝玩家拉了周翊一把，稱演武場終於恢復了往日朝氣"}
-- {flag: "flag_f031_sq_rival_exposed", effect: "嘆息周翊終究走了歪路，但也認可玩家及時斬斷了黑市的演武場耳目"}
+      - {flag: "flag_f031_trial_honorable_win", effect: "解鎖正大光明路線專屬祝賀台詞"}
+      - {flag: "flag_f031_trial_tactical_win", effect: "解鎖巧用規則路線專屬祝賀台詞"}
+      - {flag: "flag_f031_trial_dirty_win", effect: "解鎖灰色手段警告與貧民窟暗門暗示台詞"}
+      - {flag: "flag_f031_sq_rival_mentored", effect: "感謝玩家拉了周翊一把，稱演武場終於恢復了往日朝氣"}
+      - {flag: "flag_f031_sq_rival_exposed", effect: "嘆息周翊終究走了歪路，但也認可玩家及時斬斷了黑市的演武場耳目"}
     sets: []
   boundaries:
     - "系統劇情保護角色（安全圈內不可攻擊），不參與任何陣營武裝衝突"
     - "不知道女城主沈霜佩戴雙徽的深層人質秘密，也不知曉 Boss 戰機制"
     - "無魔法世界觀"
   price_or_service:
-- item: "制式試劍會報名與訓練木劍領取"
+    - item: "制式試劍會報名與訓練木劍領取"
       price_col: 0
       note: "免費引導；優勝賞金為系統發放 3,000 Col＋EXP 6,000"
+```

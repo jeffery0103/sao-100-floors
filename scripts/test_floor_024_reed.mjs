@@ -5,6 +5,7 @@ import { createLand } from '../docs/demos/floor-024/land.js';
 import { createCity, inside } from '../docs/demos/floor-024/city-map.js';
 import { mapData, distanceToLine } from '../docs/demos/floor-024/map-state.js';
 import { slide, footing } from '../docs/demos/floor-024/walk.js';
+import { foes } from '../docs/demos/floor-024/foe-data.js';
 import { arms, steps, mud, bank, nests, solids, terrain, surface, shore, wilds, middle, reeds, litter, pieces, puddles, rocks, drifts, posts, boat, lanterns, clearance, field, pebbles, tracks } from '../docs/demos/floor-024/reed-ground.js';
 
 const read = name => JSON.parse(readFileSync(new URL(`../docs/demos/floor-024/world/${name}.json`,import.meta.url)));
@@ -117,6 +118,35 @@ test('room for a fight, 16 m across, with nothing solid in it', () => {
     const px = x+r*Math.cos(i*Math.PI/24), py = y+r*Math.sin(i*Math.PI/24);
     assert.notEqual(stand(px,py,terrain(px,py)),null,`${px}, ${py}`);
   }
+});
+test('monster areas: far from the stone, off the refuge, and every spawn has room', () => {
+  assert.equal(nests.length,3);
+  for (const n of nests) assert.ok(gap(n.center,place.stone) >= 10,n.id);
+  for (let i=0;i<3;i++) for (let j=0;j<i;j++) assert.ok(gap(nests[i].center,nests[j].center) > 2*foes.crab.sense+4);
+  const [safe] = wilds.refuge;
+  assert.ok(inside(place.arrive,safe) && inside([-17.5,1460.8],safe));
+  const lone = new Map();
+  for (const {id,kind,home,roam,spawns} of wilds.areas) {
+    lone.set(kind,(lone.get(kind) ?? 0)+spawns.length);
+    for (const q of roam) {
+      assert.ok(gap(q,place.arrive) >= 10 && !inside(q,safe) && inside(q,mud),`${id} ${q}`);
+      assert.ok(gap(q,home) < foes[kind].leash+6,id);
+    }
+    const line = [...roam,roam[0]];
+    for (let i=1;i<line.length;i++) for (let t=0;t<1;t+=.1) {
+      const q = [0,1].map(k => line[i-1][k]+(line[i][k]-line[i-1][k])*t);
+      assert.ok(!inside(q,safe) && inside(q,mud),`${id} crosses ${q}`);
+    }
+    for (const [x,y,yaw] of spawns) {
+      assert.ok(inside([x,y],roam),id);
+      for (const [ahead,r] of foes[kind].discs) for (let i=0;i<12;i++) {
+        const px = x+ahead*Math.sin(yaw)+r*Math.cos(i*Math.PI/6), py = y-ahead*Math.cos(yaw)+r*Math.sin(i*Math.PI/6);
+        assert.ok(inside([px,py],mud) && clearance(px,py) > -.05,`${id} ${px} ${py}`);
+      }
+      assert.ok(gap([x,y],[steps.foot,1460.8]) > foes[kind].sense+2,`${id} wakes at the steps`);
+    }
+  }
+  assert.deepEqual(Object.fromEntries(lone),{crab:3,wolf:3});
 });
 test('the reed closes the edge and stays off the mud and the deck', () => {
   const all = reeds(), near = all.filter(s => !s.far);

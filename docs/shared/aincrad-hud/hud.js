@@ -28,7 +28,7 @@ const ICONS = {
 const svg = name => `<svg viewBox="0 0 24 24">${ICONS[name] || ICONS.spark}</svg>`;
 const pair = label => Array.isArray(label) ? label : typeof label === 'object' && label ? [label.zh, label.en] : [String(label ?? ''), ''];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import { CONTROLS, CONTROL_NAMES, LIMITS, loadPrefs, savePrefs, getOverride, setOverride, resetPrefs, placeWithin, orientationOf } from './layout-prefs.js';
+import { CONTROLS, CONTROL_NAMES, LIMITS, loadPrefs, savePrefs, getOverride, setOverride, setStyleOverride, resetPrefs, placeWithin, orientationOf, hasNewAnchor, hasPositionOverride, partyColumn, partyJumpShift, placePrompt } from './layout-prefs.js';
 
 const WDIRS = ['up','right','down','left'];
 const SLOP = 12;   // 手指滑出按鈕外多少 px 才算「滑出」
@@ -127,7 +127,7 @@ export function createTouchHud(opt = {}) {
   // 定位只用 transform: translate3d（合成層，不重排）。按下時的縮小放在按鈕內層 .th-face，
   // 不和定位寫在同一個元素上，否則 scale 會連位移一起縮，按鈕會往左上角跳。
   const place = (node, x, y) => { node.style.transform = `translate3d(${x}px,${y}px,0)`; };
-  const placeNode = place;
+  const rectAt = ([x, y], half, label = 0) => ({ left:x - half, right:x + half, top:y - half, bottom:y + half + label });
   function insets() {
     // env() 透過自訂屬性讀不到數值，改量測一個暫時元素。
     const probe = document.createElement('div');
@@ -161,9 +161,8 @@ export function createTouchHud(opt = {}) {
       attack:[ax, ay],
       skills:OFF.skills.map(rel),
       dodge:[dx, dy], jump:rel(OFF.jump),
-      // 矮的橫向畫面往下壓，不貼到右上的選單鍵。
+      // 矮的橫向畫面往下壓，留出上方資訊列。
       wheel:(([x, y]) => [x, Math.max(y, sa.top + 100)])(rel(OFF.wheel)),
-      menu:[sa.left + 14 + 25, sa.top + 10 + 25],          // 左上角（左半邊比較空；在搖桿熱區上緣之外）
       stickRest:[sa.left + 26 + R, H - sa.bottom - 26 - R],
       skillLeft:ax + Math.min(...OFF.skills.map(([x]) => x)) * k - 27,   // 最左技能鍵的左緣
       // 輪盤開在畫面中央（角色上），開啟時暫時收起互動提示，避免重疊。
@@ -177,10 +176,8 @@ export function createTouchHud(opt = {}) {
     place(btn.attack, ...layout.attack);
     btn.skills.forEach((b, i) => place(b, ...layout.skills[i]));
     place(btn.dodge, ...layout.dodge);
-    place(btn.jump, ...layout.jump);
     place(btn.wheel, ...layout.wheel);
-    place(btn.menu, ...layout.menu);
-    layoutMinimap();
+    layoutHeader();
     layoutParty();
     place(wheel, ...layout.wheelCenter);
     if (stickPid === null) place(stick, ...layout.stickRest);
@@ -189,11 +186,13 @@ export function createTouchHud(opt = {}) {
   // 套用玩家自訂：預設位置加位移後夾在 safe-area 內，並設定大小（--k）與透明度（--o）。
   // layout.base／layout.pos 記下每項的預設與實際中心，編輯模式用來換算位移。
   const HALF = { attack:39, skill1:27, skill2:27, dodge:31, jump:28, wheel:26, menu:25 };
+  const ACTION_BTNS = ['attack', 'skill1', 'skill2', 'dodge', 'jump', 'wheel'];
+  const HAS_LABEL = ['skill1', 'skill2', 'dodge', 'jump'];
   function applyPrefs(orient) {
     const sa = layout.sa;
     layout.orient = orient;
     layout.box = { left:sa.left + 2, top:sa.top + 2, right:W - sa.right - 2, bottom:H - sa.bottom - 2 };
-    layout.base = {}; layout.pos = {};
+    layout.base = {}; layout.pos = {}; layout.editBase = {};
     const fix = (id, base, node) => {
       const o = getOverride(prefs, orient, id);
       const p = placeWithin(base, o, HALF[id] * o.scale, layout.box);
@@ -206,7 +205,6 @@ export function createTouchHud(opt = {}) {
     layout.dodge = fix('dodge', layout.dodge, btn.dodge);
     layout.jump = fix('jump', layout.jump, btn.jump);
     layout.wheel = fix('wheel', layout.wheel, btn.wheel);
-    layout.menu = fix('menu', layout.menu, btn.menu);
     const so = getOverride(prefs, orient, 'stick');
     layout.base.stick = layout.stickRest;
     layout.stickRest = layout.pos.stick = placeWithin(layout.stickRest, so, R, layout.box);
@@ -214,62 +212,143 @@ export function createTouchHud(opt = {}) {
     stick.style.setProperty('--o', so.opacity);
     // 拇指區（攻擊、技能、閃避、跳躍、輪盤）的上緣，隊友頭像和互動提示用來讓開。
     const ks = id => getOverride(prefs, orient, id).scale;
-    layout.thumbTop = Math.min(...['attack', 'skill1', 'skill2', 'dodge', 'jump', 'wheel'].map(id => layout.pos[id][1] - HALF[id] * ks(id)));
+    layout.thumbTop = Math.min(...ACTION_BTNS.map(id => layout.pos[id][1] - HALF[id] * ks(id)));
   }
-  // 隊友頭像列（RFC-0004 party.select）：只有樓層登記隊伍才出現。放在畫面右側、選單鍵下方到右下拇指區上方之間，
-  // 直向排一欄；高度不夠（矮的橫向畫面）就改成選單鍵左邊的一橫列。頭像 48 px，點一下送 party.select。
+  // 隊友頭像預設直排在右側，已保存的舊版位置沿用當時的排列與錨點。
   const PM0 = 48, PM_GAP = 8;
   function layoutParty() {
-    const box = $('.th-party'), all = [...box.children];
-    layout.partyCol = false;
+    const all = [...$('.th-party').children];
+    layout.partyBounds = null;
+    const { sa, box, orient } = layout;
+    const actionRect = id => rectAt(layout.pos[id], HALF[id] * getOverride(prefs, orient, id).scale,
+      HAS_LABEL.includes(id) ? 15 : 0);
+    const fixed = ACTION_BTNS.filter(id => id !== 'jump').map(actionRect).concat(layout.headerBounds);
+    const placeJump = offset => {
+      layout.pos.jump = offset ? [layout.jump[0] + offset, layout.jump[1]] : layout.jump;
+      place(btn.jump, ...layout.pos.jump);
+      layout.interactObstacles = [...fixed, actionRect('jump'), rectAt(layout.stickRest, R)];
+    };
+    placeJump(0);
     if (!all.length) return;
-    const sa = layout.sa;
     const o = getOverride(prefs, layout.orient, 'party'), PM = PM0 * o.scale;
-    const place = (b, x, y) => {
-      const p = placeWithin([x, y], o, PM / 2, layout.box);
-      if (b === all[0]) { layout.base.party = [x, y]; layout.pos.party = p; }
-      b.style.setProperty('--k', o.scale); b.style.setProperty('--o', o.opacity);
-      placeNode(b, ...p);
+    const manualParty = o.anchor === 'safe-area';
+    const legacy = hasPositionOverride(prefs, orient, 'party') && !manualParty;
+    const render = (b, p, size) => {
+      b.style.setProperty('--k', size / PM0); b.style.setProperty('--o', o.opacity);
+      place(b, ...p);
+      const rect = rectAt(p, size / 2, 3);
+      rect.right += 3;
+      const bounds = layout.partyBounds;
+      layout.partyBounds = bounds ? {
+        left:Math.min(bounds.left, rect.left), right:Math.max(bounds.right, rect.right),
+        top:Math.min(bounds.top, rect.top), bottom:Math.max(bounds.bottom, rect.bottom),
+      } : rect;
     };
-    const mm = minimapShown(), MM = layout.mm;
-    const top = sa.top + 10 + (mm ? MM + 12 : 0);                        // 右上角：小地圖（有的話）下方
-    const bottom = layout.thumbTop - 16;                                 // 拇指區上緣再留 16 px
-    // 橫列：右上角靠右排；會壓到左上血條時往下移一列。1 號在最左。
-    const hpRight = $('.th-hp').getBoundingClientRect().right;
-    const row = list => {
-      // 有小地圖時排在小地圖左邊；放不下再往下移到小地圖下方。
-      let y = sa.top + 10 + PM / 2, xr = W - sa.right - 14 - (mm ? MM + 12 : 0) - PM / 2;
-      if (xr - (list.length - 1) * (PM + PM_GAP) - PM / 2 < hpRight + 12) { y = top + PM / 2; xr = W - sa.right - 14 - PM / 2; }
-      list.forEach((b, i) => place(b, xr - (list.length - 1 - i) * (PM + PM_GAP), y));
-    };
-    const nodes = all, n = nodes.length, len = n * PM + (n - 1) * PM_GAP;
-    if (bottom - top >= len) {
-      const x = W - sa.right - 14 - PM / 2, y0 = top + (bottom - top - len) / 2 + PM / 2;
-      nodes.forEach((b, i) => place(b, x, y0 + i * (PM + PM_GAP)));
-      layout.partyCol = true;
-    } else {
-      row(nodes);                                                        // 橫向放不下一欄 → 右上橫排
+    if (legacy) {
+      const mapSpace = minimapShown() ? layout.mm + 12 : 0;
+      const top = sa.top + 10 + mapSpace, bottom = layout.thumbTop - 16;
+      const len = all.length * PM + (all.length - 1) * PM_GAP;
+      const right = W - sa.right - 14 - PM / 2;
+      const column = bottom - top >= len;
+      const hpRight = sa.left + 76 + Math.min(230, W * .44);
+      const rowLeft = right - mapSpace - (all.length - 1) * (PM + PM_GAP);
+      const belowMap = rowLeft - PM / 2 < hpRight + 12;
+      all.forEach((b, i) => {
+        const base = column
+          ? [right, top + (bottom - top - len) / 2 + PM / 2 + i * (PM + PM_GAP)]
+          : [rowLeft + (belowMap ? mapSpace : 0) + i * (PM + PM_GAP), (belowMap ? top : sa.top + 10) + PM / 2];
+        const p = placeWithin(base, o, PM / 2, box);
+        if (i === 0) { layout.base.party = base; layout.pos.party = p; }
+        render(b, p, PM);
+      });
+      return;
     }
+    const jump = actionRect('jump');
+    const movableJump = !hasPositionOverride(prefs, orient, 'jump');
+    const col = partyColumn(all.length, PM, box, movableJump ? fixed : [...fixed, jump], movableJump ? jump : undefined);
+    const half = col.size / 2;
+    const base = [box.right - 12 - half, box.top + 8 + half];
+    const stack = (all.length - 1) * (col.size + col.gap);
+    const groupBox = { ...box, right:box.right - 3, bottom:box.bottom - stack - 3 };
+    const first = manualParty ? placeWithin(base, o, half, groupBox) : [col.x, col.y];
+    if (manualParty && movableJump) {
+      const party = rectAt(first, half, stack + 3);
+      party.right += 3;
+      const shift = partyJumpShift(jump, party, box, fixed);
+      if (shift) placeJump(shift);
+    } else if (col.jumpShift) placeJump(col.jumpShift);
+    layout.editBase.party = layout.base.party = base;
+    layout.pos.party = first;
+    all.forEach((b, i) => render(b, [first[0], first[1] + i * (col.size + col.gap)], col.size));
   }
-  // 小地圖槽：HUD 不畫地圖，只提供右上角一個定位好的圓形容器，樓層用 setMinimap(el) 把自己的小地圖放進來，
-  // 再依自己的設定（例如共用選單的 prefs.radar）呼叫 showMinimap(true/false)。隊友頭像會自動讓開。
+  // 小地圖、選單與 HP 構成左上資訊區。樓層可用 setMinimap 和 showMinimap 控制小地圖。
   const minimapBox = $('.th-minimap');
   const minimapShown = () => !!minimapEl && minimapOn;
-  function layoutMinimap() {
-    const o = getOverride(prefs, layout.orient, 'minimap'), size = layout.mm = MM * o.scale;
-    minimapBox.hidden = !minimapShown();
+  function layoutHeader() {
+    const { sa, box, orient } = layout;
+    const left = sa.left + 14, top = sa.top + 10;
+    const mm = getOverride(prefs, orient, 'minimap'), menu = getOverride(prefs, orient, 'menu');
+    const size = layout.mm = MM * mm.scale, menuHalf = HALF.menu * menu.scale;
+    const hasMap = minimapShown();
+    const menuBase = [left + HALF.menu, top + HALF.menu];
+    const savedMenu = hasPositionOverride(prefs, orient, 'menu') && placeWithin(menuBase, menu, menuHalf, box);
+    const savedMap = hasPositionOverride(prefs, orient, 'minimap');
+    const mapBase = [left + size / 2, top + size / 2];
+    if (savedMap && !mm.anchor) mapBase[0] = W - sa.right - 14 - size / 2;
+    layout.editBase.minimap = mapBase;
+    let mapPos = placeWithin(mapBase, mm, size / 2, box);
+    let mapRect = rectAt(mapPos, size / 2);
+    if (hasMap && !savedMap && savedMenu) {
+      const rect = rectAt(savedMenu, menuHalf);
+      if (rect.left < mapRect.right + 8 && rect.right + 8 > mapRect.left && rect.top < mapRect.bottom + 8 && rect.bottom + 8 > mapRect.top) {
+        mapPos = placeWithin([rect.right + 8 + size / 2, mapPos[1]], mm, size / 2, box);
+        mapRect = rectAt(mapPos, size / 2);
+      }
+    }
+    layout.base.minimap = mapBase;
+    layout.pos.minimap = mapPos;
+    minimapBox.hidden = !hasMap;
     minimapBox.style.setProperty('--mm', size + 'px');
-    minimapBox.style.setProperty('--o', o.opacity);
-    const base = [W - layout.sa.right - 14 - size / 2, layout.sa.top + 10 + size / 2];
-    layout.base.minimap = base;
-    place(minimapBox, ...(layout.pos.minimap = placeWithin(base, o, size / 2, layout.box)));
+    minimapBox.style.setProperty('--o', mm.opacity);
+    place(minimapBox, ...mapPos);
+
+    const inHeader = hasMap && (!savedMap
+      || (mapRect.left <= left + menuHalf * 2 + 12 && mapRect.top < top + 28));
+    const besideMap = inHeader ? [mapRect.right + 10 + menuHalf, mapPos[1]] : menuBase;
+    const menuPos = savedMenu || placeWithin(besideMap, menu, menuHalf, box);
+    layout.editBase.menu = layout.base.menu = menuBase;
+    layout.pos.menu = menuPos;
+    btn.menu.style.setProperty('--k', menu.scale);
+    btn.menu.style.setProperty('--o', menu.opacity);
+    place(btn.menu, ...menuPos);
+
+    const menuRect = rectAt(menuPos, menuHalf);
+    const nearbyMenu = menuRect.left <= left + 50 && menuRect.top < top + 28;
+    const hpLeft = hasMap ? left : sa.left + 76;
+    let hpTop = hasMap ? Math.max(top + 50, inHeader ? mapRect.bottom : 0, nearbyMenu ? menuRect.bottom : 0) + 10 : top;
+    const hpWidth = Math.max(0, Math.min(230, W * .44, box.right - hpLeft));
+    const fixed = [];
+    if (savedMenu) fixed.push(menuRect);
+    if (hasMap && savedMap) fixed.push(mapRect);
+    const readoutRight = hpLeft + (fixed.length ? Math.max(hpWidth, 230, statsEl.offsetWidth) : hpWidth);
+    for (const rect of fixed.sort((a, b) => a.top - b.top)) {
+      // 血條與讀數一起為玩家自訂的選單或小地圖讓位。
+      if (rect.left < readoutRight && rect.right > hpLeft && rect.top < hpTop + 53 && rect.bottom > hpTop) {
+        hpTop = rect.bottom + 10;
+      }
+    }
+    el.style.setProperty('--th-header-left', hpLeft + 'px');
+    el.style.setProperty('--th-hp-top', hpTop + 'px');
+    el.style.setProperty('--th-hp-width', hpWidth + 'px');
+    layout.headerBounds = [menuRect, { left:hpLeft, top:hpTop, right:hpLeft + hpWidth, bottom:hpTop + 28 }];
+    if (hasMap) layout.headerBounds.push(mapRect);
   }
   function setMinimap(node) {
     minimapBox.replaceChildren(...(node ? [node] : []));
     minimapEl = node || null;
-    layoutMinimap(); layoutParty(); placeInteract();
+    layoutHeader(); layoutParty(); placeInteract();
   }
-  function showMinimap(on) { minimapOn = !!on; layoutMinimap(); layoutParty(); placeInteract(); }
+  function showMinimap(on) { minimapOn = !!on; layoutHeader(); layoutParty(); placeInteract(); }
   function setParty(list = []) {
     party = list.filter(m => m && m.slot >= 1 && m.slot <= 5).sort((a, b) => a.slot - b.slot).slice(0, 5);
     const box = $('.th-party');
@@ -284,19 +363,19 @@ export function createTouchHud(opt = {}) {
     layoutParty(); placeInteract();
   }
 
-  // 互動提示依方向切換：橫向貼在角色右側（右手拇指往上一點就按得到）；直向放在角色正下方
-  // （直向畫面窄，右側會跟隊友頭像欄擠在一起；正下方離右手拇指近）。直向時往上夾住，不壓到拇指區和搖桿待機位置。
+  // 互動提示從角色右側（橫向）或下方（直向）找空位，讓開其他觸控目標。
   function placeInteract() {
     const [cx, cy] = anchor || [W / 2, H / 2];
-    const w = interactBox.offsetWidth || 120, h = interactBox.offsetHeight || 0, sa = layout.sa;
-    if (H > W) {
-      const yMax = Math.min(layout.thumbTop, layout.stickRest[1] - R) - 12 - h;
-      const x = Math.max(sa.left + 8, Math.min(cx - w / 2, W - sa.right - (layout.partyCol ? 14 + PM0 + 12 : 8) - w));
-      place(interactBox, x, Math.max(sa.top + 60, Math.min(cy + 60, yMax)));
-      return;
-    }
-    const x = Math.min(cx + 52, W - sa.right - (layout.partyCol ? 14 + PM0 + 12 : 0) - w - 8);
-    place(interactBox, x, Math.max(sa.top + 60, cy - h / 2));
+    const w = interactBox.offsetWidth, h = interactBox.offsetHeight;
+    if (!w || !h) return;
+    const { sa, partyBounds, interactObstacles } = layout;
+    const portrait = H > W;
+    const yMax = Math.min(layout.thumbTop, layout.stickRest[1] - R) - 12 - h;
+    const y = Math.max(sa.top + 60, portrait ? Math.min(cy + 60, yMax) : cy - h / 2);
+    const x = portrait ? cx - w / 2 : cx + 52;
+    const box = { left:sa.left + 8, top:sa.top + 8, right:W - sa.right - 8, bottom:H - sa.bottom - 8 };
+    const obstacles = partyBounds ? [...interactObstacles, partyBounds] : interactObstacles;
+    place(interactBox, ...placePrompt(x, y, w, h, box, obstacles));
   }
 
   // ---------- 內容登記（樓層呼叫） ----------
@@ -582,14 +661,24 @@ export function createTouchHud(opt = {}) {
     send({ type:'reset', reason, time:performance.now() });
     relayout();
   }
-  let lastW = W, lastLand = W > H;
+  let lastW = W, lastOrient = orientationOf(W, H);
+  function resetOrientation(orient) {
+    if (orient !== lastOrient && edit?.drag) {
+      edit.drag = null;
+      edit.el.classList.remove('dragging');
+    }
+    lastW = innerWidth;
+    lastOrient = orient;
+    reset('orientation');
+    paintEdit();
+  }
   const onResize = () => {
     // 只有寬度或方向改變才重設；網址列伸縮造成的高度變化不重設。
-    const land = innerWidth > innerHeight;
-    if (innerWidth !== lastW || land !== lastLand) { lastW = innerWidth; lastLand = land; reset('orientation'); }
+    const orient = orientationOf(innerWidth, innerHeight);
+    if (innerWidth !== lastW || orient !== lastOrient) resetOrientation(orient);
     else relayout();
   };
-  const onOrient = () => { lastW = innerWidth; lastLand = innerWidth > innerHeight; reset('orientation'); };
+  const onOrient = () => resetOrientation(orientationOf(innerWidth, innerHeight));
   const onVis = () => { if (document.hidden) reset('hidden'); };
   const onBlur = () => reset('blur');
   addEventListener('resize', onResize);
@@ -696,6 +785,13 @@ export function createTouchHud(opt = {}) {
     return best;
   }
   const persist = () => { savePrefs(prefs, storage); };
+  function editOffset(id) {
+    const orient = layout.orient;
+    const positioned = hasPositionOverride(prefs, orient, id);
+    const base = layout.editBase[id] ?? layout.base[id], position = layout.pos[id];
+    if (positioned || (!hasNewAnchor(id) && id !== 'jump') || !base || !position) return getOverride(prefs, orient, id);
+    return { anchor:hasNewAnchor(id) ? 'safe-area' : undefined, dx:position[0] - base[0], dy:position[1] - base[1] };
+  }
   function paintEdit() {
     if (!edit) return;
     for (const id of CONTROLS) for (const n of nodesOf(id)) n.classList.toggle('th-sel', id === edit.sel);
@@ -740,8 +836,8 @@ export function createTouchHud(opt = {}) {
       const id = pick(e.clientX, e.clientY);
       edit.sel = id;
       if (id) {
-        const o = getOverride(prefs, layout.orient, id);
-        edit.drag = { pid:e.pointerId, x0:e.clientX, y0:e.clientY, dx:o.dx, dy:o.dy, id };
+        const offset = editOffset(id);
+        edit.drag = { pid:e.pointerId, x0:e.clientX, y0:e.clientY, offset, id, orient:layout.orient, moved:false };
         ed.setPointerCapture?.(e.pointerId);
         ed.classList.add('dragging');
       }
@@ -749,8 +845,10 @@ export function createTouchHud(opt = {}) {
     });
     ed.addEventListener('pointermove', e => {
       const d = edit?.drag;
-      if (!d || d.pid !== e.pointerId) return;
-      prefs = setOverride(prefs, layout.orient, d.id, { dx:d.dx + e.clientX - d.x0, dy:d.dy + e.clientY - d.y0 });
+      if (!d || d.pid !== e.pointerId || d.orient !== layout.orient) return;
+      if (!d.moved && e.clientX === d.x0 && e.clientY === d.y0) return;
+      d.moved = true;
+      prefs = setOverride(prefs, d.orient, d.id, { ...d.offset, dx:d.offset.dx + e.clientX - d.x0, dy:d.offset.dy + e.clientY - d.y0 });
       relayout();
     });
     const endDrag = e => {
@@ -758,7 +856,9 @@ export function createTouchHud(opt = {}) {
       if (!d || d.pid !== e.pointerId) return;
       // 拖出畫面時存的是夾住後的實際位置，不留看不見的多餘位移。
       const b = layout.base[d.id], p = layout.pos[d.id];
-      if (b && p) prefs = setOverride(prefs, layout.orient, d.id, { dx:p[0] - b[0], dy:p[1] - b[1] });
+      if (b && p && d.moved && d.orient === layout.orient) {
+        prefs = setOverride(prefs, d.orient, d.id, { dx:p[0] - b[0], dy:p[1] - b[1] });
+      }
       edit.drag = null; ed.classList.remove('dragging');
       persist(); relayout(); paintEdit();
     };
@@ -767,7 +867,7 @@ export function createTouchHud(opt = {}) {
     ed.addEventListener('input', e => {
       const k = e.target.dataset?.k;
       if (!k || !edit.sel) return;
-      prefs = setOverride(prefs, layout.orient, edit.sel, { [k]:e.target.value / 100 });
+      prefs = setStyleOverride(prefs, layout.orient, edit.sel, k, e.target.value / 100);
       relayout(); paintEdit();
     });
     ed.addEventListener('change', persist);

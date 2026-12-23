@@ -4,12 +4,18 @@ import { loadTree } from './foliage.js';
 
 export function landmarks(scene, world, land, harbor) {
   const sluice = world.zones.find(zone => zone.id === 'old-sluice').center;
-  // Sluice tower blockout, 96.8 m to the tip: shaft, gallery and copper cap.
+  // Sluice tower blockout, 96.8 m to the tip: shaft, gallery and copper cap. It is a landmark for afar only: its 16 m footing
+  // covers the end of the causeway and the control desk, so within 160 m the LOD draws nothing (a flat gray wall otherwise).
+  const tower = new T.Group(), far = new T.LOD();
+  far.addLevel(new T.Group(),0);
+  far.addLevel(tower,160);
+  far.position.set(sluice.x,0,-sluice.y);
+  scene.add(far);
   for (const [low,high,bottom,top,color] of [[8,6.4,.8,78.8,0x565861],[7.6,7.6,78.8,84.8,0x4e504d],[8.2,1,84.8,96.8,0x33515b]]) {
     const mesh = new T.Mesh(new T.CylinderGeometry(high*Math.SQRT2,low*Math.SQRT2,top-bottom,4,1).rotateY(Math.PI/4),
       new T.MeshStandardMaterial({color,flatShading:true}));
-    mesh.position.set(sluice.x,(top+bottom)/2,-sluice.y);
-    scene.add(mesh);
+    mesh.position.y = (top+bottom)/2;
+    tower.add(mesh);
   }
 
   // Duel island — 大樹小島 (canon: small island with large tree, SAO wiki).

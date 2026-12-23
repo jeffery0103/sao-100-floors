@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "id": "dome-market",
+  "title": "開秤三十五分（穹頂市集）",
+  "scene": "第 49 層主城・穹頂市集",
+  "description": "A 大調 112 BPM、42 小節（90 秒）循環。四色配器與魯特琴／齊特琴／中提琴／手搖風琴各自一個 stem，由播放端依時段開關；燈號動機以極低力度藏在 E 和弦小節的樂句縫隙裡，被人聲蓋住。",
+  "original": true,
+  "bpm": 112,
+  "timeSignature": [4,4],
+  "key": {"tonic":"A","scale":"major"},
+  "bars": 42,
+  "loop": {"startBeat":0,"endBeat":168},
+  "motifNote": "燈號動機 A-A-E-D（短短長短，音程 0,0,+7,+5），中提琴低八度、力度 0.35，只在每個 8 小節循環的第 4、8 小節（樂句縫隙）出現。",
+  "stems": {
+    "amber": "琥珀：低音撥弦",
+    "indigo": "靛：玻璃琴",
+    "cyan": "青：木笛（含氣息聲）",
+    "crimson": "緋：弓背敲弦",
+    "white": "白：只有腳步聲，沒有樂器",
+    "lute": "魯特琴",
+    "zither": "齊特琴",
+    "viola": "中提琴主旋律",
+    "hurdy": "手搖風琴持續低音",
+    "motif": "被壓低的燈號動機",
+    "crowd": "人聲底噪（噪音層）"
+  },
+  "states": {
+    "dusk_before": {
+      "stems": [
+        "lute",
+        "zither",
+        "amber",
+        "crowd"
+      ],
+      "note": "中等編制、節奏鬆，市集尚未開秤"
+    },
+    "noon": {
+      "stems": [
+        "amber",
+        "indigo",
+        "cyan",
+        "crimson",
+        "white",
+        "lute",
+        "zither",
+        "viola",
+        "hurdy",
+        "motif",
+        "crowd"
+      ],
+      "note": "全層唯一滿編制；開秤鐘到收秤鐘"
+    },
+    "dusk_after": {
+      "startStems": [
+        "amber",
+        "indigo",
+        "cyan",
+        "crimson",
+        "lute"
+      ],
+      "leaveOrder": [
+        "crimson",
+        "cyan",
+        "indigo",
+        "amber"
+      ],
+      "withinSeconds": 90,
+      "endsWith": [
+        "lute"
+      ],
+      "note": "收秤鐘後 90 秒內逐件撤離，最後只剩魯特琴與風聲（風聲見 sfx/closing-wind-hooks）"
+    },
+    "night": {
+      "stems": [],
+      "note": "音樂撤空，只留磨晶鋪與茶屋低語（環境聲，非本檔）"
+    }
+  },
+  "instruments": {
+    "amber_pluck": {"waveform":"triangle","range":[26,64],"gain":0.28,"envelope":{"attack":0.004,"decay":0.4,"sustain":0.1,"release":0.3},"filterHz":600},
+    "lute": {"waveform":"triangle","range":[48,76],"gain":0.14,"envelope":{"attack":0.005,"decay":0.25,"sustain":0.1,"release":0.2},"filterHz":3000},
+    "zither": {"waveform":"sine","range":[64,90],"gain":0.1,"envelope":{"attack":0.003,"decay":0.2,"sustain":0,"release":0.15},"filterHz":5000},
+    "hurdy_gurdy": {"waveform":"sawtooth","range":[36,60],"gain":0.035,"envelope":{"attack":0.1,"decay":0.1,"sustain":1,"release":0.3},"filterHz":900},
+    "crowd": {"waveform":"noise","range":[48,72],"gain":0.2,"envelope":{"attack":0.4,"decay":0.1,"sustain":1,"release":0.4},"filterHz":1000},
+    "indigo_glass": {"waveform":"sine","range":[72,108],"gain":0.1,"envelope":{"attack":0.3,"decay":0.4,"sustain":0.75,"release":1.4},"filterHz":9000},
+    "cyan_flute": {"waveform":"sine","range":[72,100],"gain":0.16,"envelope":{"attack":0.05,"decay":0.1,"sustain":0.6,"release":0.18},"filterHz":5000},
+    "cyan_breath": {"waveform":"noise","range":[72,100],"gain":0.16,"envelope":{"attack":0.03,"decay":0.08,"sustain":0.3,"release":0.1},"filterHz":3500},
+    "crimson_colegno": {"waveform":"square","range":[60,100],"gain":0.06,"envelope":{"attack":0.001,"decay":0.03,"sustain":0,"release":0.02},"filterHz":3000},
+    "white_steps": {"waveform":"noise","range":[36,60],"gain":0.9,"envelope":{"attack":0.002,"decay":0.09,"sustain":0,"release":0.05},"filterHz":320},
+    "viola": {"waveform":"sawtooth","range":[48,93],"gain":0.07,"envelope":{"attack":0.08,"decay":0.1,"sustain":0.7,"release":0.2},"filterHz":2500}
+  },
+  "patterns": {
+    "amber_1": [[0,45,3.5,0.7]],
+    "amber_2": [[0,45,1.5,0.8],[2,52,1.5,0.6]],
+    "amber_3": [[0,42,1.5,0.8],[2,49,1.5,0.6]],
+    "amber_4": [[0,38,1.5,0.8],[2,45,1.5,0.6]],
+    "amber_5": [[0,40,1.5,0.8],[2,47,1.5,0.6]],
+    "amber_6": [[0,37,1.5,0.8],[2,44,1.5,0.6]],
+    "lute_1": [[0,57,0.9,0.55],[1,61,0.9,0.55],[2,64,0.9,0.55],[3,61,0.9,0.55]],
+    "lute_2": [[0,57,0.9,0.55],[1,61,0.9,0.55],[2,66,0.9,0.55],[3,61,0.9,0.55]],
+    "lute_3": [[0,57,0.9,0.55],[1,62,0.9,0.55],[2,66,0.9,0.55],[3,62,0.9,0.55]],
+    "lute_4": [[0,56,0.9,0.55],[1,59,0.9,0.55],[2,64,0.9,0.55],[3,59,0.9,0.55]],
+    "lute_5": [[0,56,0.9,0.55],[1,61,0.9,0.55],[2,64,0.9,0.55],[3,61,0.9,0.55]],
+    "zither_1": [[0.5,73,0.4,0.45],[1.5,76,0.4,0.45],[2.5,69,0.4,0.45],[3.5,76,0.4,0.45]],
+    "zither_2": [[0.5,73,0.4,0.45],[1.5,78,0.4,0.45],[2.5,69,0.4,0.45],[3.5,78,0.4,0.45]],
+    "zither_3": [[0.5,74,0.4,0.45],[1.5,78,0.4,0.45],[2.5,69,0.4,0.45],[3.5,78,0.4,0.45]],
+    "zither_4": [[0.5,71,0.4,0.45],[1.5,76,0.4,0.45],[2.5,68,0.4,0.45],[3.5,76,0.4,0.45]],
+    "zither_5": [[0.5,73,0.4,0.45],[1.5,76,0.4,0.45],[2.5,68,0.4,0.45],[3.5,76,0.4,0.45]],
+    "hurdy_1": [[0,45,4,0.5],[0,52,4,0.4]],
+    "crowd_1": [[0,60,4,0.5]],
+    "glass_1": [[0,76,4,0.4]],
+    "glass_2": [[0,78,4,0.4]],
+    "flute_1": [[2,81,0.5,0.6],[2.5,83,0.5,0.55],[3,81,1,0.6]],
+    "flute_2": [[2,83,0.5,0.55],[2.5,81,0.5,0.55],[3,78,1,0.6]],
+    "flute_breath_1": [[2,81,0.5,0.3],[2.5,83,0.5,0.275],[3,81,1,0.3]],
+    "flute_breath_2": [[2,83,0.5,0.275],[2.5,81,0.5,0.275],[3,78,1,0.3]],
+    "colegno_1": [[1.5,81,0.1,0.7],[3.5,88,0.1,0.6]],
+    "colegno_2": [[1.5,81,0.1,0.7],[2.75,85,0.1,0.45],[3.5,88,0.1,0.6]],
+    "colegno_3": [[1.5,81,0.1,0.7],[2.75,85,0.1,0.45],[3.5,90,0.1,0.6]],
+    "colegno_4": [[1.5,81,0.1,0.7],[3.5,90,0.1,0.6]],
+    "colegno_5": [[1.5,80,0.1,0.7],[2.75,83,0.1,0.45],[3.5,88,0.1,0.6]],
+    "colegno_6": [[1.5,80,0.1,0.7],[2.75,85,0.1,0.45],[3.5,88,0.1,0.6]],
+    "steps_1": [[0.9,40,0.1,0.6],[1.85,40,0.1,0.5],[2.9,40,0.1,0.6]],
+    "viola_1": [[0,69,1.5,0.7],[1.5,73,0.5,0.6],[2,76,1.5,0.72],[3.5,74,0.5,0.55]],
+    "viola_2": [[0,73,1,0.65],[1,69,1,0.6],[2,66,2,0.62]],
+    "viola_3": [[0,74,1.5,0.7],[1.5,73,0.5,0.6],[2,69,1,0.6],[3,66,0.5,0.55],[3.5,69,0.5,0.55]],
+    "viola_4": [[0,69,1,0.7],[1,76,1.5,0.72],[2.5,78,0.5,0.6],[3,76,1,0.62]],
+    "viola_5": [[0,76,1,0.65],[1,73,1,0.6],[2,68,2,0.6]],
+    "viola_6": [[0,74,1.5,0.7],[1.5,76,0.5,0.62],[2,78,1,0.7],[3,74,1,0.6]],
+    "viola_7": [[0,81,1.5,0.7],[1.5,85,0.5,0.6],[2,88,1.5,0.72],[3.5,86,0.5,0.55]],
+    "viola_8": [[0,85,1,0.65],[1,81,1,0.6],[2,78,2,0.62]],
+    "viola_9": [[0,86,1.5,0.7],[1.5,85,0.5,0.6],[2,81,1,0.6],[3,78,0.5,0.55],[3.5,81,0.5,0.55]],
+    "viola_10": [[0,81,1,0.7],[1,88,1.5,0.72],[2.5,90,0.5,0.6],[3,88,1,0.62]],
+    "viola_11": [[0,88,1,0.65],[1,85,1,0.6],[2,80,2,0.6]],
+    "viola_12": [[0,86,1.5,0.7],[1.5,88,0.5,0.62],[2,90,1,0.7],[3,86,1,0.6]],
+    "viola_motif_1": [[0,57,0.5,0.35],[0.5,57,0.5,0.35],[1,64,1.5,0.35],[2.5,62,0.5,0.35]]
+  },
+  "voices": [
+    {"instrument":"amber_pluck","stem":"amber","sequence":["amber_1","amber_1","amber_2","amber_3","amber_4","amber_5","amber_2","amber_6","amber_4","amber_5","amber_2","amber_3","amber_4","amber_5","amber_2","amber_6","amber_4","amber_5","amber_2","amber_3","amber_4","amber_5","amber_2","amber_6","amber_4","amber_5","amber_2","amber_3","amber_4","amber_5","amber_2","amber_6","amber_4","amber_5","amber_2","amber_3","amber_4","amber_5","amber_2","amber_6","amber_4","amber_5"]},
+    {"instrument":"lute","stem":"lute","sequence":["lute_1","lute_1","lute_1","lute_2","lute_3","lute_4","lute_1","lute_5","lute_3","lute_4","lute_1","lute_2","lute_3","lute_4","lute_1","lute_5","lute_3","lute_4","lute_1","lute_2","lute_3","lute_4","lute_1","lute_5","lute_3","lute_4","lute_1","lute_2","lute_3","lute_4","lute_1","lute_5","lute_3","lute_4","lute_1","lute_2","lute_3","lute_4","lute_1","lute_5","lute_3","lute_4"]},
+    {"instrument":"zither","stem":"zither","sequence":["zither_1","zither_1","zither_1","zither_2","zither_3","zither_4","zither_1","zither_5","zither_3","zither_4","zither_1","zither_2","zither_3","zither_4","zither_1","zither_5","zither_3","zither_4","zither_1","zither_2","zither_3","zither_4","zither_1","zither_5","zither_3","zither_4","zither_1","zither_2","zither_3","zither_4","zither_1","zither_5","zither_3","zither_4","zither_1","zither_2","zither_3","zither_4","zither_1","zither_5","zither_3","zither_4"]},
+    {"instrument":"hurdy_gurdy","stem":"hurdy","sequence":["hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1","hurdy_1"]},
+    {"instrument":"crowd","stem":"crowd","sequence":["crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1","crowd_1"]},
+    {"instrument":"indigo_glass","stem":"indigo","sequence":["glass_1","glass_1","glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null,"glass_1",null,"glass_2",null]},
+    {"instrument":"cyan_flute","stem":"cyan","sequence":[null,null,null,"flute_1",null,null,null,"flute_2",null,null,null,"flute_1",null,null,null,"flute_2",null,null,null,"flute_1",null,null,null,"flute_2",null,null,null,"flute_1",null,null,null,"flute_2",null,null,null,"flute_1",null,null,null,"flute_2",null,null]},
+    {"instrument":"cyan_breath","stem":"cyan","sequence":[null,null,null,"flute_breath_1",null,null,null,"flute_breath_2",null,null,null,"flute_breath_1",null,null,null,"flute_breath_2",null,null,null,"flute_breath_1",null,null,null,"flute_breath_2",null,null,null,"flute_breath_1",null,null,null,"flute_breath_2",null,null,null,"flute_breath_1",null,null,null,"flute_breath_2",null,null]},
+    {"instrument":"crimson_colegno","stem":"crimson","sequence":["colegno_1","colegno_2","colegno_1","colegno_3","colegno_4","colegno_5","colegno_1","colegno_6","colegno_4","colegno_5","colegno_1","colegno_3","colegno_4","colegno_5","colegno_1","colegno_6","colegno_4","colegno_5","colegno_1","colegno_3","colegno_4","colegno_5","colegno_1","colegno_6","colegno_4","colegno_5","colegno_1","colegno_3","colegno_4","colegno_5","colegno_1","colegno_6","colegno_4","colegno_5","colegno_1","colegno_3","colegno_4","colegno_5","colegno_1","colegno_6","colegno_4","colegno_5"]},
+    {"instrument":"white_steps","stem":"white","sequence":[null,null,null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1",null,null,null,"steps_1"]},
+    {"instrument":"viola","stem":"viola","sequence":[null,null,"viola_1","viola_2","viola_3",null,"viola_4","viola_5","viola_6",null,"viola_7","viola_8","viola_9",null,"viola_10","viola_11","viola_12",null,"viola_1","viola_2","viola_3",null,"viola_4","viola_5","viola_6",null,"viola_7","viola_8","viola_9",null,"viola_10","viola_11","viola_12",null,"viola_1","viola_2","viola_3",null,"viola_4","viola_5","viola_6",null]},
+    {"instrument":"viola","stem":"motif","sequence":[null,null,null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1",null,null,null,"viola_motif_1"]}
+  ]
+}

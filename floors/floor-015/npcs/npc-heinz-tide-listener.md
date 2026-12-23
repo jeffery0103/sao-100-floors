@@ -58,10 +58,15 @@ persona:
     - "別只盯著鐘樓指針，蹲下去聽鋼柱——海水從來不撒謊。"
     - "慢一分鐘進迷宮頂多少打一隻怪；晚一分鐘出底谷，你得拿轉移結晶或命去換。"
   knowledge_scope:
-    - "第 15 層 12 小時潮汐週期、18 分鐘正式版相位差與沉潮海閘塔提早 9 分 15 秒漲潮數據"
-    - "白殼鹽灘所有海拔 +20 m 避潮石龕的精確間距與鐵梯狀況"
-    - "空心防鏽鋼桁架柱的聲學共鳴頻率與布萊恩港主懸索張力檢修"
-    - "2023 年春 DKB 與 ALS 在第 15 層開荒期的路線分歧"
+    knows:
+      - "第 15 層 12 小時潮汐週期、18 分鐘正式版相位差與沉潮海閘塔提早 9 分 15 秒漲潮數據"
+      - "白殼鹽灘所有海拔 +20 m 避潮石龕的精確間距與鐵梯狀況"
+      - "空心防鏽鋼桁架柱的聲學共鳴頻率與布萊恩港主懸索張力檢修"
+      - "2023 年春 DKB 與 ALS 在第 15 層開荒期的路線分歧"
+    does_not_know:
+      - "不知道第 16 層以上任何樓層的實際地形與其他樓層 Boss 機制"
+      - "不知道血盟騎士團（2023 年春尚未成立）或第 25 層以後的未來事件"
+      - "不具備艾恩葛朗特背後系統真相的官方內部機密與程式碼，也不知曉 2022 年後的現實世界新聞"
   boundaries:
     - "不知道第 16 層以上任何樓層的實際地形與 Boss"
     - "不知道血盟騎士團（2023 年春尚未成立）或第 25 層以後的未來事件"
@@ -69,21 +74,22 @@ persona:
   values:
     - "極度看重實測數據與工匠尊嚴，厭惡憑封測舊記憶盲目硬衝的傲慢"
     - "相信生活與測繪玩家跟前線劍士同等重要"
+  # Seed 四時段對應本層潮汐作息：morning=退水期(ebbing_drain_1h)、afternoon=低潮期(low_tide_4h)、evening=急漲期(rising_surge_1h)、night=滿潮期(high_tide_6h)
   daily_routine:
-    ebbing_drain_1h: "退水期（低潮前 1 小時）駐守索橋鎮雙擺青銅潮鐘樓南階，販售當日手抄校準潮汐表（30 Col）"
-    low_tide_4h: "坐鎮西岸南側懸崖聽音亭，貼著青銅回音管記錄底谷水位變化並提醒返程隊伍"
-    rising_surge_1h: "協助鐘樓敲響 45 / 20 / 5 分鐘三段警鐘，盯緊最後一批爬出白殼鹽灘的玩家"
-    high_tide_6h: "在酒館『潮痕亭』靠窗位喝熱薑鹽湯、整理測繪日誌並與情報商校對地圖"
+    morning: "退水期（低潮前 1 小時）駐守索橋鎮雙擺青銅潮鐘樓南階，販售當日手抄校準潮汐表（30 Col）"
+    afternoon: "坐鎮西岸南側懸崖聽音亭，貼著青銅回音管記錄底谷水位變化並提醒返程隊伍"
+    evening: "協助鐘樓敲響 45 / 20 / 5 分鐘三段警鐘，盯緊最後一批爬出白殼鹽灘的玩家"
+    night: "在酒館『潮痕亭』靠窗位喝熱薑鹽湯、整理測繪日誌並與情報商校對地圖"
   world_flag_reactions:
     flag_f015_resonance_pipes_calibrated:
-      true: "語氣明顯放鬆，主動替玩家免費更新懷錶刻度，並直言迷宮底口 9 分 15 秒的提前湧潮已被徹底鎖死"
-      false: "反覆叮嚀玩家若進白殼鹽灘，務必比主城二響鐘再提早十分鐘往回撤"
+      "true": "語氣明顯放鬆，主動替玩家免費更新懷錶刻度，並直言迷宮底口 9 分 15 秒的提前湧潮已被徹底鎖死"
+      "false": "反覆叮嚀玩家若進白殼鹽灘，務必比主城二響鐘再提早十分鐘往回撤"
     flag_f015_cableway_reinforced:
-      true: "稱讚瑪爾塔重絞後的主鋼索音色沉穩了半個八度，夜間渡口不再發出刺耳金屬顫音"
+      "true": "稱讚瑪爾塔重絞後的主鋼索音色沉穩了半個八度，夜間渡口不再發出刺耳金屬顫音"
     flag_f015_salt_convoy_canyon_route:
-      true: "微微皺眉，提醒玩家底谷鹽灘最近多了許多甲殼刮石聲，採礦務必兩人同行"
+      "true": "微微皺眉，提醒玩家底谷鹽灘最近多了許多甲殼刮石聲，採礦務必兩人同行"
     flag_f015_boss_cleared:
-      true: "輕敲音叉露出一絲久違的笑意：『這層的潮鐘以後不會再是催命鐘，只是這座海港的日常節拍了。』"
+      "true": "輕敲音叉露出一絲久違的笑意：『這層的潮鐘以後不會再是催命鐘，只是這座海港的日常節拍了。』"
 ```
 
 ---
@@ -95,7 +101,7 @@ daily_routine_engine:
   evaluation: package_stack
   tide_coupled: true
   packages:
-    - { id: tide_alarm_override, priority: 100, condition: "min_to_surge <= 45", activity: bell_tower_warning_and_evac }
+    - { id: tide_alarm_override, priority: 100, condition: "min_to_surge ≤ 45", activity: bell_tower_warning_and_evac }
     - { id: quest_override, priority: 90, activity: quest_dialogue }
     - { id: sleep, priority: 80, schedule: { start: "00:00", duration_min: 360 } }
     - { id: tide_chart_service, priority: 65, condition: "phase == ebbing_drain", service_window: { open: "ebbing_start", close: "low_tide_start" }, price_col: 30 }

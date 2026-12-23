@@ -4,7 +4,7 @@ floor: 16
 strata_act: 2
 title_zh: "換殼者留下的空殼"
 title_en: "The Empty Shell Left Behind"
-quest_type: "支線任務 / Boss 情報前置"
+quest_type: "支線任務 / 野外菁英情報前置"
 estimated_duration_min: 45
 cross_floor_thread: ""
 prerequisites:

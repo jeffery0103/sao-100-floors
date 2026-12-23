@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#132526">
+  <title>松徑冬光 · Pineglow</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./demo.css">
+  <script type="importmap">
+    {"imports":{"three":"../../demos/floor-041/three.module.min.js"}}
+  </script>
+  <script>
+    if (new URLSearchParams(location.search).get('clean') === '1') {
+      document.documentElement.dataset.clean = 'true';
+    }
+  </script>
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="world" aria-label="冬季森林與木屋" tabindex="0"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="overlay">
+      <header class="masthead">
+        <span class="snowmark" aria-hidden="true">❄</span>
+        <div>
+          <p class="subtitle" data-t="test">近景天氣試驗</p>
+          <h1 data-t="title">松徑冬光</h1>
+        </div>
+      </header>
+      <button id="toggle-panel" class="floating panel-toggle" type="button" aria-expanded="true" aria-controls="weather-panel">
+        <span aria-hidden="true">☷</span><span data-t="controls">控制面板</span>
+      </button>
+      <section id="weather-panel" aria-labelledby="panel-title">
+        <div class="panel-heading">
+          <h2 id="panel-title" data-t="controls">控制面板</h2>
+          <button id="language" type="button" aria-label="Switch to English" lang="en">EN</button>
+        </div>
+        <div class="panel-content">
+          <fieldset>
+            <legend data-t="weather">天氣</legend>
+            <div class="segments weather-options">
+              <button type="button" data-weather="clear"><span aria-hidden="true">☼</span><span data-t="clear">晴</span></button>
+              <button type="button" data-weather="snow"><span aria-hidden="true">❄</span><span data-t="snow">雪</span></button>
+              <button type="button" data-weather="rain"><span aria-hidden="true">☂</span><span data-t="rain">雨</span></button>
+              <button type="button" data-weather="fog"><span aria-hidden="true">≋</span><span data-t="fog">霧</span></button>
+            </div>
+          </fieldset>
+          <div class="slider">
+            <label for="intensity" data-t="intensity">強度</label><output for="intensity" id="intensity-value"></output>
+            <input type="range" id="intensity" min="0" max="1" step=".01">
+          </div>
+          <div class="wind">
+            <div class="slider">
+              <label for="wind-speed" data-t="windSpeed">風速</label><output for="wind-speed" id="wind-speed-value"></output>
+              <input type="range" id="wind-speed" min="0" max="16" step=".1">
+            </div>
+            <div class="slider">
+              <label for="wind-deg" data-t="windDeg">風向（來向）</label><output for="wind-deg" id="wind-deg-value"></output>
+              <input type="range" id="wind-deg" min="0" max="359" step="1">
+            </div>
+          </div>
+          <fieldset class="divider">
+            <legend><span data-t="time">時刻</span> <span class="meta">JST</span></legend>
+            <div class="segments time-options">
+              <button type="button" data-time="day"><span data-t="day">白天</span><span class="meta">12:00</span></button>
+              <button type="button" data-time="dusk"><span data-t="dusk">黃昏</span><span class="meta">16:50</span></button>
+              <button type="button" data-time="night"><span data-t="night">夜晚</span><span class="meta">21:00</span></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-t="camera">鏡頭</legend>
+            <div class="segments">
+              <button type="button" data-view="first" data-t="first">第一人稱</button>
+              <button type="button" data-view="third" data-t="third">第三人稱</button>
+              <button type="button" id="turn-around" aria-label="轉身 180°"><span aria-hidden="true">⤾</span><span>180°</span></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-t="teleport">瞬移</legend>
+            <div class="segments">
+              <button type="button" id="teleport-trail" data-t="trail">松徑</button>
+              <button type="button" id="teleport-cabin" data-t="cabin">木屋前</button>
+              <button type="button" id="teleport-lookout" data-t="lookout">山景</button>
+            </div>
+          </fieldset>
+          <div class="preferences divider">
+            <label for="quality" data-t="quality">畫質</label>
+            <select id="quality">
+              <option value="high" data-t="high">最高</option>
+              <option value="medium" data-t="medium">中等</option>
+              <option value="low" data-t="low">低</option>
+              <option value="mobile" data-t="mobile">行動</option>
+              <option value="minimal" data-t="minimal">最低</option>
+            </select>
+            <label for="droplets" data-t="droplets">第一人稱大雨水珠</label>
+            <input id="droplets" type="checkbox">
+            <label for="reduce-motion" data-t="reduce">減少動態</label>
+            <input id="reduce-motion" type="checkbox">
+          </div>
+          <div class="panel-actions">
+            <button type="button" id="pause" data-t="pause">暫停</button>
+            <button type="button" id="hide-ui" data-t="hide">隱藏介面</button>
+          </div>
+        </div>
+      </section>
+      <footer class="dock">
+        <div class="readout" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span><span id="weather-status">雪</span>
+          <span class="status-divider" aria-hidden="true"></span><time id="clock-readout">16:50</time><span class="meta">JST</span>
+        </div>
+        <p class="desktop-help" data-t="keyboard">WASD 移動 · 拖曳環顧 · H 隱藏介面</p>
+        <p class="touch-help" data-t="touch">方向鍵移動 · 拖曳環顧</p>
+      </footer>
+      <div id="touch-move" class="touch-move" aria-label="移動">
+        <button type="button" data-move="KeyW" aria-label="向前">↑</button>
+        <button type="button" data-move="KeyA" aria-label="向左">←</button>
+        <button type="button" data-move="KeyS" aria-label="向後">↓</button>
+        <button type="button" data-move="KeyD" aria-label="向右">→</button>
+      </div>
+      <button id="reset-view" class="floating reset" type="button">
+        <span aria-hidden="true">↺</span><span data-t="reset">回到起點</span>
+      </button>
+    </div>
+    <button id="show-ui" class="floating show-ui" type="button" hidden><span aria-hidden="true">◉</span><span data-t="show">顯示介面</span></button>
+    <div id="loading" class="loading" role="status"><span class="snowmark" aria-hidden="true">❄</span><span data-t="loading">載入松徑冬光…</span></div>
+    <p id="error" role="alert" hidden></p>
+    <noscript>請啟用 JavaScript 以顯示 3D 場景。 Enable JavaScript to view the 3D scene.</noscript>
+  </main>
+</body>
+</html>

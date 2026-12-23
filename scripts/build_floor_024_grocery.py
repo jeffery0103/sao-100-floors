@@ -1,4 +1,5 @@
-"""Build grocery.glb and grocery_low.glb: the moored-boat grocery (繫舟雜貨店) after the accepted concept sheet. The crystal tray at the right end of the counter is left
+"""Build grocery.glb and grocery_low.glb: the moored-boat grocery (繫舟雜貨店) after the accepted sheet
+$F024_WORK_DIR/concept-grocery/grocery.png and its README. The crystal tray at the right end of the counter is left
 out on review: only the travelling merchant sells crystals.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_grocery.py

@@ -96,6 +96,18 @@
       .coastLinks select { color: #143b5c; background: #fffdf6 }
       #openPlan { background: #0b2947d9 }
       #openPlan:hover { background: #23537a }
+      .perf-wrap {position:relative}
+      #perf-open {pointer-events:auto;background:#102f49e6;color:white;border:1px solid #ffffff85;
+        height:32px;border-radius:7px;font:600 12px system-ui;font-variant-numeric:tabular-nums;width:78px}
+      #perf-open[aria-expanded=true] {background:#ffdb91;color:#153a51}
+      #perf-stats {position:fixed;left:14px;top:80px;background:#081e2de8;padding:12px 15px;
+        color:#cae0e6;width:246px;max-width:90vw;border-radius:7px;pointer-events:none;
+        font:12px/1.7 system-ui;text-shadow:none;letter-spacing:0}
+      #perf-stats div {display:flex;justify-content:space-between;gap:8px}
+      #perf-stats b {font:600 12px/1.7 system-ui;color:white;font-variant-numeric:tabular-nums}
+      #perf-stats div:nth-child(5),#perf-stats div:nth-child(9) {border-top:1px solid #ffffff38;margin-top:5px;padding-top:5px}
+      #perf-stats small {display:block;margin-top:8px;font:11px/1.4 system-ui;letter-spacing:0;color:#acc7d2}
+      @media(max-width:900px){#perf-stats{top:135px;line-height:1.45}}
       #plan {
         width: min(1060px, 96vw);
         height: min(940px, 94dvh);
@@ -289,6 +301,48 @@
         width: 100%;
         color: #163d60;
       }
+      #err [role='progressbar'],
+      #assembly [role='progressbar'] {
+        width: min(320px, 72vw);
+        height: 6px;
+        margin: 14px auto 10px;
+        overflow: hidden;
+        border-radius: 3px;
+        background: #163d6030;
+      }
+      #err i,
+      #assembly i {
+        display: block;
+        height: 100%;
+        background: #163d60;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.3s ease-out;
+      }
+      .stage {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #assembly {
+        position: fixed;
+        top: 76px;
+        left: 0;
+        width: 100%;
+        text-align: center;
+        color: #fff;
+        text-shadow: 0 1px 4px #0a1c2c;
+        pointer-events: none;
+        z-index: 5;
+      }
+      #assembly [role='progressbar'] {
+        width: 200px;
+        height: 3px;
+        margin: 6px auto;
+        background: #ffffff40;
+      }
+      #assembly i {
+        background: #fff;
+      }
       @media (max-width: 820px), (pointer: coarse) {
         #hint {
           display: none;
@@ -367,6 +421,73 @@
         }
       }
 
+      #lighting-open {
+        background: #ffda90;
+        color: #102f48;
+      }
+      #lighting-open:hover, #lighting-open.on { background: #fff2cf }
+      #lighting-panel {
+        position: fixed;
+        inset: 90px 3vw auto auto;
+        width: min(292px, 94vw);
+        max-height: calc(100dvh - 106px);
+        margin: 0;
+        padding: 12px 18px 16px;
+        overflow: auto;
+        touch-action: pan-y;
+        border: 1px solid #ffffff50;
+        border-radius: 18px;
+        color: #fff;
+        background: #0b2539ee;
+        box-shadow: 0 12px 32px #02142642;
+        font-size: 14px;
+      }
+      #lighting-panel div, #lighting-panel label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      #lighting-panel strong { font-size: 16px }
+      #lighting-panel div:first-child button { font-size: 22px; padding: 3px 8px }
+      #lighting-panel select, #lighting-reset {
+        font: inherit;
+        color: #ffdfa0;
+        background: #233f55;
+        border: 1px solid #ffffff44;
+        padding: 6px 10px;
+        border-radius: 10px;
+      }
+      #lighting-panel p, #lighting-panel small {
+        font: inherit;
+        font-size: 12px;
+        letter-spacing: normal;
+        color: #c6d7e4;
+      }
+      #lighting-panel label { margin-top: 8px }
+      #lighting-panel fieldset {
+        margin: 12px 0;
+        padding: 4px 0 10px;
+        border: solid #ffffff30;
+        border-width: 1px 0;
+      }
+      #lighting-panel fieldset:disabled { opacity: .5 }
+      #lighting-panel output { font-variant-numeric: tabular-nums; color: #ffdfa0 }
+      #lighting-panel input { width: 100%; margin: 0; height: 26px; accent-color: #ffcf7c }
+      @media (max-width: 600px) {
+        #lighting-panel { top: 110px; max-height: calc(100dvh - 122px) }
+        header nav:has(#lighting-open) { flex-wrap: wrap }
+      }
+      @media (max-height: 610px) {
+        #lighting-panel { padding: 6px 14px }
+        #lighting-panel label { margin-top: 2px }
+        #lighting-panel p, #lighting-panel fieldset { margin: 4px 0 }
+        #lighting-panel fieldset { padding: 2px 0 }
+        #lighting-panel input { height: 22px }
+      }
+      @media (max-height: 610px) and (min-width: 601px) {
+        #lighting-panel { top: 64px; max-height: calc(100dvh - 72px) }
+      }
       #material-preview {
         position: absolute;
         top: calc(100% - 48px);
@@ -441,13 +562,19 @@
         <a href="./showcase.html" style="pointer-events:auto;color:white;font-size:13px;margin-left:12px">素材圖鑑</a>
         <select id="fastTravel" hidden></select>
         <button id="openPlan" hidden aria-haspopup="dialog" aria-controls="plan">地圖</button>
+        <div class="perf-wrap">
+          <button id="perf-open" aria-controls="perf-stats" aria-keyshortcuts="P">FPS</button>
+          <div id="perf-stats" hidden></div>
+        </div>
       </div>
       <nav>
         <button id="walk" class="on">步行</button><button id="fly" title="F">飛行</button
         ><button id="air">鳥瞰</button><button id="light" title="L">黃昏</button
         ><button id="hide" title="H 隱藏介面">淨景</button>
+        <button id="lighting-open" popovertarget="lighting-panel" aria-keyshortcuts="O" disabled>光影設定</button>
       </nav>
     </header>
+    <aside id="lighting-panel" popover aria-labelledby="lighting-title"></aside>
     <dialog id="plan" aria-labelledby="planTitle">
       <div id="planBar">
         <strong id="planTitle">九區地圖</strong>
@@ -475,13 +602,25 @@
     <button id="ferry" hidden></button>
     <footer>
       <nav id="places">
-        <button class="on"><b>01</b>廣場</button><button><b>02</b>咖啡屋</button><button><b>03</b>市集</button
-        ><button><b>04</b>梯田</button><button><b>05</b>霧泉</button><button><b>06</b>晾網埠</button
-        ><button><b>07</b>晚霞巷</button><button><b>08</b>燈塔</button>
+        <button class="on" title="白貓廣場傳送門"><b>01</b>傳送門</button
+        ><button title="白貓聖所"><b>02</b>聖所</button
+        ><button title="白鯨神殿"><b>03</b>神殿</button
+        ><button title="風車丘陵"><b>04</b>風車</button
+        ><button title="霧泉湯池"><b>05</b>湯池</button
+        ><button title="月光天文台"><b>06</b>天文台</button
+        ><button title="懸崖修道院"><b>07</b>修道院</button
+        ><button title="三環燈塔"><b>08</b>燈塔</button
+        ><button title="海上劇場"><b>09</b>劇場</button
+        >
       </nav>
-      <div id="hint">WASD 移動　拖曳環視　Shift 快走<br />1–8 切換地點　M 鳥瞰　H 淨景</div>
+      <div id="hint">WASD 移動　拖曳環視　Shift 快走<br />1–9 切換地點　M 鳥瞰　H 淨景</div>
     </footer>
-    <div id="err">正在載入海岸…</div>
+    <div id="err">
+      <strong>正在載入海岸</strong>
+      <div role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <div class="stage"></div>
+    </div>
+    <script type="module" src="./startup.js"></script>
     <script type="module" src="./world.js"></script>
   </body>
 </html>

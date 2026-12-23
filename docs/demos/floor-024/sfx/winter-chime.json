@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "winter-chime",
+  "title": "歸帆樹銅鈴",
+  "purpose": "活動限定・風過時銅鈴輕碰",
+  "description": "冬季活動：冷杉枝上的小銅鈴被風帶動，三下高而短的輕碰，尾音很快散掉；原創音高，不借用既有旋律。",
+  "original": true,
+  "event": "winter-lantern-festival",
+  "category": "story",
+  "duration": 1.6,
+  "gain": 0.3,
+  "stackable": true,
+  "mix": { "lowpassHz": 7200, "echo": { "delayMs": 160, "feedback": 0.12, "mix": 0.08 }, "targetLoudnessDb": -24 },
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0, "duration": 0.7,
+      "frequency": { "from": 1760, "to": 1745, "curve": "linear" }, "gain": 0.26,
+      "envelope": { "attack": 0.003, "decay": 0.22, "sustain": 0.05, "release": 0.4 },
+      "filter": { "type": "bandpass", "from": 3600, "to": 2400, "q": 1.4 }
+    },
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0.19, "duration": 0.6,
+      "frequency": { "from": 2349, "to": 2330, "curve": "linear" }, "gain": 0.2,
+      "envelope": { "attack": 0.003, "decay": 0.18, "sustain": 0.04, "release": 0.36 },
+      "filter": { "type": "bandpass", "from": 4200, "to": 2800, "q": 1.6 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.43, "duration": 0.7,
+      "frequency": { "from": 1568, "to": 1556, "curve": "linear" }, "gain": 0.17,
+      "envelope": { "attack": 0.004, "decay": 0.25, "sustain": 0.04, "release": 0.4 },
+      "filter": { "type": "lowpass", "from": 5200, "to": 2600, "q": 0.9 }
+    }
+  ]
+}

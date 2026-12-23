@@ -1,7 +1,8 @@
-# 第 5 層全感官環境規格（Floor 5 Sensory Environment Spec v0.2）
+# 第 5 層全感官環境規格（Floor 5 Sensory Environment Spec v1.0，自評待核驗）
 # 本層是一只「活的培養皿」：地下遺跡被菌絲網路覆蓋，菌毯依 360 分鐘週期退縮／蔓延／盛放／噴孢。
 # 兩套時鐘並行：① lighting.dome_cycle_24h（人工天穹日夜，3D 端由全塔共用天空預設 docs/shared/sky/presets/floor-005.json 驅動）② mycelium_front.phases（菌毯擴散週期，引擎會當成額外環境週期讀取）
 # 無魔法：所有「發光、噴霧、生長」都由菌類生物學、濕度、通風與劍技／結晶道具解釋。
+# 尺度分層：上方為全層（直徑 9.6 km）規格目標；文末 demo_implementation 並列 3D Demo v0.7 亮度與各區霧密度實作值。
 floor: 5
 zone_id: "floor-005-karluin-petri-ruins"
 zone_name: "卡爾路因無菌圈與周邊菌毯遺跡（地下遺跡與遺物之都）"
@@ -220,3 +221,65 @@ world_flag_hooks:
   flag_f005_water_dispute_side_dig: "城內街口出現菌根支撐梁與發光綠藤；挖掘者街區燈火通明，藥劑師區氣氛緊繃"
   flag_f005_monolith_pressed: "登出石碑底座多一圈被磨亮的鞋印，碑守的申請簿多一行簽名"
   flag_f005_mycelia_cleared: "遺跡心室菌牆退為乾縮的菌殼，通往上層的迷宮塔門廳首次保持乾燥"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Demo 實作環境參數（規格目標 vs Demo 實作並列對照，來源：docs/demos/floor-005/ v0.7）
+# ─────────────────────────────────────────────────────────────────────────────
+demo_implementation:
+  source: "docs/demos/floor-005/ (world.js, labyrinth.js)"
+  demo_version: "v0.7"
+  scale_relation: "上方 climate／microclimates／lighting／mycelium_front 為全層（直徑 9.6 km）敘事與規格目標；本段記錄 3D Demo 切片（大世界 467 m 長軸＋獨立迷宮與 Boss 房，全程 785.1 m）的 v0.7 渲染亮度與各區指數霧（FogExp2）實作基準值，不覆寫全層規格目標。"
+
+  lighting_comparison:
+    spec_target:
+      sky_preset: "docs/shared/sky/presets/floor-005.json（無菌圈天井與大坑開口可見天穹，其餘地下遺跡以螢光菌毯冷藍綠自發光與無菌圈暖燈為主）"
+      base_fog_density_preset: 0.0055
+      effective_fog_density_preset: 0.0071
+    demo_implementation:
+      tone_mapping_exposure: 1.28
+      hemisphere_light: { sky_color: "#2a6a72", ground_color: "#16333a", intensity: 1.0 }
+      directional_light: { color: "#458b94", intensity: 0.40 }
+
+  zone_fog_comparison:   # Three.js FogExp2 各區實作值（對照上方 microclimates／mycelium_front 規格目標）
+    - zone: "plaza"
+      name_zh: "無菌圈・轉移門廣場"
+      spec_target: "濕度 28%，局部降霧以保持乾燥清晰視野"
+      demo_fog_color: "#d5dcd7"
+      demo_fog_density: 0.0028
+      demo_visibility_m: 92
+    - zone: "gate"
+      name_zh: "北熏蒸門・消毒氣室"
+      spec_target: "硫磺蒸氣與消毒氣室過渡霧層"
+      demo_fog_color: "#7a9a98"
+      demo_fog_density: 0.036
+      demo_visibility_m: 28
+    - zone: "belt"
+      name_zh: "螢光菌毯外環・北段遺跡（菌毯帶）"
+      spec_target: "外環冷藍綠霧 #1b3d42（基準 preset 0.0055／有效 0.0071，隨菌毯週期加密）"
+      demo_fog_color: "#1b3d42"
+      demo_fog_density: 0.033
+      demo_visibility_m: 23
+    - zone: "excavation"
+      name_zh: "遺跡挖掘場"
+      spec_target: "碎石粉塵與濕黏土氣流，能見度略優於菌毯深帶"
+      demo_fog_color: "#1e3c40"
+      demo_fog_density: 0.031
+      demo_visibility_m: 26
+    - zone: "excavation_west"
+      name_zh: "西側遺跡挖掘區"
+      spec_target: "外環支線挖掘坑，接近菌毯帶霧度"
+      demo_fog_color: "#1a3840"
+      demo_fog_density: 0.033
+      demo_visibility_m: 24
+    - zone: "maze"
+      name_zh: "迷宮・入口層與菌母巢道"
+      spec_target: "孢子霧迷宮依菌毯週期能見度 22 m／14 m／9 m／5 m"
+      demo_fog_color: "#0f2529"
+      demo_fog_density: 0.066
+      demo_visibility_m: 15
+    - zone: "boss_room"
+      name_zh: "菌母之室・深巢競技場（Boss 房）"
+      spec_target: "遺跡心室開闊空間，保留深層孢子氣壓且視野略清於迷宮窄道"
+      demo_fog_color: "#10272c"
+      demo_fog_density: 0.040
+      demo_visibility_m: 22

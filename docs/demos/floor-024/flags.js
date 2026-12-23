@@ -1,8 +1,8 @@
-// Story switches of this floor, by the names of floors/floor-024/quests/main-story.md. No DOM and no Three.js here.
+// Story switches of this floor, by the names of floors/floor-024/main-story.md. No DOM and no Three.js here.
 // A switch is on when it was written to the store, when the URL lists it (?flag=a,b), or in review mode, where all are on.
 import { keys } from './store.js';
 
-export const flags = {channelOpen:'flag_f024_channel_open',bellbackDefeated:'flag_f024_bellback_defeated'};
+export const flags = {channelOpen:'flag_f024_channel_open',bellbackDefeated:'flag_f024_bellback_defeated',sluiceRulerDone:'flag_f024_sluice_ruler_done'};
 const known = Object.values(flags);
 
 export function readFlags(store, {review = false, listed = ''} = {}) {

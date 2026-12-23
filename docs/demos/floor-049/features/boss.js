@@ -3,6 +3,8 @@
 // Glare numbers come from environment.yaml via G.spec; this file only applies the boss's own multiplier on top.
 import {YAML_CDN, RAW} from '../world-data.js';
 import {glareStep} from '../world-engine.js';
+import {makeBossScene3D} from '../scenes/boss3d.js';
+import {pad} from '../walk3d.js';   // the touch stick (read only)
 
 export const PANE_FLAG = 'flag_f049_fourth_mast_locked';   // owned (declared) by the quest feature; only read here
 export const MV = {sweep: '折光掃線', drop: '配重墜擊', dust: '塵鏡拂掃', wash: '洗色', noon: '正照'};
@@ -94,6 +96,7 @@ export const BOSS_FALLBACK_DOC = {
 };
 
 const BOSS = {B: parseBossDoc(BOSS_FALLBACK_DOC), kind: 'loading', err: ''};
+const dataReady = () => BOSS.kind !== 'loading';
 
 async function loadBoss(){
   let yaml;
@@ -243,6 +246,7 @@ function nextPhase(G, e, f){
   if (f.ph === 3){
     e.mode = 'won'; e.won = {t: f.t, dark: f.darkT / f.t > 0.5};
     renderVictory(G); G.showOverlay('victory-overlay');
+    document.getElementById('victory-overlay').focus();   // the dialog itself, not a button: a held Space (attack) must not press one
     return;
   }
   f.ph++; f.trans = TRANS; f.move = null; f.win = null; f.washLeft = 0; f.sigClock = 0; f.cycT = 0; f.lit = true; f.gap = GAP[f.ph]; f.seqI = 0; f.realSig = 0;
@@ -281,9 +285,13 @@ function step(G, e, f, dt){
 
   // player
   f.crouch = !!(keys.ShiftLeft || keys.ShiftRight);
-  const dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  // third person: W/S go along the facing, A/D across it. heading is the camera's (radians from world +x toward +z; world x is westward, z southward);
+  // arena ax = width - x, ay = z + depth/2, hence the signs.
+  // the touch stick (pad.f forward, pad.s right, analog) adds to the keys; a key is full strength, the stick's push sets the speed
+  const fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + pad.f, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + pad.s, hd = e.heading || 0;
+  const dx = -(fw * Math.cos(hd) - st * Math.sin(hd)), dy = fw * Math.sin(hd) + st * Math.cos(hd);
   if ((dx || dy) && f.rooted <= 0){
-    const n = Math.hypot(dx, dy), sp = SPEED * (f.crouch ? 0.45 : 1);
+    const n = Math.hypot(dx, dy), sp = SPEED * (f.crouch ? 0.45 : 1) * Math.min(1, n);
     f.p.x = clamp(f.p.x + dx / n * sp * dt, 0.4, B.arena.w - 0.4); f.p.y = clamp(f.p.y + dy / n * sp * dt, 0.4, B.arena.d - 0.4);
   }
   if (keys.Space || keys.KeyJ) attack(G, e, f);
@@ -340,15 +348,7 @@ function step(G, e, f, dt){
   }
 }
 
-/* ---------- drawing ---------- */
-function view(W, H, B){
-  // the canvas already excludes the side column (it is a flex sibling of #view), so only a small margin is left to take off
-  const aw = W - 16;
-  const s = Math.min(aw / (B.arena.w + 10), (H - 20) / (B.arena.d + 4));
-  return {s, ox: 10 + 4 * s, oy: 10 + 2 * s + (H - 20 - (B.arena.d + 4) * s) / 2};
-}
-const rr = (c, v) => `rgba(${c},${v})`;
-
+/* ---------- what the 3D half shows of the cliff's shutter signals ---------- */
 function leafOn(f, i){
   const s = curSigVisual(f), u = Math.floor(f.t * 4);
   if (s === 'swap') return [1, 1, 0, 1, 1, 1, 0, 0][(u + i) % 8] === 1;
@@ -362,139 +362,6 @@ const curSigVisual = f => {
   return s ? s.kind : null;
 };
 
-function drawZone(ctx, f, m, v, vis, gray){
-  const c = gray ? '235,235,235' : ZCOL[m.id], k = clamp(m.t / m.tele, 0, 1), a = (0.12 + 0.3 * k + (m.locked ? 0.12 : 0)) * vis;
-  if (a <= 0.01) return;
-  const X = x => v.ox + x * v.s, Y = y => v.oy + y * v.s;
-  ctx.fillStyle = rr(c, a); ctx.strokeStyle = rr(c, Math.min(1, a * 3));
-  ctx.lineWidth = m.locked ? 3 : 1.5;
-  if (m.id === 'sweep'){
-    ctx.save(); ctx.translate(X(TOWER.x), Y(TOWER.y)); ctx.rotate(m.a);
-    ctx.fillRect(0, -1.6 * v.s, 60 * v.s, 3.2 * v.s); ctx.strokeRect(0, -1.6 * v.s, 60 * v.s, 3.2 * v.s); ctx.restore();
-  } else if (m.id === 'dust'){
-    ctx.fillRect(X(TOWER.x + 2.8), Y(m.y - 3.8), 60 * v.s, 7.6 * v.s); ctx.strokeRect(X(TOWER.x + 2.8), Y(m.y - 3.8), 60 * v.s, 7.6 * v.s);
-  } else {
-    ctx.beginPath(); ctx.arc(X(m.x), Y(m.y), m.r * v.s, 0, 7); ctx.fill(); ctx.stroke();
-    if (m.id === 'noon'){ ctx.beginPath(); ctx.arc(X(m.x), Y(m.y), m.r * v.s * k, 0, 7); ctx.stroke(); }
-  }
-}
-
-function drawArena(G, ctx, W, H, f, e, prep){
-  const B = f ? f.B : BOSS.B, v = view(W, H, B), s = v.s, X = x => v.ox + x * s, Y = y => v.oy + y * s, t = G.t;
-  const aw = B.arena.w, ad = B.arena.d;
-  ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, W, H);
-  // void east (open edge), cliff west
-  const gr = ctx.createLinearGradient(X(aw), 0, X(aw + 6), 0); gr.addColorStop(0, '#0b1020'); gr.addColorStop(1, '#03040a');
-  ctx.fillStyle = gr; ctx.fillRect(X(aw), Y(-2), 6 * s, (ad + 4) * s);
-  ctx.fillStyle = '#17120e'; ctx.fillRect(X(-4), Y(-2), 4 * s, (ad + 4) * s);
-  // platform: stepped steel plates
-  ctx.fillStyle = '#25262d'; ctx.fillRect(X(0), Y(0), aw * s, ad * s);
-  ctx.fillStyle = '#2d2e36'; ctx.fillRect(X(0), Y(0), 14 * s, ad * s);
-  ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
-  for (let x = 0; x <= aw; x += 4){ ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(ad)); ctx.stroke(); }
-  for (let y = 0; y <= ad; y += 4){ ctx.beginPath(); ctx.moveTo(X(0), Y(y)); ctx.lineTo(X(aw), Y(y)); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,60,60,.5)';
-  for (let y = 0; y < ad; y += 2) ctx.fillRect(X(aw) - 5, Y(y), 5, s * 1.1);
-  ctx.font = Math.max(11, s * 0.75) + 'px "Microsoft JhengHei",system-ui'; ctx.fillStyle = '#9a8f80'; ctx.textAlign = 'left';
-  ctx.fillText(t('boss.canvas.exit'), X(-3.8), Y(ad + 1.4));
-  ctx.textAlign = 'right'; ctx.fillText(t('boss.canvas.drop', {drop: B.arena.drop}), X(aw + 5.8), Y(ad + 1.4)); ctx.textAlign = 'left';
-
-  const gl = f ? Math.floor(f.glare + 1e-9) : 0, dark4 = f && f.ph === 3 && !f.lit;
-  const vis = gl >= 4 ? 0 : gl >= 3 ? 0.35 : gl >= 2 ? 0.8 : 1;
-  const wash = f && f.washLeft > 0 ? clamp(f.washAge / f.B.phases[1].moves[MV.wash].washIn, 0, 1) : 0, gray = wash > 0.4;
-
-  // shadows (dark patches are the one thing the eyes keep under glare)
-  if (!dark4){
-    const spots = [BACK_SHADOW]; if (f && f.ph === 2) spots.push(FOURTH_SHADOW); else (f ? f.shadow : SHADOW_SETS[0].map(([x, y]) => ({x, y, r: 3.2}))).forEach(q => spots.push(q));
-    if (!f || f.ph !== 2) spots.push(FOURTH_SHADOW);
-    for (const q of spots){
-      const g2 = ctx.createRadialGradient(X(q.x), Y(q.y), 0, X(q.x), Y(q.y), q.r * s);
-      g2.addColorStop(0, 'rgba(0,0,10,.75)'); g2.addColorStop(1, 'rgba(0,0,10,0)');
-      ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), q.r * s, 0, 7); ctx.fill();
-    }
-  }
-  // mirror arms
-  const open = f ? f.ph + 1 : 0, armLen = f ? [8, 10, 12, 11][f.ph] : 4;
-  const arms = [[-0.7, 1], [0.7, 1], [0, 1], [-2.5, 0.55]];
-  const targetM = f && f.move && f.move.id === 'noon' ? f.move : null;
-  arms.forEach(([ang, k], i) => {
-    const len = armLen * k, ex = TOWER.x + Math.cos(ang) * len, ey = TOWER.y + Math.sin(ang) * len, lockedFourth = i === 3 && f && f.locked;
-    ctx.strokeStyle = i === 3 ? '#7a5a3a' : '#8e98a6'; ctx.lineWidth = Math.max(3, s * 0.5);
-    ctx.beginPath(); ctx.moveTo(X(TOWER.x), Y(TOWER.y)); ctx.lineTo(X(ex), Y(ey)); ctx.stroke();
-    ctx.fillStyle = open > 0 ? '#dfe9f5' : '#6b727c'; ctx.beginPath(); ctx.arc(X(ex), Y(ey), 1.2 * s, 0, 7); ctx.fill();
-    if (lockedFourth || (prep && i === 3 && prep.locked)){
-      ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; ctx.strokeRect(X(ex) - 0.9 * s, Y(ey) - 0.9 * s, 1.8 * s, 1.8 * s);
-      ctx.fillStyle = '#ffd27a'; ctx.fillRect(X(ex) - 0.5 * s, Y(ey) - 0.15 * s, 1 * s, 0.7 * s);
-    }
-    if (targetM && !(i === 3 && f.locked) && vis > 0.1){
-      ctx.strokeStyle = rr(i === 3 ? '255,170,80' : '255,240,170', 0.25 * vis * clamp(targetM.t / targetM.tele, 0, 1)); ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(X(ex), Y(ey)); ctx.lineTo(X(targetM.x), Y(targetM.y)); ctx.stroke();
-    }
-  });
-  // tower + shutter ring
-  ctx.fillStyle = '#3a3d47'; ctx.beginPath(); ctx.arc(X(TOWER.x), Y(TOWER.y), TOWER.r * s, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#59606d'; ctx.lineWidth = 2; ctx.stroke();
-  for (let i = 0; i < 12; i++){
-    const a = i / 12 * Math.PI * 2, on = f && leafOn(f, i), col = on ? LEAF[i % 4] : '#4a4e59';
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(TOWER.x + Math.cos(a) * (TOWER.r + 0.7)), Y(TOWER.y + Math.sin(a) * (TOWER.r + 0.7)), 0.5 * s, 0, 7); ctx.fill();
-  }
-  if (f && f.win && f.ph !== 1){   // exposed-gear glow is colour-coded: the phase 2 wash takes it away
-    const g3 = ctx.createRadialGradient(X(TOWER.x), Y(TOWER.y), 0, X(TOWER.x), Y(TOWER.y), 4.5 * s);
-    g3.addColorStop(0, 'rgba(120,255,160,.7)'); g3.addColorStop(1, 'rgba(120,255,160,0)'); ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(X(TOWER.x), Y(TOWER.y), 4.5 * s, 0, 7); ctx.fill();
-  }
-  ctx.fillStyle = '#c9cfd8'; ctx.font = Math.max(11, s * 0.7) + 'px "Microsoft JhengHei",system-ui'; ctx.textAlign = 'center';
-  ctx.fillText(t('boss.canvas.tower'), X(TOWER.x), Y(TOWER.y) + 0.3 * s);
-  ctx.fillStyle = '#7d8794'; ctx.fillText(t('boss.canvas.back'), X(BACK_SHADOW.x), Y(BACK_SHADOW.y + BACK_SHADOW.r + 1)); ctx.textAlign = 'left';
-
-  // zones
-  if (f){
-    if (f.move && !f.move.fired) drawZone(ctx, f, f.move, v, vis, gray);
-    for (const x of f.fx) if (x.kind === 'zone') drawZone(ctx, f, {...x.m, t: x.m.tele, locked: true}, v, clamp(x.life * 2.5, 0, 1) * Math.max(vis, 0.5), gray);
-    for (const x of f.fx) if (x.kind === 'hit'){ ctx.fillStyle = x.big ? '#fff3b0' : '#9aa'; ctx.beginPath(); ctx.arc(X(x.x), Y(x.y), (x.big ? 0.9 : 0.4) * s * (1 + (0.25 - x.life) * 4), 0, 7); ctx.fill(); }
-  }
-  // prep: the two possible noon footprints, side by side
-  if (prep){
-    const c = {x: 30, y: 17};
-    for (const lk of [false, true]){
-      const P = moveParams(B, 'noon', lk), px = c.x + (lk ? 6 : -6), on = prep.locked === lk;
-      ctx.setLineDash(on ? [] : [6, 6]); ctx.strokeStyle = on ? '#ffe9a8' : 'rgba(255,255,255,.35)'; ctx.fillStyle = on ? 'rgba(255,236,160,.35)' : 'rgba(255,255,255,.06)';
-      ctx.lineWidth = on ? 3 : 1.5; ctx.beginPath(); ctx.arc(X(px), Y(c.y), P.dia / 2 * s, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = on ? '#ffe9a8' : '#9a9388'; ctx.textAlign = 'center'; ctx.font = Math.max(12, s * 0.8) + 'px "Microsoft JhengHei",system-ui';
-      ctx.fillText(t(lk ? 'boss.canvas.locked' : 'boss.canvas.open', {dia: P.dia}), X(px), Y(c.y) + (P.dia / 2 + 1.8) * s); ctx.textAlign = 'left';
-    }
-  }
-  // player
-  const p = f ? f.p : {x: 22, y: 17}, lamp = G.state.player.lamp;
-  if (lamp === 'coloured'){
-    const g4 = ctx.createRadialGradient(X(p.x), Y(p.y), 0, X(p.x), Y(p.y), 5 * s); g4.addColorStop(0, 'rgba(255,180,74,.45)'); g4.addColorStop(1, 'rgba(255,180,74,0)');
-    ctx.fillStyle = g4; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 5 * s, 0, 7); ctx.fill();
-  }
-  // darkness / vision
-  const R = lamp === 'dark' ? 13 : 60, night = dark4 ? 0.6 : 0;
-  if (lamp === 'dark' || night){
-    const g5 = ctx.createRadialGradient(X(p.x), Y(p.y), Math.min(R, 6) * s * 0.4, X(p.x), Y(p.y), R * s);
-    g5.addColorStop(0, `rgba(0,0,0,${night})`); g5.addColorStop(1, `rgba(0,0,6,${lamp === 'dark' ? 0.93 : night})`);
-    ctx.fillStyle = g5; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(160,150,130,.45)';   // remembered scale ticks on the platform edge survive the dark
-    for (let x = 0; x <= aw; x += 4) ctx.fillRect(X(x) - 1, Y(ad) - 6, 2, 6);
-  }
-  // wash + glare whiteout
-  if (wash) { ctx.fillStyle = `rgba(255,255,255,${0.62 * wash})`; ctx.fillRect(0, 0, W, H); }
-  if (gl >= 1){ ctx.fillStyle = `rgba(255,252,240,${[0, 0.1, 0.2, 0.4, 0.82][gl]})`; ctx.fillRect(0, 0, W, H); }
-  // player marker stays visible above the whiteout
-  ctx.fillStyle = f && f.flash > 0 ? '#ff6a5a' : lamp === 'dark' ? '#8a96a6' : '#ffd27a';
-  ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), Math.max(5, 0.55 * s) * (f && f.crouch ? 0.7 : 1), 0, 7); ctx.fill();
-  ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke();
-  if (f && f.ph >= 0 && f.trans > 0 && e.mode === 'fight'){
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 8; ctx.font = 'bold ' + Math.max(22, s * 2) + 'px "Microsoft JhengHei",system-ui';
-    ctx.fillText(t('boss.banner.phase', {n: f.ph + 1, name: t('boss.phase.' + (f.ph + 1))}), X(aw / 2), Y(ad / 2)); ctx.shadowBlur = 0; ctx.textAlign = 'left';
-  }
-  if (f && f.win && e.mode === 'fight'){
-    ctx.textAlign = 'center'; ctx.fillStyle = '#9dffb8'; ctx.font = 'bold ' + Math.max(18, s * 1.5) + 'px "Microsoft JhengHei",system-ui';
-    ctx.fillText(t('boss.win.open', {s: f.win.left.toFixed(1)}), X(aw / 2), Y(3)); ctx.textAlign = 'left';
-  }
-}
-
 /* ---------- overlays ---------- */
 const CSS = `<style>
 .f49o{background:rgba(8,0,2,.88)}
@@ -504,21 +371,35 @@ const CSS = `<style>
 .f49o.win .card{border-color:#9a8f4a;background:#100e06;box-shadow:0 0 60px rgba(255,220,120,.25)}
 .f49o.win .eyebrow{color:#e6c870}.f49o.win h2{color:#ffe9a8;text-shadow:0 0 18px rgba(255,220,120,.5);font-size:36px}
 .f49o p{margin:8px 0;line-height:1.7;font-size:14px;color:#e8d8d4}.f49o .core{color:#ffd9a0}.f49o .st{font-size:12px;color:#a89;}
+.f49o .act{margin:0 0 10px;font-size:30px;font-weight:bold;line-height:1.3;color:#ffd27a}.f49o details{margin:8px 0;text-align:left}.f49o summary{cursor:pointer;color:#a89;font-size:12px;text-align:center}
 .f49o .row{margin-top:18px;display:flex;gap:12px;justify-content:center}
 .f49o button{padding:9px 18px;font-size:14px;border-radius:6px;border:1px solid #7a1520;background:#2a0a10;color:#ffe;cursor:pointer}
 .f49o button.pri{background:#8a1a28}
+/* victory: the fight's own 3D (white spiral light, halo rings) shows through; the clear time and lamp sit in the white bar under the headline. White and amber, as the menu */
+.f49o.win{background:none;align-items:safe flex-start;padding-top:9vh;box-sizing:border-box}
+.f49o.win .card{max-width:760px;width:100%;padding:0;border:0;background:none;box-shadow:none}
+.f49o.win .eyebrow{color:#fff;text-shadow:0 1px 6px #000,0 0 3px #000}
+.f49o .hl{margin:4px 0 0;font:900 clamp(32px,8vw,84px)/1.1 ui-monospace,"Segoe UI",monospace;letter-spacing:.04em;color:#fff;-webkit-text-stroke:.14em #000;paint-order:stroke fill;text-shadow:0 0 28px rgba(255,255,255,.75)}
+.f49o .vbar{margin:10px auto 0;padding:10px 20px;max-width:620px;background:rgba(255,255,255,.95);border:2px solid #1a1208;border-top:3px solid #ffae52;color:#1a1208}
+.f49o.win h2{margin:0 0 4px;font-size:20px;letter-spacing:.06em;color:#1a1208;text-shadow:none}
+.f49o.win .vbar p{color:#2a2118;margin:4px 0}.f49o p:empty{display:none}
+.f49o.win .row{margin-top:14px}
+body:has(#victory-overlay:not(.hidden)) :is(#side,#ui,#menubtn,#touch,#msg,#combat,#bplate){display:none!important}   /* the fight's HUD gets out of the picture; Restart and the language buttons are back with the next fight */
+.f49o.win button{border:2px solid #1a1208;background:#fff;color:#1a1208}.f49o.win button.pri{background:#ffae52}
 </style>`;
 function mkOverlay(cls, parts){
   const el = document.createElement('div');
   el.className = 'f49o ' + cls;
-  el.innerHTML = CSS + `<div class="card"><div class="eyebrow" data-i18n="${parts.eyebrow}"></div><h2 data-i18n="${parts.title}"></h2>` +
-    `<p class="d1"></p><p class="core d2"></p><p class="st d3"></p><div class="row"><button class="b1" data-i18n="${parts.back}"></button><button class="b2 pri" data-i18n="${parts.again}"></button></div></div>`;
+  el.innerHTML = CSS + `<div class="card"><div class="eyebrow" data-i18n="${parts.eyebrow}"></div>` + (parts.headline ? `<div class="hl" id="victory-hl" data-i18n="${parts.headline}"></div><div class="vbar">` : '') + `<h2 data-i18n="${parts.title}"></h2>` +
+    (parts.act ? `<p class="act"></p>` : '') + `<p class="d1"></p>` +
+    (parts.act ? `<details class="why"><summary data-i18n="boss.defeat.why"></summary><p class="core d2"></p></details>` : `<p class="core d2"></p>`) + `<p class="st d3"></p>` + (parts.headline ? '</div>' : '') + `<div class="row"><button class="b1" data-i18n="${parts.back}"></button><button class="b2 pri" data-i18n="${parts.again}"></button></div></div>`;
   return el;
 }
 function renderDefeat(G){
   const e = G.state.ext.boss, el = document.getElementById('defeat-overlay'), d = e && e.dead, t = G.t;
   if (!el || !d) return;
   const cause = ['lamp', 'fall', 'noon', 'drop', 'sweep', 'dust'].includes(d.cause) ? d.cause : 'drop';
+  el.querySelector('.act').textContent = t('boss.defeat.do.' + cause);
   el.querySelector('.d1').textContent = t('boss.defeat.cause.' + cause) + (d.obeyed && cause !== 'lamp' ? ' ' + t('boss.defeat.obeyed', {n: d.obeyed}) : '');
   el.querySelector('.d2').textContent = t('boss.defeat.core');
   el.querySelector('.d3').textContent = t('boss.defeat.stats', {t: fmtT(d.t), n: d.ph + 1, pct: (d.hp * 100).toFixed(1)});
@@ -532,13 +413,15 @@ function renderVictory(G){
 
 /* ---------- HUD ---------- */
 const HUD = `<style>
-#panel-boss{font-size:12.5px}#panel-boss .s{color:#9a9388;font-size:11.5px}#panel-boss .bb-bars{display:flex;gap:3px;margin:4px 0}
-#panel-boss .bb-bars i{flex:1;height:12px;background:#241f1a;border-radius:3px;overflow:hidden;position:relative}#panel-boss .bb-bars i b{position:absolute;inset:0;right:auto;background:#d6584a}
-#panel-boss .bb-bars i.cur{outline:1px solid #ffd27a}#panel-boss .big{font-size:15px;font-weight:bold}
+#panel-boss{font-size:12.5px}:is(#panel-boss,#bplate) .s{color:#9a9388;font-size:11.5px}:is(#panel-boss,#bplate) .bb-bars{display:flex;gap:3px;margin:4px 0}
+:is(#panel-boss,#bplate) .bb-bars i{flex:1;height:12px;background:#241f1a;border-radius:3px;overflow:hidden;position:relative}:is(#panel-boss,#bplate) .bb-bars i b{position:absolute;inset:0;right:auto;background:#d6584a}
+:is(#panel-boss,#bplate) .bb-bars i.cur{outline:1px solid #ffd27a}:is(#panel-boss,#bplate) .big{font-size:15px;font-weight:bold}
 #panel-boss .chain{padding:4px 8px;margin:4px 0;border-left:3px solid #8a7a5a;background:rgba(255,255,255,.04)}
-#panel-boss .chain.on{border-color:#ffb36b;color:#ffd9a0}#panel-boss .win{color:#9dffb8;font-weight:bold}
+#panel-boss .chain.on{border-color:#ffb36b;color:#ffd9a0}:is(#panel-boss,#bplate) .win{color:#9dffb8;font-weight:bold}
 #panel-boss table{border-collapse:collapse;margin:4px 0}#panel-boss td,#panel-boss th{border:1px solid #4a3f30;padding:2px 10px;text-align:center}
 #panel-boss td.on,#panel-boss th.on{background:#5a3a14;color:#fff;font-weight:bold}
+/* wide layout: the fight card comes first and is never capped, so the call / hit / signal / lamp rows are on screen without scrolling; the info cards follow */
+@media (min-width:701px){body[data-scene="boss"] #panel-boss{order:-1;max-height:none;overflow:visible}body[data-scene="boss"] #side #hud{position:static}}
 </style>
 <div id="bb-prep">
  <div class="big" data-i18n="boss.prep.title"></div>
@@ -547,13 +430,13 @@ const HUD = `<style>
  <table><tr><th></th><th id="bb-thopen" data-i18n="boss.prep.col.open"></th><th id="bb-thlock" data-i18n="boss.prep.col.locked"></th></tr>
  <tr><td data-i18n="boss.prep.row.dia"></td><td id="bb-d0"></td><td id="bb-d1"></td></tr><tr><td data-i18n="boss.prep.row.tele"></td><td id="bb-t0"></td><td id="bb-t1"></td></tr></table>
  <div class="s" id="bb-arena"></div>
- <div style="margin-top:8px"><span data-i18n="boss.prep.debug"></span> <button id="bb-dauto" data-i18n="boss.prep.dbg.auto"></button><button id="bb-dlock" data-i18n="boss.prep.dbg.lock"></button><button id="bb-dopen" data-i18n="boss.prep.dbg.open"></button></div>
+ <div id="bb-dbg" class="hidden" style="margin-top:8px"><span data-i18n="boss.prep.debug"></span> <button id="bb-dauto" data-i18n="boss.prep.dbg.auto"></button><button id="bb-dlock" data-i18n="boss.prep.dbg.lock"></button><button id="bb-dopen" data-i18n="boss.prep.dbg.open"></button></div>
  <div style="margin-top:8px"><button id="bb-start" class="active" data-i18n="boss.prep.start"></button><button id="bb-back" data-i18n="boss.prep.back"></button></div>
 </div>
 <div id="bb-fight" class="hidden">
  <div class="big" id="bb-phase"></div><div class="bb-bars" id="bb-bars"></div><div class="s" id="bb-bartxt"></div>
  <div id="bb-hpt" style="margin-top:4px"></div><div class="bar"><div class="fill" id="bb-hpf" style="background:#d6584a"></div></div>
- <div><span id="bb-gl"></span> <span class="s" id="bb-glh"></span></div><div class="bar"><div class="fill" id="bb-glf" style="background:linear-gradient(90deg,#ffe9a8,#ffc14d,#ff7a2e,#ff3b2e)"></div></div>
+ <div id="bb-glrow"><span id="bb-gl"></span> <span class="s" id="bb-glh"></span></div><div class="bar" id="bb-glbar"><div class="fill" id="bb-glf" style="background:linear-gradient(90deg,#ffe9a8,#ffc14d,#ff7a2e,#ff3b2e)"></div></div>
  <div class="s" data-i18n="boss.chain.title"></div><div class="chain" id="bb-chain"></div><div class="s" id="bb-shadow"></div>
  <div style="margin-top:4px"><span class="s" data-i18n="boss.win.label"></span> <span id="bb-win"></span></div><div class="s" id="bb-winrule"></div><div class="s" id="bb-noon"></div>
  <div style="margin-top:6px"><span class="s" data-i18n="boss.sig.title"></span> <b id="bb-sig"></b> <span class="s" id="bb-from"></span></div>
@@ -577,9 +460,11 @@ export default {
 
     loadBoss().then(r => { BOSS.kind = r.kind; BOSS.err = r.err || ''; if (r.B) BOSS.B = r.B; const e = G.state && G.state.ext.boss; if (e && e.mode === 'prep') e.B = BOSS.B; });
 
-    const dead = mkOverlay('', {eyebrow: 'boss.defeat.eyebrow', title: 'boss.defeat.title', back: 'boss.defeat.back', again: 'boss.defeat.retry'});
-    const won = mkOverlay('win', {eyebrow: 'boss.victory.eyebrow', title: 'boss.victory.title', back: 'boss.victory.back', again: 'boss.victory.again'});
+    const dead = mkOverlay('', {act: true, eyebrow: 'boss.defeat.eyebrow', title: 'boss.defeat.title', back: 'boss.defeat.back', again: 'boss.defeat.retry'});
+    const won = mkOverlay('win', {headline: 'boss.victory.headline', eyebrow: 'boss.victory.eyebrow', title: 'boss.victory.title', back: 'boss.victory.back', again: 'boss.victory.again'});
     G.mountOverlay('defeat-overlay', dead); G.mountOverlay('victory-overlay', won);
+    won.querySelector('.d1').id = 'victory-d1';
+    won.setAttribute('role', 'dialog'); won.setAttribute('aria-modal', 'true'); won.setAttribute('aria-labelledby', 'victory-hl'); won.setAttribute('aria-describedby', 'victory-d1'); won.tabIndex = -1;
     const retry = () => { const e = G.state.ext.boss; e.keys = {}; newFight(G, e); };
     for (const o of [dead, won]){ o.querySelector('.b1').onclick = leaveTo; o.querySelector('.b2').onclick = retry; }
 
@@ -594,18 +479,14 @@ export default {
         const e = G.state.ext.boss;
         if (e.mode === 'fight') step(G, e, e.f, Math.min(fr.dtReal, 0.05));
       },
-      draw(G, ctx, W, H){
-        const e = G.state.ext.boss;
-        drawArena(G, ctx, W, H, e.f, e, e.mode === 'prep' ? {locked: paneLocked(G, e)} : null);
-      },
       hud(G){
         const e = G.state.ext.boss, f = e.f, t = G.t, B = e.B, prep = e.mode === 'prep';
-        el.querySelector('#bb-prep').classList.toggle('hidden', !prep); el.querySelector('#bb-fight').classList.toggle('hidden', prep);
-        const $ = id => el.querySelector('#' + id);
+        el.querySelector('#bb-prep').classList.toggle('hidden', !prep); el.querySelector('#bb-fight').classList.toggle('hidden', prep); document.getElementById('bplate').classList.toggle('hidden', prep);
+        const $ = id => document.getElementById(id);   // the status block's rows were moved out of the panel into #bplate, ids stay unique
         set($('bb-src'), 'textContent', t('boss.src.' + BOSS.kind, {err: BOSS.err}));
         if (prep){
           const lk = paneLocked(G, e), o = moveParams(B, 'noon', false), l = moveParams(B, 'noon', true);
-          set($('bb-pstate'), 'textContent', t('boss.prep.state', {state: t(lk ? 'boss.prep.locked' : 'boss.prep.open')}));
+          set($('bb-pstate'), 'textContent', t('boss.prep.state', {state: t((lk ? 'boss.prep.locked' : 'boss.prep.open') + (e.override === null ? '' : 'Forced'))}));   // the label only says "Test Pane done" when the quest flag is what locked it
           set($('bb-pfrom'), 'textContent', t(e.override === null ? 'boss.prep.from.flag' : 'boss.prep.from.debug') + ' ' + PANE_FLAG + '=' + !!G.getFlag(PANE_FLAG));
           set($('bb-pseason'), 'textContent', lk && e.override === null && G.getFlag('flag_f049_aim_data_published') ? t('boss.prep.season') : '');
           set($('bb-d0'), 'textContent', o.dia); set($('bb-d1'), 'textContent', l.dia); set($('bb-t0'), 'textContent', o.tele); set($('bb-t1'), 'textContent', l.tele);
@@ -613,6 +494,7 @@ export default {
           for (const [id, on] of [['bb-d0', !lk], ['bb-t0', !lk], ['bb-d1', lk], ['bb-t1', lk]]) $(id).classList.toggle('on', on);
           set($('bb-arena'), 'textContent', t('boss.prep.arena', {w: B.arena.w, d: B.arena.d, drop: B.arena.drop, r: RANGE}));
           for (const [id, v] of [['bb-dauto', null], ['bb-dlock', true], ['bb-dopen', false]]) $(id).classList.toggle('active', e.override === v);
+          $('bb-start').disabled = !dataReady();   // the fight reads its numbers from boss.md: no start on the snapshot while the file is still loading
           return;
         }
         const ph = B.phases[f.ph], bars = $('bb-bars');
@@ -657,11 +539,11 @@ export default {
           const lamp = e.key === '1' ? 'coloured' : e.key === '3' ? 'dark' : G.state.player.lamp === 'dark' ? 'coloured' : 'dark';
           G.setLamp(lamp);
         }
-        if (b.mode === 'prep' && e.code === 'Enter'){ document.activeElement.blur(); newFight(G, b); }
+        if (b.mode === 'prep' && e.code === 'Enter' && dataReady()){ document.activeElement.blur(); newFight(G, b); }
         if (b.mode === 'dead' && e.code === 'Enter') retry();
         if (b.mode === 'fight'){
           b.keys[e.code] = true;
-          if (e.code === 'KeyQ') obey(G, b, b.f);
+          if (e.code === 'KeyQ' || e.code === 'KeyE') obey(G, b, b.f);   // E: the touch layer's Interact button
           if (e.code === 'KeyR'){
             const f = b.f;
             if (f.crystals > 0 && f.php < PHP){ f.crystals--; f.php = Math.min(PHP, f.php + CRYSTAL_HEAL); sayKey(f, 'boss.say.crystal', {n: CRYSTAL_HEAL}); }
@@ -671,6 +553,42 @@ export default {
       }
     });
 
+    G.registerScene3D(makeBossScene3D({MV, TOWER, RANGE, BACK_SHADOW, FOURTH_SHADOW, SHADOW_SETS, ZCOL, LEAF, moveParams, paneLocked, inShadow, leafOn, clamp}));
+
+    // the bottom-right combat corner (#combat, laid out in index.html) holds the boss actions on every device while the boss scene is active; the touch layer's Interact and Go/Stop step aside
+    const top = document.getElementById('c-top'), low = document.getElementById('c-low');
+    if (top && low){
+      const GLYPH = {
+        attack: '<path d="M6 18L18 6M15 5h4v4M8 13l3 3M5 19l2-2"/>',
+        crouch: '<path d="M7 9l5 5 5-5M7 15h10"/>',
+        signal: '<circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/>',
+        crystal: '<path d="M12 3l6 7-6 11-6-11zM6 10h12"/>'
+      };
+      const mk = (row, id, key, hold, label) => {
+        const b = document.createElement('button'); b.id = 'tb-' + id; b.dataset.scene = 'boss'; b.className = 'cb hidden' + (id === 'attack' ? ' big' : ''); b.setAttribute('aria-keyshortcuts', label);
+        b.innerHTML = '<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + GLYPH[id] + '</svg>' + (id === 'crystal' ? '<span class="bd"></span>' : '') + '</span><span class="key" aria-hidden="true">' + label.toUpperCase() + '</span>';
+        const ev = type => dispatchEvent(new KeyboardEvent(type, {code: key, key: key.replace('Key', '').toLowerCase()}));
+        if (hold){   // held like the key: Space = attack, Shift = crouch; the key itself is the keyboard route, so the button stays out of the tab order
+          b.tabIndex = -1;
+          const set = on => { const e = G.state.ext.boss; if (e){ if (on) e.keys[key] = true; else delete e.keys[key]; } b.classList.toggle('active', on); };
+          b.addEventListener('pointerdown', ev2 => { ev2.preventDefault(); try{ b.setPointerCapture(ev2.pointerId); }catch(err){ /* capture is only so a slid finger still releases the button */ } set(true); });
+          for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => set(false));
+        } else b.addEventListener('click', e => { ev('keydown'); if (e.detail) b.blur(); });   // a mouse click must not leave focus here, or Space would press this button
+        row.append(b); return b;
+      };
+      mk(top, 'attack', 'Space', true, 'Space'); mk(low, 'signal', 'KeyQ', false, 'Q'); const cry = mk(low, 'crystal', 'KeyR', false, 'R'); mk(low, 'crouch', 'ShiftLeft', true, 'Shift');
+      // accessible names follow the language; the crystal's count is the real one (4 per fight)
+      const names = () => { for (const id of Object.keys(GLYPH)) document.getElementById('tb-' + id).setAttribute('aria-label', G.t('boss.touch.' + id)); };
+      G.on('lang:change', names); names();
+      const bd = cry.querySelector('.bd');
+      G.on('tick', () => {
+        const e = G.state.ext.boss; if (G.state.scene !== 'boss' || !e) return;
+        const n = String(e.f ? e.f.crystals : 4); if (bd.textContent !== n){ bd.textContent = n; cry.setAttribute('aria-label', G.t('boss.touch.crystal') + ' ' + n); }
+      });
+      G.on('lang:change', () => cry.setAttribute('aria-label', G.t('boss.touch.crystal') + ' ' + bd.textContent));
+      const sync = () => { for (const id of ['t-act', 't-go']){ const b = document.getElementById(id); if (b) b.style.display = G.state.scene === 'boss' ? 'none' : ''; } };
+      G.on('scene:change', sync); G.on('reset', sync);
+    }
     addEventListener('keyup', ev => { const e = G.state && G.state.ext.boss; if (e) delete e.keys[ev.code]; });
     addEventListener('blur', () => { const e = G.state && G.state.ext.boss; if (e) e.keys = {}; });
 
@@ -682,15 +600,25 @@ export default {
         el = G.panel('boss', 'boss'); el.innerHTML = HUD; G.i18n.applyDom(el);
         const entry = G.panel('boss-entry', 'valley'); entry.innerHTML = ENTRY; G.i18n.applyDom(entry);
         const $ = id => el.querySelector('#' + id);
+        // top-left status in the fight: nameplate, HP, glare and the party multiplier. The panel's own rows are moved here, not copied, so they keep reading from the same source
+        const plate = document.createElement('div'); plate.id = 'bplate'; plate.dataset.scene = 'boss'; plate.className = 'hidden';
+        plate.innerHTML = '<div class="pl-name"><i aria-hidden="true"></i><span data-i18n="core.plate.name"></span></div>';
+        // What is needed mid-fight stays on screen and is moved here (phase, boss bars, HP, glare, output window, lamp signal, the call and the say lines); the rest (chain, mirror shadows, rules, lamp, controls) waits in the menu drawer.
+        const winRow = $('bb-win').parentNode, sigRow = $('bb-sig').parentNode;
+        winRow.style.marginTop = sigRow.style.marginTop = '2px';
+        for (const id of ['bb-call', 'bb-say']) $(id).style.minHeight = '0';
+        plate.append($('bb-phase'), $('bb-bars'), $('bb-bartxt'), $('bb-hpt'), $('bb-hpf').parentNode, $('bb-glrow'), $('bb-glbar'), $('bb-mult'), winRow, sigRow, $('bb-call'), $('bb-say'));
+        document.getElementById('view').append(plate); G.i18n.applyDom(plate);
         entry.querySelector('#bb-enter').onclick = ev => { ev.target.blur(); enter(); };
         $('bb-start').onclick = ev => { ev.target.blur(); newFight(G, G.state.ext.boss); };
         $('bb-back').onclick = ev => { ev.target.blur(); G.setScene('valley', {from: 'boss'}); };
         for (const [id, v] of [['bb-dauto', null], ['bb-dlock', true], ['bb-dopen', false]]) $(id).onclick = ev => { ev.target.blur(); G.state.ext.boss.override = v; };
         $('bb-lampbtn').onclick = ev => { ev.target.blur(); G.setLamp(G.state.player.lamp === 'dark' ? 'coloured' : 'dark'); };
         if (q.has('boss')) setTimeout(enter, 0);   // ?boss=1[&pane=locked|open]: jump straight in (demo entry)
-        if (q.has('debug')) window.__f049G = G;       // debug only (?debug=1): exposes the game object for bots/console; never set otherwise
+        if (q.has('debug')){ $('bb-dbg').classList.remove('hidden'); window.__f049G = G; }   // debug only (?debug=1): the lock override buttons and the game object for bots/console; ?pane= stays a plain URL parameter
       }
     });
+    G.on('valley:tower', enter);   // the road's end: walking up to the pass tower is the way in (the panel button is the shortcut)
     G.on('lang:change', () => { const e = G.state && G.state.ext.boss; if (!e) return; if (e.dead) renderDefeat(G); if (e.won) renderVictory(G); });
   }
 };

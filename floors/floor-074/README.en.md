@@ -2,15 +2,17 @@
 floor: 74
 name_zh: "第 74 層：卡姆戴特與閃耀魔眼"
 name_en: "Floor 74: Kamdet & The Gleam Eyes"
-status: "review"
-floor_keeper: "@roblox01011"
+status: "draft"
+floor_keeper: "@waqas86812"
+pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 2.7
 recommended_level: "82-88"
 biome: "Brown hills and plains, old forest around the labyrinth, blue-flower meadow, obsidian labyrinth and domed boss room"
 ai_assisted: true
-ai_role: "Human floor keeper sets direction (complete-floor build, source-faithful first, no guessing); AI assisted with source checks, source-tier organization, original side quests/NPCs/mechanics, numeric alignment, and this English translation, reviewed by the keeper before submission"
-human_curator: "@roblox01011"
+ai_role: "AI-assisted pioneer draft retained; v0.1 handover metadata and original spatial brief drafted with AI; awaiting human review"
+human_curator: "@waqas86812"
+human_reviewed: false
 ---
 
 # Floor 74: Kamdet & The Gleam Eyes (English Edition)
@@ -18,6 +20,18 @@ human_curator: "@roblox01011"
 > [繁體中文主頁](./README.md) | [Floor Boss](./boss.md) | [Sensory Environment](./environment.yaml) | [Audio Spec](./audio.md) | [Source Notes & Rumors](./rumors/source-notes-and-rumors.md)
 
 > Stepping out of Kamdet's Teleport Gate, the first thing you smell is dry earth and sun-baked clay tile; wind threads between brown hills and rattles the flag ropes against the brick tower by the plaza. The town is small, its low brown houses offering almost no green shade. Walk thirty minutes toward the labyrinth and the scenery sinks — old trees, green moss, hanging vines, and a meadow of blue flowers, behind which the obsidian labyrinth entrance opens in the mountainside. What frontline players remember this floor for is not the scenery, but the first time someone discovered inside a boss room: **crystals no longer work, and a way back is no longer guaranteed.**
+
+## v0.1 handover — theme and construction brief
+
+- **Claim:** [Issue #726](https://github.com/waterdolphinkiller/sao-100-floors/issues/726); incoming keeper `@waqas86812`, pioneer draft `@roblox01011`. This is a Tier 2 compatible expansion, not a rewrite of the pioneer draft. Existing lore notes, characters, quests, audio and boss proposals are retained.
+- **Original design theme: “A way home you can see.”** A landscape worth exploring and resting in, with readable landmarks and a clear return route before the dungeon. New spatial decisions are original community designs, not reproductions of an official game or animation map.
+- **Scale:** 2,700 m diameter. [map.yaml](./map.yaml) provides provisional coordinates, elevations, zone envelopes and route topology. Preserve pedestrian-scale streets and a gradual transition across open hills, woodland and meadow. The optional Windridge Lookout is an original scenic detour, never a mandatory progression gate.
+- **Experience:** plaza and supply services → open hills (optional lookout) → woodland survey → meadow and the existing retreat camp → dungeon entrance → existing safe area → floor encounter. Only the town and dungeon safe area are marked safe; the outdoor camp is a field retreat anchor pending any separate safe-zone review.
+- **Boss concept:** preserve the [pioneer dossier](./boss.md)'s readable telegraphs, team rotation and retreat management. This PR adds implementation boundaries and acceptance cases, not new models, skills, rewards or balance changes.
+- **Adjacent floors:** the supplied F73/F75 snapshot has no explicit tower/stair coordinates. F74's tower and upward exit remain proposals awaiting coordination; adjacent floor files are unchanged.
+- **Engineering boundary:** this PR is data and design only, with no playable browser entry and no claim of runtime integration. Before implementing 3D, review the applicable Integration S01–S08 modules and X01–X08 contracts against the chosen renderer. Section 8 retains the pioneer budget as a historical proposal; stricter current project-wide limits govern implementation.
+
+**Next verifiable milestone:** one playable entry in `docs/demos/floor-074/`, testing the spawn, town safe zone, bidirectional routes, terrain boundaries, sensory transitions, input focus and isolated test saves before implementing models, combat, cross-floor settlement, mobile performance and human playtesting.
 
 ## 0. Source Layers — Read This First
 

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared burst (special skill) cut-in: timing (pure, no DOM) and a DOM overlay. Tests (from the repository root): node --test \"docs/shared/burst/tests/*.test.mjs\""
+}

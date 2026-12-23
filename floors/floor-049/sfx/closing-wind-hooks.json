@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "closing-wind-hooks",
+  "title": "收秤風與掛燈鉤",
+  "category": "floor-049",
+  "zone": "穹頂市集窗外",
+  "purpose": "收秤鐘後前半小時的輕晃",
+  "description": "緩緩起落的風聲（帶通噪音）與四下掛燈鉤輕碰；可循環。",
+  "original": true,
+  "duration": 9,
+  "gain": 0.45,
+  "stackable": false,
+  "loop": true,
+  "layers": [
+    {"source":"noise","start":0,"duration":8,"frequency":{"from":1000,"to":1000,"curve":"linear"},"gain":0.35,"envelope":{"attack":2.5,"decay":1,"sustain":0.7,"release":1},"filter":{"type":"bandpass","from":380,"to":720,"q":1.1}},
+    {"source":"noise","start":1,"duration":7,"frequency":{"from":1000,"to":1000,"curve":"linear"},"gain":0.15,"envelope":{"attack":2,"decay":1,"sustain":0.6,"release":1},"filter":{"type":"bandpass","from":900,"to":500,"q":1.4}},
+    {"source":"oscillator","waveform":"sine","start":1.3,"duration":0.6,"frequency":{"from":2600,"to":2587,"curve":"exponential"},"gain":0.22,"envelope":{"attack":0.002,"decay":0.5,"sustain":0,"release":0.5},"filter":{"type":"bandpass","from":2600,"to":2600,"q":9}},
+    {"source":"oscillator","waveform":"sine","start":3.4,"duration":0.6,"frequency":{"from":3100,"to":3084.5,"curve":"exponential"},"gain":0.22,"envelope":{"attack":0.002,"decay":0.5,"sustain":0,"release":0.5},"filter":{"type":"bandpass","from":3100,"to":3100,"q":9}},
+    {"source":"oscillator","waveform":"sine","start":5,"duration":0.6,"frequency":{"from":2750,"to":2736.25,"curve":"exponential"},"gain":0.22,"envelope":{"attack":0.002,"decay":0.5,"sustain":0,"release":0.5},"filter":{"type":"bandpass","from":2750,"to":2750,"q":9}},
+    {"source":"oscillator","waveform":"sine","start":6.6,"duration":0.6,"frequency":{"from":3300,"to":3283.5,"curve":"exponential"},"gain":0.22,"envelope":{"attack":0.002,"decay":0.5,"sustain":0,"release":0.5},"filter":{"type":"bandpass","from":3300,"to":3300,"q":9}},
+    {"source":"oscillator","waveform":"sine","start":0.5,"duration":7.5,"frequency":{"from":210,"to":190,"curve":"linear"},"gain":0.05,"envelope":{"attack":2.5,"decay":1,"sustain":0.6,"release":1},"filter":{"type":"bandpass","from":200,"to":190,"q":4}}
+  ]
+}

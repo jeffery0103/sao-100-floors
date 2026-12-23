@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "defeat",
+  "title": "倒下・水面仍暗",
+  "scene": "失敗／倒下短句",
+  "description": "六小節下行短句只播放一輪，以缺損終止交代失敗，不與勝利旋律共享上行動機。",
+  "original": true,
+  "loop": { "enabled": false },
+  "bpm": 68,
+  "timeSignature": [4, 4],
+  "key": { "tonic": "D", "scale": "Dorian" },
+  "bars": 6,
+  "instruments": {
+    "fall": {
+      "waveform": "sine",
+      "range": [48, 80],
+      "gain": 0.16,
+      "envelope": { "attack": 0.02, "decay": 0.35, "sustain": 0.22, "release": 0.9 },
+      "filterHz": 2600
+    },
+    "shade": {
+      "waveform": "triangle",
+      "range": [36, 72],
+      "gain": 0.12,
+      "envelope": { "attack": 0.08, "decay": 0.28, "sustain": 0.42, "release": 1 },
+      "filterHz": 1800
+    },
+    "hollow": {
+      "waveform": "noise",
+      "range": [32, 60],
+      "gain": 0.05,
+      "envelope": { "attack": 0.1, "decay": 0.3, "sustain": 0.08, "release": 0.6 },
+      "filterHz": 1200
+    }
+  },
+  "patterns": {
+    "fallA": [[0, 74, 1.5, 0.62], [2, 69, 1.5, 0.5]],
+    "fallB": [[0, 67, 1.25, 0.56], [2, 65, 1.5, 0.46]],
+    "fallC": [[0, 64, 1.5, 0.48], [2.25, 62, 1.25, 0.4]],
+    "fallEnd": [[0, 62, 3.5, 0.46]],
+    "shadeA": [[0, 50, 4, 0.42], [0, 57, 4, 0.26]],
+    "shadeB": [[0, 48, 4, 0.4], [0, 55, 4, 0.24]],
+    "shadeC": [[0, 45, 4, 0.36], [0, 52, 4, 0.22]],
+    "hollowA": [[0.5, 45, 1, 0.36]],
+    "hollowB": [[1.5, 40, 1.25, 0.3]],
+    "silence": []
+  },
+  "voices": [
+    { "instrument": "fall", "sequence": ["fallA", "fallA", "fallB", "fallC", "fallB", "fallEnd"] },
+    { "instrument": "shade", "sequence": ["shadeA", "shadeA", "shadeB", "shadeB", "shadeC", "shadeC"] },
+    { "instrument": "hollow", "sequence": ["hollowA", "silence", "hollowB", "silence", "hollowA", "silence"] }
+  ]
+}

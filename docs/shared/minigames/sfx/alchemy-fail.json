@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "alchemy-fail",
+  "title": "失敗",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.38,
+  "gain": 0.801702,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0,
+      "duration": 0.124,
+      "frequency": {
+        "from": 570,
+        "to": 492,
+        "curve": "exponential"
+      },
+      "gain": 0.37,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.051667,
+        "sustain": 0.32,
+        "release": 0.044286
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.115,
+      "duration": 0.19,
+      "frequency": {
+        "from": 428,
+        "to": 265,
+        "curve": "exponential"
+      },
+      "gain": 0.44,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.079167,
+        "sustain": 0.32,
+        "release": 0.067857
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.138,
+      "duration": 0.15,
+      "frequency": {
+        "from": 1470,
+        "to": 670,
+        "curve": "exponential"
+      },
+      "gain": 0.52,
+      "envelope": {
+        "attack": 0.0375,
+        "decay": 0.0625,
+        "sustain": 0.58,
+        "release": 0.053571
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 1470,
+        "to": 670,
+        "q": 1.35
+      }
+    }
+  ]
+}

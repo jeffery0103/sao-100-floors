@@ -4,6 +4,8 @@ export const sections = { library: '生物素材庫', working: '開發中', guid
 export const fields = {
   format: '素材來源',
   stage: '開發進度',
+  band: '主檔面數級別',
+  traits: 'GLB 特性',
   zone: '主要棲地',
   terrain: '環境',
   role: '原始分類',
@@ -136,6 +138,7 @@ export function filter(rows, { floor = '', q = '', filters = {}, sort = 'id' } =
   }
   if (sort === 'small') matches.sort((a, b) => (a.cm ?? Infinity) - (b.cm ?? Infinity))
   if (sort === 'large') matches.sort((a, b) => (b.cm ?? -Infinity) - (a.cm ?? -Infinity))
+  if (sort === 'triangles') matches.sort((a, b) => (a.geometry?.triangles ?? Infinity) - (b.geometry?.triangles ?? Infinity))
   if (sort === 'name') matches.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant-u-co-stroke'))
   return matches
 }

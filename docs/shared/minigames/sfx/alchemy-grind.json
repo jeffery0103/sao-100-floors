@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "id": "alchemy-grind",
+  "title": "研磨",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.42,
+  "gain": 0.313899,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.172,
+      "frequency": {
+        "from": 875,
+        "to": 2600,
+        "curve": "exponential"
+      },
+      "gain": 0.85,
+      "envelope": {
+        "attack": 0.043,
+        "decay": 0.071667,
+        "sustain": 0.58,
+        "release": 0.061429
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 875,
+        "to": 2600,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.145,
+      "duration": 0.198,
+      "frequency": {
+        "from": 2350,
+        "to": 770,
+        "curve": "exponential"
+      },
+      "gain": 0.92,
+      "envelope": {
+        "attack": 0.0495,
+        "decay": 0.0825,
+        "sustain": 0.58,
+        "release": 0.070714
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 2350,
+        "to": 770,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.026,
+      "duration": 0.27,
+      "frequency": {
+        "from": 410,
+        "to": 342,
+        "curve": "exponential"
+      },
+      "gain": 0.09,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.1125,
+        "sustain": 0.32,
+        "release": 0.096429
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

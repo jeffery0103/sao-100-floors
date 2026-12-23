@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-link",
+ "title": "連段接上",
+ "purpose": "連段接上",
+ "original": true,
+ "duration": 0.25,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.22,
+   "frequency": {
+    "from": 294,
+    "to": 440,
+    "curve": "exponential"
+   },
+   "gain": 0.06,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.077,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

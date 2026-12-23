@@ -15,7 +15,7 @@ const fill = `
   }
   #include <opaque_fragment>`;
 
-function compile(shader) {
+export function compile(shader) {
   shader.uniforms.peopleEvening = evening;
   shader.fragmentShader = 'uniform float peopleEvening;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',fill);
 }

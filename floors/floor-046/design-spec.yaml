@@ -13,9 +13,53 @@ differentiation:
   f045: "F045 以水位開路、浮標讀數為核心；F046 的水位只是主線決定的背景狀態，核心是視線"
   f048: "F048 Boss 以分組控水、低水位暴露弱點為核心；F046 Boss 以觀測組從高處讀倒影、喊位置為核心，不操作水位"
 
+# 0. 整層佈局（v0.5，層主定案：江南城居中，迷宮與 Boss 房在城外）
+floor_layout:
+  diameter_km: 5.5
+  central_city:
+    id: "hidden_spring_city"
+    name_zh: "藏春城"
+    position: "地圖正中央"
+    size_m: [1200, 1000]
+    safe_zone: true                 # 城牆內不生成任何怪物
+    gates: ["北陸門", "南陸門", "東水門", "西陸門"]
+    contains:
+      - { id: "transfer_gate", name_zh: "轉移門", location: "中央廣場" }
+      - { id: "stairs_from_f045", name_zh: "第 45 層上行樓梯出口", location: "中央廣場" }
+      - { id: "lord_manor", name_zh: "城主府", note: "攻略公告、懸賞、攻略會議", lord: "親王一脈的後人（姓名待定）", hook: "三閘鎖死於高水位的鎖閘令出自城主府；主線兩種抉擇都會動到這道命令，城主態度隨之改變（任務檔後續補）" }
+      - { id: "flower_street", name_zh: "商店街（花街）", note: "湯屋、點茶茶寮（溫晴）、商行、藥鋪" }
+      - { id: "smithy", name_zh: "鐵匠鋪", note: "淬火溫泉水由湯淬谷水車渠引入" }
+      - { id: "mansion_quarter", name_zh: "名宅區", note: "陳府舊宅（陳韶華娘家）與富商、文人宅院" }
+  field:                            # 所有怪物只在城牆外
+    - { id: "north_bamboo_willow", name_zh: "竹林與柳岸", direction: "北", leads_to: "bai_ancestral_house" }
+    - { id: "east_water_villages", name_zh: "江南水鄉", direction: "東", note: "運河、拱橋、烏篷船、桑田、荷塘、零星村落" }
+    - { id: "west_osmanthus_slope", name_zh: "桂坡", direction: "西", note: "花海梯坡，採集" }
+    - { id: "south_quench_valley", name_zh: "湯淬谷", direction: "南", note: "溫泉溪谷與淬火工坊" }
+  labyrinth_entrance:
+    id: "bai_ancestral_house"
+    name_zh: "白家祖宅"
+    direction: "城北野外"
+    ownership: "白家祖產；白無衣終身未娶，由弟弟過繼來的嗣子承香火與園子，此後由這一脈維護"
+    entry: "祖宅後院月洞門 = vp1_north_gate"
+  labyrinth:
+    id: "celadon_water_garden"
+    name_zh: "天青水園"
+    solution_ref: "#labyrinth_solution"
+  boss_room:
+    id: "wordless_hall_court"
+    name_zh: "無字殿院"
+    location: "天青水園最北端"
+    size_m: [64, 83]
+    open_sky: true                  # 露天天井，淨高滿足 ART_DIRECTION_BIBLE 挑高 ≥ 18 m
+    door: { name_zh: "Boss 大門", wall: "南", height_m: 9, material: "素木雙扇，銅門釘，無匾無字" }
+    pond_diameter_m: 40             # 與 boss.md phase2_reflection.pond_diameter_m 一致
+    water_link: "南牆下鐵柵水門連通水園大池；院內水位隨 environment.yaml#gameplay_modifiers.water_state"
+    observation_pavilions: ["vp6_rock_pavilion", "vp7_rain_pavilion"]   # 倚院牆而建，內側俯瞰殿前池
+    exit_after_clear: "殿後樓梯通往第 47 層"
+
 # 1. 迷宮解法：框景尋路
 labyrinth_solution:
-  goal: "從北門入園，找到通往無字殿的路，並規劃回程"
+  goal: "從白家祖宅後院的北門月洞入園，找到通往無字殿院 Boss 大門的路，並規劃回程"
   rule: "真路只在觀景點的框內對齊成線；不在框內看，就分不出真路與死路"
   viewpoints:
     - id: "vp1_north_gate"
@@ -41,13 +85,13 @@ labyrinth_solution:
       reveals: "route_gallery_bridge 後半段"
       note: "sunset_only：只有黃昏斜陽把窗格影子投到地面時才看得出"
     - id: "vp6_rock_pavilion"
-      name_zh: "觀魚亭"
+      name_zh: "照影亭"
       frame: "亭柱間"
       reveals: "孤石鋼柱隱藏水道入口（需 water_state = low）"
     - id: "vp7_rain_pavilion"
-      name_zh: "聽雨亭"
+      name_zh: "待晴亭"
       frame: "亭柱間"
-      reveals: "三條路線在無字殿前的匯合點"
+      reveals: "三條路線在無字殿院 Boss 大門前的匯合點"
   hidden_viewpoint:
     id: "vp8_builders_frame"
     name_zh: "第八觀景點（白無衣的位置）"
@@ -86,7 +130,7 @@ return_planning: "走廊橋去的隊伍，回程只能走竹徑（長）或汀�
 risk_reward_routes:
   - id: "route_f046_steel_pillar_channel"
     name_zh: "孤石鋼柱隱藏水道"
-    unlock_condition: "water_state = low，並從 vp6 觀魚亭讀出入口"
+    unlock_condition: "water_state = low，並從 vp6 照影亭讀出入口"
     reward: ["溫泉淬火鋼原礦（承接 F048 琳達斯工匠鏈）", "鉚釘碎片（鋼鐵之城錨點採集物）", "白無衣的造園手稿（解鎖第八觀景點）"]
     warning_signals: ["low 時段結束前 10 分鐘，閘房掛鈴響起", "水道壁上的苔線開始滲水"]
     non_lethal_bypass: "水道每 40 m 有一處通往竹徑的爬梯，水位回升時一定有路撤出"
@@ -124,6 +168,60 @@ npc_schedule:
     routine_rule: "茶寮客人閒聊時，會零星透露各觀景點的位置；常客越多，透露越多"
   - npc: "白榆"
     routine_rule: "每日清晨在北門月洞教新手讀框景；water_state = low 時帶人走汀步"
+
+# 7. 植栽配置（園林花木）
+# 原則：南宋宮苑簡約 — 疏植、一角構圖、每區一種主調植物；植物同時是框景路標與地形語言，不是裝飾填充。
+# 季節：本層定格在仲春。梅已謝（只剩新葉），桃、梨、海棠含苞未放，柳發新綠，荷只有初生小葉（荷錢）。
+# 「藏春」：守層 Boss 擊敗前，桃、梨、海棠一律為含苞狀態；擊敗後轉為盛花（演出見 quests/quest-f046-after-rain.md）。
+planting:
+  season: "仲春"
+  bloom_state:
+    before_boss: "bud"          # 桃、梨、海棠含苞；花色只在枝梢露出一點粉白
+    after_boss: "full_bloom"    # 雨後晴光同時盛開，之後維持盛花
+    species_affected: ["peach", "pear", "crabapple"]
+  zones:
+    - zone: "北門月洞（vp1）"
+      species: [{ id: "plum", name_zh: "白梅", count: 3, state: "花謝新葉", note: "老幹斜出，作為進園第一道框景的前景" }]
+      ground: "竹籬（K20）沿步道兩側"
+    - zone: "竹徑"
+      species: [{ id: "bamboo", name_zh: "淡竹", count: "成林", height_m: [6, 9], note: "竹林本身就是竹徑的牆，不可穿越；竹叢間距即框景路標" }]
+      ground: "竹葉落葉層、筍殼"
+      gameplay: "竹叢是 vp4 竹深月洞的對位路標；竹鼠棲地"
+    - zone: "柳岸（vp2 柳岸直櫺窗）"
+      species: [{ id: "weeping_willow", name_zh: "垂柳", count: 5, spacing_m: 9, note: "沿岸一列，柳條垂至水面上 0.5 m，倒影成為直櫺窗框景的一部分" }]
+    - zone: "汀步區與淺灘"
+      species:
+        - { id: "reed", name_zh: "蘆葦", count: "叢植", height_m: [1.6, 2.2], note: "軟泥上方的蘆葦長得更高更密；這是唯一的視覺警示，讀得懂的玩家不會踩進去" }
+        - { id: "calamus", name_zh: "菖蒲", count: "叢植", height_m: [0.6, 0.9], note: "長在真路的石緣，與蘆葦形成對比" }
+      gameplay: "failure_states.off_route_silt 的視覺提示：高密蘆葦 = 軟泥；低矮菖蒲 = 實地"
+    - zone: "池面"
+      species: [{ id: "lotus", name_zh: "荷", state: "荷錢（初生小葉，平貼水面）", note: "只長在 high 水位時水深 > 1.0 m 的區域；low 水位時葉片貼在泥面上" }]
+    - zone: "聽風亭（vp3）"
+      species: [{ id: "peach", name_zh: "桃", count: 2, note: "亭東側，含苞" }]
+    - zone: "晚照窗（vp5）"
+      species: [{ id: "bamboo", name_zh: "淡竹", count: "一小叢", note: "種在白牆外；黃昏斜陽把竹影與窗格影子一起投在地面，竹影的疏密正好標出真路的轉折" }]
+    - zone: "照影亭（vp6，6 m 孤石）"
+      species:
+        - { id: "black_pine", name_zh: "黑松", count: 1, note: "從孤石側面斜伸向水面，是全園唯一的松" }
+        - { id: "moss_fern", name_zh: "青苔與蕨", note: "孤石北面與根部" }
+    - zone: "待晴亭（vp7，4 m 土丘）"
+      species: [{ id: "banana", name_zh: "芭蕉", count: 3, note: "亭畔一叢；待晴時聽雨打芭蕉" }]
+      gameplay: "light_rain 天候時，芭蕉葉讓雨聲在此處明顯放大，作為音訊地標"
+    - zone: "無字殿院（Boss 房）"
+      species: []
+      note: "院內刻意不種任何植物，只留石燈籠與靜水；Boss 戰的視線不得被枝葉遮擋"
+    - zone: "第八觀景點（vp8）框景"
+      species:
+        - { id: "crabapple", name_zh: "西府海棠", count: 1, note: "位於淡影唇邊的位置；彩蛋中「顫了兩下」的就是這一枝" }
+        - { id: "pear", name_zh: "梨", count: 2, note: "淡影的衣袖與髮際" }
+        - { id: "peach", name_zh: "桃", count: 2, note: "淡影手中提燈的暖色光點" }
+      note: "五株花樹、孤賞立石與水面倒影，只有在盛花、雨後晴光、薄霧未散時才疊成女子提燈回望的側影；含苞時看不出任何形狀"
+  town:
+    - zone: "桂坡"
+      species: [{ id: "osmanthus", name_zh: "桂花", note: "花海梯坡的主調，採集花材與香料" }]
+    - zone: "藏春城花街"
+      species: [{ id: "wisteria", name_zh: "紫藤", note: "茶寮與湯屋門前的藤架" }]
+  forbidden: ["牡丹叢植（過於富麗）", "修剪成球形的灌木", "熱帶棕櫚", "任何現代園藝品種"]
 
 # 6. 跨層接力
 cross_floor:

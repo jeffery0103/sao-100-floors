@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-roots",
+ "title": "根潮前兆",
+ "purpose": "根潮前兆",
+ "original": true,
+ "duration": 1.28,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 1.25,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.267,
+   "envelope": {
+    "attack": 0.313,
+    "decay": 0.375,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 140,
+    "to": 320,
+    "q": 1.5
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "sine",
+   "start": 0,
+   "duration": 1.25,
+   "frequency": {
+    "from": 52,
+    "to": 74,
+    "curve": "exponential"
+   },
+   "gain": 0.2,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.438,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

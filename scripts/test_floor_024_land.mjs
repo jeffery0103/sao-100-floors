@@ -6,6 +6,7 @@ import { createCity, inside } from '../docs/demos/floor-024/city-map.js';
 import { mapData, createMapState } from '../docs/demos/floor-024/map-state.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { speeds, wish } from '../docs/demos/floor-024/mover.js';
+import { nearby } from '../docs/demos/floor-024/quest.js';
 
 // As main.js does it, at walking speed.
 const walk = (p,forward,right,yaw,dt,ground) => slide(p,...wish({forward,right,yaw}).map(v => v*speeds.walk*dt),ground);
@@ -34,6 +35,7 @@ test('plaza to the recorder and back on foot through the north gate', () => {
   const way = [[0,20],[0,60],...walkway.points,[x-1.5,y]];
   const there = follow(p,way);
   assert.ok(there > 850 && there < 900,there);
+  assert.equal(nearby(p,isle.spots),'map');
   follow(p,way.reverse());
 });
 test('a walker who holds one slanted direction slides along the railing', () => {

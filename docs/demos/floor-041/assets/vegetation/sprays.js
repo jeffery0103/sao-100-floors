@@ -8,7 +8,7 @@ export function plantSprays(T,texture,rnd) {
       kind === 'lemon'
         ? ['#2c581c', '#457627', '#74a52d', '#a9c637', '#e1db58']
         : ['#193f27', '#266023', '#479035', '#70ad38', '#a5c947']
-    return texture(512, (c, n) => {
+    return texture(512, c => {
       function petal(x, y, w, h, a, color) {
         c.save()
         c.translate(x, y)
@@ -19,6 +19,14 @@ export function plantSprays(T,texture,rnd) {
         c.bezierCurveTo(-w, -h * 0.55, -w * 0.36, -h * 0.68, 0, -h)
         c.bezierCurveTo(w * 0.7, -h * 0.66, w * 0.87, -h * 0.45, 0, 0)
         c.fill()
+        c.clip()
+        const fold=c.createLinearGradient(-w*.6,0,w*.6,0)
+        fold.addColorStop(0,'rgba(255,249,203,.16)')
+        fold.addColorStop(.48,'rgba(255,251,220,.04)')
+        fold.addColorStop(.52,'rgba(43,39,23,.21)')
+        fold.addColorStop(1,'rgba(43,39,23,.04)')
+        c.fillStyle=fold
+        c.fillRect(-w,-h,2*w,h)
         c.restore()
       }
       const dots = []
@@ -30,7 +38,7 @@ export function plantSprays(T,texture,rnd) {
         dots.push([x, y, l])
       }
       dots.sort((a, b) => b[1] - a[1])
-      for (let [x, y, l] of dots) {
+      for (let [x, y] of dots) {
         let j = Math.max(0, Math.min(3, Math.floor(2.6 - y / 149 + rnd() * 2)))
         for (let i = -2; i <= 2; i++)
           petal(
@@ -74,7 +82,7 @@ export function plantSprays(T,texture,rnd) {
     const colors = bloom
       ? ['#692742', '#983352', '#c94768', '#ec6684', '#ff9baf', '#ffbcc4', '#ffe2d5']
       : ['#113c3a', '#1e5039', '#276d41', '#4c8a39', '#73a839', '#b6ce4c', '#e7ea85']
-    return texture(512, (c, n) => {
+    return texture(512, c => {
       let tufts = []
       for (let i = 0; i < 84; i++) {
         let a = i * 2.4,
@@ -85,7 +93,7 @@ export function plantSprays(T,texture,rnd) {
         tufts.push({ x, y, r })
       }
       tufts.sort((a, b) => b.y - a.y)
-      for (let { x, y, r } of tufts) {
+      for (let { x, y } of tufts) {
         let light = Math.max(0, Math.min(4, Math.floor((1 - y / 490) * 4.4 + 0.76 * rnd())))
         for (let i = 0; i < 42; i++) {
           const a = i * 2.4,

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "moths-on-lamp-glass",
+  "title": "燈蛾撲燈罩",
+  "category": "floor-049",
+  "zone": "暗夜交易道（全夜）",
+  "purpose": "全夜節奏層",
+  "description": "多個不同步的低頻方波過高通，得到細密不規則的碰撞聲；可循環。",
+  "original": true,
+  "duration": 6,
+  "gain": 0.5,
+  "stackable": false,
+  "loop": true,
+  "layers": [
+    {"source":"oscillator","waveform":"square","start":0,"duration":5.2,"frequency":{"from":23,"to":23,"curve":"linear"},"gain":0.14,"envelope":{"attack":0.4,"decay":0.2,"sustain":0.9,"release":0.4},"filter":{"type":"highpass","from":3400,"to":3400,"q":1.4}},
+    {"source":"oscillator","waveform":"square","start":0,"duration":5.2,"frequency":{"from":31,"to":31,"curve":"linear"},"gain":0.18000000000000002,"envelope":{"attack":0.4,"decay":0.2,"sustain":0.9,"release":0.4},"filter":{"type":"highpass","from":4200,"to":4200,"q":1.4}},
+    {"source":"oscillator","waveform":"square","start":0,"duration":5.2,"frequency":{"from":41,"to":41,"curve":"linear"},"gain":0.14,"envelope":{"attack":0.4,"decay":0.2,"sustain":0.9,"release":0.4},"filter":{"type":"highpass","from":3800,"to":3800,"q":1.4}},
+    {"source":"oscillator","waveform":"square","start":0,"duration":5.2,"frequency":{"from":53,"to":53,"curve":"linear"},"gain":0.18000000000000002,"envelope":{"attack":0.4,"decay":0.2,"sustain":0.9,"release":0.4},"filter":{"type":"highpass","from":5000,"to":5000,"q":1.4}},
+    {"source":"oscillator","waveform":"square","start":0,"duration":5.2,"frequency":{"from":67,"to":67,"curve":"linear"},"gain":0.14,"envelope":{"attack":0.4,"decay":0.2,"sustain":0.9,"release":0.4},"filter":{"type":"highpass","from":4600,"to":4600,"q":1.4}},
+    {"source":"oscillator","waveform":"square","start":0,"duration":5.2,"frequency":{"from":29,"to":29,"curve":"linear"},"gain":0.18000000000000002,"envelope":{"attack":0.4,"decay":0.2,"sustain":0.9,"release":0.4},"filter":{"type":"highpass","from":3000,"to":3000,"q":1.4}}
+  ]
+}

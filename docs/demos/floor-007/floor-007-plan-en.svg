@@ -44,11 +44,11 @@
 <rect x="-7.0" y="-7.0" width="14" height="14" rx="10" transform="rotate(0 0 58)" fill="#2aa198" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="轉移門" data-provisional="true"/>
 <rect x="-13.0" y="-13.0" width="26" height="26" rx="10" transform="rotate(0 -150 -30)" fill="#8e6cc8" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Labyrinth Tower" data-provisional="false"/>
 <rect x="-15.0" y="-12.0" width="30" height="24" rx="10" transform="rotate(0 -107 -98)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Tribra" data-provisional="false"/>
-<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Lexio" data-provisional="false"/>
+<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Mountain Waystation" data-provisional="false"/>
 <rect x="-12.0" y="-12.0" width="24" height="24" rx="10" transform="rotate(0 -60 -150)" fill="#5e9c52" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Harin Tree Palace" data-provisional="false"/>
 <rect x="-16.0" y="-13.0" width="32" height="26" rx="10" transform="rotate(0 -255 205)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="沃爾普塔" data-provisional="true"/>
 <ellipse cx="255" cy="-205" rx="62" ry="44" transform="rotate(-38 255 -205)" fill="#e08a3c" fill-opacity=".14" stroke="#e08a3c" stroke-width="2.5" stroke-dasharray="9 7"/>
-<rect x="-17.0" y="-13.0" width="34" height="26" rx="10" transform="rotate(0 255 -205)" fill="#e08a3c" fill-opacity=".45" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="6 4" data-name="Second City Reserve" data-provisional="true"/>
+<rect x="-17.0" y="-13.0" width="34" height="26" rx="10" transform="rotate(0 255 -205)" fill="#e08a3c" fill-opacity=".45" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="6 4" data-name="Lectio (main city)"/>
 </g>
 <g id="houses">
 <rect x="-5" y="-4" width="10" height="8" rx="1.5" transform="rotate(47 56 -52)" fill="#e8dfc8" stroke="#c9bfa6" stroke-width="1"/>
@@ -253,21 +253,22 @@
 <circle r="281.5" fill="none" stroke="url(#hatch)" stroke-width="337"/>
 <circle r="113" fill="none" stroke="#3b7dd8" stroke-width="3" stroke-dasharray="10 7"/>
 <circle r="450" fill="none" stroke="#d8b25c" stroke-width="4"/>
+<g id="switchback-roads" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M74 -54L94 -82L112 -66L136 -90L154 -74L178 -98L196 -82L220 -106L238 -122L248 -142L196 -155.5L242 -169L196 -182.5L242 -196L196 -209.5L242 -223L210 -237L255 -250" stroke="#ffffff" stroke-width="7" opacity=".85"/><path d="M74 -54L94 -82L112 -66L136 -90L154 -74L178 -98L196 -82L220 -106L238 -122L248 -142L196 -155.5L242 -169L196 -182.5L242 -196L196 -209.5L242 -223L210 -237L255 -250" stroke="#e8b84b" stroke-width="4"/><path d="M-58 -70L-76 -78L-64 -94L-84 -101L-91 -98" stroke="#ffffff" stroke-width="6" opacity=".85"/><path d="M-58 -70L-76 -78L-64 -94L-84 -101L-91 -98" stroke="#c9a86a" stroke-width="3.5"/></g>
 <g id="labels" font-size="21" font-weight="600" fill="#37424e" style="paint-order:stroke" stroke="#ffffff" stroke-width="5">
 <text x="25.0" y="-71" text-anchor="start">Casino</text>
 <text x="34.0" y="7" text-anchor="start">Arena</text>
 <text x="15.0" y="65" text-anchor="start">Gate (prov.)</text>
 <text x="-171.0" y="-23" text-anchor="end">Labyrinth Tower</text>
 <text x="-130.0" y="-91" text-anchor="end">Tribra</text>
-<text x="154.0" y="-111" text-anchor="start">Lexio</text>
+<text x="154.0" y="-111" text-anchor="start">NE backdrop</text>
 <text x="-80.0" y="-143" text-anchor="end">Harin Tree Palace</text>
 <text x="-279.0" y="212" text-anchor="end">Volupta (prov.)</text>
-<text x="255" y="-238" text-anchor="middle">Second City Reserve (prov.)</text>
+<text x="255" y="-238" text-anchor="middle">Lectio (Main City)</text><text x="255" y="-218" text-anchor="middle" font-size="14" fill="#8a5a20">Harbour y≈3.5</text><text x="255" y="-201" text-anchor="middle" font-size="14" fill="#8a5a20">Slope homes y11.5–51.5</text><text x="255" y="-184" text-anchor="middle" font-size="14" fill="#8a5a20">Lookout y55</text>
 <text x="-95" y="-345" text-anchor="middle" font-size="24">Harin Forest</text>
 <text x="0" y="140" text-anchor="middle" fill="#3b7dd8" font-size="19">Playable area (Demo r=113m)</text>
 <text x="300" y="-330" font-size="22" fill="#5b6b7a">Unexplored</text>
 <text x="-400" y="120" font-size="22" fill="#5b6b7a">Unexplored</text>
-</g>
+<text x="-24" y="80" text-anchor="end" font-size="16">⚓ Main Port</text><text x="312" y="-132" text-anchor="middle" font-size="16">⚓ Lectio Port</text></g>
 <g id="key">
 <rect x="-438" y="-438" width="330" height="74" rx="12" fill="#ffffff" fill-opacity=".92"/>
 <text x="-420" y="-404" font-size="27" font-weight="700" fill="#26313c">Floor 7 Map</text>

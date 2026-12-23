@@ -58,7 +58,7 @@
 .th-wheelbtn { --s:52px }
 .th-menu { --s:50px; border-radius:12px }
 /* 隊友頭像（只有樓層登記隊伍才出現；位置由 JS 排）。 */
-/* 小地圖槽（右上角；內容由樓層提供）。 */
+/* 小地圖槽（預設左上角；內容由樓層提供）。 */
 .th-minimap { position:absolute; left:0; top:0; width:var(--mm,96px); height:var(--mm,96px); margin:calc(var(--mm,96px) / -2) 0 0 calc(var(--mm,96px) / -2); border-radius:50%; overflow:hidden; pointer-events:none; opacity:var(--o,1) }
 .th-minimap[hidden] { display:none }
 .th-minimap > * { width:100%; height:100% }
@@ -71,7 +71,7 @@
 @keyframes th-shake { 25%{transform:translateX(-5px)} 50%{transform:translateX(5px)} 75%{transform:translateX(-3px)} }
 
 /* HP（左上） */
-.th-hp { position:absolute; left:calc(76px + var(--th-sl)); top:calc(10px + var(--th-st)); width:min(230px,44vw); pointer-events:none }
+.th-hp { position:absolute; left:var(--th-header-left); top:var(--th-hp-top); width:var(--th-hp-width); pointer-events:none }
 .th-hp span { display:flex; justify-content:space-between; font-size:12px; text-shadow:0 1px 2px #000c; margin-bottom:3px }
 .th-hp div { height:10px; border-radius:5px; background:#0008; border:1px solid #fff5; overflow:hidden }
 .th-hp div i { display:block; height:100%; width:100%; background:linear-gradient(90deg,#4cd37a,#9cf06a); transform-origin:0 50%; transition:transform .2s }
@@ -108,8 +108,8 @@
 .th-wheel button[data-dir=left] { left:32px; top:50% } .th-wheel button[data-dir=right] { left:178px; top:50% }
 
 /* 讀數：FPS 與輸入延遲；debug 時加大。 */
-.th-stats { position:absolute; left:calc(76px + var(--th-sl)); top:calc(44px + var(--th-st)); font:600 11px/1.3 ui-monospace,Consolas,monospace; color:#fff; background:#0007; padding:2px 8px; border-radius:8px; pointer-events:none; white-space:pre; text-align:left }
-.th-debug { position:absolute; left:calc(8px + var(--th-sl)); top:calc(86px + var(--th-st)); width:min(300px,60vw); font:500 10.5px/1.35 ui-monospace,Consolas,monospace; color:#d6f5ff; background:#000a; padding:6px 8px; border-radius:6px; pointer-events:none; white-space:pre-wrap; max-height:45vh; overflow:hidden }
+.th-stats { position:absolute; left:var(--th-header-left); top:calc(var(--th-hp-top) + 34px); font:600 11px/1.3 ui-monospace,Consolas,monospace; color:#fff; background:#0007; padding:2px 8px; border-radius:8px; pointer-events:none; white-space:pre; text-align:left }
+.th-debug { position:absolute; left:var(--th-header-left); top:calc(var(--th-hp-top) + 60px); width:min(300px,60vw); font:500 10.5px/1.35 ui-monospace,Consolas,monospace; color:#d6f5ff; background:#000a; padding:6px 8px; border-radius:6px; pointer-events:none; white-space:pre-wrap; max-height:45vh; overflow:hidden }
 .th-dot { position:absolute; left:0; top:0; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; border:2px solid #7fe3ff; pointer-events:none; font:700 10px/40px ui-monospace,monospace; text-align:center; color:#7fe3ff }
 .th-dot[data-role=move] { border-color:#7dff9a; color:#7dff9a }
 .th-dot[data-role=btn] { border-color:#f5ab32; color:#f5ab32 }

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 24 層｜汐的動作檢視</title>
+<style>
+  body { margin:0; overflow:hidden; font:15px/1.6 system-ui,"Noto Sans TC",sans-serif; color:#22313a; }
+  canvas { display:block; }
+  nav { position:fixed; left:16px; bottom:16px; display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:inherit; padding:8px 14px; border:1px solid #5b7078; border-radius:6px; background:#f4f1e8; color:inherit; cursor:pointer; }
+  button:focus-visible { outline:3px solid #b5432e; }
+  p { position:fixed; left:16px; top:12px; margin:0; padding:4px 10px; background:#f4f1e8d0; border-radius:6px; }
+</style>
+<p id="now">載入中</p>
+<nav id="plays"></nav>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+  import { caption, page, play, plays } from './xi-review.js';
+  const now = document.querySelector('#now');
+  for (const [name,[label]] of Object.entries(plays)) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.onclick = () => play(name);
+    document.querySelector('#plays').append(button);
+  }
+  page.drawn = () => { now.textContent = caption(); };
+</script>
+</html>

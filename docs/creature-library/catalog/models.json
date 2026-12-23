@@ -435,12 +435,12 @@
     "sources": [
       {
         "path": "demos/floor-007/friendly-animals.js",
-        "line": 35,
+        "line": 36,
         "anchor": "const cats ="
       },
       {
         "path": "demos/floor-007/friendly-animals.js",
-        "line": 188,
+        "line": 189,
         "anchor": "function update(t, playerPos)"
       }
     ],
@@ -457,12 +457,12 @@
     "sources": [
       {
         "path": "demos/floor-007/friendly-animals.js",
-        "line": 114,
+        "line": 115,
         "anchor": "const crabs ="
       },
       {
         "path": "demos/floor-007/friendly-animals.js",
-        "line": 188,
+        "line": 189,
         "anchor": "function update(t, playerPos)"
       }
     ],
@@ -479,12 +479,12 @@
     "sources": [
       {
         "path": "demos/floor-007/friendly-animals.js",
-        "line": 128,
+        "line": 129,
         "anchor": "const dolphins ="
       },
       {
         "path": "demos/floor-007/friendly-animals.js",
-        "line": 188,
+        "line": 189,
         "anchor": "function update(t, playerPos)"
       }
     ],
@@ -501,12 +501,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 445,
+        "line": 532,
         "anchor": "function buildGulls("
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 472,
+        "line": 559,
         "anchor": "update(t, raining)"
       }
     ],
@@ -523,12 +523,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 733,
+        "line": 837,
         "anchor": "const crab = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 810,
+        "line": 914,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -545,12 +545,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 771,
+        "line": 875,
         "anchor": "const hound = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 810,
+        "line": 914,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -567,12 +567,12 @@
     "sources": [
       {
         "path": "demos/floor-007/boss-aghyellr.js",
-        "line": 8,
+        "line": 9,
         "anchor": "function createAghyellrBoss("
       },
       {
         "path": "demos/floor-007/boss-aghyellr.js",
-        "line": 268,
+        "line": 269,
         "anchor": "function update(dt, t, info"
       }
     ],
@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3183,
+        "line": 3663,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 2807,
+        "line": 3164,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3237,
+        "line": 3717,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 2807,
+        "line": 3164,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3259,
+        "line": 3739,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 2807,
+        "line": 3164,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3280,
+        "line": 3760,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 2807,
+        "line": 3164,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3160,
+        "line": 3640,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 2807,
+        "line": 3164,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 494,
+        "line": 499,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 2605,
+        "line": 2852,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -1425,12 +1425,12 @@
     "sources": [
       {
         "path": "demos/floor-020/3d.html",
-        "line": 1341,
+        "line": 1369,
         "anchor": "bossGroup=new THREE.Group()"
       },
       {
         "path": "demos/floor-020/3d.html",
-        "line": 2856,
+        "line": 2913,
         "anchor": "function updateBoss(dt)"
       }
     ],

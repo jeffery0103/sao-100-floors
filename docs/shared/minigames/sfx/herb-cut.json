@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "herb-cut",
+  "title": "剪莖",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.16,
+  "gain": 0.48125,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.064,
+      "frequency": {
+        "from": 1950,
+        "to": 4700,
+        "curve": "exponential"
+      },
+      "gain": 0.69,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.026667,
+        "sustain": 0.32,
+        "release": 0.022857
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 1950,
+        "to": 4700,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.051,
+      "duration": 0.04,
+      "frequency": {
+        "from": 4100,
+        "to": 940,
+        "curve": "exponential"
+      },
+      "gain": 0.99,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.016667,
+        "sustain": 0.32,
+        "release": 0.014286
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 4100,
+        "to": 940,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.056,
+      "duration": 0.042,
+      "frequency": {
+        "from": 1050,
+        "to": 525,
+        "curve": "exponential"
+      },
+      "gain": 0.38,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0175,
+        "sustain": 0.32,
+        "release": 0.015
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.061,
+      "duration": 0.067,
+      "frequency": {
+        "from": 1830,
+        "to": 1810,
+        "curve": "exponential"
+      },
+      "gain": 0.12,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.027917,
+        "sustain": 0.32,
+        "release": 0.023929
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

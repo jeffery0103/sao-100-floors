@@ -34,6 +34,7 @@ export async function loadTree(scene,x,z,file='tree.glb') {
     const T = await import('three');
     const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js');
     const {scene:tree} = await new GLTFLoader().loadAsync(new URL(`./${file}`,import.meta.url).href);
+    await (await import('./texture-budget.js')).shrink(tree);
     tree.traverse(mesh => {
       if (!mesh.isMesh) return;
       const mat = mesh.material;

@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-dash",
+ "title": "掠翼突刺前兆",
+ "purpose": "掠翼突刺前兆",
+ "original": true,
+ "duration": 1.08,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 1.05,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.068,
+   "envelope": {
+    "attack": 0.263,
+    "decay": 0.315,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 300,
+    "to": 2600,
+    "q": 2.5
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 1,
+   "frequency": {
+    "from": 196,
+    "to": 392,
+    "curve": "exponential"
+   },
+   "gain": 0.035,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.35,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { inventory } from '../docs/creature-library/inventory.mjs'
+import { namingIssues, review } from './acl_review.mjs'
 import { build, output } from './build_acl_registry.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -46,9 +47,18 @@ function inspect(bytes) {
       if (mode === 5 || mode === 6) triangles += Math.max(0, n - 2)
     }
   }
+  const joints = new Set((doc.skins ?? []).flatMap(s => s.joints))
+  for (const index of joints) {
+    if (!Number.isSafeInteger(index) || index < 0 || !doc.nodes?.[index]) throw Error('Invalid joint index')
+  }
   return {
+    naming: {
+      joints: namingIssues([...joints].map(i => doc.nodes[i].name)),
+      animations: namingIssues((doc.animations ?? []).map(a => a.name))
+    },
     triangles, materials: doc.materials?.length ?? 0,
-    joints: new Set(doc.skins?.flatMap(s => s.joints)).size,
+    joints: joints.size,
+    namedClips: (doc.animations ?? []).map(a => a.name).filter(Boolean),
     clips: (doc.animations ?? []).map((a, i) => a.name || '#' + (i + 1)),
     textures: doc.textures?.length ?? 0,
     extensions: doc.extensionsRequired ?? [],
@@ -162,29 +172,58 @@ export function synchronize(directory = root) {
 function main(args) {
   let ref = 'HEAD'
   const flags = new Set()
+  const request = {}
+
   for (const arg of args) {
     if (arg.startsWith('--base=')) ref = arg.slice(7)
-    else if (['--json', '--sync', '--check'].includes(arg)) flags.add(arg)
-    else throw Error('Usage: node scripts/acl_scan.mjs [--base=HEAD] [--json] [--sync | --check]')
+    else if (arg === '--review' || arg.startsWith('--review=')) {
+      flags.add('--review')
+      if (arg !== '--review') {
+        request.path = arg.slice(9).replace(/^\.\//, '')
+        if (!request.path) throw Error('缺少檔案路徑')
+      }
+    } else if (arg.startsWith('--expect=')) {
+      request.expect = arg.slice(9).split(',').map(s => s.trim())
+      if (request.expect.includes('')) throw Error('請列出需要核對的動作')
+    } else if (arg.startsWith('--crowd=')) {
+      request.crowd = arg.slice(8)
+      if (!['main','low'].includes(request.crowd)) throw Error('使用 --crowd=main 或 --crowd=low')
+    } else if (['--json', '--sync', '--check'].includes(arg)) flags.add(arg)
+    else throw Error('Usage: node scripts/acl_scan.mjs [--base=HEAD] [--json] [--sync | --check] [--review[=path] [--expect=idle,walk] [--crowd=main|low]]')
   }
   if (flags.has('--sync') && flags.has('--check')) throw Error('Use either --sync or --check')
+  if (flags.has('--sync') && flags.has('--review')) throw Error('規格檢查為唯讀操作')
+  if ((request.expect || request.crowd) && !request.path) throw Error('需指定 --review=路徑')
   const base = baseline(ref)
   if (flags.has('--sync')) synchronize()
   const registry = JSON.parse(readFileSync(output))
   const report = scan(walk(root), registry.assets, base)
   report.base = ref
   report.errors = []
+  const ids = new Set()
+  for (const { asset_id } of registry.assets) {
+    if (ids.has(asset_id)) report.errors.push('Duplicate asset ID ' + asset_id + '，核對舊 ID 與變體')
+    ids.add(asset_id)
+  }
   try {
     if (!isDeepStrictEqual(registry, build())) report.errors.push('Registry differs from current sources')
     const read = path => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n')
     report.errors.push(...checkCatalog(read))
   } catch (e) { report.errors.push(e.message.slice(0, 240)) }
+  if (flags.has('--review')) {
+    report.findings = review(report, registry.assets, request)
+  }
   if (flags.has('--json')) console.log(JSON.stringify(report, null, 2))
   else {
     console.log(`ACL · ${ref} · ${registry.assets.length} 筆登記 · ${report.models.length} 個 GLB`)
     for (const [key, rows] of Object.entries(report)) {
       if (!Array.isArray(rows) || key === 'models') continue
+      if (report.findings && key !== 'findings') continue
       console.log(key, rows.length)
+      if (key === 'findings') {
+        for (const row of rows) console.log(row.severity, row.code, row.file ?? '', row.action)
+        continue
+      }
       for (const row of rows.slice(0, 5)) console.log(' ', JSON.stringify(row))
     }
     console.log('完整清單與檔案規格請加 --json')

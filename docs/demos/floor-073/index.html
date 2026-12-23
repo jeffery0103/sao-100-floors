@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>第 73 層・回聲書塔 3D — Floor 73: Spire of Echoes</title>
+<!-- ai_assisted: true | ai_role: 協助建構 Three.js WebGL2 低語書市場景、程序化聲景與雙模式 LLM 對話猜謎系統，經層主審校 | human_curator: @Themaximum929 -->
+<!-- WebGL2 3D 可玩原型：第 73 層《回聲書塔》低語書市與真偽迴廊審判庭。
+     共用模組（link-start-login.js / aincrad-lighting.js / glb-rig-loader.js）一律透過相對路徑 import，未複製。
+     支援離線預設推理模式＋選用 BYOK (Gemini / OpenAI-Compatible) 即時 LLM 審問模式，並預留 Unity .glb 替換接口。 -->
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Floor 73 Spire of Echoes 3D Viewport"></canvas>
+
+<!-- Top-Left SAO Player Status HUD -->
+<div class="hud hud-tl" id="hud-tl" hidden>
+  <div class="sao-header">
+    <span class="sao-player-id" id="hud-player-id">PLAYER</span>
+    <span class="sao-lv">Lv.73</span>
+  </div>
+  <div class="sao-hp-track"><div class="sao-hp-fill" id="hp-fill"></div></div>
+  <div class="sao-hp-meta">
+    <span>HP 23,800 / 23,800</span>
+    <span id="hud-floor-tag">F073 · SPIRE OF ECHOES</span>
+  </div>
+</div>
+
+<!-- Top-Right Minimap, Clock & World Flags -->
+<div class="hud hud-tr" id="hud-tr" hidden>
+  <div class="tr-row">
+    <span class="tr-clock" id="hud-clock">06:15</span>
+    <span class="tr-mode-badge" id="hud-llm-badge">OFFLINE ENGINE</span>
+  </div>
+  <canvas id="minimap" width="180" height="180"></canvas>
+  <div class="flag-list" id="flag-list">
+    <div class="flag-item" id="flag-kaito">◇ 二十問箱：未解</div>
+    <div class="flag-item" id="flag-mimic">◇ 真偽審判：未識破</div>
+  </div>
+</div>
+
+<!-- Objective Tracker -->
+<div class="hud hud-obj" id="hud-obj" hidden>
+  <div class="obj-title">MAIN QUEST // 回聲校對</div>
+  <div class="obj-text" id="obj-text">與檔案館長萊納斯或技師塞拉菲娜對話蒐集校對基準，盤問三名鏡面守門偶並指認擬態偽裝者。</div>
+</div>
+
+<!-- Toolbar -->
+<div class="hud hud-toolbar" id="hud-toolbar" hidden>
+  <button class="sao-btn" id="btn-audio" type="button">♪ 聲景：開</button>
+  <button class="sao-btn" id="btn-cam" type="button">視角：第三人稱</button>
+  <button class="sao-btn" id="btn-llm" type="button">⚙ LLM 模式</button>
+  <button class="sao-btn" id="btn-reset-trial" type="button">↻ 重洗偽裝者</button>
+</div>
+
+<!-- Proximity Prompt & Toasts -->
+<div class="hud hud-prompt" id="hud-prompt" hidden></div>
+<div class="hud hud-toast" id="hud-toast" hidden></div>
+<div class="hud hud-controls" id="hud-controls" hidden>
+  WASD 移動 · Shift 疾跑 · Space 跳躍 · E 互動 · Esc 關閉
+</div>
+
+<!-- Dialogue & Interrogation Panel -->
+<section class="sao-panel dialog-panel" id="dialog-panel" hidden aria-live="polite">
+  <div class="panel-head">
+    <div>
+      <h2 id="dlg-name">NPC</h2>
+      <div class="dlg-role" id="dlg-role">ROLE</div>
+    </div>
+    <div class="waveform-wrap" title="留聲機聲紋波動（擬態發條卡頓時將出現異常尖峰）">
+      <span class="wave-label" id="wave-label">VOICE SYNC</span>
+      <div class="waveform" id="waveform">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+    <button class="close-btn" id="dlg-close" type="button" aria-label="關閉">✕</button>
+  </div>
+
+  <div class="chat-log" id="chat-log"></div>
+
+  <div class="quick-chips" id="quick-chips"></div>
+
+  <form class="chat-form" id="chat-form">
+    <input id="chat-input" type="text" autocomplete="off" placeholder="輸入提問、暗號或猜測（支援中 / 英文）..." />
+    <button class="sao-btn primary" type="submit">發送</button>
+  </form>
+
+  <div class="guess-bar" id="guess-bar" hidden></div>
+</section>
+
+<!-- Optional BYOK LLM Settings Modal -->
+<section class="sao-panel modal-panel" id="llm-modal" hidden>
+  <div class="panel-head">
+    <div>
+      <h2>LLM 對話引擎設定（選用）</h2>
+      <div class="dlg-role">預設離線引擎可零設定遊玩；亦可填入自備 API Key 啟用即時自由審問</div>
+    </div>
+    <button class="close-btn" id="llm-close" type="button" aria-label="關閉">✕</button>
+  </div>
+  <div class="modal-body">
+    <label class="field-label">
+      引擎模式
+      <select id="llm-provider">
+        <option value="offline">Offline Engine（預設 · 免 Key 本地推理）</option>
+        <option value="gemini">Google Gemini API（BYOK · 瀏覽器直連）</option>
+        <option value="openai">OpenAI-Compatible API（BYOK · 自訂端點）</option>
+      </select>
+    </label>
+    <label class="field-label" id="row-endpoint" hidden>
+      API Endpoint（OpenAI 相容）
+      <input id="llm-endpoint" type="url" placeholder="https://api.openai.com/v1/chat/completions" />
+    </label>
+    <label class="field-label" id="row-model" hidden>
+      Model Name
+      <input id="llm-model" type="text" placeholder="gemini-2.5-flash" />
+    </label>
+    <label class="field-label" id="row-apikey" hidden>
+      API Key（僅儲存於本機 localStorage，不上傳任何伺服器）
+      <input id="llm-apikey" type="password" placeholder="貼上你的 API Key..." />
+    </label>
+    <div class="modal-actions">
+      <button class="sao-btn primary" id="llm-save" type="button">儲存設定</button>
+      <button class="sao-btn" id="llm-clear" type="button">重設為離線</button>
+    </div>
+  </div>
+</section>
+
+<!-- Clear Banner -->
+<div class="clear-banner" id="clear-banner" hidden>
+  <div class="clear-sub">FLOOR 073 // CORRIDOR OF MIRRORS UNLOCKED</div>
+  <div class="clear-title">CONGRATULATIONS</div>
+  <div class="clear-desc" id="clear-desc">已成功識破擬態發條人偶，真偽迴廊青銅大門開啟！</div>
+  <button class="sao-btn primary" id="clear-close" type="button">繼續探索低語書市</button>
+</div>
+
+<script type="module" src="./main.js?v=10"></script>
+</body>
+</html>

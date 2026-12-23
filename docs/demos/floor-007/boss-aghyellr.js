@@ -498,7 +498,7 @@ export const TOWER_SPEC = {
 
 // 遠景地標（world-map 輕量整合）：六地標中鬥技場／沃爾普塔已在主場景，
 // 補迷宮塔（西）、哈林樹宮（北）、特里布拉村（西北）、萊克西奧圓形主街區（東北）
-// 與草原丘陵遠景，全部在可玩區外、不加碰撞。地標基座落地靠 terrain.js
+// 與草原丘陵遠景（驛站已轉生活功能區，見 waystation.js）。地標基座落地靠 terrain.js
 // LANDMARK_PADS 台地；遠景道路分段讀 heightAt 貼地，不再是 y≈0 平面被山埋住。
 export function buildAegeanBackdrop(THREE, scene, { eco = false, heightAt = null } = {}) {
   const g = new THREE.Group(); scene.add(g);
@@ -578,20 +578,11 @@ export function buildAegeanBackdrop(THREE, scene, { eco = false, heightAt = null
   add(new THREE.CylinderGeometry(2.2, 3.6, 22, 8), trunk, -60, 11, -150);
   add(new THREE.SphereGeometry(15, 14, 10), green, -60, 30, -150).scale.y = .72;
   add(new THREE.ConeGeometry(6, 5, 8), cobalt, -60, 24, -138);
-  // 特里布拉村：白屋群＋藍頂
-  for (let i = 0; i < 9; i++) {
-    const x = -118 + (i % 3) * 11, z = -108 + Math.floor(i / 3) * 10;
-    add(new THREE.BoxGeometry(8, 5 + (i % 3), 7), white, x, 2.5, z);
-    add(new THREE.SphereGeometry(3.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cobalt, x, 5 + (i % 3), z);
-  }
-  // 萊克西奧圓形主街區：環狀白屋＋中央藍圓頂
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2;
-    add(new THREE.BoxGeometry(9, 7, 8), white, 128 + Math.cos(a) * 26, 3.5, -118 + Math.sin(a) * 26)
-      .rotation.y = -a;
-  }
-  add(new THREE.CylinderGeometry(9, 10, 12, 14), white, 128, 6, -118);
-  add(new THREE.SphereGeometry(9.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), cobalt, 128, 12, -118);
+  // 特里布拉村已由 tribula.js 實體村落取代（教堂/主巷/傳聞事件），
+  // 舊格狀白屋＋全藍頂遠景群移除，避免與真村重疊。
+  // 東北舊遠景聚落（中央藍圓頂＋14 棟藍頂白屋）已轉化為山路驛站
+  // 生活功能區（waystation.js：主屋休息／水井／補給棚／路牌／探索），
+  // 背景圓屋全數移除、改非建築景觀，此處不再建遠景屋群。
   // 草原丘陵遠景（北／西綠帶，補 biome 草原層次）
   for (const [x, z, r, h] of [[-40, -185, 70, 16], [70, -180, 80, 13], [-185, 30, 65, 14], [185, -40, 60, 11]]) {
     const hill = add(new THREE.SphereGeometry(r, 18, 10), green, x, -r + h, z);
@@ -606,7 +597,7 @@ export function buildAegeanBackdrop(THREE, scene, { eco = false, heightAt = null
   const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8fae6d, roughness: 1 });
   const groundAt = (x, z) => (heightAt ? heightAt(x, z) : 0);
   const roadSegs = [];
-  for (const [x1, z1, x2, z2] of [[-40, -14, -134, -29], [40, -34, 110, -100]]) {
+  for (const [x1, z1, x2, z2] of [[-40, -14, -134, -29]]) { // 東線已由之字山路實體取代，只留西往迷宮塔
     const steps = Math.max(4, Math.round(Math.hypot(x2 - x1, z2 - z1) / 7));
     for (let i = 0; i < steps; i++) {
       const ax = x1 + (x2 - x1) * i / steps, az = z1 + (z2 - z1) * i / steps;

@@ -1,0 +1,681 @@
+{
+  "group": "boss",
+  "environment": "underground_cave",
+  "sounds": {
+    "boss-tick-metal": {
+      "for": "sign of the hammer strike: metal clacks going up (played faster each beat)",
+      "gain": 0.55,
+      "max": 0.35,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "steel",
+            "secondary_material": "iron",
+            "scale": "small",
+            "intensity": 0.3,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.35,
+            "secondary_material": "steel"
+          }
+        }
+      ],
+      "lead": 0.01
+    },
+    "boss-glint": {
+      "for": "the bright last beat of the strike sign that says when to parry: a blade ring",
+      "gain": 0.6,
+      "max": 0.8,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "parry",
+            "weapon_type": "greatsword",
+            "primary_material": "steel",
+            "secondary_material": "steel",
+            "velocity": 20,
+            "intensity": 0.6
+          }
+        }
+      ],
+      "takes": [
+        {}
+      ],
+      "lead": 0.05
+    },
+    "boss-tick-plate": {
+      "for": "sign of the sweep: the dry shell plates rattle",
+      "gain": 0.5,
+      "max": 0.25,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "ceramic",
+            "secondary_material": "stone",
+            "scale": "small",
+            "intensity": 0.25,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.3,
+            "secondary_material": "ceramic"
+          }
+        },
+        {
+          "0": {
+            "intensity": 0.2,
+            "primary_material": "stone"
+          }
+        }
+      ],
+      "lead": 0.01
+    },
+    "boss-tick-wood": {
+      "for": "sign of the drifting logs: hollow wood knocks",
+      "gain": 0.6,
+      "max": 0.35,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "wood",
+            "secondary_material": "wood",
+            "scale": "small",
+            "intensity": 0.4,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.5
+          }
+        }
+      ],
+      "lead": 0.01
+    },
+    "boss-hum": {
+      "for": "sign of the ring attack: the bell shell starts to sing, higher each beat",
+      "gain": 0.5,
+      "max": 1.0,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "copper",
+            "secondary_material": "copper",
+            "scale": "small",
+            "intensity": 0.25,
+            "preset": "Realistic Cinema",
+            "layer_weights": {
+              "transient": 0.2,
+              "body": 0.6,
+              "sub": 0.3,
+              "debris": 0.0,
+              "resonance": 1.8,
+              "cinematic": 0.0
+            }
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.3
+          }
+        }
+      ]
+    },
+    "water-swell": {
+      "for": "sign of the water wall: the chamber water heaves, breath after breath",
+      "gain": 0.6,
+      "max": 1.2,
+      "layers": [
+        {
+          "tool": "foley",
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 160,
+            "intensity": 0.4
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.35,
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 120,
+            "intensity": 0.3
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.55,
+            "actor_mass_kg": 260
+          },
+          "1": {
+            "intensity": 0.2,
+            "actor_mass_kg": 90
+          }
+        }
+      ]
+    },
+    "boss-stamp": {
+      "for": "sign and steps of the charge: heavy feet stamping in the shallows",
+      "gain": 0.75,
+      "max": 0.5,
+      "layers": [
+        {
+          "tool": "foley",
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 400,
+            "intensity": 0.75
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.85,
+            "ground_material": "mud"
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "boss-swing": {
+      "for": "the hammer comes down: a heavy rush of air",
+      "gain": 0.8,
+      "max": 0.7,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "swing",
+            "weapon_type": "warhammer",
+            "primary_material": "iron",
+            "velocity": 11,
+            "intensity": 1.0,
+            "direction": "top_to_bottom"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 13
+          }
+        }
+      ]
+    },
+    "boss-sweep": {
+      "for": "the sweep: a wide heavy swing of the claw",
+      "gain": 0.8,
+      "max": 0.8,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "swing",
+            "weapon_type": "polearm",
+            "primary_material": "iron",
+            "velocity": 12,
+            "intensity": 0.95,
+            "direction": "right_to_left"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 14,
+            "direction": "left_to_right"
+          }
+        }
+      ]
+    },
+    "boss-slam": {
+      "for": "the hammer hits the floor, or the charge crashes into a wall",
+      "gain": 1.0,
+      "max": 1.6,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "iron",
+            "secondary_material": "stone",
+            "scale": "large",
+            "intensity": 1.0,
+            "preset": "Dark Fantasy"
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.01,
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 400,
+            "intensity": 1.0
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.9,
+            "preset": "Historical Warfare"
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "water-surge": {
+      "for": "the water wall rolls through the chamber, and the water rising at the phase change",
+      "gain": 0.8,
+      "max": 3.0,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "water",
+            "secondary_material": "stone",
+            "scale": "large",
+            "intensity": 0.8,
+            "preset": "Realistic Cinema"
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.3,
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 400,
+            "intensity": 0.7
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 0.8,
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 300,
+            "intensity": 0.6
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 1.4,
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 250,
+            "intensity": 0.5
+          }
+        },
+        {
+          "tool": "foley",
+          "at": 2.1,
+          "args": {
+            "foley_type": "land",
+            "ground_material": "water",
+            "actor_mass_kg": 200,
+            "intensity": 0.35
+          }
+        }
+      ],
+      "takes": [
+        {}
+      ]
+    },
+    "water-splash": {
+      "for": "a log thrown into the water",
+      "gain": 0.7,
+      "max": 0.8,
+      "layers": [
+        {
+          "tool": "foley",
+          "args": {
+            "foley_type": "object_fall",
+            "ground_material": "water",
+            "intensity": 0.8
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "wood",
+            "secondary_material": "water",
+            "scale": "medium",
+            "intensity": 0.6,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.9
+          },
+          "1": {
+            "intensity": 0.5
+          }
+        }
+      ]
+    },
+    "boss-groan": {
+      "for": "the guardian wakes, changes or dies: the bell shell groans deep",
+      "gain": 0.75,
+      "max": 1.6,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "copper",
+            "secondary_material": "stone",
+            "scale": "large",
+            "intensity": 0.35,
+            "preset": "Dark Fantasy",
+            "layer_weights": {
+              "transient": 0.1,
+              "body": 0.8,
+              "sub": 1.2,
+              "debris": 0.2,
+              "resonance": 1.5,
+              "cinematic": 0.0
+            }
+          }
+        }
+      ],
+      "takes": [
+        {}
+      ]
+    },
+    "boss-grind": {
+      "for": "the phase change: shell plates grind against each other",
+      "gain": 0.7,
+      "max": 1.0,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "draw_weapon",
+            "weapon_type": "greatsword",
+            "primary_material": "iron",
+            "velocity": 3,
+            "intensity": 0.8
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 2.5,
+            "primary_material": "stone"
+          }
+        }
+      ]
+    },
+    "boss-fall": {
+      "for": "the beaten guardian falls into the water",
+      "gain": 1.0,
+      "max": 1.8,
+      "layers": [
+        {
+          "tool": "foley",
+          "args": {
+            "foley_type": "body_impact",
+            "ground_material": "water",
+            "actor_mass_kg": 400,
+            "intensity": 1.0
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "copper",
+            "secondary_material": "water",
+            "scale": "large",
+            "intensity": 0.8,
+            "preset": "Dark Fantasy"
+          }
+        }
+      ],
+      "takes": [
+        {}
+      ],
+      "lead": 0.05
+    },
+    "bell-toll": {
+      "for": "one of the three bells, and the knell when the guardian dies (played lower for each bell)",
+      "gain": 0.9,
+      "max": 3.0,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "copper",
+            "secondary_material": "copper",
+            "scale": "large",
+            "intensity": 0.8,
+            "preset": "Realistic Cinema",
+            "layer_weights": {
+              "transient": 0.4,
+              "body": 0.8,
+              "sub": 0.6,
+              "debris": 0.0,
+              "resonance": 2.0,
+              "cinematic": 0.0
+            }
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.7
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "bell-knock": {
+      "for": "a drifting log knocks on a bell",
+      "gain": 0.7,
+      "max": 1.0,
+      "layers": [
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "wood",
+            "secondary_material": "copper",
+            "scale": "medium",
+            "intensity": 0.6,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "intensity": 0.5
+          }
+        }
+      ],
+      "lead": 0.02
+    },
+    "boss-reel": {
+      "for": "the guardian reels after a crash or a parry: its shell rings out",
+      "gain": 0.85,
+      "max": 1.2,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "weapon_clash",
+            "weapon_type": "greatsword",
+            "primary_material": "steel",
+            "secondary_material": "copper",
+            "velocity": 20,
+            "intensity": 0.9
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "copper",
+            "secondary_material": "copper",
+            "scale": "medium",
+            "intensity": 0.6,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {}
+      ],
+      "lead": 0.03
+    },
+    "hit-bell": {
+      "for": "a blow on the closed bell shell: a dull metal knock",
+      "gain": 0.7,
+      "max": 0.6,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "weapon_clash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "copper",
+            "velocity": 11,
+            "intensity": 0.55
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "steel",
+            "secondary_material": "copper",
+            "scale": "small",
+            "intensity": 0.4,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "weapon_type": "shortsword",
+            "intensity": 0.65
+          }
+        },
+        {
+          "0": {
+            "weapon_type": "greatsword",
+            "intensity": 0.5
+          },
+          "1": {
+            "intensity": 0.5
+          }
+        }
+      ],
+      "lead": 0.03
+    },
+    "hit-gill": {
+      "for": "a blow on the open gills: wet and soft",
+      "gain": 0.85,
+      "max": 0.6,
+      "layers": [
+        {
+          "tool": "weapon",
+          "args": {
+            "action_type": "slash",
+            "weapon_type": "longsword",
+            "primary_material": "steel",
+            "secondary_material": "skin",
+            "velocity": 15,
+            "intensity": 0.8
+          }
+        },
+        {
+          "tool": "impact",
+          "args": {
+            "mode": "impact",
+            "primary_material": "skin",
+            "secondary_material": "water",
+            "scale": "medium",
+            "intensity": 0.6,
+            "preset": "Realistic Cinema"
+          }
+        }
+      ],
+      "takes": [
+        {},
+        {
+          "0": {
+            "velocity": 18,
+            "direction": "right_to_left"
+          }
+        },
+        {
+          "0": {
+            "velocity": 12
+          },
+          "1": {
+            "intensity": 0.7
+          }
+        }
+      ],
+      "lead": 0.03
+    }
+  }
+}

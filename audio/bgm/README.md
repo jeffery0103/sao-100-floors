@@ -1,6 +1,6 @@
 ---
 ai_assisted: true
-ai_role: "六首主題曲的製作與音軌索引更新"
+ai_role: "六首主題曲製作、聖誕節背景音樂轉檔與音軌索引更新"
 human_reviewed: false
 ---
 
@@ -18,8 +18,9 @@ human_reviewed: false
 | `bgm-boss-cleared` | 守層 Boss 擊破 & Last Attack 結算 | 史詩銅管釋放後轉為溫柔凱旋餘韻 | ✅ 已認領／已提交 | [`bgm-boss-cleared.ogg`](../../docs/demos/floor-001/audio/bgm-boss-cleared.ogg) |
 | `bgm-guild-hall` | 公會據點與作戰會議 | 沉穩中提琴、魯特琴與壁爐柴火感 | ✅ 已認領／已提交 | [`bgm-guild-hall.ogg`](../../docs/demos/floor-001/audio/bgm-guild-hall.ogg) |
 | `bgm-requiem` | 陣亡悼念與悲劇過場 | 極簡獨奏大提琴與鋼琴留白 | ✅ 已認領／已提交 | [`bgm-requiem.ogg`](../../docs/demos/floor-001/audio/bgm-requiem.ogg) |
+| `bgm-christmas` | 聖誕節專用／冬季節慶活動與雪景城鎮 | 聖誕風鈴、長笛與木管旋律、豎琴／鐘琴與溫暖管弦漸強，溫馨奇幻節慶氛圍（`57.7 s` · `927.3 KB`） | ✅ 已認領／已提交 | [`bgm-christmas.ogg`](../../docs/demos/floor-001/audio/bgm-christmas.ogg) |
 
-認領與署名：[@waterdolphinkiller](https://github.com/waterdolphinkiller)。六首曲目皆有 AI 輔助，依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權公開。
+認領與署名：[@waterdolphinkiller](https://github.com/waterdolphinkiller)。依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權公開（`bgm-link-start` 至 `bgm-requiem` 六首標註為 AI 輔助創作；`bgm-christmas` 由 repo 擁有者提供並經轉檔與裁切尾端靜音上架，若涉及 AI 輔助請於審核時補充註記）。
 
 音軌規格為 Ogg Vorbis、44.1 kHz 立體聲。各樓層 Demo 可從 `../floor-001/audio/` 引用。
 

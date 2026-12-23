@@ -66,6 +66,7 @@ new AincradSky({ renderer, scene, camera, preset,
   autoQuality = false,       // true 或 setAutoQuality 的選項：慢的裝置自動降級
   refraction = true,         // 大氣折射（見 setRefraction）
   planets = true,            // 行星（見 setPlanets）
+  sleigh = true,             // 12/24～12/26 的聖誕雪橇（見 setSleigh）
   progressive = true })      // 漸進載入：先畫簡化的天空，shader 在背景編譯（見 precompile）
 ```
 
@@ -92,6 +93,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `ready` | 完整的天空編好、開始顯示了沒有（`progressive: false` 一建立就是 true）。 |
 | `loadTimings` | 載入各階段的時間（ms）：`data`（`stars`、`eclipses`、`heights` 的下載）、`createdAt`（頁面開始後多久建立天空）、`buildMs`、`compileMs`、`firstFrameMs`、`readyMs`、`fullFrameMs`、`starsMs`、`parallelCompile`、`progressive`、`earlyCompile`（建立天空時先編的簡化版 shader，第一幀有沒有用到：`'hit'`、`'miss'`，沒先編是 `null`）。 |
 | `setPlanets(on)`、`planetsOn` | 畫不畫行星（預設畫）。`planetState` 是最近一次算的 `planetsState()`（每過塔鐘 1 分鐘更新一次）；`describe().planets` 列出地平線上的行星（折射後的方位角、仰角和星等）。 |
+| `setSleigh(on, now)` | 聖誕雪橇的剪影（預設開）：每年 12/24 00:00～12/26 24:00（UTC+9）每隔幾分鐘飛過天邊一次，`false` 關掉。看現實時間，不看 `update()` 的塔鐘；減少閃爍或固定動畫時不出現。`now` 只給測試用：回傳 ms 的函式，取代現實時間。見 README「節日小彩蛋」。 |
 | `setFogOverride(density, { fadeS = 0 })` | 劇情或天氣事件時暫時接管樓層的霧：`density`（FogExp2，跟 `fog.density` 同單位）取代 preset 的 `fog.density`／`fog.densityCurve`，在 `fadeS` 秒內漸變。`null` 把霧還給 preset，同樣會漸變。天氣的霧照樣疊加。 |
 | `fogOverride` | 目前覆寫的目標密度；沒有覆寫時是 `null`（唯讀）。 |
 | `setFogScale(scale, { fadeS = 0 })` | 保留樓層的霧的形狀（`fog.densityCurve` 一天裡的起落，或固定的 `fog.density`），只把濃度乘上 `scale`（0 = 沒有樓層的霧，2 = 兩倍濃、能見度減半），在 `fadeS` 秒內漸變（跟 `setFogOverride` 一樣在 log 上漸變）。`null` 或 1 回到 preset 原本的濃度，同樣會漸變。`setFogOverride()` 的絕對濃度優先，交還時回到乘過倍數的曲線。天氣的霧和主雲層的霧不乘倍數。 |
@@ -152,6 +154,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `describeTime(ms)` | JST 的年月日時分、ISO 字串、開服第幾天（`aincradDay`）。 |
 | `jstToMs(y, m, d, h, min)`、`jstMidnight(ms)` | JST 時刻轉 ms；某一刻所在那天的 JST 午夜。 |
 | `julianDay(ms)` | 儒略日。 |
+| `isSleighDay(ms)` | 是不是聖誕雪橇的日子（JST 12/24 00:00～12/26 24:00，每年）。 |
 
 ### 太陽、月亮
 
@@ -324,3 +327,6 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 24. **天幕預設就是真實天空**：沒改天幕時刻、也沒寫天幕外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）的樓層，天幕直接顯示真實天空，跟外緣沒有交界，打光也改用真實天空。v0.2 時這種樓層的天幕是預設的晴空加 35% 的雲。主線上有天幕的 preset 都寫了外觀欄位，不受影響；要原本的樣子，寫上任何一個外觀欄位（例如 `clouds`）即可。
 25. **天幕邊緣依角度淡入（新增 `dome.edgeFadeDeg`，預設 8°）**：天幕跟外緣同一時刻時，邊緣除了 `edgeFeatherM`，再從邊往內依看過去的角度淡入，低天幕的邊不再是一條線。鎖時間的樓層和 `blocked` 區不受影響；設成 0 就是 v0.2 的邊。
 26. **天幕的大氣沒寫時跟外緣一樣；極光不再有條紋（內部改動）**：preset 沒寫 `atmosphere.turbidity` 時，天幕用外緣在這一層的空氣（主雲層以上比較乾淨；以前一律補 1）。主線上的 preset 沒有受影響的（第 76 層以上有天幕的第 88 層有寫）。極光的切片在中、高畫質也逐像素錯開，亮的極光不再出現一道道平行的波紋。
+27. **雲的新畫法（預設開啟）**：天幕的雲和主雲層的雲底改成有撕碎的邊緣、分得出受光面和背光面。preset 的雲量、密度、顏色、風速照舊，不用改程式。想維持原本柔和的雲，在 preset 寫 `"clouds": { "style": "soft" }`。執行中要切換的話，等樓層自己的 `renderer.compileAsync()` 預熱結束再切。
+   - `SKY_QUALITY` 每個等級多了 `clouds`（2、1 或 0），樓層自己整組換掉等級參數的要補上，沒寫當作 2。
+   - 畫法參考第 43 層的天空，見 `CREDITS.md`。細節見 README「雲的畫法」。

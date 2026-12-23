@@ -61,3 +61,14 @@ body.walk #sky,body.fly #sky{background:linear-gradient(#5c9fc7,#c4e8e9 55%,#fff
 @media(max-width:380px){#district{padding:4px 7px;font-size:13px}}
 #townRoutes{position:fixed;inset:0;width:100%;height:100%;fill:none;pointer-events:none;stroke-linecap:round;display:none}
 body:not(.map) #townRoutes,body.tuning #townRoutes{display:none!important}
+
+.tools{display:flex;gap:5px}
+#options{width:min(390px,92vw);border-radius:20px;background:#11313fee}
+#options small{color:var(--gold);letter-spacing:.15em}
+#options p{font-size:14px;color:#cde1e5;line-height:1.65;margin:8px 0 19px}
+#options p:last-child{margin-bottom:0}
+#dismiss{float:right;font-size:22px;line-height:1}
+#photo,#boost{width:100%;text-align:left;border-color:#ffdf9f78;font-weight:bold}
+#boost span{float:right}
+body[data-photo] > :not(canvas):not(#sky){display:none!important}
+@media(max-height:590px) and (min-height:531px){body.fly aside{gap:2px}body.fly aside button{min-height:32px;padding:4px 8px}}

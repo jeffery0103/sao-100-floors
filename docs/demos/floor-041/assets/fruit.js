@@ -1,4 +1,4 @@
-import { smoothProfile, sceneProfiles } from './profiles.js'
+import { finishAs, smoothProfile, sceneProfiles } from './profiles.js'
 
 // Profiles run from blossom end to calyx. Shape the seam, shoulders and
 // lobes before caching both the exhibition and the street meshes.
@@ -13,7 +13,7 @@ function profile(path, deform, sides=20) {
     }
     g.computeVertexNormals()
   }
-  return mesh
+  return finishAs(mesh,6)
 }
 const {sin,cos,PI}=Math
 export const lemonShape=profile([[0,-1.22],[.16,-1.17],[.24,-1.05],[.55,-.9],[.82,-.62],

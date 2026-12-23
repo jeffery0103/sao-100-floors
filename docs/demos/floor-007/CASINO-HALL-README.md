@@ -30,7 +30,11 @@
 | 一般 | 1,657（其中 NPC 751、大廳 906；instanced 14 組） | 496,694 | 3 | 652 |
 | eco | 1,653（instanced 10 組） | 482,302 | 1 | 0 |
 
-已知：mesh 數偏高主因是 9 名 NPC 細部零件與大廳小裝飾未合併；後續可做幾何合併/LOD 優化，未在本支處理。
+大廳靜態合批已落地（沿用室外 perfMergeStats 同邏輯）：依 material+cast/receiveShadow 分組，
+透明/多材質/NPC/spinners/rouletteBall/sprites/instanced 排除，`?merge=0` rollback。
+Node 量測（無 canvas 貼圖口徑）：mesh 1,657→1,056（合批 715→114 組，10m 格分桶保剔除）、tris 330,806 不變、
+shadow caster 362→72、draw calls 估計 1,820→1,219（未含 frustum culling）。
+NPC 751 件為剩餘大頭，動畫群組內合併列下一階段。實機 calls/FPS 待驗。
 
 ## 莊家：Elias Vane（伊萊亞斯・韋恩）· 落潮先生
 

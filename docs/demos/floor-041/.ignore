@@ -1,0 +1,4 @@
+# Bundled or generated files. Keeps ripgrep and coding agents from reading them.
+three.module.min.js
+blockout.json
+coast-plan.svg

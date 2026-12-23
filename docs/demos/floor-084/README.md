@@ -17,6 +17,11 @@ human_review: pending
 - 第一次載入使用固定版本的 Three.js／Rapier。瀏覽器允許 Service Worker 時，成功載入後可在相同網址離線重新開啟。遊戲進度只保存在同一瀏覽器與來源。
 - 支援 WebGPU 的裝置會使用 Three.js r187 的 MRT／GTAO／SSR／TRAA 管線；不支援時提供 WebGL2 相容模式。加上 `?quality=compat` 可選用相容模式。
 
+## 探索提示
+
+- 黃銅箭頭沿主路鋪設。在三衡風橋沿橋中央前進，格擋可抵住側風。
+- 鋼冠殿的「外環啟動」會標出橘紅色危險環，金色內緣圈起安全區。
+
 ## 從原始碼執行
 
 由 repo 根目錄啟動 HTTP 靜態伺服器（例如 `python -m http.server 8000 --directory docs`），再開啟 `http://localhost:8000/demos/floor-084/`。在 Pages 上可由樓層卡進入。

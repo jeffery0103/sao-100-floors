@@ -50,7 +50,7 @@ function climb({points, rise:[from,to]}) {
 
 // `fields` are grounds with heights of their own: {id, props, on(x,y), stand(x,y,from), along(x,y)}.
 export function createLand({places,routes}, city, fields = []) {
-  const islands = places.filter(p => p.open && p.id !== 'panareze' && !fields.some(f => f.id === p.id)), under = (x,y) => fields.find(f => f.on(x,y));
+  const islands = places.filter(p => p.open && p.id !== 'panareze' && !p.bare && !fields.some(f => f.id === p.id)), bare = places.filter(p => p.open && p.bare), under = (x,y) => fields.find(f => f.on(x,y));
   // A road behind a flag is built anyway and walked only while its route is open (the flag can be set during play).
   const open = routes.filter(r => r.open || r.requires).map(r => Object.defineProperty({...r,polygon:ribbon(r.points,r.width)},'open',{get:() => r.open,enumerable:true}));
   // A road with "rise":[from,to] climbs evenly along its length. It is walked like the rest, but drawn by causeway.js.
@@ -59,12 +59,22 @@ export function createLand({places,routes}, city, fields = []) {
   const decks = [...roads,...stops];
   const surfaces = [...islands.map(i => i.outline),...decks.map(d => d.polygon)].map(ring => ({ring,
     box:[0,1].map(k => [Math.min(...ring.map(p => p[k])),Math.max(...ring.map(p => p[k]))])}));
-  const props = [...islands,...decks].flatMap(d => d.props ?? []);
+  const props = [...islands,...bare,...decks].flatMap(d => d.props ?? []);
   const solids = [...islands.flatMap(i => Object.values(i.spots ?? {})),...props.filter(p => p.radius)];
   // A ledge is solid along its length, everything else is a circle.
   const distance = (p,{center:[x,y],length = 0,radius,rot = 0}) => {
     const half = length/2-radius, ux = Math.cos(rot*Math.PI/180)*half, uy = Math.sin(rot*Math.PI/180)*half;
     return (length ? distanceToLine(p,[[x-ux,y-uy],[x+ux,y+uy]]) : Math.hypot(p[0]-x,p[1]-y))-radius;
+  };
+  // Low mounds ({rise, reach}) are walked over: the ground rises smoothly to `rise` metres at the centre.
+  const mounds = props.filter(p => p.rise && p.reach);
+  const bump = (x,y) => {
+    let h = 0;
+    for (const {center:[cx,cy],rise,reach:r} of mounds) {
+      const d = Math.hypot(x-cx,y-cy);
+      if (d < r) h = Math.max(h,rise*(1-(d/r)**2)**2);
+    }
+    return h;
   };
   const clearance = (x,y) => Math.min(...solids.map(s => distance([x,y],s)));
   const on = (x,y) => surfaces.some(({ring,box:[[x0,x1],[y0,y1]]}) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && inside([x,y],ring));
@@ -106,7 +116,7 @@ export function createLand({places,routes}, city, fields = []) {
   }))];
 
   return {
-    islands, roads, grades, stops, decks, sides, solids, clearance,
+    islands, roads, grades, stops, decks, sides, solids, clearance, bump,
     props:[...props,...fields.flatMap(f => f.props)],
     on:(x,y) => on(x,y) || gradeOn(x,y) || Boolean(under(x,y)),
     signs:decks.flatMap(d => d.signs ?? []),
@@ -122,9 +132,10 @@ export function createLand({places,routes}, city, fields = []) {
         const h = grade(x,y,from);
         if (h !== null && reach.every(([dx,dy]) => gradeOn(x+dx,y+dy) || ground(x+dx,y+dy) || under(x+dx,y+dy))) return h;
       }
-      if (!on(x,y) || Math.abs(level-from) > .35 || city?.blocked(x,y)) return null;
+      const h = level+bump(x,y);
+      if (!on(x,y) || Math.abs(h-from) > .35 || city?.blocked(x,y)) return null;
       if (clearance(x,y) < margin) return null;
-      return reach.every(([dx,dy]) => ground(x+dx,y+dy)) ? level : null;
+      return reach.every(([dx,dy]) => ground(x+dx,y+dy)) ? h : null;
     },
     // Direction of the nearest open side.
     along(x, y) {

@@ -1,7 +1,7 @@
 // MIT · AI-assisted. Static architecture in metres; only the water follows time.
 import * as T from '../floor-041/three.module.min.js';
 import {canopy,weather} from './craft.js';
-import {waterColors,block,ground,villageFloor,wet,lots,hits,roads,levels,spillways,drops,stairCount,stairAxes} from './map.mjs';
+import {waterLevelAt,waterColors,block,ground,villageFloor,wet,lots,hits,seedRoads as roads,levels,spillways,drops,roadBed,freeboard} from './map.mjs';
 
 const {PI,sin,cos}=Math;
 const chalk=0xe8d5ae,stone=0xcdae88,ochre=0xb7885c,wood=0x80502f,iron=0x253f48,
@@ -306,17 +306,16 @@ export function buildGardens(scene){
  // Pairs of bridge piers frame the carriageway, leaving the full path clear.
  for(const [x,z,len,width] of [[21,-1250,49,12],[26,-1350,50,8],[400,-1250,32,12],[700,-1150,40,12],
    [-1000,-1000,24,8],[-560,-1080,27,8],[800,-1150,28,12],[402,-650,42,8]]){
-  const y=ground(x,z)+.52;
+  const y=roadBed(x,z);
   for(const s of [-1,1]){
    const b=z+s*(width/2-.35);
    for(let k=0;k<=6;k++){
-    const a=x+len*(k/6-.5),h=ground(a,b)+.52;
+    const a=x+len*(k/6-.5),h=y;
     box(stone,a,h+.43,b,.88,1.45,.88);
     box(teal,a,h+1.21,b,1,.25,1);
     if(k===0||k===6)lantern(a,h+1.34,b);
     if(k<6){
-     const rise=ground(a+len/6,b)+.52-h;
-     for(const dy of [.32,1])box(dy===1?brass:iron,a+len/12,h+dy+rise/2,b,Math.hypot(len/6,rise),.18,.25,0,Math.atan2(rise,len/6));
+     for(const dy of [.32,1])box(dy===1?brass:iron,a+len/12,h+dy,b,len/6,.18,.25);
     }
    }
   }
@@ -356,8 +355,7 @@ export function buildGardens(scene){
  for(const [row,z] of drops.entries()){
   const top=levels[row],base=levels[row+1],h=top-base;
   for(const [col,x] of spillways.entries()){
-   box(0x507e78,x,base+h/2,z+10,9.9,h+.32,20);
-   box(water,x,top+.29,z+10,9.9,.13,20.2);
+   // survey owns the level pool and opaque weir. Add only the veil and spray.
    for(const s of [-1,1]){
     box(stone,x+s*4.65,base+h/2,z+10,.65,h+1.25,20.65);
     box(teal,x+s*4.65,top+.66,z+10,.78,.19,21);
@@ -366,10 +364,10 @@ export function buildGardens(scene){
    }
    for(let k=-3;k<=3;k++){
     const a=x+k*1.22;
-    piece(sheet,0x56cbd3,a,base+.32+h/2,z+20.48,1.18,h+.18,1,0,0,0,falls);
-    ball(0xd1f8eb,a,base+.37,z+20.83,1.46,.47,1.76);
+    piece(sheet,0x56cbd3,a,base-freeboard+h/2,z+20.12,1.18,h+.18,1,0,0,0,falls);
+    ball(0xd1f8eb,a,base-freeboard+.06,z+20.83,1.46,.47,1.76);
    }
-   piece(sheet,0xd2f6ec,x,base+1,z+21.4,12,2.4,1,0,0,0,mist);
+   piece(sheet,0xd2f6ec,x,base-freeboard+1,z+21.4,12,2.4,1,0,0,0,mist);
    // Bridge openings stay clear of masonry; coping stones follow each reach.
    for(const s of [-1,1]){
     const a=x+s*5.38;
@@ -430,17 +428,7 @@ export function buildGardens(scene){
    box(roof,a,base+4.32,z+21.5,19.6,.32,3.6);
    box(brass,a,base+4.13,z+23.25,19.6,.12,.16);
   }
-  for(const x of stairAxes){
-   const n=stairCount(row),run=20/n;
-   for(let i=0;i<n;i++){
-    const y=top+.52-i*h/n;
-    box(i%5?chalk:stone,x,y-.36,z+(i+.5)*run,5,.72,run+.01);
-   }
-   for(const s of [-1,1]){
-    for(let j=0;j<=5;j++)post(iron,x+s*2.33,top+.96-h*j/5,z+4*j,.13,1.34,.13);
-    box(brass,x+s*2.33,top+1.58-h/2,z+10,.15,.14,Math.hypot(20,h),0,0,Math.atan(h/20));
-   }
-  }
+  // The shared path profile owns landings, side walls and treads.
  }
  const nursery=group(0,0,0);layer=nursery;
  // A continuous nursery along the old village road visually ties the cliff to the header.
@@ -473,7 +461,9 @@ export function buildGardens(scene){
   solid(x,z,9.1,2.5);
  }
  for(const s of [-1,1])for(let i=0;i<5;i++){
-  const x=-560+s*6,z=-1040+i*8,y=ground(x,z);
+  const x=-560+s*6,z=-1040+i*8,y=Math.max(ground(x,z),waterLevelAt(-560,z-2)+.45);
+  const base=Math.min(ground(x,z+2),waterLevelAt(-560,z+2))-.6;
+  post(0x82735e,x,(base+y)/2,z,4.22,y-base,4.22);
   post(wood,x,y+.75,z,4,1.65,4);
   post([0x804877,0x3f6978,0xbb7553][i%3],x,y+1.6,z,3.6,.22,3.6);
  }
@@ -596,7 +586,7 @@ export function buildGardens(scene){
  for(const [g,batches] of groups)for(const {geo,mat,rows} of batches.values()){
   const m=new T.InstancedMesh(geo,mat,rows.length);
   rows.forEach(([matrix,c],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,c)});
-  m.castShadow=m.receiveShadow=mat===rock;
+  m.receiveShadow=mat===rock;m.castShadow=m.receiveShadow&&geo===cube;
   m.computeBoundingSphere();m.matrixAutoUpdate=false;g.add(m);
  }
  return {update(west,east,time,view){

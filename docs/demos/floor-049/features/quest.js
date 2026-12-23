@@ -62,7 +62,7 @@ export default {
         t({none: 'quest.pane.none', active: 'quest.pane.unverified', verified: 'quest.pane.verified', done: 'quest.pane.handedIn'}[stage])];
       if (stage === 'active') lines.push(n === 0 ? t('quest.window.now') : t('quest.window.wait', {n}));
       if (stage === 'done') lines.push(t('quest.reading'));
-      lines.push('<span style="font-size:11px;color:#9a9388">' + t('quest.flag', {name: FLAG_LOCKED, v: G.getFlag(FLAG_LOCKED)}) + '</span>');
+      if (new URLSearchParams(location.search).has('debug')) lines.push('<span style="font-size:11px;color:#9a9388">' + t('quest.flag', {name: FLAG_LOCKED, v: G.getFlag(FLAG_LOCKED)}) + '</span>');
       panel.innerHTML = lines.join('<br>');
     });
   }

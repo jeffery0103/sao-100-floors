@@ -176,6 +176,46 @@
       ]
     }
   },
+    "event_boss": {
+    "boss_id": "nicholas-the-renegade",
+    "moves": [
+      {
+        "move_id": "nicholas-axe-sweep",
+        "phase": [1, 2, 3],
+        "pre_motion_ms": 1000,
+        "post_motion_delay_ms": 1000,
+        "hits": [
+          { "at_ms": 1000, "damage_mult": 2.0, "damage_type": "slash", "hitbox": "arc_horizontal_180", "hitstop_ms": 60 }
+        ],
+        "switch_window_ms": 1000,
+        "counter": "step_back_or_shield_block_then_switch"
+      },
+      {
+        "move_id": "nicholas-gift-bag-throw",
+        "phase": [2, 3],
+        "pre_motion_ms": 1200,
+        "post_motion_delay_ms": 900,
+        "hits": [
+          { "at_ms": 1200, "damage_mult": 1.2, "damage_type": "blunt", "hitbox": "circle_r4m", "hitstop_ms": 45 }
+        ],
+        "effect": "snow_fog_4s",
+        "switch_window_ms": 900,
+        "counter": "leave_landing_zone_and_listen_for_axe"
+      },
+      {
+        "move_id": "nicholas-fir-snowfall",
+        "phase": [3],
+        "pre_motion_ms": 1500,
+        "post_motion_delay_ms": 1200,
+        "hits": [
+          { "at_ms": 1500, "damage_mult": 1.4, "damage_type": "blunt", "hitbox": "circle_r5m", "hitstop_ms": 50 }
+        ],
+        "effect": "stun_1200ms_then_immune_8000ms",
+        "switch_window_ms": 1200,
+        "counter": "leave_telegraph_circle"
+      }
+    ]
+  },
   "sword_skills": [
     {
       "skill_id": "dagger-rapid-bite",

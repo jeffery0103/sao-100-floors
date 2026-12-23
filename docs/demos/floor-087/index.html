@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>第 87 層：銀蝕大地與摺鋼聖殿・場景展示（機制原型）</title>
+<meta name="description" content="SAO 100 Floors 第 87 層的第一人稱場景展示：從銀棲鎮走過石橋與銀蝕平原，到摺鋼聖殿門前。可走、可跑、可跳。">
+<meta name="theme-color" content="#0b1426">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23dfe5ee' d='M12 1 16 9 23 6 18 15 21 22H3L6 15 1 6 8 9Z'/%3E%3Cpath fill='%23d9b070' d='M12 11 14.5 16V22H9.5V16Z'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="./poster.webp">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"
+} }
+</script>
+</head>
+<body class="loading">
+<!-- ai_assisted: true / human_reviewed: false -->
+<canvas id="view" tabindex="0" aria-label="第 87 層場景"></canvas>
+
+<header id="bar">
+  <a class="ic back" href="../../" data-t-title="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg><span data-t="back"></span></a>
+  <div id="zone" aria-live="polite"><b></b><small></small></div>
+  <nav>
+    <button class="ic" type="button" data-act="places" data-t-title="places"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-6.2 6.5-11A6.5 6.5 0 0 0 5.5 10c0 4.8 6.5 11 6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg></button>
+    <button class="ic" type="button" data-act="settings" data-t-title="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+  </nav>
+</header>
+
+<div id="dot" aria-hidden="true"></div>
+<button id="use" type="button" hidden><kbd>E</kbd><span></span></button>
+<div id="talk" role="status" hidden><b></b><p></p><small data-t="next"></small></div>
+<div id="keys" aria-hidden="true"></div>
+<button id="resume" type="button" hidden><b data-t="resume"></b><small data-t="resumeSub"></small></button>
+<div id="fade" aria-hidden="true"></div>
+
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button type="button" id="t-jump" data-t="tJump"></button>
+  <button type="button" id="t-run" aria-pressed="false" data-t="tRun"></button>
+</div>
+
+<section id="start">
+  <div class="shade"></div>
+  <div class="card">
+    <p class="tag" data-t="tag">SAO 100 Floors・第 87 層・場景展示（機制原型）</p>
+    <h1><span data-t="title">銀蝕大地與
+摺鋼聖殿</span></h1>
+    <p class="lead" data-t="lead"></p>
+    <button id="enter" type="button" disabled><i></i><span data-t="loading">載入場景</span></button>
+    <dl id="howto"></dl>
+    <p class="err" id="err" role="alert" hidden></p>
+  </div>
+  <button id="lang" type="button">EN</button>
+  <footer data-t="legal">AI 協作，場景文字經層主審閱。非官方、非營利同人作品，《刀劍神域》原作版權歸川原礫／KADOKAWA／SAO Project 所有。內容 CC BY-SA 4.0，程式碼 MIT。</footer>
+</section>
+
+<dialog id="dlg-places"><form method="dialog"><h2 data-t="places"></h2><button class="x" value="x" data-t-title="close">×</button></form>
+  <ul id="place-list"></ul><h3 data-t="frames"></h3><div id="view-list"></div></dialog>
+<dialog id="dlg-settings"><form method="dialog"><h2 data-t="settings"></h2><button class="x" value="x" data-t-title="close">×</button></form>
+  <div id="set"></div><p class="fine" data-t="legal"></p><p class="fine" id="credits"></p></dialog>
+
+<noscript>需要啟用 JavaScript 才能載入 3D 場景。JavaScript is required.</noscript>
+<script type="module">
+import('./js/app.js').catch((e) => {                               // 共用程式或 CDN 被擋時，app.js 連介面文字都來不及換
+  console.error(e);
+  const box = document.getElementById('err');
+  if (!box.hidden) return;
+  box.hidden = false;
+  box.textContent = '程式載入失敗，請檢查網路或阻擋清單（cdn.jsdelivr.net）後重新整理。 The page scripts could not load. Check your connection or blocker (cdn.jsdelivr.net), then reload.';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "mine-thud",
+  "title": "悶聲",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.22,
+  "gain": 0.5,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.12,
+      "frequency": {
+        "from": 900,
+        "to": 200,
+        "curve": "exponential"
+      },
+      "gain": 0.8,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.05,
+        "sustain": 0.3,
+        "release": 0.05
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 900,
+        "to": 240,
+        "q": 0.8
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0,
+      "duration": 0.14,
+      "frequency": {
+        "from": 150,
+        "to": 90,
+        "curve": "exponential"
+      },
+      "gain": 0.5,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.06,
+        "sustain": 0.3,
+        "release": 0.06
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

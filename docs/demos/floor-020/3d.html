@@ -4,6 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Floor 020 太陽平原與古石陣 — 3D 實機版 Demo</title>
+<meta name="description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo">
+<meta property="og:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
+<meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html">
+<meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta property="og:image:alt" content="SAO 100 Floors 艾恩葛朗特 100 層">
+<meta property="og:site_name" content="SAO 100 Floors 艾恩葛朗特 100 層">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo">
+<meta name="twitter:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
+<meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta name="twitter:image:alt" content="SAO 100 Floors 艾恩葛朗特 100 層">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "WebPage",
+    "VideoGame"
+  ],
+  "name": "Floor 020 太陽平原與古石陣 — 3D 實機版 Demo",
+  "description": "SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。",
+  "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html",
+  "image": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
+  "inLanguage": "zh-Hant",
+  "author": {
+    "@type": "Person",
+    "name": "SYZBZ",
+    "url": "https://github.com/SYZBZ"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SAO 100 Floors 艾恩葛朗特 100 層",
+    "url": "https://waterdolphinkiller.github.io/sao-100-floors/"
+  }
+}
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:100%;height:100%;overflow:hidden;background:#0b1020;
@@ -157,6 +196,7 @@ clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);pointer-events:no
 #sysMenu .menuFoot{margin-top:14px;font-size:11px;line-height:1.8;opacity:.75;text-align:left}
 #saveInfo{margin-top:14px;font-size:13px;line-height:1.9;color:#bfe0ff}
 .card button.smallBtn{margin-top:10px;padding:7px 22px;font-size:13px}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #ffd76a;outline-offset:2px}
 </style>
 <script type="importmap">
 {"imports":{
@@ -164,20 +204,6 @@ clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);pointer-events:no
 "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
 }}
 </script>
-  <meta name="description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。" />
-  <meta name="robots" content="index, follow, max-image-preview:large" />
-  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="SAO 100 Floors" />
-  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html" />
-  <meta property="og:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo" />
-  <meta property="og:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。" />
-  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo" />
-  <meta name="twitter:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。" />
-  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 020 太陽平原與古石陣 — 3D 實機版 Demo","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html","description":"SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -194,8 +220,8 @@ clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);pointer-events:no
 <div class="hud panel" id="pid">PLAYER ----</div>
 <div class="hud" id="sysbtns">
 <button id="menuBtn" type="button">選單</button>
-<button id="muteBtn" type="button">音效 開</button>
-<button id="pauseBtn" type="button">暫停</button>
+<button id="muteBtn" type="button" aria-pressed="false" aria-label="音效開關（M）">音效 開</button>
+<button id="pauseBtn" type="button" aria-pressed="false" aria-label="暫停或繼續（P）">暫停</button>
 </div>
 <div class="hud panel" id="stats">
 HP<span class="bar"><div id="hpfill" style="width:100%"></div></span><br>
@@ -212,7 +238,7 @@ WASD 移動 · Shift 衝刺 · Space 翻滾 · J / 左鍵揮劍<br>
 <div id="bannerSub"></div><div class="rule"></div></div>
 <div id="npcLabels"></div>
 <div class="hud panel" id="dialogue"></div>
-<div class="hud panel" id="pauseTag">暫 停<small>P / Esc 恢復</small></div>
+<div class="hud panel" id="pauseTag" role="status" aria-live="polite">暫 停<small>P / Esc 恢復</small></div>
 <div id="fadeBlack"></div>
 <div id="bossCard"><div class="inner"><div class="eyebrow">FLOOR BOSS // THE GNOMON WARDEN</div>
 <h2>守 晷 者</h2><div class="rule"></div><div class="sub">躲進藍色安全影楔 — 過載時攻擊核心</div></div></div>
@@ -221,7 +247,7 @@ WASD 移動 · Shift 衝刺 · Space 翻滾 · J / 左鍵揮劍<br>
 <h2>系 統 選 單</h2><div class="menuSub">SYSTEM MENU // FLOOR 020</div>
 <button id="menuResume" type="button">繼 續</button>
 <button id="menuSave" type="button">存 檔</button>
-<div class="setRow"><span>音效</span><button id="menuMute" type="button" style="width:auto;margin:0;padding:6px 18px">開</button></div>
+<div class="setRow"><span>音效</span><button id="menuMute" type="button" aria-pressed="false" aria-label="音效開關" style="width:auto;margin:0;padding:6px 18px">開</button></div>
 <div class="setRow"><span>畫質</span><select id="menuQuality">
 <option value="auto">自動（FPS 自適應）</option><option value="high">高</option>
 <option value="mid">中</option><option value="low">低</option></select></div>
@@ -323,8 +349,10 @@ let lodT=0;
 function updateLOD(dt){
 lodT-=dt;if(lodT>0)return;lodT=0.25;
 for(const e of LOD_OBJECTS){
-const d=Math.hypot(P.x-e.x,P.z-e.z);
-e.obj.visible=d<e.far;
+const dx=P.x-e.x,dz=P.z-e.z,d2=dx*dx+dz*dz;
+/* 遲滯帶 ±8m：邊界來回走不閃爍；平方距離免 sqrt */
+const lim=e.obj.visible?e.far+8:Math.max(0,e.far-8);
+e.obj.visible=d2<lim*lim;
 }
 /* 草叢/小石只在平原場景有意義：競技場（z=190）直接隱藏省 draw */
 const inArena=S.stage===2;
@@ -1996,6 +2024,12 @@ AincradClock 提供 JST 同步/四季/真實月相，AincradSky 渲染 Yale BSC5
 上游正式位置 docs/shared/sky/presets/floor-020.json 並於 index.json presets 登記 "floor-020"
 （loadPreset 吃任意相對路徑，站長決定為準）。載入失敗/本地預覽 fallback 既有程序星空。 */
 const SKYSHARED={tried:false,ready:false,clock:null,sky:null,weight:0};
+/* 本地混合暫存（模組層重用，避免每幀配置）：applyLighting 前後快照 hemi/fog，
+再依本地 weight 內插——weight 只在本層控制，不傳給共用 API（其不支援 weight 參數） */
+let _skyPre=null;
+function skyPreSnapshot(){
+if(!_skyPre&&typeof THREE!=='undefined')_skyPre={hemiI:0,hemiSky:new THREE.Color(),hemiGnd:new THREE.Color(),fogC:new THREE.Color(),fogD:0};
+return _skyPre;}
 async function loadSharedSky(){
 if(SKYSHARED.tried)return;SKYSHARED.tried=true;
 try{
@@ -2019,19 +2053,34 @@ SKYSHARED.ready=false;SKYSHARED.clock=null;SKYSHARED.sky=null;
 }
 function updateSharedSky(dt,t){
 if(!SKYSHARED.ready)return;
-/* 夜幕權重：85-89 淡入、116-120 淡出，其餘夜幕全權重、白天零權重 */
+/* 夜幕權重：85-90 smoothstep 淡入、114-120 淡出，其餘夜幕全權重、白天零權重。
+weight 為本層本地控制（共用 API 無 weight 參數，S04 runtime 覆寫提案即為此需求） */
 let target=0;
-if(t>=85&&t<89)target=(t-85)/4;
-else if(t>=89&&t<116)target=1;
-else if(t>=116)target=Math.max(0,(120-t)/4);
+if(t>=85&&t<90){const u=(t-85)/5;target=u*u*(3-2*u);}
+else if(t>=90&&t<114)target=1;
+else if(t>=114){const u=Math.max(0,(120-t)/6);target=u*u*(3-2*u);}
 SKYSHARED.weight+=(target-SKYSHARED.weight)*Math.min(1,dt*1.6);
 try{
 const ms=(SKYSHARED.clock&&typeof SKYSHARED.clock.tick==='function')?SKYSHARED.clock.tick(dt):0;
 if(SKYSHARED.sky&&typeof SKYSHARED.sky.update==='function')
 SKYSHARED.sky.update(ms,dt);
-/* 僅夜幕期間套用共用天空光照，且只傳 hemi/fog，保護日晷影子方向 */
-if(t>=85&&SKYSHARED.weight>0.01&&SKYSHARED.sky&&typeof SKYSHARED.sky.applyLighting==='function')
+/* 僅夜幕期間套用共用天空光照，且只傳 hemi/fog，保護日晷影子方向；
+套用前快照日晷權威值，套用後依 weight 內插，進出夜幕平滑無跳變 */
+if(t>=85&&SKYSHARED.weight>0.01&&SKYSHARED.sky&&typeof SKYSHARED.sky.applyLighting==='function'){
+const pre=skyPreSnapshot(),w=SKYSHARED.weight;
+if(pre){pre.hemiI=hemi.intensity;pre.hemiSky.copy(hemi.color);
+pre.hemiGnd.copy(hemi.groundColor);pre.fogC.copy(scene.fog.color);pre.fogD=scene.fog.density;}
 SKYSHARED.sky.applyLighting({hemi:hemi,fog:scene.fog});
+if(pre&&w<1){
+hemi.intensity=pre.hemiI+(hemi.intensity-pre.hemiI)*w;
+hemi.color.lerp(pre.hemiSky,1-w);
+hemi.groundColor.lerp(pre.hemiGnd,1-w);
+scene.fog.color.lerp(pre.fogC,1-w);
+scene.fog.density=pre.fogD+(scene.fog.density-pre.fogD)*w;
+}
+}
+/* 程序星空隨共用天空權重淡出，避免雙層星空疊亮（applySky 每幀重置基值） */
+if(stars)stars.material.opacity*=Math.max(0,1-SKYSHARED.weight*0.9);
 }catch(e){
 SKYSHARED.ready=false; /* 共用天空異常即停用，fallback 程序星空，不白屏 */
 }
@@ -2310,8 +2359,8 @@ function closeMenu(){
 menuOpen=false;
 $('sysMenu').style.display='none';
 if(S.playing&&!S.over&&!menuWasPaused){
-S.paused=false;$('pauseBtn').textContent='暫停';
-}else if(S.paused){$('pauseTag').style.display='block';$('pauseBtn').textContent='繼續';}
+S.paused=false;syncPauseBtn();
+}else if(S.paused){$('pauseTag').style.display='block';syncPauseBtn();}
 }
 function openMenu(){
 /* 共用選單優先試用（try/catch 保護），任何失敗立刻 fallback 自製選單 */
@@ -2331,7 +2380,7 @@ function setupMenu(){
 $('menuBtn').addEventListener('click',()=>{audioInit();openMenu();});
 $('menuResume').addEventListener('click',closeMenu);
 $('menuSave').addEventListener('click',()=>{saveProgress();showToast('已存檔：'+stageLabel(S.stage,S.markIdx));$('menuFoot').innerHTML=menuFootText();});
-$('menuMute').addEventListener('click',()=>{audioInit();toggleMute();$('menuMute').textContent=AU.muted?'關':'開';});
+$('menuMute').addEventListener('click',()=>{audioInit();toggleMute();});
 $('menuQuality').addEventListener('change',e=>{
 applyQualitySetting(e.target.value);saveProgress();
 showToast('畫質：'+e.target.options[e.target.selectedIndex].text);});
@@ -2367,6 +2416,9 @@ if(e.code==='KeyJ')startSwing();
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());
+/* 切分頁自動暫停（不自動恢復，避免回來被 Boss 掃中）；與 P/Esc 暫停狀態一致 */
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden&&S.playing&&!S.paused&&!S.over&&!menuOpen)togglePause();});
 window.addEventListener('resize',()=>{
 if(!renderer)return;
 camera.aspect=window.innerWidth/window.innerHeight;
@@ -2469,18 +2521,23 @@ sfx.motif(0);
 });
 $('ov-btn').addEventListener('click',resetGame);
 }
+function syncMuteBtn(){const b=$('muteBtn');if(!b)return;
+b.textContent=AU.muted?'音效 關':'音效 開';b.setAttribute('aria-pressed',String(!!AU.muted));
+const mm=$('menuMute');if(mm){mm.textContent=AU.muted?'關':'開';mm.setAttribute('aria-pressed',String(!!AU.muted));}}
+function syncPauseBtn(){const b=$('pauseBtn');if(!b)return;
+b.textContent=S.paused?'繼續':'暫停';b.setAttribute('aria-pressed',String(!!S.paused));}
 function toggleMute(){
 AU.muted=!AU.muted;
 if(AU.master)AU.master.gain.value=AU.muted?0:0.9;
 applyMusicVolume();
-$('muteBtn').textContent=AU.muted?'音效 關':'音效 開';
+syncMuteBtn();
 if(SAVE.data){SAVE.data.muted=AU.muted;persistSave();}
 }
 function togglePause(){
 if(!S.playing||S.over)return;
 S.paused=!S.paused;
 $('pauseTag').style.display=S.paused?'block':'none';
-$('pauseBtn').textContent=S.paused?'繼續':'暫停';
+syncPauseBtn();
 }
 function moveInput(){
 let ix=0,iz=0;
@@ -3014,12 +3071,13 @@ lastDialogueNpc=nearest;
 }else{dlg.style.display='none';lastDialogueNpc=null;}
 }
 /* NPC 名稱標籤投影（跟隨 NPC 移動位置） */
-const _labelV={x:0,y:0,z:0};
+const _labelV={x:0,y:0,z:0};let _labelVec=null; /* 重用投影向量，免每幀配置 */
 function updateNpcLabel(npc,dist){
 const el=npc.label;if(!el)return;
 if(!camera||dist>=26||S.stage===2||!S.started){el.style.display='none';return;}
 _labelV.x=npc.x;_labelV.y=2.25;_labelV.z=npc.z;
-const v=new THREE.Vector3(_labelV.x,_labelV.y,_labelV.z).project(camera);
+if(!_labelVec)_labelVec=new THREE.Vector3();
+const v=_labelVec.set(_labelV.x,_labelV.y,_labelV.z).project(camera);
 if(v.z>1||v.x<-1.05||v.x>1.05||v.y<-1.05||v.y>1.05){el.style.display='none';return;}
 el.style.display='block';
 el.style.left=((v.x*0.5+0.5)*window.innerWidth)+'px';
@@ -3510,7 +3568,11 @@ if(grassMesh&&grassFull>0){
 const frac=[1,1,0.65,0.35][QUALITY.level];
 grassMesh.count=Math.max(60,Math.floor(grassFull*frac));
 }
-if(sunLight)sunLight.castShadow=QUALITY.level<3;
+if(sunLight){sunLight.castShadow=QUALITY.level<3;
+/* 陰影圖尺寸隨畫質自適應（L2/L3 降 1024 省 fill-rate）；改尺寸須釋放舊 map 重配 */
+const sm=[2048,2048,1024,1024][QUALITY.level];
+if(sunLight.shadow.mapSize.x!==sm){sunLight.shadow.mapSize.set(sm,sm);
+if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}}}
 }
 function applyQualitySetting(setting){
 QUALITY.setting=setting;
@@ -3601,7 +3663,7 @@ S.started=true;S.playerId=playerId||'GUEST';
 $('pid').textContent='PLAYER '+S.playerId;
 const d=loadSave();
 AU.muted=!!d.muted;
-$('muteBtn').textContent=AU.muted?'音效 關':'音效 開';
+syncMuteBtn();
 applyQualitySetting(d.quality||'auto');
 SAVE.pending={stage:d.stage,markIdx:d.markIdx,bossHits:d.bossHits};
 refreshSaveInfo();
@@ -3647,6 +3709,6 @@ startGame('GUEST-'+Math.floor(1000+Math.random()*9000));
 }
 boot();
 </script>
-  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+<a id="sao-seo-backlink" href="../../" style="position:fixed;right:12px;bottom:12px;z-index:9999;padding:8px 12px;background:rgba(10,14,24,.85);color:#f5d67b;border:1px solid #c9a227;border-radius:999px;text-decoration:none;font:600 13px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(4px)">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

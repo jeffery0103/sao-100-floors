@@ -1,0 +1,653 @@
+{
+  "version": "1.0",
+  "total_files": 224,
+  "total_mb": 10.59,
+  "pools": {
+    "step_snow_packed": [
+      "foley/step_snow_packed_01.ogg",
+      "foley/step_snow_packed_02.ogg",
+      "foley/step_snow_packed_03.ogg",
+      "foley/step_snow_packed_04.ogg",
+      "foley/step_snow_packed_05.ogg",
+      "foley/step_snow_packed_06.ogg",
+      "foley/step_snow_packed_07.ogg",
+      "foley/step_snow_packed_08.ogg"
+    ],
+    "step_snow_deep": [
+      "foley/step_snow_deep_01.ogg",
+      "foley/step_snow_deep_02.ogg",
+      "foley/step_snow_deep_03.ogg",
+      "foley/step_snow_deep_04.ogg",
+      "foley/step_snow_deep_05.ogg",
+      "foley/step_snow_deep_06.ogg"
+    ],
+    "step_ice": [
+      "foley/step_ice_01.ogg",
+      "foley/step_ice_02.ogg",
+      "foley/step_ice_03.ogg",
+      "foley/step_ice_04.ogg",
+      "foley/step_ice_05.ogg",
+      "foley/step_ice_06.ogg"
+    ],
+    "step_stone": [
+      "foley/step_stone_01.ogg",
+      "foley/step_stone_02.ogg",
+      "foley/step_stone_03.ogg",
+      "foley/step_stone_04.ogg",
+      "foley/step_stone_05.ogg",
+      "foley/step_stone_06.ogg",
+      "foley/step_stone_07.ogg",
+      "foley/step_stone_08.ogg"
+    ],
+    "step_marble": [
+      "foley/step_marble_01.ogg",
+      "foley/step_marble_02.ogg",
+      "foley/step_marble_03.ogg",
+      "foley/step_marble_04.ogg",
+      "foley/step_marble_05.ogg"
+    ],
+    "step_wood": [
+      "foley/step_wood_01.ogg",
+      "foley/step_wood_02.ogg",
+      "foley/step_wood_03.ogg",
+      "foley/step_wood_04.ogg",
+      "foley/step_wood_05.ogg"
+    ],
+    "step_metal": [
+      "foley/step_metal_01.ogg",
+      "foley/step_metal_02.ogg",
+      "foley/step_metal_03.ogg",
+      "foley/step_metal_04.ogg"
+    ],
+    "step_snow_scuff": [
+      "foley/step_snow_scuff_01.ogg",
+      "foley/step_snow_scuff_02.ogg",
+      "foley/step_snow_scuff_03.ogg",
+      "foley/step_snow_scuff_04.ogg"
+    ],
+    "jump_cloth_whoosh": [
+      "foley/jump_cloth_whoosh_01.ogg",
+      "foley/jump_cloth_whoosh_02.ogg",
+      "foley/jump_cloth_whoosh_03.ogg"
+    ],
+    "land_snow": [
+      "foley/land_snow_01.ogg",
+      "foley/land_snow_02.ogg"
+    ],
+    "land_stone": [
+      "foley/land_stone_01.ogg",
+      "foley/land_stone_02.ogg"
+    ],
+    "land_wood": [
+      "foley/land_wood_01.ogg",
+      "foley/land_wood_02.ogg"
+    ],
+    "foley_gear_rustle": [
+      "foley/foley_gear_rustle_01.ogg",
+      "foley/foley_gear_rustle_02.ogg",
+      "foley/foley_gear_rustle_03.ogg",
+      "foley/foley_gear_rustle_04.ogg",
+      "foley/foley_gear_rustle_05.ogg",
+      "foley/foley_gear_rustle_06.ogg"
+    ],
+    "step_stair_scrape": [
+      "foley/step_stair_scrape_01.ogg",
+      "foley/step_stair_scrape_02.ogg",
+      "foley/step_stair_scrape_03.ogg"
+    ],
+    "foundry_anvil": [
+      "town/foundry_anvil_01.ogg",
+      "town/foundry_anvil_02.ogg",
+      "town/foundry_anvil_03.ogg",
+      "town/foundry_anvil_04.ogg",
+      "town/foundry_anvil_05.ogg",
+      "town/foundry_anvil_06.ogg"
+    ],
+    "foundry_anvil_far": [
+      "town/foundry_anvil_far_01.ogg",
+      "town/foundry_anvil_far_02.ogg",
+      "town/foundry_anvil_far_03.ogg"
+    ],
+    "foundry_bellows": [
+      "town/foundry_bellows_01.ogg",
+      "town/foundry_bellows_02.ogg",
+      "town/foundry_bellows_03.ogg",
+      "town/foundry_bellows_04.ogg"
+    ],
+    "foundry_quench": [
+      "town/foundry_quench_01.ogg",
+      "town/foundry_quench_02.ogg",
+      "town/foundry_quench_03.ogg",
+      "town/foundry_quench_04.ogg"
+    ],
+    "bathhouse_steam": [
+      "town/bathhouse_steam_01.ogg",
+      "town/bathhouse_steam_02.ogg",
+      "town/bathhouse_steam_03.ogg",
+      "town/bathhouse_steam_04.ogg"
+    ],
+    "bakery_oven": [
+      "town/bakery_oven_01.ogg",
+      "town/bakery_oven_02.ogg",
+      "town/bakery_oven_03.ogg"
+    ],
+    "brazier_fire": [
+      "town/brazier_fire_01.ogg",
+      "town/brazier_fire_02.ogg",
+      "town/brazier_fire_03.ogg",
+      "town/brazier_fire_04.ogg",
+      "town/brazier_fire_05.ogg",
+      "town/brazier_fire_06.ogg"
+    ],
+    "transfer_gate_hum": [
+      "town/transfer_gate_hum_01.ogg",
+      "town/transfer_gate_hum_02.ogg",
+      "town/transfer_gate_hum_03.ogg"
+    ],
+    "clocktower_chime": [
+      "town/clocktower_chime_01.ogg",
+      "town/clocktower_chime_02.ogg",
+      "town/clocktower_chime_03.ogg"
+    ],
+    "greenhouse_warm": [
+      "town/greenhouse_warm_01.ogg",
+      "town/greenhouse_warm_02.ogg",
+      "town/greenhouse_warm_03.ogg"
+    ],
+    "tavern_muffled": [
+      "town/tavern_muffled_01.ogg",
+      "town/tavern_muffled_02.ogg",
+      "town/tavern_muffled_03.ogg",
+      "town/tavern_muffled_04.ogg"
+    ],
+    "conclave_hall_hearth": [
+      "town/conclave_hall_hearth_01.ogg",
+      "town/conclave_hall_hearth_02.ogg"
+    ],
+    "outfitter_shop_cue": [
+      "town/outfitter_shop_cue_01.ogg",
+      "town/outfitter_shop_cue_02.ogg",
+      "town/outfitter_shop_cue_03.ogg"
+    ],
+    "warehouse_crate_pulley": [
+      "town/warehouse_crate_pulley_01.ogg",
+      "town/warehouse_crate_pulley_02.ogg",
+      "town/warehouse_crate_pulley_03.ogg"
+    ],
+    "notice_board_paper": [
+      "town/notice_board_paper_01.ogg",
+      "town/notice_board_paper_02.ogg",
+      "town/notice_board_paper_03.ogg"
+    ],
+    "winch_ratchet": [
+      "outskirts/winch_ratchet_01.ogg",
+      "outskirts/winch_ratchet_02.ogg",
+      "outskirts/winch_ratchet_03.ogg",
+      "outskirts/winch_ratchet_04.ogg"
+    ],
+    "rope_strain_creak": [
+      "outskirts/rope_strain_creak_01.ogg",
+      "outskirts/rope_strain_creak_02.ogg",
+      "outskirts/rope_strain_creak_03.ogg"
+    ],
+    "quarry_pickaxe": [
+      "outskirts/quarry_pickaxe_01.ogg",
+      "outskirts/quarry_pickaxe_02.ogg",
+      "outskirts/quarry_pickaxe_03.ogg",
+      "outskirts/quarry_pickaxe_04.ogg",
+      "outskirts/quarry_pickaxe_05.ogg"
+    ],
+    "waystation_pulley_stew": [
+      "outskirts/waystation_pulley_stew_01.ogg",
+      "outskirts/waystation_pulley_stew_02.ogg",
+      "outskirts/waystation_pulley_stew_03.ogg",
+      "outskirts/waystation_pulley_stew_04.ogg"
+    ],
+    "pulley_shaft_chains": [
+      "outskirts/pulley_shaft_chains_01.ogg",
+      "outskirts/pulley_shaft_chains_02.ogg",
+      "outskirts/pulley_shaft_chains_03.ogg"
+    ],
+    "camp_tent_flap": [
+      "outskirts/camp_tent_flap_01.ogg",
+      "outskirts/camp_tent_flap_02.ogg",
+      "outskirts/camp_tent_flap_03.ogg",
+      "outskirts/camp_tent_flap_04.ogg"
+    ],
+    "camp_dying_embers": [
+      "outskirts/camp_dying_embers_01.ogg",
+      "outskirts/camp_dying_embers_02.ogg"
+    ],
+    "astrolabe_ring_wind": [
+      "outskirts/astrolabe_ring_wind_01.ogg",
+      "outskirts/astrolabe_ring_wind_02.ogg",
+      "outskirts/astrolabe_ring_wind_03.ogg"
+    ],
+    "gear_relic_thermal": [
+      "outskirts/gear_relic_thermal_01.ogg",
+      "outskirts/gear_relic_thermal_02.ogg",
+      "outskirts/gear_relic_thermal_03.ogg"
+    ],
+    "crystal_seam_pulse": [
+      "outskirts/crystal_seam_pulse_01.ogg",
+      "outskirts/crystal_seam_pulse_02.ogg",
+      "outskirts/crystal_seam_pulse_03.ogg",
+      "outskirts/crystal_seam_pulse_04.ogg"
+    ],
+    "resonance_gate_hum": [
+      "outskirts/resonance_gate_hum_01.ogg",
+      "outskirts/resonance_gate_hum_02.ogg",
+      "outskirts/resonance_gate_hum_03.ogg",
+      "outskirts/resonance_gate_hum_04.ogg"
+    ],
+    "cairn_sword_wind": [
+      "outskirts/cairn_sword_wind_01.ogg",
+      "outskirts/cairn_sword_wind_02.ogg",
+      "outskirts/cairn_sword_wind_03.ogg"
+    ],
+    "mega_pendulum_beat": [
+      "ambient/mega_pendulum_beat_01.ogg",
+      "ambient/mega_pendulum_beat_02.ogg",
+      "ambient/mega_pendulum_beat_03.ogg",
+      "ambient/mega_pendulum_beat_04.ogg"
+    ],
+    "mega_pendulum_whoosh": [
+      "ambient/mega_pendulum_whoosh_01.ogg",
+      "ambient/mega_pendulum_whoosh_02.ogg",
+      "ambient/mega_pendulum_whoosh_03.ogg",
+      "ambient/mega_pendulum_whoosh_04.ogg"
+    ],
+    "mega_gear_grind": [
+      "ambient/mega_gear_grind_01.ogg",
+      "ambient/mega_gear_grind_02.ogg",
+      "ambient/mega_gear_grind_03.ogg",
+      "ambient/mega_gear_grind_04.ogg"
+    ],
+    "mega_cable_hum": [
+      "ambient/mega_cable_hum_01.ogg",
+      "ambient/mega_cable_hum_02.ogg",
+      "ambient/mega_cable_hum_03.ogg",
+      "ambient/mega_cable_hum_04.ogg"
+    ],
+    "wind_town_calm": [
+      "ambient/wind_town_calm_01.ogg",
+      "ambient/wind_town_calm_02.ogg",
+      "ambient/wind_town_calm_03.ogg",
+      "ambient/wind_town_calm_04.ogg",
+      "ambient/wind_town_calm_05.ogg",
+      "ambient/wind_town_calm_06.ogg"
+    ],
+    "wind_high_gale": [
+      "ambient/wind_high_gale_01.ogg",
+      "ambient/wind_high_gale_02.ogg",
+      "ambient/wind_high_gale_03.ogg",
+      "ambient/wind_high_gale_04.ogg",
+      "ambient/wind_high_gale_05.ogg",
+      "ambient/wind_high_gale_06.ogg"
+    ],
+    "wind_chasm": [
+      "ambient/wind_chasm_01.ogg",
+      "ambient/wind_chasm_02.ogg",
+      "ambient/wind_chasm_03.ogg"
+    ],
+    "aurora_night_drone": [
+      "ambient/aurora_night_drone_01.ogg",
+      "ambient/aurora_night_drone_02.ogg",
+      "ambient/aurora_night_drone_03.ogg"
+    ],
+    "micro_icicle_drip": [
+      "ambient/micro_icicle_drip_01.ogg",
+      "ambient/micro_icicle_drip_02.ogg"
+    ],
+    "micro_snow_pine_drop": [
+      "ambient/micro_snow_pine_drop_01.ogg",
+      "ambient/micro_snow_pine_drop_02.ogg"
+    ],
+    "micro_sign_creak": [
+      "ambient/micro_sign_creak_01.ogg",
+      "ambient/micro_sign_creak_02.ogg"
+    ],
+    "micro_snow_dog": [
+      "ambient/micro_snow_dog_01.ogg"
+    ],
+    "micro_ice_calve": [
+      "ambient/micro_ice_calve_01.ogg"
+    ],
+    "ui_click": [
+      "ui/ui_click_01.ogg",
+      "ui/ui_click_02.ogg",
+      "ui/ui_click_03.ogg",
+      "ui/ui_click_04.ogg"
+    ],
+    "ui_hover": [
+      "ui/ui_hover_01.ogg",
+      "ui/ui_hover_02.ogg"
+    ],
+    "sys_teleport": [
+      "ui/sys_teleport_01.ogg",
+      "ui/sys_teleport_02.ogg",
+      "ui/sys_teleport_03.ogg",
+      "ui/sys_teleport_04.ogg"
+    ],
+    "prop_banner_flap": [
+      "ui/prop_banner_flap_01.ogg",
+      "ui/prop_banner_flap_02.ogg",
+      "ui/prop_banner_flap_03.ogg",
+      "ui/prop_banner_flap_04.ogg"
+    ],
+    "prop_lantern_clink": [
+      "ui/prop_lantern_clink_01.ogg",
+      "ui/prop_lantern_clink_02.ogg",
+      "ui/prop_lantern_clink_03.ogg",
+      "ui/prop_lantern_clink_04.ogg"
+    ],
+    "sys_mode_toggle": [
+      "ui/sys_mode_toggle_01.ogg",
+      "ui/sys_mode_toggle_02.ogg",
+      "ui/sys_mode_toggle_03.ogg",
+      "ui/sys_mode_toggle_04.ogg"
+    ]
+  },
+  "meta": {
+    "step_snow_packed": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_snow_deep": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_ice": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_stone": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_marble": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_wood": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_metal": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_snow_scuff": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "jump_cloth_whoosh": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "land_snow": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "land_stone": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "land_wood": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "foley_gear_rustle": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "step_stair_scrape": {
+      "group": "foley",
+      "loop": false,
+      "channels": 1
+    },
+    "foundry_anvil": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "foundry_anvil_far": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "foundry_bellows": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "foundry_quench": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "bathhouse_steam": {
+      "group": "town",
+      "loop": true,
+      "channels": 1
+    },
+    "bakery_oven": {
+      "group": "town",
+      "loop": true,
+      "channels": 1
+    },
+    "brazier_fire": {
+      "group": "town",
+      "loop": true,
+      "channels": 1
+    },
+    "transfer_gate_hum": {
+      "group": "town",
+      "loop": true,
+      "channels": 1
+    },
+    "clocktower_chime": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "greenhouse_warm": {
+      "group": "town",
+      "loop": true,
+      "channels": 1
+    },
+    "tavern_muffled": {
+      "group": "town",
+      "loop": true,
+      "channels": 1
+    },
+    "conclave_hall_hearth": {
+      "group": "town",
+      "loop": true,
+      "channels": 1
+    },
+    "outfitter_shop_cue": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "warehouse_crate_pulley": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "notice_board_paper": {
+      "group": "town",
+      "loop": false,
+      "channels": 1
+    },
+    "winch_ratchet": {
+      "group": "outskirts",
+      "loop": false,
+      "channels": 1
+    },
+    "rope_strain_creak": {
+      "group": "outskirts",
+      "loop": false,
+      "channels": 1
+    },
+    "quarry_pickaxe": {
+      "group": "outskirts",
+      "loop": false,
+      "channels": 1
+    },
+    "waystation_pulley_stew": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "pulley_shaft_chains": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "camp_tent_flap": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "camp_dying_embers": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "astrolabe_ring_wind": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "gear_relic_thermal": {
+      "group": "outskirts",
+      "loop": false,
+      "channels": 1
+    },
+    "crystal_seam_pulse": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "resonance_gate_hum": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "cairn_sword_wind": {
+      "group": "outskirts",
+      "loop": true,
+      "channels": 1
+    },
+    "mega_pendulum_beat": {
+      "group": "ambient",
+      "loop": false,
+      "channels": 1
+    },
+    "mega_pendulum_whoosh": {
+      "group": "ambient",
+      "loop": false,
+      "channels": 2
+    },
+    "mega_gear_grind": {
+      "group": "ambient",
+      "loop": true,
+      "channels": 2
+    },
+    "mega_cable_hum": {
+      "group": "ambient",
+      "loop": true,
+      "channels": 1
+    },
+    "wind_town_calm": {
+      "group": "ambient",
+      "loop": true,
+      "channels": 2
+    },
+    "wind_high_gale": {
+      "group": "ambient",
+      "loop": true,
+      "channels": 2
+    },
+    "wind_chasm": {
+      "group": "ambient",
+      "loop": true,
+      "channels": 2
+    },
+    "aurora_night_drone": {
+      "group": "ambient",
+      "loop": true,
+      "channels": 2
+    },
+    "micro_icicle_drip": {
+      "group": "ambient",
+      "loop": false,
+      "channels": 1
+    },
+    "micro_snow_pine_drop": {
+      "group": "ambient",
+      "loop": false,
+      "channels": 1
+    },
+    "micro_sign_creak": {
+      "group": "ambient",
+      "loop": false,
+      "channels": 1
+    },
+    "micro_snow_dog": {
+      "group": "ambient",
+      "loop": false,
+      "channels": 1
+    },
+    "micro_ice_calve": {
+      "group": "ambient",
+      "loop": false,
+      "channels": 1
+    },
+    "ui_click": {
+      "group": "ui",
+      "loop": false,
+      "channels": 1
+    },
+    "ui_hover": {
+      "group": "ui",
+      "loop": false,
+      "channels": 1
+    },
+    "sys_teleport": {
+      "group": "ui",
+      "loop": false,
+      "channels": 1
+    },
+    "prop_banner_flap": {
+      "group": "ui",
+      "loop": false,
+      "channels": 1
+    },
+    "prop_lantern_clink": {
+      "group": "ui",
+      "loop": false,
+      "channels": 1
+    },
+    "sys_mode_toggle": {
+      "group": "ui",
+      "loop": false,
+      "channels": 1
+    }
+  }
+}

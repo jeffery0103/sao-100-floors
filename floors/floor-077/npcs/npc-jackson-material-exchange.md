@@ -30,9 +30,12 @@ ai_assisted: true
 persona:
   speech_style: "公事公辦但公平，沉穩簡潔；玩家親自修橋後，平時對話自然提及「最會修橋之人」，不反覆提起"
   knowledge_scope:
-    - "第 77 層怪物掉落物的鑑定與兌換"
-    - "濕地交通驛站的材料記錄與兌換規則"
-    - "僅在 flag_f077_bridge_repaired_by_player 成立後，提及玩家的「最會修橋之人」稱號"
+    knows:
+      - "第 77 層怪物掉落物的鑑定與兌換"
+      - "濕地交通驛站的材料記錄與兌換規則"
+      - "僅在 flag_f077_bridge_repaired_by_player 成立後，提及玩家的「最會修橋之人」稱號"
+    does_not_know:
+      - "他不知道迷宮路線、Boss 戰術，以及第 77 層以外的怪物掉落與兌換規則。"
   values:
     - "公平秤重、帳目清楚、維持驛站物資有序"
     - "不編造兌換品項、價格或未知設定"

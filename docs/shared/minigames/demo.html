@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>生活技能小遊戲試玩</title>
+<style>
+body{margin:0;background:#0b1118;color:#eef4ff;font:15px/1.5 system-ui,sans-serif;padding:12px}
+h1{font-size:20px;margin:0 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.bar button,.bar select,.bar label{min-height:44px;font-size:15px;border-radius:8px;border:1px solid #f2b84b;background:#141e2a;color:#eef4ff;padding:0 10px;display:inline-flex;align-items:center;gap:4px}
+.bar button.on{background:#f2b84b;color:#000}
+#stage .mg-panel{margin:0 auto;--mg-max:max(340px,min(960px,calc((100vh - 380px) * 16 / 9)))}
+#log{font:12px monospace;opacity:.7;max-height:120px;overflow:auto;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>生活技能小遊戲</h1>
+<div class="bar" id="games"></div>
+<div class="bar">
+  <select id="variant" aria-label="資料"></select>
+  <select id="diff" aria-label="難度"><option value="easy">簡單</option><option value="normal" selected>普通</option><option value="hard">困難</option></select>
+  <label><input type="checkbox" id="assist">輔助</label>
+  <label><input type="checkbox" id="reduced">減少動態</label>
+  <label><input type="checkbox" id="sound">音效</label>
+  <button id="restart">重來</button>
+</div>
+<div id="stage"></div>
+<div id="out"></div>
+<div id="log"></div>
+<script type="module">
+import { createMinigame, grantToInventory, craftWithOutcome } from './index.js';
+import { mountMinigamePanel } from './panel.js';
+import { createMinigameSfx } from './sfx.js';
+const sfx = createMinigameSfx({ enabled: false });
+let detachSfx = null;
+import { FISH, ORES, SMITH_RECIPES, DISHES, HERBS, BREWS, BUGS, TREES } from './sample-data.js';
+import { createLifeSkills } from '../life-skills/life-skills.js';
+
+const names = Object.fromEntries(HERBS.map((h) => [h.id, h.name]));
+const recipes = BREWS.map((r) => ({ id: r.id, kind: 'brew', inputs: Object.fromEntries(r.order.map((id) => [id, 1])), output: { item: r.item } }));
+const life = createLifeSkills({ recipes, inventory: Object.fromEntries(HERBS.map((h) => [h.item, 3])) });
+const GAMES = {
+  fishing: ['釣魚', [{ name: '全部魚種（依時段天氣）' }, ...FISH], (d) => ({ species: d.id ? [{ ...d, hours: undefined, weather: undefined, minCast: 0 }] : FISH, zone: 'lake', hour: +(new URLSearchParams(location.search).get('hour') ?? 22), weather: 'fog' })],
+  herbs: ['採藥', HERBS, (d) => ({ herb: d, hour: 6 })],
+  alchemy: ['煉金', BREWS, (d) => ({ recipe: d, names })],
+  mining: ['採礦', ORES, (d) => ({ ore: d })],
+  smithing: ['鍛打', SMITH_RECIPES, (d) => ({ recipe: d })],
+  cooking: ['料理', DISHES, (d) => ({ dish: d })],
+  bugs: ['捕蟲', BUGS, (d) => ({ bug: d })],
+  woodcutting: ['伐木', TREES, (d) => ({ tree: d })],
+};
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+let type = q.get('game') || 'fishing', panel = null, game = null, seed = +(q.get('seed') || Date.now() % 100000);
+for (const [k, [label]] of Object.entries(GAMES)) {
+  const b = document.createElement('button'); b.textContent = label; b.dataset.game = k;
+  b.onclick = () => { type = k; fillVariants(); start(); }; $('games').appendChild(b);
+}
+function fillVariants() {
+  $('variant').textContent = '';
+  GAMES[type][1].forEach((d, i) => { const o = document.createElement('option'); o.value = i; o.textContent = d.name; $('variant').appendChild(o); });
+}
+function start() {
+  panel?.destroy(); $('log').textContent = ''; $('out').textContent = '';
+  for (const b of $('games').children) b.classList.toggle('on', b.dataset.game === type);
+  const [, list, mk] = GAMES[type]; const d = list[+$('variant').value || 0];
+  seed += 1;
+  game = createMinigame(type, { ...mk(d), seed, difficulty: $('diff').value, assist: $('assist').checked });
+  window.__game = game;
+  detachSfx?.(); detachSfx = sfx.attach(game); sfx.setEnabled($('sound').checked);
+  panel = mountMinigamePanel($('stage'), game, {
+    art: new URL('./assets/', import.meta.url), reducedMotion: $('reduced').checked, names, icons: type !== 'smithing', targetColor: type === 'alchemy' ? d.color : null,
+    onEvent: (e) => { if (e.type !== 'phase') $('log').textContent = `${e.t}s ${e.type}\n` + $('log').textContent.slice(0, 2000); },
+    onDone: (r) => {
+      const res = type === 'alchemy' ? craftWithOutcome(life.recipes, recipes, d.id, r) : grantToInventory(life.inventory, r, { proficiency: life.proficiency, kind: type });
+      $('out').textContent = `結果：${JSON.stringify(r)}\n背包：${JSON.stringify(res)}`;
+    },
+  });
+}
+$('sound').onchange = () => sfx.setEnabled($('sound').checked);
+$('restart').onclick = start; $('diff').onchange = start; $('assist').onchange = start; $('reduced').onchange = start; $('variant').onchange = start;
+fillVariants(); start();
+</script>
+</body>
+</html>

@@ -5,10 +5,14 @@
 | 檔案 | 內容 |
 | --- | --- |
 | `synth.mjs` | `check`、`checkTrack`、`checkEffect`、`render`、`renderTrack`、`renderEffect`、`encodeWav`、`kindOf` |
+| `loudness.mjs` | `measureLoudness`、`integratedLoudness`、`truePeak`、`judgeLoudness`：BS.1770 積分響度與真峰值 |
 | `cli.mjs` | 命令列：校驗、渲染成 WAV |
+| `score-player.mjs` | `createScorePlayer`、`notesIn`、`secondsOf`：瀏覽器端 WebAudio 即時播放樂譜，換曲交叉淡化 |
+| `scene-music.mjs` | `createSceneChooser`、`createSceneMusic`：依場景選曲（含防抖）與插播勝利／失敗短曲 |
+| `examples/cue-example.json` | 不循環短曲範例（兩小節） |
 | `examples/track-example.json` | 樂譜範例（四小節循環） |
 | `examples/sfx-example.json` | 音效範例（選單確認音） |
-| `tests/synth.test.mjs` | Node 測試 |
+| `tests/synth.test.mjs`、`tests/loudness.test.mjs`、`tests/scene-music.test.mjs` | Node 測試 |
 
 ## 用法
 
@@ -23,6 +27,7 @@ node --test docs/shared/audio/synth/tests/
 - 路徑可為檔案或目錄（目錄只讀其中的 `.json`）；含 `voices` 的視為樂譜，含 `layers` 的視為音效。
 - `check` 有任何檔案不合格時結束碼為 1，可放進 CI 或樓層自己的測試。
 - `render` 輸出單聲道 22050 Hz、16-bit PCM WAV，檔名取 `id`。樂譜渲染一個循環（不循環時渲染整首），峰值壓到 0.9；音效峰值壓到 0.92。同一份 JSON 每次輸出相同。
+- `render` 每行另列積分響度（LUFS，ITU-R BS.1770 K 加權、-70／-10 LU 閘控）與真峰值（dBTP）。加 `--target-lufs <LUFS>` 時依積分響度判定：偏離超過 ±3 LU（`--tolerance` 可改）或真峰值高於 -1 dBTP 即不合格。響度不以簡單 RMS 判定：RMS 忽略人耳頻率權重，低頻多的聲音會被高估、高頻多的會被低估。
 - `check` 與 `render` 逐檔處理：某檔結構錯誤只會讓該檔失敗並列出檔名與欄位位置（例如 `voices[0].instrument`），其餘檔案照常檢查，最後結束碼為 1。
 - `id` 同時是輸出檔名，樂譜與音效共用同一規則：英數開頭，只含英數、`_`、`-`，最長 64 字元（不可含 `/`、`\`、`.`）。寫檔前會確認路徑仍在 `--out` 目錄內；同一批出現重複 `id`（含僅大小寫不同，如 `Demo` 與 `demo`）時後者報錯、不覆蓋。路徑不存在只記該路徑的錯，其餘路徑照常檢查。
 - 渲染上限：拍號分子 1–32；取樣率 8000–48000 Hz；單次渲染最多 `RENDER_BUDGET_SAMPLES`（22050 × 600，約 10 分鐘）個取樣。配置記憶體前先以 `estimateSamples` 預估，超過即報錯。
@@ -73,6 +78,39 @@ node --test docs/shared/audio/synth/tests/
 - 每層 `start + duration + release` 不可超過整體 `duration`；`attack + decay` 不可超過該層 `duration`。
 - `duration` 0.02–60 秒；`loop`、`stackable` 若有須為布林值。`category`、`zone`、`purpose` 等欄位自由使用。
 - 樓層若有更嚴格的規則（例如短音效長度上限、環境音須循環），在自己的測試裡另外檢查。
+
+## 瀏覽器播放與場景配樂
+
+`score-player.mjs` 與 `scene-music.mjs` 是一般 ES 模組，不依賴 three.js 或 DOM。AudioContext 由樓層建立並以函式注入：`line()` 回傳 context，靜音時回傳 `null`（此時不排程任何音符）。
+
+```js
+import { createSceneMusic } from '../../shared/audio/synth/scene-music.mjs';
+
+const scores = { town: townJson, field: fieldJson, fight: fightJson, win: winJson }; // 樓層自己的樂譜
+const music = createSceneMusic(() => soundOn ? audioContext : null, scores, {
+  trackOf: (kind, state) => ({ town: 'town', fight: 'fight' })[kind] ?? 'field', // 種類 → 曲目，樓層自訂
+  fades: { fight: 0.5, town: 2 },          // 新曲淡入秒數，未列者用 defaultFade（2）
+  chooser: { engage: 0.5, calm: 4, linger: 3, zoneKinds: { plaza: 'town' } },
+  out: ctx => ctx.destination,             // 可改接樓層的音量匯流排
+});
+button.onclick = () => music.start();     // 使用者操作後才出聲
+// 每幀
+music.update({ fighting, inTown, zone, boss, duel }, dt);
+// Boss 倒下 1.2 秒後插播勝利短曲，播完回到場景曲
+music.cue('win', 1.2);
+```
+
+- 場景種類：`boss1`、`boss2`…（`boss` 為階段數字時）、`duel`、`fight`、`town`、`zoneKinds` 的值，其餘為 `field`。優先序依此。
+- 防抖：戰鬥要連續 `engage` 秒才切戰鬥曲；戰鬥結束後維持 `calm` 秒；離開城鎮後維持城鎮曲 `linger` 秒。
+- 同一首曲子重複 `play` 不會重頭播；換曲時舊曲淡出、新曲淡入。
+- 只要單軌播放時直接用 `createScorePlayer(line, scores).play(id, { fade, out, volume })`，每幀呼叫 `update()`。疊加第二層（例如雨聲）可再建一個播放器。
+
+## 寫一首樂譜的步驟
+
+1. 從 `examples/track-example.json`（循環曲）或 `examples/cue-example.json`（短曲）複製，改 `id`、`title`，`original` 保持 `true`（只放原創旋律）。
+2. 先定 `bpm`、拍號與 `bars`，再寫每小節的 `patterns`，用 `voices[].sequence` 排列。
+3. `node docs/shared/audio/synth/cli.mjs check 檔案` 校驗。
+4. `node docs/shared/audio/synth/cli.mjs render --out .omc/preview --target-lufs -20 檔案` 輸出 WAV 試聽並量響度。背景音樂建議以 -20 LUFS 左右為目標、真峰值低於 -1 dBTP，同一層的曲子彼此差距不超過 ±3 LU；短曲可略高。
 
 ## 授權
 

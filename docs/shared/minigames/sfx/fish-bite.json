@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "fish-bite",
+  "title": "咬鉤",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.24,
+  "gain": 0.63128,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.065,
+      "frequency": {
+        "from": 1800,
+        "to": 3700,
+        "curve": "exponential"
+      },
+      "gain": 0.85,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.027083,
+        "sustain": 0.32,
+        "release": 0.023214
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 1800,
+        "to": 3700,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0,
+      "duration": 0.09,
+      "frequency": {
+        "from": 370,
+        "to": 670,
+        "curve": "exponential"
+      },
+      "gain": 0.38,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0375,
+        "sustain": 0.32,
+        "release": 0.032143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.062,
+      "duration": 0.125,
+      "frequency": {
+        "from": 820,
+        "to": 1180,
+        "curve": "exponential"
+      },
+      "gain": 0.5,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.052083,
+        "sustain": 0.32,
+        "release": 0.044643
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

@@ -1,13 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>第 49 層：邁延山丘與暗夜交易道（資料驅動 2D 原型）| SAO 100 Floors</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<title>第 49 層：邁延山丘與暗夜交易道（第三人稱 3D 實機）| SAO 100 Floors</title>
 <style>
 
-html,body{margin:0;height:100%;display:flex;flex-direction:column;background:#0b0e14;color:#e8e3d8;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;display:flex;flex-direction:column;background:#0b0e14;color:#e8e3d8;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden;touch-action:none}
 #stage{display:flex;flex:1;min-height:0;overflow:hidden}
 #view{position:relative;flex:1;min-width:0}
-#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#nogl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:16px;line-height:1.7;color:#ffb36b}
+#touch{position:absolute;inset:0;z-index:10;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
+#touch>*{pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:18px;bottom:18px;width:130px;height:130px;border-radius:50%;background:rgba(10,12,18,.35);border:2px solid rgba(255,210,122,.45)}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,210,122,.55);border:2px solid rgba(255,230,170,.8)}
+#tbtns{position:absolute;right:14px;bottom:18px;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+#tbtns button{min-width:92px;min-height:48px;margin:0;font-size:15px;border-radius:24px;background:rgba(10,12,18,.6);border-color:rgba(255,210,122,.55)}
+#tbtns button:active{background:#8a5a1b}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .panel{position:absolute;background:rgba(10,12,18,.88);border:1px solid rgba(190,160,110,.28);border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.65;max-width:370px}
 #ui{position:static;max-width:none;flex:none;border-radius:0;border-width:0 0 1px;padding:8px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
 #ctl{display:flex;flex-wrap:wrap;gap:4px 18px}
@@ -15,7 +24,9 @@ html,body{margin:0;height:100%;display:flex;flex-direction:column;background:#0b
 #side{--side-w:clamp(380px,28vw,480px);flex:none;margin:12px 12px 12px 0;width:var(--side-w);display:flex;flex-direction:column;gap:8px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 #side .panel{position:static;max-width:none;box-sizing:border-box;width:100%;flex:none;max-height:40vh;overflow-y:auto}
 #side #hud{position:sticky;top:0;z-index:1;max-height:none;overflow:visible;font-family:ui-monospace,monospace;white-space:nowrap}
-#info{position:static;max-width:none;border-radius:0;border-width:1px 0 0;font-size:12px;max-height:22vh;overflow:auto;flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 18px}
+#info{position:static;max-width:none;border-radius:0;border-width:1px 0 0;font-size:12px;max-height:22vh;overflow:auto;flex:none}
+#info[open]{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 18px}
+#info>summary{grid-column:1/-1;cursor:pointer;color:#c8b795;padding:2px 0}
 b{color:#ffd27a}
 button{margin:2px 3px 2px 0;padding:4px 9px;border-radius:4px;border:1px solid #5a4b38;background:#1d1a16;color:#e8e3d8;cursor:pointer;font-family:inherit}
 button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
@@ -25,44 +36,141 @@ button:disabled{opacity:.4;cursor:default}
 #gfill{background:linear-gradient(90deg,#ffe9a8,#ffc14d,#ff7a2e,#ff3b2e)}
 #pfill{background:linear-gradient(90deg,#6ea8ff,#9ad7ff)}
 .tick{position:absolute;top:0;bottom:0;width:2px;background:#fff8}
-#msg{flex:1 0 100%;font-weight:bold;min-height:1.4em;color:#ffb36b}
+#msg{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:6;box-sizing:border-box;max-width:min(560px,calc(100% - 24px));padding:6px 14px;border-radius:8px;background:rgba(10,12,18,.72);text-align:center;font-weight:bold;line-height:1.5;color:#ffb36b;pointer-events:none}
+#msg:empty{display:none}
+/* the message line and the scene's hint and zone label share one slot above the site's backlink (bottom 8px, ~26px tall); they never show together */
+.pill{position:absolute;bottom:44px}
+@media (max-width:900px){#msg,.pill{bottom:142px}}
+/* valley HUD in floor 1's shape: nameplate + gauge under the minimap, one round menu button top left, the minimap top right, a lantern button under it that opens the three lantern states in a panel (the bottom right is the combat corner) */
+#plate{position:absolute;left:10px;top:62px;z-index:5;width:min(250px,calc(100% - 214px));display:flex;align-items:flex-start;pointer-events:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.48));font-family:ui-monospace,monospace}
+.pl-name{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 9px;background:linear-gradient(135deg,rgba(248,250,254,.28),rgba(148,163,184,.22));border:1.5px solid rgba(255,255,255,.65);border-right:none;clip-path:polygon(10px 0,100% 0,calc(100% - 8px) 100%,0 100%,0 10px);backdrop-filter:blur(12px);font-size:12.5px;font-weight:700;letter-spacing:.06em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85);white-space:nowrap}
+.pl-name i{width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,174,82,.3)}
+.pl-gauge{flex:1;min-width:0;margin-left:-6px}
+.pl-frame{height:19px;padding:3px 4px 3px 6px;box-sizing:border-box;background:rgba(15,23,42,.62);border-top:1.5px solid rgba(255,255,255,.68);border-bottom:1.5px solid rgba(255,255,255,.42);border-right:1.5px solid rgba(255,255,255,.55);clip-path:polygon(6px 0,100% 0,calc(100% - 14px) 100%,58% 100%,52% 72%,0 72%)}
+#pl-fill{height:100%;width:0;background:linear-gradient(90deg,#ffe9a8,#ffc14d,#ff7a2e,#ff3b2e);transition:width .15s}
+.pl-sub{display:flex;justify-content:space-between;gap:10px;padding:0 10px 0 6px;margin-top:-3px;font-size:11px;font-weight:600;color:#f8fafc;text-shadow:0 1px 8px rgba(0,0,0,.92);white-space:nowrap}
+#pl-phase{color:#fde68a}
+#menubtn{display:grid;place-items:center;margin:0;padding:0;border-radius:50%;background:rgba(21,37,61,.57);border:1px solid rgba(255,255,255,.75);box-shadow:0 3px 14px rgba(20,34,49,.25),inset 0 0 0 3px rgba(255,255,255,.11);color:#fff;font-family:inherit}
+#menubtn{position:absolute;top:10px;left:10px;z-index:12;width:44px;height:44px}
+#menubtn svg{width:20px;height:20px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#menubtn[aria-expanded="true"]{background:#8a5a1b;border-color:#ffae52}
+/* boss fight: the same top-left status block in the same place, with the fight's own rows (HP, glare, party output) */
+#bplate{position:absolute;left:10px;top:62px;z-index:5;width:min(250px,calc(100% - 70px));padding:0 0 6px;background:linear-gradient(rgba(10,12,18,0) 0,rgba(10,12,18,.5) 30px);border-radius:0 0 8px 8px;font-size:12px;text-shadow:0 1px 6px rgba(0,0,0,.9);pointer-events:none}
+#bplate .pl-name{height:28px;margin-bottom:4px}
+#bplate #bb-mult{display:block;font-size:11px;color:#fde68a}
+/* every scene: the side column is the menu drawer, closed by default (the boss prep card opens it by itself) */
+#stage{position:relative}
+body[data-scene] #side{position:absolute;z-index:11;top:62px;left:12px;bottom:12px;margin:0;display:none;width:var(--side-w);max-height:none}
+body[data-scene].side-shown #side{display:flex}
+body[data-scene="boss"] #side>:not(#panel-boss):not(#ui){display:none}
+body[data-scene="boss"] #side #ui{order:-2}
+@media (min-width:701px){body[data-scene="boss"] #side{left:auto;right:12px;top:12px;bottom:140px}}   /* the boss status block owns the top left, the combat corner the bottom right */
+body[data-scene] #side #ui{border-radius:8px;border-width:1px;max-height:none;overflow:visible}
+body[data-scene] #side .grp{white-space:normal}
+body.touch #lampwrap{display:none}
+/* the bottom-right is the combat corner: round icons with the key written under each; boss actions in the boss scene, the sword and the lantern panel's trigger in the valley (touch has its own buttons). Two rows, sized to stay under the narrow pill slot (bottom:142px) */
+#combat{position:absolute;right:14px;bottom:40px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.crow{display:flex;align-items:flex-end;gap:6px}
+.cb{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;margin:0;padding:0;background:none;border:0;color:#fff;font-family:inherit;touch-action:none}
+.cb .ic{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:rgba(21,37,61,.57);border:1px solid rgba(255,255,255,.75);box-shadow:0 3px 14px rgba(20,34,49,.25),inset 0 0 0 3px rgba(255,255,255,.11)}
+.cb.big .ic{width:60px;height:60px}
+.cb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cb.big svg{width:28px;height:28px}
+.cb .key{font-size:10px;line-height:11px;letter-spacing:.04em;text-shadow:0 1px 4px #000,0 0 8px #000}
+.cb .bd{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;box-sizing:border-box;padding:0 3px;border-radius:8px;background:#8a5a1b;border:1px solid #ffae52;font-size:10px;line-height:14px;font-weight:700;text-align:center}
+.cb.active .ic,.cb:active .ic,.cb[aria-expanded="true"] .ic,#lamppanel button.active{background:#8a5a1b;border-color:#ffae52}
+#lampwrap{position:relative}
+#lampbtn svg ellipse{fill:currentColor;stroke:none}
+#lampbtn[data-state="coloured"] svg{color:#ffb44a}#lampbtn[data-state="white"] svg{color:#eef3ff}#lampbtn[data-state="dark"] svg{color:#7d8794}
+/* SAO's classic menu: a white strip on a thin amber edge, one row per state (black round icon, label), the chosen row filled amber with its icon knocked out to white; tilted a few degrees as if in perspective */
+.cb[aria-expanded="true"] .ic{box-shadow:0 0 0 4px rgba(255,174,82,.35),0 0 18px rgba(255,174,82,.6)}
+#lamppanel{position:absolute;right:calc(100% + 12px);bottom:0;z-index:6;display:none;flex-direction:column;gap:4px;padding:6px;background:#f8f8f6;border:2px solid #ffae52;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.4);transform:perspective(500px) rotateY(-5deg);transform-origin:right center}
+#lampwrap.open #lamppanel{display:flex}
+#lamppanel button{display:flex;gap:10px;align-items:center;margin:0;min-width:150px;min-height:40px;padding:0 14px 0 6px;border-radius:3px;background:none;border:0;color:#2a2118;font-family:inherit;font-size:14px;letter-spacing:.04em;text-align:left;white-space:nowrap}
+#lamppanel button b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#16161a;color:#fff;font-size:13px}
+#lamppanel button.active{background:#ffae52;color:#1a1208}
+#lamppanel button.active b{background:#fff;color:#c26a00}
+/* a short view has no room for three stacked rows below the minimap: one row of the numbered round icons, to the left of the button; the label stays as the accessible name */
+@media (max-height:330px){#lamppanel{flex-direction:row}#lamppanel button{min-width:0;min-height:34px;padding:3px}#lamppanel button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+/* bottom:40px clears the site's backlink (foot of the page); the centred pills then stay out of the corner's width, and below 900px the corner folds into one row under the pills' bottom:142px */
+@media (min-width:901px){body:not(.touch) #msg,body:not(.touch) .pill{max-width:calc(100% - 360px)}}
+@media (max-width:900px){body:not(.touch) #combat{flex-direction:row-reverse;align-items:flex-end}}
+/* touch: the stick and the buttons step up out of the way of the site's backlink (bottom 8px, ~26px tall), which sits centred at the foot of the page */
+body.touch #combat,body.touch #stick,body.touch #tbtns{bottom:40px}
+body.touch #c-sw{display:none}
+body.touch[data-scene="boss"] #tbtns{bottom:214px}
+body.touch[data-scene="boss"] #msg{left:12px;right:110px;bottom:154px;transform:none;text-align:left}
+/* touch: the pills fit between the stick and the button column (a centred pill is at most half the view wide) */
+body.touch .pill{bottom:44px}
+body.touch #msg{left:156px;right:120px;bottom:44px;transform:none;max-width:none;text-align:left}
 #src{font-size:11px;color:#9a9388;white-space:normal}
 .lamp-amber{color:#ffb44a}.lamp-white{color:#eef3ff}.lamp-dark{color:#7d8794}
 .hidden{display:none!important}
+#vol{width:84px;vertical-align:middle;accent-color:#ffae52}
 #lang{margin-left:auto;white-space:nowrap}
 #lang button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
 #overlay-root{position:fixed;inset:0;pointer-events:none}
-.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);pointer-events:auto}
+/* a defeat / victory overlay covers every card and the boss drawer */
+body[data-scene="boss"] #overlay-root{z-index:100}
+.overlay{position:fixed;inset:0;display:flex;align-items:safe center;overflow-y:auto;justify-content:center;background:rgba(0,0,0,.7);pointer-events:auto}
+@media (max-width:700px){
+#stage{flex-direction:column;position:relative}
+#view{flex:1 1 0;min-height:0}
+#side{--side-w:auto;width:auto;margin:6px;max-height:26vh;flex:none}
+body[data-scene] #side{left:12px;top:60px}
+#info{display:none}
+#ui{padding:6px 10px;font-size:12px;gap:2px 10px}
+#intro{display:none}
+#ctl{flex-wrap:nowrap;overflow-x:auto;flex:1 0 100%;scrollbar-width:none;padding-bottom:2px}
+#ctl .grp button{padding:3px 7px;font-size:12px}
+#msg{font-size:12px}
+#stick{width:112px;height:112px;left:12px;bottom:12px}
+#tbtns{right:10px;bottom:12px}
+}
+@media (max-height:520px){
+#side{--side-w:230px;margin:6px 6px 6px 0}
+#info,#intro{display:none}
+#ui{padding:4px 10px;font-size:12px;gap:2px 10px}
+#ctl{flex-wrap:nowrap;overflow-x:auto;flex:1 0 100%;scrollbar-width:none}
+#ctl .grp button{padding:2px 6px;font-size:12px}
+#msg{font-size:12px;min-height:0}
+#stick{width:104px;height:104px;bottom:10px}
+#tbtns{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:300px;bottom:10px}
+#tbtns button{min-height:40px;min-width:76px;font-size:13px}
+}
 </style>  <meta name="description" content="SAO 100 Floors 第 49 層「邁延山丘與暗夜交易道（Myujen）」瀏覽器實機世界（層主：@dimon-kee）：黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔。免安裝點擊即玩。" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="SAO 100 Floors" />
   <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/" />
-  <meta property="og:title" content="第 49 層：邁延山丘與暗夜交易道（資料驅動 2D 原型）| SAO 100 Floors" />
+  <meta property="og:title" content="第 49 層：邁延山丘與暗夜交易道（第三人稱 3D 實機）| SAO 100 Floors" />
   <meta property="og:description" content="SAO 100 Floors 第 49 層「邁延山丘與暗夜交易道（Myujen）」瀏覽器實機世界（層主：@dimon-kee）：黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔。免安裝點擊即玩。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="第 49 層：邁延山丘與暗夜交易道（資料驅動 2D 原型）| SAO 100 Floors" />
+  <meta name="twitter:title" content="第 49 層：邁延山丘與暗夜交易道（第三人稱 3D 實機）| SAO 100 Floors" />
   <meta name="twitter:description" content="SAO 100 Floors 第 49 層「邁延山丘與暗夜交易道（Myujen）」瀏覽器實機世界（層主：@dimon-kee）：黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔。免安裝點擊即玩。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 49 層：邁延山丘與暗夜交易道（資料驅動 2D 原型）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/","description":"SAO 100 Floors 第 49 層「邁延山丘與暗夜交易道（Myujen）」瀏覽器實機世界（層主：@dimon-kee）：黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 49 層：邁延山丘與暗夜交易道（第三人稱 3D 實機）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/","description":"SAO 100 Floors 第 49 層「邁延山丘與暗夜交易道（Myujen）」瀏覽器實機世界（層主：@dimon-kee）：黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head><body>
 <div class="panel" id="ui">
 <div id="intro"><b data-i18n="core.ui.title"></b> <span data-i18n="core.ui.goal"></span></div>
 <div id="ctl" data-scene="valley">
-<span class="grp"><span data-i18n="core.ui.lamp"></span><button data-lamp="coloured" data-i18n="core.lamp.coloured.btn"></button><button data-lamp="white" data-i18n="core.lamp.white.btn"></button><button data-lamp="dark" data-i18n="core.lamp.dark.btn"></button></span>
 <span class="grp"><span data-i18n="core.ui.action"></span><button id="move" data-i18n="core.ui.move"></button><span data-i18n="core.ui.moveHint"></span></span>
-<span class="grp"><span data-i18n="core.ui.start"></span><button data-start="0" data-i18n="core.start.dusk"></button><button data-start="55" data-i18n="core.start.noon"></button><button data-start="145" data-i18n="core.start.night"></button></span>
+<span class="grp"><span data-i18n="core.ui.start"></span><button data-start="10" data-i18n="core.start.dusk"></button><button data-start="65" data-i18n="core.start.noon"></button><button data-start="155" data-i18n="core.start.night"></button></span>
 <span class="grp"><span data-i18n="core.ui.speed"></span><button data-sp="60" data-i18n="core.speed.60"></button><button data-sp="300" data-i18n="core.speed.300"></button><button data-sp="1" data-i18n="core.speed.1"></button></span>
 </div>
 <button id="reset" data-i18n="core.ui.reset"></button>
+<span class="grp" id="audio-ctl"><button id="snd" data-i18n="audio.snd.off" aria-pressed="false"></button><input id="vol" type="range" min="0" max="100" step="5" value="60"></span>
 <div id="lang"><button data-lang="zh">中文</button><button data-lang="en">EN</button></div>
-<div id="msg"></div>
 </div>
 
 <div id="stage">
-<div id="view"><canvas id="c"></canvas></div>
+<div id="view"><canvas id="c"></canvas>
+<div id="plate" data-scene="valley"><div class="pl-name"><i aria-hidden="true"></i><span data-i18n="core.plate.name"></span></div><div class="pl-gauge"><div class="pl-frame" id="pl-meter" role="meter" aria-valuemin="0"><div id="pl-fill"></div></div><div class="pl-sub"><span id="pl-num"></span><span id="pl-phase"></span></div></div></div>
+<button id="menubtn" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<div id="combat" role="group"><div class="crow" id="c-top"><button id="c-sw" class="cb big" data-scene="valley" aria-keyshortcuts="F"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M15 5h4v4M8 13l3 3M5 19l2-2"/></svg></span><span class="key" aria-hidden="true">F</span></button></div><div class="crow" id="c-low"><div id="lampwrap" data-scene="valley"><button id="lampbtn" class="cb" aria-controls="lamppanel" aria-expanded="false"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3M8 5h8M8 5l-2 5v7h12v-7l-2-5M7 17l-1 3h12l-1-3"/><ellipse cx="12" cy="12" rx="2.2" ry="3"/></svg></span><span class="key" aria-hidden="true">L</span></button><div id="lamppanel" role="group"><button data-lamp="coloured" aria-keyshortcuts="1"><b>1</b><span data-i18n="core.lamp.coloured"></span></button><button data-lamp="white" aria-keyshortcuts="2"><b>2</b><span data-i18n="core.lamp.white"></span></button><button data-lamp="dark" aria-keyshortcuts="3"><b>3</b><span data-i18n="core.lamp.dark"></span></button></div></div></div></div>
+<div id="msg" role="status"></div><div id="touch" class="hidden"><div id="stick"><div id="knob"></div></div><div id="tbtns"><button id="t-lamp"></button><button id="t-sw" data-i18n="core.touch.sword"></button><button id="t-act" data-i18n="core.touch.act"></button><button id="t-go" data-i18n="core.ui.move"></button></div></div><div id="nogl" class="hidden" data-i18n="core.msg.noWebgl"></div></div>
 
 <div id="side">
 <div class="panel" id="hud">
@@ -77,24 +185,25 @@ button:disabled{opacity:.4;cursor:default}
 <div class="bar"><div class="fill" id="pfill"></div></div>
 <span id="state"></span><br>
 </div>
-<span id="src"></span>
+<span id="src" hidden></span>
 </div>
-</div>
-
-</div>
-
-<div class="panel" id="info" data-scene="valley">
+<details class="panel" id="info" data-scene="valley"><summary data-i18n="core.info.more"></summary>
 <div data-i18n-html="core.info.numbers"></div>
 <div data-i18n-html="core.info.lamps"></div>
 <div data-i18n-html="core.info.demo"></div>
 <div data-i18n-html="core.info.pillars"></div>
+</details>
 </div>
+
+</div>
+
 
 <div id="overlay-root"></div>
 
 <script type="module">
 // ?selftest=1 runs the assertions on this very page; otherwise the game boots.
-import(new URLSearchParams(location.search).get("selftest") ? "./selftest.js" : "./game.js");
+const test = new URLSearchParams(location.search).get("selftest");
+import(test ? "./selftest.js" : "./game.js").then(m => { if (!test) import("./atlas.js").then(a => a.mountAtlas(m.G)); });   // the floor map mounts beside the minimap
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body></html>

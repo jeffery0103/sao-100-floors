@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { cost } from '../docs/creature-library/catalog/cost.mjs'
 import { scan } from './acl_scan.mjs'
 
 const read = path => JSON.parse(readFileSync(new URL('../docs/creature-library/' + path, import.meta.url)))
@@ -14,9 +15,12 @@ const usage = `node scripts/acl_search.mjs [--query 關鍵字] [--id 資產ID] [
   [--min-level L1..L5] [--format glb|procedural|kit|placeholder]
   [--type 類型關鍵字] [--rig] [--animation 片段或驅動方式] [--behavior]
   [--license 條款關鍵字] [--verified] [--json] [--handoff]
+  [--min-triangles N] [--max-triangles N] [--max-size-kb N] [--sort triangles]
+  [--mobile-candidate] [--has-lod] [--animated]（主檔幾何初篩，非手機實測）
   GLB 或程式交件草稿：node scripts/acl_search.mjs --file 相對路徑.glb [--json]`
-const text = ['query','id','floor','min-level','format','type','animation','license','file']
-const flags = ['rig','behavior','verified','json','handoff','help']
+const limits = ['min-triangles','max-triangles','max-size-kb']
+const text = [...limits,'sort','query','id','floor','min-level','format','type','animation','license','file']
+const flags = ['mobile-candidate','has-lod','animated','rig','behavior','verified','json','handoff','help']
 const options = Object.fromEntries([...text, ...flags].map(k => [k, { type: text.includes(k) ? 'string' : 'boolean' }]))
 const norm = s => String(s).normalize('NFKC').toLowerCase()
 const has = (list, q) => list.some(v => v && norm(v).includes(norm(q)))
@@ -25,6 +29,13 @@ const verified = a => a.level === 'L5' && a.capabilities.cross_floor_verified &&
 function match(a, q) {
   const m = models.get(a.catalog_id)
   const c = a.capabilities
+  const { main, low } = cost(a)
+  if (q['mobile-candidate'] && !main?.mobile_candidate) return false
+  if (q['has-lod'] && !low) return false
+  if (q.animated && !c.clips?.length) return false
+  if (q['min-triangles'] && !(main?.triangles >= q['min-triangles'])) return false
+  if (q['max-triangles'] && !(main?.triangles <= q['max-triangles'])) return false
+  if (q['max-size-kb'] && !(main?.bytes <= q['max-size-kb'] * 1000)) return false
   const names = [a.name, a.asset_id, a.catalog_id, m?.note, ...(m?.aliases ?? [])]
   if (q.id && ![a.asset_id, a.catalog_id].includes(q.id)) return false
   if (q.type && !has(names, q.type)) return false
@@ -48,7 +59,7 @@ function reference(a) {
     procedural: '對照造型與更新函式，核對場景依賴、座標及釋放方式。',
     placeholder: '僅共用替身，不當作獨立模型。'
   }
-  return { ...a, aliases: m?.aliases ?? [], note: m?.note ?? null,
+  return { ...a, geometry: cost(a), aliases: m?.aliases ?? [], note: m?.note ?? null,
     locations: a.sources.map(s => 'docs/' + s.path + (s.line ? ':' + s.line : '')),
     guide, instruction: a.format === '試接包' ? '只在副本依 attach 範例試接。' : steps[a.capabilities.model],
     status: verified(a) ? '核對目標樓層與版本' : '未確認跨層可用，勿直接移植' }
@@ -60,6 +71,10 @@ function describe(a) {
     ? xs[0] + '–' + xs.at(-1) : xs.join(', ') || '無紀錄'
   const lines = [
     a.name + ' · ' + a.asset_id + ' · ' + (a.level ?? '待分級') + ' · ' + a.format + ' · ' + a.stage,
+    a.geometry.main && ('主檔面數級別 ' + a.geometry.main.band +
+      (a.geometry.main.mobile_candidate ? ' · 手機候選，未實測' : '')),
+    '逐件授權 ' + (c.rights_verified ? '已核對' : '待核對') + ' · 原層驗收 ' +
+      (c.floor_verified ? '已通過' : '待確認') + ' · 跨層驗收 ' + (c.cross_floor_verified ? '已通過' : '待確認'),
     a.note, a.status, a.instruction + ' ' + a.guide,
     '版本 ' + (a.release_version ?? '未發布') + ' · ' + a.source_version,
     '圖鑑 ' + a.catalog_id + ' · 物種引用 ' + (a.species_ref ?? '未登記'),
@@ -124,11 +139,19 @@ function main() {
   if (q.floor && !/^(?:0{0,2}[1-9]|0?[1-9]\d|100)$/.test(q.floor)) throw Error('樓層範圍 001–100')
   if (q['min-level'] && !/^L[1-5]$/.test(q['min-level'])) throw Error('等級範圍 L1–L5')
   if (q.format && !['glb','procedural','kit','placeholder'].includes(q.format)) throw Error('未知格式')
+  for (const k of limits) if (q[k]) {
+    if (!/^[1-9]\d*$/.test(q[k]) || !Number.isSafeInteger(Number(q[k]))) throw Error('--' + k + ' 需為正整數')
+    q[k] = Number(q[k])
+  }
+  if (q['min-triangles'] > q['max-triangles']) throw Error('面數下限不能大於上限')
+  if (q.sort && q.sort !== 'triangles') throw Error('請使用 --sort triangles')
   const results = assets.filter(a => match(a, q)).map(reference)
+  if (q.sort) results.sort((a, b) => (a.geometry.main?.triangles ?? Infinity) - (b.geometry.main?.triangles ?? Infinity))
   if ((q.handoff || q.id) && results.length !== 1) throw Error('請用 --id 指定唯一符合的資產')
-  if (q.json) return console.log(JSON.stringify({ results, checklist: q.handoff ? checklist : undefined }, null, 2))
+  const notice = q.verified && !results.length ? '沒有符合條件的已驗收版本。移除 --verified 查候選並逐件核對授權。' : undefined
+  if (q.json) return console.log(JSON.stringify({ results, notice, checklist: q.handoff ? checklist : undefined }, null, 2))
   if (q.handoff) console.log('# ACL 交件草稿')
-  console.log(results.map(describe).join('\n\n') || '沒有符合條件的登記，請另查開發分支及未登記來源。')
+  console.log(results.map(describe).join('\n\n') || notice || '沒有符合條件的登記，請另查開發分支及未登記來源。')
   if (q.handoff) console.log(checklist)
 }
 

@@ -45,8 +45,8 @@ export function empty(working, guide) {
     </button>`
   }
   return `<div class="panel empty">
-    <i>${icon('leaf', 26)}</i><div><h3>目前還沒有可直接使用的生物</h3>
-    <p>模型、動作、習性、相容性、授權和遊戲匯入都通過驗收後，才會在這裡上架。</p></div>
+    <i>${icon('leaf', 26)}</i><div><h3>目前沒有通過跨層正式驗收的版本</h3>
+    <p>這個數字只計完整驗收。請到「開發中」逐件查看已有的模型與動作、授權條款及適用樓層。</p></div>
     <button data-about>收錄標準 ${icon('right', 15)}</button>
   </div>
   <div class="portals">
@@ -55,6 +55,17 @@ export function empty(working, guide) {
   </div>
   <p class="note">圖鑑含開發中的物種，兩區數量不相加。插畫為概念圖。</p>`
 }
+function evidence(row) {
+  const a = row.evidence
+  if (!a) return '<p>' + escape(row.model?.license ?? '條款待查') + ' · 驗收資訊待查，請核對來源。</p>'
+  const c = a.capabilities
+  const cost = row.geometry
+  const level = a.level ?? '待分級'
+  return `<p>${escape(level)} · ${c.floor_verified ? '原層已驗收' : '原層待驗收'} · ${c.cross_floor_verified ? '跨層已驗收' : '跨層待驗收'}</p>
+    ${cost ? `<p>主檔 ${cost.triangles.toLocaleString('en-US')} 面 · ${cost.band} 級${cost.mobile_candidate ? ' · 手機候選' : ''}</p>` : ''}
+    <p>條款　${escape(a.license_note)}<br>跨層授權　${c.rights_verified ? '已核對' : '待核對'}</p>`
+}
+
 export function card(row, saved, featured = false) {
   if (row.model) return modelCard(row, saved)
   return `<article class="panel ${featured ? 'featured work' : 'card'}">
@@ -137,7 +148,7 @@ function modelCard(row, saved) {
         <h3 class="name">${escape(row.name)}</h3>
         <div class="tags"><span>${escape(row.stage)}</span></div>
         <p>${escape(m.note)}</p>
-        <p class="eyeline">${escape(m.license)}</p>
+        ${evidence(row)}
         <div class="actions">${links.join('')}</div>
       </div>
     </article>`
@@ -150,11 +161,11 @@ function modelCard(row, saved) {
       <div class="tags"><span>${escape(row.stage)}</span>${m.joints ? '<span>' + m.joints + ' 關節</span>' : ''}
       ${m.clips.length ? '<span>' + m.clips.length + ' 段動作</span>' : ''}</div>
       ${m.note ? '<p>' + escape(m.note) + '</p>' : ''}
-      <p>${escape(m.license)}</p>
+      ${evidence(row)}
       <details><summary>檔案與來源</summary>
         <p>${escape(m.id)}</p>
         <p>${escape(m.clips.join(' · ') || 'GLB 未內嵌動作')}</p>
-        ${m.low ? '<p>遠距版另有 ' + m.low.joints + ' 關節、' + m.low.clips.length + ' 段內嵌動作</p>' : ''}
+        ${m.low ? '<p>遠距版 ' + (row.low ? row.low.triangles.toLocaleString('en-US') + ' 面、' : '') + m.low.joints + ' 關節、' + m.low.clips.length + ' 段內嵌動作</p>' : ''}
         <a class="jump" href="${source + escape(m.source)}">來源與說明 ↗</a>
         ${m.revision ? `<a class="jump" href="https://github.com/waterdolphinkiller/sao-100-floors/pull/${m.revision}">修訂紀錄 #${m.revision} ↗</a>` : ''}
         ${m.license.includes('待') ? '' : `<a class="jump" href="${source + escape(m.path)}">檢視原檔 ↗</a>`}

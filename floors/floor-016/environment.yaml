@@ -3,8 +3,10 @@
 # 以下數值、城鎮、玩法參數全為本計畫原創規格，非原作或遊戲版數值。
 floor: 16
 zone_id: "floor-016-veinwell-town"
-zone_name: "汲脈鎮、水脈裂隙帶與濕木林（鹽脈濕木）"
-human_curator: "@roblox01011"
+zone_name: "汲脈鎮與濕木雨林"
+human_curator: "@isc777"
+pioneer_draft: "@roblox01011"
+human_reviewed: true
 ai_assisted: true
 ai_role: "AI 依遊戲版主題錨點與 Act II 規範建立環境參數；原作未描寫第 16 層"
 
@@ -15,21 +17,21 @@ physics:
 
 climate:
   base_temp_c:
-    day: 33.0
-    night: 18.0
-  humidity_percent: 38
+    day: 31.0
+    night: 24.0
+  humidity_percent: 90
   wind:
     dominant_direction: "SE"
-    speed_m_s_range: [3.0, 8.0]
-    gust_character: "東南熱風穿過鹽殼裂縫時帶鹽粉與低沉哨音，吹入濕木林後被樹冠切碎成潮濕的沙沙聲；午後陣風會把蒸發池的鹹汽推向汲脈鎮，遮陽布與集露布同時拍打"
-  weather_cycle:
-    - state: "salt_glare"
-      probability: 0.45
-    - state: "hot_wind_salt_dust"
-      probability: 0.25
-    - state: "wetwood_mist"
+    speed_m_s_range: [0.5, 3.0]
+    gust_character: "林冠擋住大部分的風，水面幾乎不動；起風時先聽到樹頂的葉聲，接著才有水珠落下"
+  weather_cycle: # 層主構想：偶爾陽光，偶爾陰暗
+    - state: "sun_shafts"
+      probability: 0.35
+    - state: "overcast_gloom"
+      probability: 0.35
+    - state: "warm_rain"
       probability: 0.20
-    - state: "brief_condensation_rain"
+    - state: "ground_mist"
       probability: 0.10
 
 lighting:
@@ -47,7 +49,7 @@ zones:
     canon_status: "本計畫原創"
     temp_c_range: [24.0, 36.0]
     humidity_percent_range: [30, 48]
-    note: "鹽殼台地上的配水主城；鹽粉、蒸餾白汽、集露布與汲水塔鋼柱"
+    note: "搭在水上的木造主城；蒸餾白汽、集露布與汲水塔鋼柱"
   - zone_id: "floor-016-venasaxum-water-vein"
     name_zh: "維納薩克薩姆水脈"
     zone_tag: field
@@ -65,13 +67,21 @@ zones:
     humidity_percent_range: [62, 86]
     note: "樹根棧橋、葉面凝露與根道空洞；鹽塵低但足下不穩"
   - zone_id: "floor-016-wetwood-rainmarsh"
-    name_zh: "雨林沼澤子區"
+    name_zh: "濕木雨林"
     zone_tag: field
     spawn: false
-    canon_status: "社群貢獻 @isc777 Issue #112，Tier 2 整合"
-    temp_c_range: [23.0, 32.0]
-    humidity_percent_range: [78, 95]
-    note: "濕木林南端低窪，六至七成水面覆蓋、倒木成橋；環境聲隨危險度由鳥鳴轉為寂靜，鱷群接近時鳥鳴驟停"
+    canon_status: "層主 @isc777 構想，Issue #112"
+    temp_c_range: [24.0, 32.0]
+    humidity_percent_range: [82, 98]
+    note: "全層主體，約佔九成面積；六至七成水面深過人頂，靠倒木與泥島通行；鳥叫隨危險度減少"
+  - zone_id: "floor-016-drowned-throne"
+    name_zh: "沉木王沼"
+    zone_tag: boss_arena
+    spawn: false
+    canon_status: "AI 依層主構想擴寫，已由層主審閱"
+    temp_c_range: [23.0, 29.0]
+    humidity_percent_range: [90, 99]
+    note: "巨根圍成的圓形淺沼，三座水閘全開後鐵閘升起"
   - zone_id: "floor-016-salt-mirror-heatplain"
     name_zh: "鹽鏡熱原"
     zone_tag: field
@@ -121,7 +131,7 @@ sensory_details:
       temperature_feel: "冰涼黏稠，水位下降後露出鹽泥與舊刻痕"
       footstep_feedback: "腳步陷落約兩公分，拔腳時有吸吮聲，掩蓋不了行蹤"
   soundscape_layers:
-    ambient_bed: "熱風與鹽殼細碎脆響為底，汲脈鎮有蒸餾水滴與量水銅牌碰撞聲，濕木林有凝露滴落與根蛙叫聲，地下水道有持續水流低鳴"
+    ambient_bed: "雨林以鳥叫、蟲鳴與滴水為底，危險越高鳥叫越少，最後完全安靜；西側鹽脈露頭才有熱風與鹽殼脆響，汲脈鎮有蒸餾水滴與量水銅牌碰撞聲，濕木林有凝露滴落與根蛙叫聲，地下水道有持續水流低鳴"
     midground_events:
       - "配水廣場水位公告的銅鑼聲：正常一聲、配給兩聲、警戒三聲"
       - "鹽殼營地測脈錘敲擊裂縫的回音，空洞與實心音高不同"

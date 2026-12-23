@@ -20,6 +20,12 @@ const folder = 'docs/shared/avatar/'
 const first = 'docs/demos/floor-001/models/'
 const read = (path) => readFileSync(new URL(path, root))
 const data = (name) => JSON.parse(read('scripts/avatar/' + name + '.json'))
+const origins = data('provenance')
+function provenance(path, sha256) {
+  const [contributor, revision, updated, digest] = origins[path] ?? []
+  assert(digest === sha256, 'Update scripts/avatar/provenance.json for ' + path)
+  return { contributor, revision, updated, bytes: statSync(new URL(path, root)).size }
+}
 const clean = (name) => name.replaceAll('.', '')
 function glb(path) {
   const b = read(path)
@@ -79,16 +85,36 @@ function resources(parents) {
     const { doc, sha256 } = glb(path)
     const skins = (doc.skins ?? []).map((s) => rig(doc, s.joints, parents))
     const expressions = [...new Set(doc.meshes.flatMap((m) => m.extras?.targetNames ?? []))]
-    const check = !['players', 'npcs'].includes(type)
-      ? 'equipment'
-      : path.endsWith('/player_swordsman.glb')
-        ? 'procedural-11'
-        : !skins.length
-          ? 'needs-rig'
-          : skins.some((s) => s.missing.length || s.wrongParent.length)
-            ? 'needs-retarget-review'
-            : 'hierarchy-match-only'
+    const check =
+      type === 'reference'
+        ? 'external-reference'
+        : !['players', 'npcs'].includes(type)
+          ? 'equipment'
+          : path.endsWith('/player_swordsman.glb')
+            ? 'procedural-11'
+            : !skins.length
+              ? 'needs-rig'
+              : skins.some((s) => s.missing.length || s.wrongParent.length)
+                ? 'needs-retarget-review'
+                : 'hierarchy-match-only'
+    const info = models.find((m) => m.path === path || m.low_detail_path === path)
+    const preview = info?.preview_path ?? null
+    const sheet = info?.design_sheet_path ?? null
+    for (const file of [preview, sheet]) if (file) assert(statSync(new URL(file, root)).isFile(), file)
+    const triangles = doc.meshes
+      .flatMap((m) => m.primitives)
+      .reduce(
+        (n, p) => n + ((p.mode ?? 4) === 4 ? doc.accessors[p.indices ?? p.attributes.POSITION].count / 3 : 0),
+        0,
+      )
     assets.push({
+      ...provenance(path, sha256),
+      preview,
+      sheet,
+      en: info?.name_en ?? path.split('/').at(-1).slice(0, -4),
+      triangles,
+      materials: doc.materials?.length ?? 0,
+      height: info?.target_height_m ?? null,
       path,
       zh,
       type,
@@ -126,7 +152,7 @@ function resources(parents) {
     add('docs/demos/floor-010/models/vinish-' + name + '.glb', name, 'npcs', 'see vinish-CREDITS.txt')
   for (const name of ['Chen', 'Glen', 'Ian', 'Sera', 'Shino', 'Tiexin', 'Xiaoman', 'Zero'])
     add('docs/demos/floor-076/models/F076_' + name + '.glb', name, 'npcs')
-  add('docs/demos/floor-028/models/boss-sakuga-rigged.glb', '028 綁骨個案', 'npcs')
+  add('docs/demos/floor-028/models/boss-sakuga-rigged.glb', '黑岩狼王・朔牙', 'reference')
   unique(
     assets.map((x) => x.path),
     'asset',
@@ -210,11 +236,12 @@ export function build() {
     'legacy name',
   )
   return {
-    schema: 1,
+    schema: 2,
     ai_assisted: true,
     human_reviewed: false,
     avatar: AVATAR_SYSTEM_VERSION,
-    library: { path, sha256, profile: ACAL_BONE_PROFILE.profile },
+    appearance: JSON.parse(read('docs/demos/floor-056/hcs-share/npc-examples.json')).characters,
+    library: { path, ...provenance(path, sha256), sha256, profile: ACAL_BONE_PROFILE.profile },
     policy:
       'Only avatar@2 keys refer to main assets. Legacy metadata at 60 Hz is reference only. Check outfit, rig and rights separately.',
     routes,

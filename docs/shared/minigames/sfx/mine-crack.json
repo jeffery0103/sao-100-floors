@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "id": "mine-crack",
+  "title": "裂縫",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.2,
+  "gain": 0.43741,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.044,
+      "frequency": {
+        "from": 3800,
+        "to": 1600,
+        "curve": "exponential"
+      },
+      "gain": 0.95,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.018333,
+        "sustain": 0.32,
+        "release": 0.015714
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3800,
+        "to": 1600,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.052,
+      "duration": 0.037,
+      "frequency": {
+        "from": 4700,
+        "to": 2100,
+        "curve": "exponential"
+      },
+      "gain": 0.75,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.015417,
+        "sustain": 0.32,
+        "release": 0.013214
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 4700,
+        "to": 2100,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.099,
+      "duration": 0.07,
+      "frequency": {
+        "from": 2400,
+        "to": 850,
+        "curve": "exponential"
+      },
+      "gain": 0.8,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.029167,
+        "sustain": 0.32,
+        "release": 0.025
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 2400,
+        "to": 850,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.001,
+      "duration": 0.065,
+      "frequency": {
+        "from": 820,
+        "to": 400,
+        "curve": "exponential"
+      },
+      "gain": 0.27,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.027083,
+        "sustain": 0.32,
+        "release": 0.023214
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.098,
+      "duration": 0.07,
+      "frequency": {
+        "from": 590,
+        "to": 290,
+        "curve": "exponential"
+      },
+      "gain": 0.29,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.029167,
+        "sustain": 0.32,
+        "release": 0.025
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

@@ -1,12 +1,19 @@
 import { mkdir, readdir, readFile, writeFile, copyFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 
 const sampleRate = 22050;
 const musicDir = dirname(fileURLToPath(import.meta.url));
 const repoDir = resolve(musicDir, "..", "..", "..");
-const outputDir = join(repoDir, ".omc", "floor-024-work", "music-preview");
-const compareDir = join(repoDir, ".omc", "floor-024-work", "music-v2");
+// Preview output (WAV, loudness report) goes outside the repo; override with F024_WORK_DIR.
+const workDir = process.env.F024_WORK_DIR || join(tmpdir(), "floor-024-work");
+const outputDir = join(workDir, "music-preview");
+const compareDir = join(workDir, "music-v2");
+const winterPreview = join(workDir, "winter-preview");
+const loudnessReport = join(workDir, "loudness-report.md");
+const loudnessRows = [];
+const peakLimit = 10**(-1/20);
 const requested = process.argv.slice(2).map(name => name.replace(/\.json$/, ""));
 
 function midiToHz(midi) {
@@ -81,12 +88,22 @@ function normalizeStereo(left, right, targetDb = -18) {
   const rms = Math.sqrt(sum/Math.max(1,left.length*2));
   const target = 10**(targetDb/20);
   const rmsGain = rms>1e-8 ? target/rms : 1;
-  const peakGain = peak*rmsGain>0.92 ? 0.92/peak : rmsGain;
+  const peakGain = peak*rmsGain>peakLimit ? peakLimit/peak : rmsGain;
   for (let i=0;i<left.length;i++) {
     left[i]*=peakGain;
     right[i]*=peakGain;
   }
   return peakGain;
+}
+
+function measureLoudness(left, right) {
+  let sum=0, peak=0;
+  for (let i=0;i<left.length;i++) {
+    sum += left[i]*left[i]+right[i]*right[i];
+    peak = Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
+  }
+  const rms = Math.sqrt(sum/Math.max(1,left.length*2));
+  return {rmsDb:20*Math.log10(Math.max(rms,1e-12)), peakDb:20*Math.log10(Math.max(peak,1e-12))};
 }
 
 function render(track) {
@@ -136,6 +153,12 @@ function render(track) {
   const rightLow = applyLowpass(right, mix.lowpassHz ?? 9200);
   const [leftEcho,rightEcho] = addEcho(leftLow,rightLow,mix.echo);
   normalizeStereo(leftEcho,rightEcho,mix.targetLoudnessDb ?? -18);
+  let peak = 0;
+  for (let i=0;i<leftEcho.length;i++) peak = Math.max(peak,Math.abs(leftEcho[i]),Math.abs(rightEcho[i]));
+  if (peak > peakLimit) {
+    const gain = peakLimit/peak;
+    for (let i=0;i<leftEcho.length;i++) { leftEcho[i]*=gain; rightEcho[i]*=gain; }
+  }
   return { left:leftEcho, right:rightEcho, duration };
 }
 
@@ -172,6 +195,7 @@ const available = (await readdir(musicDir))
 const tracks = requested.length === 0 ? available : requested;
 await mkdir(outputDir, { recursive: true });
 await mkdir(compareDir, { recursive: true });
+await mkdir(winterPreview, { recursive: true });
 for (const id of tracks) {
   try {
     await copyFile(join(outputDir, `${id}.wav`), join(compareDir, `before-${id}.wav`));
@@ -182,8 +206,18 @@ for (const id of tracks) {
   if (!available.includes(id)) throw new Error(`找不到曲目：${id}`);
   const track = JSON.parse(await readFile(join(musicDir, `${id}.json`), "utf8"));
   const { left, right, duration } = render(track);
+  const loudness=measureLoudness(left,right);
+  const target=track.mix?.targetLoudnessDb ?? -18;
+  const deviation=loudness.rmsDb-target;
+  const status=Math.abs(deviation)<=3 ? "正常" : deviation>3 ? "過響" : "過小";
+  loudnessRows.push({id:track.id,rmsDb:loudness.rmsDb,peakDb:loudness.peakDb,target,status,category:"music"});
   const destination = join(outputDir, `${track.id}.wav`);
   await writeFile(destination, encodeWav(left, right));
   await writeFile(join(compareDir, `after-${track.id}.wav`), encodeWav(left, right));
+  if (track.id === "winter-night") {
+    await writeFile(join(winterPreview, "winter-night.wav"), encodeWav(left, right));
+  }
   console.log(`${track.id}.wav  ${duration.toFixed(3)} 秒  ${(left.length * 4 + 44).toLocaleString()} bytes`);
 }
+
+await mkdir(workDir, {recursive:true});

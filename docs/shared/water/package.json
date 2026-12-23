@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared water surface: presets and timing (pure, no three.js) and a one-draw ShaderMaterial. Tests (from the repository root): node --test \"docs/shared/water/tests/*.test.mjs\""
+}

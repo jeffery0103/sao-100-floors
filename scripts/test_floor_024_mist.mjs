@@ -7,6 +7,7 @@ import { mapData, createMapState } from '../docs/demos/floor-024/map-state.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { speeds, wish } from '../docs/demos/floor-024/mover.js';
 import { fogAt, fogPeak, nearestBuoy, buoys, lower } from '../docs/demos/floor-024/mist-isles.js';
+import { wanted } from '../docs/demos/floor-024/ambient.js';
 
 const read = name => JSON.parse(readFileSync(new URL('../docs/demos/floor-024/world/'+name+'.json',import.meta.url)));
 const world = read('data'), shapes = read('shapes'), city = createCity(read('city'));
@@ -88,4 +89,34 @@ test('the fog thickens towards the isles, the buoy bells ring within earshot, th
   assert.equal(nearestBuoy([1850,950],1850+bx,-950+bz).gain,1);
   assert.equal(nearestBuoy([1850,950],1850,-1100).gain,0);
   assert.ok(lower < 0 && Math.abs(lower+1.65) < 1e-9);
+  assert.ok(wanted('mist-isles',12).includes('amb-distant-bell'));
+});
+
+test('the bridgehead lamp posts stand outside the 2.6 m walkway, and the bend buoy is off the bridge', async () => {
+  const { headPosts, bridgeheads } = await import('../docs/demos/floor-024/harbor.js');
+  const [[x,y,a]] = bridgeheads;
+  for (const [px,py] of headPosts()) {
+    const across = Math.abs(-(px-x)*Math.sin(a)+(py-y)*Math.cos(a));
+    assert.ok(across > 1.3+.25,`post ${across.toFixed(2)} m from the centre line`);
+  }
+  const [bx,bz] = buoys[3];
+  // The bridge passes (1800, 943); the buoy floats 5 m or more to its side.
+  assert.ok(Math.hypot(1850+bx-1800,(950-bz)-943) > 5);
+});
+
+test('the low turf mounds on the satellite isles are walked over: the ground rises smoothly to their tops', () => {
+  const mounds = land.props.filter(p => p.kind === 'mound');
+  assert.equal(mounds.length,6);
+  for (const {center:[x,y],rise,reach} of mounds) {
+    const top = land.stand(x,y,.8+rise);
+    assert.ok(Math.abs(top-(.8+rise)) < 1e-9,'top of '+x+','+y+': '+top);
+    assert.ok(land.stand(x,y) !== null,'reachable from the isle level');
+    assert.equal(land.stand(x+reach+.1,y),.8,'flat beyond the mound');
+    // No step is higher than a walker climbs.
+    for (let d = 0; d < reach; d += .05) assert.ok(Math.abs(land.bump(x+d,y)-land.bump(x+d+.05,y)) < .05);
+  }
+  // From the west bridge landing straight over a mound to the far side, following the ground.
+  const p = {x:1811,z:-947.4};
+  follow(p,[[1812.56,945.94],[1816.54,945.32],[1815.5,950]]);
+  assert.ok(land.stand(p.x,-p.z) !== null);
 });

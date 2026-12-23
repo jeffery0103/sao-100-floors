@@ -1,0 +1,9 @@
+{
+  "_comment": "Optional opt-in external profile links for verified Top 10 contributors. Keys are case-insensitive GitHub logins; values are arrays of {label, url} using https:// only. Reviewed by maintainers via PR.",
+  "links": {
+    "kttcat": [
+      { "label": "ProjectGO", "url": "https://kttcat.github.io/ProjectGO/" },
+      { "label": "GitHub", "url": "https://github.com/kttcat" }
+    ]
+  }
+}

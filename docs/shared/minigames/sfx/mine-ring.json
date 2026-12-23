@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "mine-ring",
+  "title": "清脆敲擊",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.5,
+  "gain": 0.45,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.03,
+      "frequency": {
+        "from": 5200,
+        "to": 2400,
+        "curve": "exponential"
+      },
+      "gain": 0.6,
+      "envelope": {
+        "attack": 0.002,
+        "decay": 0.012,
+        "sustain": 0.3,
+        "release": 0.012
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 5200,
+        "to": 2400,
+        "q": 1.4
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.002,
+      "duration": 0.28,
+      "frequency": {
+        "from": 2350,
+        "to": 2310,
+        "curve": "exponential"
+      },
+      "gain": 0.35,
+      "envelope": {
+        "attack": 0.002,
+        "decay": 0.2,
+        "sustain": 0.25,
+        "release": 0.2
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.002,
+      "duration": 0.32,
+      "frequency": {
+        "from": 3530,
+        "to": 3500,
+        "curve": "exponential"
+      },
+      "gain": 0.18,
+      "envelope": {
+        "attack": 0.002,
+        "decay": 0.12,
+        "sustain": 0.2,
+        "release": 0.15
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

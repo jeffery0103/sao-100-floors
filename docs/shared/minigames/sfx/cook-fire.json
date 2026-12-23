@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "id": "cook-fire",
+  "title": "點火",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.31,
+  "gain": 0.395387,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.047,
+      "frequency": {
+        "from": 4100,
+        "to": 1450,
+        "curve": "exponential"
+      },
+      "gain": 0.8,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.019583,
+        "sustain": 0.32,
+        "release": 0.016786
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 4100,
+        "to": 1450,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.031,
+      "duration": 0.2,
+      "frequency": {
+        "from": 780,
+        "to": 2300,
+        "curve": "exponential"
+      },
+      "gain": 0.95,
+      "envelope": {
+        "attack": 0.05,
+        "decay": 0.083333,
+        "sustain": 0.58,
+        "release": 0.071429
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 780,
+        "to": 2300,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.042,
+      "duration": 0.11,
+      "frequency": {
+        "from": 280,
+        "to": 450,
+        "curve": "exponential"
+      },
+      "gain": 0.22,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.045833,
+        "sustain": 0.32,
+        "release": 0.039286
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

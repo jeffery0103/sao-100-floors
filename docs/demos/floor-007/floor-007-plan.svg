@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1800" viewBox="-450 -450 900 900" font-family="Segoe UI,Microsoft JhengHei,Noto Sans CJK TC,PingFang TC,sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
 <title id="title">第七層全層規劃圖（900m）</title>
-<desc id="desc">北朝上，900 × 900 公尺。東為 X 正向，南為 Z 正向。中心 demo 可玩區 r=113m；框外座標為灰盒暫定，非 canon。沃爾普塔、轉移門與第二城預留區（東北沿岸）位置暫定，僅規劃預留。</desc>
+<desc id="desc">北朝上，900 × 900 公尺。東為 X 正向，南為 Z 正向。中心 demo 可玩區 r=113m；框外座標為灰盒暫定，非 canon。沃爾普塔位置暫定；Lectio 萊克西奧主城（東北海岸山城）完整可走，傳送門廣場/旅店/市集/勞務，傳送門與港口連通鬥技場。</desc>
 <defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#000" fill-opacity=".10"/><path d="M0 0V14" stroke="#5b6b7a" stroke-width="2" stroke-opacity=".35"/></pattern><g id="tree"><circle r="7" fill="#5e9c52"/><circle cx="-3" cy="-3" r="4.5" fill="#79b46a"/></g><clipPath id="floor"><circle r="450"/></clipPath></defs>
 <g id="geography">
 <rect x="-450" y="-450" width="900" height="900" fill="#aad3df"/>
@@ -44,11 +44,11 @@
 <rect x="-7.0" y="-7.0" width="14" height="14" rx="10" transform="rotate(0 0 58)" fill="#2aa198" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="轉移門" data-provisional="true"/>
 <rect x="-13.0" y="-13.0" width="26" height="26" rx="10" transform="rotate(0 -150 -30)" fill="#8e6cc8" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="迷宮塔" data-provisional="false"/>
 <rect x="-15.0" y="-12.0" width="30" height="24" rx="10" transform="rotate(0 -107 -98)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="特里布拉" data-provisional="false"/>
-<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="萊克西奧" data-provisional="false"/>
+<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="山路驛站" data-provisional="false"/>
 <rect x="-12.0" y="-12.0" width="24" height="24" rx="10" transform="rotate(0 -60 -150)" fill="#5e9c52" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="哈林樹宮" data-provisional="false"/>
 <rect x="-16.0" y="-13.0" width="32" height="26" rx="10" transform="rotate(0 -255 205)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="沃爾普塔" data-provisional="true"/>
 <ellipse cx="255" cy="-205" rx="62" ry="44" transform="rotate(-38 255 -205)" fill="#e08a3c" fill-opacity=".14" stroke="#e08a3c" stroke-width="2.5" stroke-dasharray="9 7"/>
-<rect x="-17.0" y="-13.0" width="34" height="26" rx="10" transform="rotate(0 255 -205)" fill="#e08a3c" fill-opacity=".45" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="6 4" data-name="第二城預留區" data-provisional="true"/>
+<rect x="-17.0" y="-13.0" width="34" height="26" rx="10" transform="rotate(0 255 -205)" fill="#e08a3c" fill-opacity=".45" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="6 4" data-name="Lectio 萊克西奧主城"/>
 </g>
 <g id="houses">
 <rect x="-5" y="-4" width="10" height="8" rx="1.5" transform="rotate(47 56 -52)" fill="#e8dfc8" stroke="#c9bfa6" stroke-width="1"/>
@@ -253,21 +253,22 @@
 <circle r="281.5" fill="none" stroke="url(#hatch)" stroke-width="337"/>
 <circle r="113" fill="none" stroke="#3b7dd8" stroke-width="3" stroke-dasharray="10 7"/>
 <circle r="450" fill="none" stroke="#d8b25c" stroke-width="4"/>
+<g id="switchback-roads" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M74 -54L94 -82L112 -66L136 -90L154 -74L178 -98L196 -82L220 -106L238 -122L248 -142L196 -155.5L242 -169L196 -182.5L242 -196L196 -209.5L242 -223L210 -237L255 -250" stroke="#ffffff" stroke-width="7" opacity=".85"/><path d="M74 -54L94 -82L112 -66L136 -90L154 -74L178 -98L196 -82L220 -106L238 -122L248 -142L196 -155.5L242 -169L196 -182.5L242 -196L196 -209.5L242 -223L210 -237L255 -250" stroke="#e8b84b" stroke-width="4"/><path d="M-58 -70L-76 -78L-64 -94L-84 -101L-91 -98" stroke="#ffffff" stroke-width="6" opacity=".85"/><path d="M-58 -70L-76 -78L-64 -94L-84 -101L-91 -98" stroke="#c9a86a" stroke-width="3.5"/></g>
 <g id="labels" font-size="21" font-weight="600" fill="#37424e" style="paint-order:stroke" stroke="#ffffff" stroke-width="5">
 <text x="25.0" y="-71" text-anchor="start">賭場</text>
 <text x="34.0" y="7" text-anchor="start">鬥技場</text>
 <text x="15.0" y="65" text-anchor="start">轉移門（暫定）</text>
 <text x="-171.0" y="-23" text-anchor="end">迷宮塔</text>
 <text x="-130.0" y="-91" text-anchor="end">特里布拉</text>
-<text x="154.0" y="-111" text-anchor="start">萊克西奧</text>
+<text x="154.0" y="-111" text-anchor="start">山路驛站</text>
 <text x="-80.0" y="-143" text-anchor="end">哈林樹宮</text>
 <text x="-279.0" y="212" text-anchor="end">沃爾普塔（暫定）</text>
-<text x="255" y="-238" text-anchor="middle">第二城預留區（暫定）</text>
+<text x="255" y="-238" text-anchor="middle">Lectio 萊克西奧（主城）</text><text x="255" y="-218" text-anchor="middle" font-size="14" fill="#8a5a20">港區 y≈3.5</text><text x="255" y="-201" text-anchor="middle" font-size="14" fill="#8a5a20">嵌坡住宅 y11.5–51.5</text><text x="255" y="-184" text-anchor="middle" font-size="14" fill="#8a5a20">瞭望塔 y55</text>
 <text x="-95" y="-345" text-anchor="middle" font-size="24">哈林森林</text>
 <text x="0" y="140" text-anchor="middle" fill="#3b7dd8" font-size="19">目前活動範圍（Demo r=113m）</text>
 <text x="300" y="-330" font-size="22" fill="#5b6b7a">未探索</text>
 <text x="-400" y="120" font-size="22" fill="#5b6b7a">未探索</text>
-</g>
+<text x="-24" y="80" text-anchor="end" font-size="16">⚓ 南岸港口</text><text x="312" y="-132" text-anchor="middle" font-size="16">⚓ Lectio 港口</text></g>
 <g id="key">
 <rect x="-438" y="-438" width="330" height="74" rx="12" fill="#ffffff" fill-opacity=".92"/>
 <text x="-420" y="-404" font-size="27" font-weight="700" fill="#26313c">第 7 層全層地圖</text>

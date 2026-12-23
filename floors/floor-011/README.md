@@ -3,7 +3,8 @@ floor: 11
 name_zh: "第 11 層：塔夫特主城與鋼鐵橋谷"
 name_en: "Floor 11: Taft and the Steel Bridge Canyon"
 status: "review"
-floor_keeper: "@james941022"
+floor_keeper: "community-open"
+pioneer_draft: "@james941022"
 canon_anchor: true
 diameter_km: 9.0
 recommended_level: "21-24"

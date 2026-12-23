@@ -65,3 +65,9 @@ bgm.stop({ fadeMs: 1200 });     // 勝利碎裂與結算前平順淡出
 | `plains` | `demos/floor-001/audio/floor-001-emerald-plains.ogg` | 踏出城鎮／翡翠草原野外 BGM | `170.0 s` | `1,613.6 KB` | `出了城镇范围` |
 | `combat` | `demos/floor-001/audio/floor-001-field-combat.ogg` | 一般打怪／圈外戰鬥 BGM | `172.0 s` | `1,707.3 KB` | `打怪音效` |
 | `boss` | `demos/floor-001/audio/floor-001-boss-illfang.ogg` | 守層 Boss 死鬥 BGM | `64.1 s` | `869.0 KB` | `打boss音效` |
+
+### 季節／全塔共用主題曲（節慶特別篇）
+
+| 曲目 ID | 檔案路徑（相對 `docs/`） | 用途場景 | 時長 | 壓縮後大小 | 備註 |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `christmas` | `demos/floor-001/audio/bgm-christmas.ogg` | 聖誕節專用遊戲背景音樂／雪景與冬季節慶活動 | `57.7 s` | `927.3 KB` | 完整全塔共用曲目清單見 [`audio/bgm/README.md`](../../../audio/bgm/README.md) |

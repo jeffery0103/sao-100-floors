@@ -533,7 +533,11 @@ export async function createAincradPhysics(groundFriction = 0.75) {
 
 ## 9. 🎮 跨端操控、手把雙馬達震動與 GPU 三檔自動畫質分級
 
-- 操控支援：鍵鼠（WASD 移動、左鍵斬擊／蓄力劍技、右鍵彈反、Space 閃避、Q 呼叫 `Switch!`、Tab 鎖敵、F 捏結晶）+ **Gamepad API 手把（彈反與 Boss 重踏觸發 `vibrationActuator.playEffect('dual-rumble', ...)` 雙馬達震動）** + 行動端自適應觸控。
+<!-- ai_assisted: true · human_reviewed: false · RFC-0004 desktop migration -->
+- **桌面鍵鼠現行預設不變**。WASD 移動、左鍵斬擊／蓄力劍技、右鍵彈反、Space 閃避、Q 呼叫 `Switch!`、Tab 鎖敵、F 捏結晶。新建與既有樓層均維持現行預設，保留既有操作相容性。
+- **RFC-0004 候選鍵位，僅供選用試行**。有意試行的樓層可依 [S08](systems/integration/README.md) 接入[共用鍵鼠模組](docs/shared/desktop-input/README.md)。試行版探索與戰鬥共用[候選鍵表](rfcs/0004-unified-desktop-input.md#預設鍵位)，例如 F 互動、E 劍技、Q 爆發、Space 跳躍、Tab 輪盤。缺少對應能力時不得借鍵。新舊監聽互斥，保留原版供回退。
+- **正式切換條件**。依 [#297 決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/297)，先以隔離實機與真人盲測比較右鍵彈反和右鍵閃避／衝刺（後者須提供免開輪盤的即時彈反入口），並比較閃避 A 放開判定與 B 按下即閃。每項測試須達 10 次至少成功 9 次、零誤觸且不低於原版。通過測試並完成至少 72 小時的 Tier 4 公開討論、取得社群共識後，才可正式切換預設。
+- **其他裝置**沿用原有支援。**Gamepad API 手把（彈反與 Boss 重踏觸發 `vibrationActuator.playEffect('dual-rumble', ...)` 雙馬達震動）** + 行動端自適應觸控。
 - **GPU** 三檔自動分級：
   - **Ultra（獨顯 / Apple Silicon）**：`1.55x` DPR + 全解析度體積霧 + 14-tap Contact AO + 雙平面即時水體反射。
   - **High（主流筆電）**：`1.35x` DPR + 半解析度霧氣與反射緩衝 + 單層 2048 px 陰影 + 8-tap Contact AO。

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "column-metal-groan",
+  "title": "巨柱金屬伸縮",
+  "category": "floor-049",
+  "zone": "谷底（全夜最明顯）",
+  "purpose": "近次聲底噪",
+  "description": "24 Hz 附近的正弦與 36 Hz 三角波緩慢漂移，加一絲帶通噪音的金屬應力聲；可循環。",
+  "original": true,
+  "duration": 14,
+  "gain": 0.5,
+  "stackable": false,
+  "loop": true,
+  "layers": [
+    {"source":"oscillator","waveform":"sine","start":0,"duration":12,"frequency":{"from":24,"to":27,"curve":"linear"},"gain":0.5,"envelope":{"attack":3,"decay":1,"sustain":0.9,"release":2},"filter":{"type":"lowpass","from":100,"to":100,"q":0.7}},
+    {"source":"oscillator","waveform":"triangle","start":1,"duration":11,"frequency":{"from":36,"to":33,"curve":"linear"},"gain":0.3,"envelope":{"attack":3,"decay":1,"sustain":0.8,"release":2},"filter":{"type":"lowpass","from":160,"to":160,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":3,"duration":9,"frequency":{"from":112,"to":94,"curve":"exponential"},"gain":0.05,"envelope":{"attack":2.5,"decay":1,"sustain":0.5,"release":2},"filter":{"type":"bandpass","from":105,"to":90,"q":6}},
+    {"source":"noise","start":0,"duration":12,"frequency":{"from":1000,"to":1000,"curve":"linear"},"gain":0.15,"envelope":{"attack":3,"decay":1,"sustain":0.7,"release":2},"filter":{"type":"lowpass","from":90,"to":120,"q":0.7}}
+  ]
+}

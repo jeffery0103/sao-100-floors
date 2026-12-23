@@ -98,6 +98,12 @@ durability:
     - {tier: "霧", max_effective: 2.5}
     - {tier: "蝕", max_effective: 4.0}
     - {tier: "暴蝕", max_effective: null}
+  wear_state_tiers:  # interfaces.md §6.19：界線與研磨50%/修理包35%天花板同尺；高於0性能恆定，歸零降效不沒收
+    - {tier: "完好", min_percent_exclusive: 50}
+    - {tier: "磨損", min_percent: 35, max_percent: 50}
+    - {tier: "蝕損", min_percent_exclusive: 10, max_percent_exclusive: 35, alert_on_enter: true}
+    - {tier: "瀕崩", min_percent_exclusive: 0, max_percent: 10, alert_on_enter: true}
+    - {tier: "崩口", percent: 0, weapon_damage_factor: 0.25, seam_break_points: 0, shield_block_factor: 0.5, armor_part_defense: 0, claw_hook_anchor: false, max_durability_loss: 0}
   note: "野外修理包僅應急，完整修復與防鏽鍍層需回 48/50 層；自助研磨台上限 50% 不變（zones.md 樞紐經濟）"
 
 acoustics:
@@ -224,6 +230,24 @@ sensory_details:
   sound: "鋼索溫差呻吟、遠處規律敲擊、坑底風聲像呼吸、鋼板腳步回聲"
   smell: "鐵鏽、潮濕金屬、積水與機油"
   touch: "下降氣流的持續推力、鋼板震動傳到腳底、鏽霧在皮膚上的濕冷"
+  soundscape_layers:
+    ambient_bed: "坑底風聲（下降氣流穿過通風井，像呼吸）、鋼索溫差呻吟、鏽霧中遠處滴水與積水輕響"
+    midground_events:
+      - "遠處規律敲擊（巡邏信號編碼，與 50 層阿爾格特開市鐘同調）"
+      - "鋼板腳步回聲（沿鋼構傳播）"
+      - "警報鈴（穿越鋼索簾幕時敲響）"
+    spatial_acoustics: "鋼構傳聲：腳步與劍擊沿鋼板傳播、單拉怪變拉一隊；結構聲（鋼索呻吟、坑底風聲）停止 = 巡邏編制接近的安靜預警"
+  tactile_surfaces:
+    - {material: "鋼板（乾燥）", friction: 0.6}
+    - {material: "鋼板（鏽霧濕滑）", friction: 0.35}
+    - {material: "鷹架木板", friction: 0.7}
+    - {material: "下坑積水與泥濘", friction: 0.25}
+    - {material: "蜂蜜色鏽跡鋼索（可攀爬）", friction: 0.8}
+  olfactory_scents:
+    - {source: "鏽霧與鏽蝕鋼構", note: "鐵鏽味，高度越高越濃"}
+    - {source: "潮濕金屬與維修殘油", note: "機油混潮氣，環道封死門附近最明顯"}
+    - {source: "下坑積水", note: "積水與濕泥的悶味"}
+    - {source: "熊窩火圈", note: "柴火煙味，全層唯一暖味，A 區避風凹室"}
 
 npc:
   sole_npc: "SmileBear"

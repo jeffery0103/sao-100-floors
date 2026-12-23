@@ -33,7 +33,8 @@ for name in ('geography', 'streets', 'landmarks', 'houses'):
             continue
         if el.tag.endswith('rect') and 'transform' in a:
             angle, x, z = map(float, a['transform'][7:-1].split())
-            data['boxes'].append([x, z, float(a['width']), float(a['height']), angle, name == 'landmarks'])
+            data['boxes'].append([x, z, float(a['width']), float(a['height']), angle, name == 'landmarks',
+                                  *([int(a['data-lot'])] if 'data-lot' in a else [])])
         elif el.tag.endswith('path'):
             fill = a['fill']
             if fill.startswith('url'):

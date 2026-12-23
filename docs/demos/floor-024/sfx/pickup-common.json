@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "pickup-common",
+  "title": "普通拾取",
+  "purpose": "拾取一般掉落物",
+  "description": "木質中頻單擊帶短上滑，乾淨不搶鏡。",
+  "original": true,
+  "duration": 0.24,
+  "gain": 0.37,
+  "stackable": true,
+  "mix": { "lowpassHz": 5200, "echo": { "delayMs": 55, "feedback": 0.10, "mix": 0.06 }, "targetLoudnessDb": -20 },
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0, "duration": 0.13,
+      "frequency": { "from": 480, "to": 650, "curve": "linear" }, "gain": 0.42,
+      "envelope": { "attack": 0.003, "decay": 0.045, "sustain": 0.18, "release": 0.08 },
+      "filter": { "type": "lowpass", "from": 5600, "to": 2600, "q": 0.9 }
+    },
+    {
+      "source": "noise", "start": 0, "duration": 0.045,
+      "frequency": { "from": 2100, "to": 1300, "curve": "linear" }, "gain": 0.12,
+      "envelope": { "attack": 0.001, "decay": 0.018, "sustain": 0.08, "release": 0.02 },
+      "filter": { "type": "bandpass", "from": 2600, "to": 1800, "q": 1.7 }
+    }
+  ]
+}

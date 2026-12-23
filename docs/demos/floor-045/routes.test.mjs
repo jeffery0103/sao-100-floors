@@ -29,8 +29,8 @@ import {canals,plateau,streams,wet} from './map.mjs';
 
 assert.equal(ground(-1100,-900),plateau?105:85);
 assert.equal(places.length,34);
-assert.equal(roads.length,256);
-assert.equal(streams.length,175);
+assert.equal(roads.length,263);
+assert.equal(streams.length,177);
 
 for(const path of canals){
  for(let k=1;k<path.length;k++){
@@ -145,17 +145,34 @@ for(const path of [...avenues,...gardenWalks,...circuits]){
 assert.ok(lots.every(({x,z})=>!wet(x,z)&&!canWalk(x,z)));
 console.log(streams.length,'channels downhill or level,',lots.length,'parcels, all city avenues walked in both directions');
 
-import {drops,levels,spillways,stairCount,stairAxes} from './map.mjs';
+import {drops,levels,spillways,channels,profiles,waterLevelAt,roadBed} from './map.mjs';
 for(const [i,z] of drops.entries()){
- const n=stairCount(i),rise=(levels[i]-levels[i+1])/n;
- assert.ok(rise<=.17&&20/n>=.28);
+
  for(const x of spillways){
   assert.ok(Math.abs(ground(x,z)-levels[i])<1e-6);
   assert.ok(Math.abs(ground(x,z+20)-levels[i+1])<1e-6);
   assert.ok(wet(x,z+10)&&!canWalk(x,z+10));
  }
- for(const x of stairAxes){
-  for(let j=0;j<n;j++)assert.ok(Math.abs(height(x,z+20*(j+.5)/n)-(levels[i]+.52-j*rise))<1e-6);
+}
+// Verify the actual hydraulic and walking rules, independently of terrain.
+for(const a of channels.values()){
+ let previous=Infinity;
+ for(const {y} of a.cuts){assert.ok(y<=previous+1e-6,'reverse fall '+a.e);previous=y}
+}
+for(const a of profiles.values()){
+ let count=0;
+ for(const [i,p] of a.sections.entries()){
+  if(p.kind==='road')assert.ok(Math.abs(p.end-p.y)<=.18001*(p.r-p.l),'steep ramp '+a.e);
+  if(p.kind==='step'){
+   assert.ok(p.r-p.l>.29999&&p.r-p.l<.32001&&Math.abs(p.rise)<=.17001);
+   assert.ok(++count<=16);
+   assert.ok(!wet(...a.point(p.l)),'wet stair '+a.e);
+  }else count=0;
+  if(p.kind==='bridge'||p.kind==='landing')assert.equal(p.y,p.end);
+  if(i){
+   const last=a.sections[i-1];
+   assert.ok(Math.abs(last.end+last.rise-p.y)<.001,'broken profile '+a.e);
+  }
  }
 }
 // Complete journeys, including the seams between the previous and new streets.
@@ -272,7 +289,7 @@ console.log(trunks.length,'main reaches,',branches.length,'branches, 5 level lak
 
 // The summit reach has a real transverse profile. Monotone centreline
 // samples alone would also pass for a painted strip across a hillside.
-import {outlet,gorgeEdges,bridge,freeboard} from './map.mjs';
+import {outlet,gorgeEdges,bridge} from './map.mjs';
 assert.equal(gorgeEdges.size,outlet.length-1);
 for(let i=1;i<outlet.length;i++){
  const [x,z,y,w]=outlet[i-1], [u,v,h,r]=outlet[i];
@@ -310,7 +327,7 @@ scene.traverse(mesh=>{
     Math.abs(color.getY(i)-riverTint.g)>1e-6||Math.abs(color.getZ(i)-riverTint.b)>1e-6)continue;
   const x=position.getX(i),y=position.getY(i);
   assert.ok(Math.hypot(x,z)<=R+.001,'water outside floor');
-  assert.ok(y>=3.03&&y<4.1&&Math.abs(y-ground(x,z)+freeboard)<.001,'raised outlet '+[x,y,z]);
+  assert.ok(y>=3.03&&y<4.1&&Math.abs(y-waterLevelAt(x,z))<.001,'raised outlet '+[x,y,z]);
   outerRadius=Math.max(outerRadius,Math.hypot(x,z));
   mouthVertices++;
  }
@@ -345,6 +362,16 @@ assert.equal(spurRay.intersectObjects(scene.children,true).length,0,'spur railin
 console.log('Waterworks: eleven return routes, static obstacles and open portal OK');
 // Catch geometry rather than just declarations. Read the actual CPU meshes.
 const surfaces=scene.children.filter(m=>m.geometry?.attributes.channel);
+let pools=0;
+for(const mesh of surfaces){
+ const {position,channel}=mesh.geometry.attributes;
+ for(let i=0;i<channel.count;i+=3)if(channel.getX(i)>0||channel.getX(i)===-2){
+  assert.equal(position.getY(i),position.getY(i+1));
+  assert.equal(position.getY(i),position.getY(i+2));
+  pools++;
+ }
+}
+assert.ok(pools>100);
 assert.ok(lots.length>800);
 for(const [i,p] of lots.entries()){
  for(const q of lots.slice(i+1)){
@@ -366,11 +393,12 @@ for(const [x,z,u,v] of roads){
   const X=x+(u-x)*k/L,Z=z+(v-z)*k/L;
   if(!wet(X,Z,-.4)||Math.abs(X-550)<46&&Z>=-1443&&Z<=-1231||
      Math.abs(X-595)<3&&Z< -552&&Z> -576||Math.abs(X+865)<12&&Math.abs(Z-1550)<4)continue;
-  const y=ground(X,Z);
-  const ray=new T.Raycaster(new T.Vector3(X,y+1,Z),new T.Vector3(0,-1,0),0,2.1);
-  const layers=ray.intersectObjects(surfaces,false).map(h=>h.point.y-y);
-  assert.ok(layers.some(h=>Math.abs(h+freeboard)<.003),'missing water '+[X,Z,layers]);
-  assert.ok(layers.some(h=>Math.abs(h-.52)<.082),'missing deck '+[X,Z,layers]);
+  const deck=roadBed(X,Z),water=waterLevelAt(X,Z);
+  const ray=new T.Raycaster(new T.Vector3(X,deck+2,Z),new T.Vector3(0,-1,0));
+  const layers=ray.intersectObjects(surfaces,false).map(h=>h.point.y);
+  assert.ok(layers.some(h=>Math.abs(h-water)<.003),'missing water '+[X,Z,water,layers]);
+  assert.ok(layers.some(h=>Math.abs(h-deck)<.003),'missing deck '+[X,Z,deck,layers]);
+  assert.ok(deck-water>=1.699,'clearance '+[X,Z,deck,water]);
   crossings++;
   break;
  }
@@ -399,11 +427,19 @@ for(const [i,[a,b,c,d]] of roads.entries()){
   run=wet(x,z)?run+1:0;
   longest=Math.max(longest,run);
  }
- for(const [x,z,u,v] of roads.slice(i+1)){
+ for(const edge of roads.slice(i+1)){
+  const [x,z,u,v]=edge;
   const du=u-x,dv=v-z,det=dx*dv-dz*du;
   if(Math.abs(det)<1e-7)continue;
   const t=((x-a)*dv-(z-b)*du)/det,s=((x-a)*dz-(z-b)*dx)/det;
   if(t< -1e-6||s< -1e-6||t>1.000001||s>1.000001)continue;
+  const arm=profiles.get(roads[i]),other=profiles.get(edge);
+  if(arm&&other){
+   const A=arm.section(arm.L*t),B=other.section(other.L*s);
+   assert.ok(A.kind==='landing'||A.kind==='bridge');
+   assert.equal(A.y,B.y,'shared landing '+[a,b,x,z]);
+   assert.equal(B.y,B.end);
+  }
   assert.ok(!wet(a+t*dx,b+t*dz),'water junction '+[i,a+t*dx,b+t*dz]);
   junctions++;
  }
@@ -430,3 +466,14 @@ for(const path of [[[-985,850],[-886,650],[-621,650],[-510,410],[-560,60]],
  }
 }
 console.log('Dry crossings (pairwise)',junctions,'longest wet run',longest,'max boardwalk grade',grade);
+
+// Switching from flight must not silently return to the previous waypoint.
+import {landingNear} from './map.mjs';
+for(const [,x,z] of places)assert.deepEqual(landingNear(x,z),[x,z]);
+for(const [x,z] of [[0,0],[R+210,0],...lakes,...lots.slice(0,50).map(p=>[p.x,p.z])]){
+ const site=landingNear(x,z);
+ assert.ok(site&&canWalk(...site),'no landing '+[x,z]);
+ assert.ok(Math.hypot(x-site[0],z-site[1])<=512);
+}
+assert.deepEqual(landingNear(384,-3),[384,-3]);
+console.log('Flight landing at destinations, tower, boundary, lakes and parcels OK');

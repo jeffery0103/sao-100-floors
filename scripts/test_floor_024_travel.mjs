@@ -6,6 +6,7 @@ import { createActions } from '../docs/demos/floor-024/actions.js';
 import { createMapState, mapData, inside } from '../docs/demos/floor-024/map-state.js';
 import { createCity } from '../docs/demos/floor-024/city-map.js';
 import { createLand } from '../docs/demos/floor-024/land.js';
+import { nearby, progress, progress2 } from '../docs/demos/floor-024/quest.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { field as sunkenTown } from '../docs/demos/floor-024/sunken-plan.js';
 import { field as reedShore } from '../docs/demos/floor-024/reed-ground.js';
@@ -63,11 +64,12 @@ test('a stone works once its place has been walked to, not when only seen or on 
 
 test('arrival spots are clear to stand on, near their stone and away from quest targets', () => {
   const opened = data.places.filter(p => p.open);
-  assert.deepEqual(opened.filter(p => p.stone).map(p => p.id).sort(),['dawn-harbor','duel-island','mist-isles','panareze','reed-shore','sunken-town']);
+  assert.deepEqual(opened.filter(p => p.stone).map(p => p.id).sort(),['dawn-harbor','duel-island','mist-isles','old-sluice','panareze','reed-shore','sunken-town']);
   for (const {id,arrive:[x,y],stone,outline,level} of opened) {
     for (let i=0;i<40;i++) {
       const r = (i%4+1)/4, a = i*Math.PI/20, px = x+r*Math.cos(a), py = y+r*Math.sin(a);
       assert.notEqual(city.stand(px,py,level,land.on) ?? land.stand(px,py,level),null,id+' '+px+', '+py);
+      assert.equal(nearby({x:px,z:-py},isle.spots),null,id);
     }
     assert.ok(inside([x,y],outline) && inside(stone,outline),id);
     const far = gap([x,y],stone);
@@ -155,7 +157,7 @@ test('every refusal gives its own text and leaves the player alone', () => {
   assert.equal(travel.view().blocked,'');
   refused('duel-island','還沒走到過這裡');
   refused('panareze','你已經在這裡');
-  for (const id of [...planned,'old-sluice','nowhere',undefined]) refused(id,'這裡尚未開放');
+  for (const id of [...planned,'nowhere',undefined]) refused(id,'這裡尚未開放');
   assert.equal(travel.request('dawn-harbor'),'');
   assert.equal(travel.request('dawn-harbor'),'正在傳送');
 });
@@ -201,8 +203,9 @@ test('input is let go during a trip and the camera turns to the planned heading'
   assert.equal(actions.yaw,-.29);
 });
 
-test('a trip does not change the map record', async () => {
-  const storage = memory({[key]:both});
+test('a trip changes neither quest records nor the map record', async () => {
+  const storage = memory({[key]:both}), first = progress(storage), second = progress2(storage);
+  first.record('logbook'); second.record();
   const before = [...storage.items], game = setup({storage});
   game.travel.request('dawn-harbor');
   await run(game.travel,.6);
@@ -211,15 +214,15 @@ test('a trip does not change the map record', async () => {
   assert.deepEqual([...storage.items],before);
 });
 
-test('review opens all seven stones and never saves', async () => {
+test('review opens all eight stones and never saves', async () => {
   const {travel,map,moves,player,storage} = setup({review:true});
-  assert.equal(travel.view().points.length,8);
-  for (const id of [...planned,'reed-shore','sunken-town','duel-island','dawn-harbor','mist-isles','panareze']) {
+  assert.equal(travel.view().points.length,9);
+  for (const id of [...planned,'old-sluice','reed-shore','sunken-town','duel-island','dawn-harbor','mist-isles','panareze']) {
     assert.equal(travel.request(id),'',id);
     await run(travel,.6);
     map.update(player.point,.1);
   }
-  assert.equal(moves.length,7);
+  assert.equal(moves.length,8);
   assert.equal(storage.writes,0);
 });
 test('the training yard can be travelled to without having been walked to', async () => {
@@ -229,4 +232,46 @@ test('the training yard can be travelled to without having been walked to', asyn
   assert.equal(moves.at(-1),'training-yard');
   assert.equal(city.stand(...yard.arrive,yard.level),yard.level);
   assert.ok(Math.hypot(yard.arrive[0]-yard.stone[0],yard.arrive[1]-yard.stone[1]) < 2.6);
+});
+
+// The phone checklist: every scene has a stone; ?travel=all opens them all; in normal play each waits until visited.
+import { stops, checklist, allOpen } from '../docs/demos/floor-024/travel-stops.js';
+import { field as lockChamber } from '../docs/demos/floor-024/chamber-plan.js';
+const fullLand = createLand(data,city,[sunkenTown,reedShore,lockChamber]);
+const tour = (options = {}) => {
+  let here = [0,0];
+  const storage = options.storage ?? memory(), map = createMapState(data,() => storage,false);
+  const travel = createTravel({map,stops,store:storage,at:() => here,move:() => {},...options});
+  return {travel,map,storage,go:p => { here = p; map.update(p,.1); travel.step(.1); }};
+};
+
+test('every scene of the phone checklist has a travel stone that stands on ground', () => {
+  const {travel} = tour({all:true});
+  const ids = travel.points().map(p => p.place.id);
+  for (const [name,id] of Object.entries(checklist)) {
+    assert.ok(ids.includes(id),name);
+    const p = travel.place(id);
+    if (p.stop) assert.notEqual(fullLand.stand(p.arrive[0],p.arrive[1],p.level),null,name+' arrival is walkable');
+  }
+});
+
+test('?travel=all opens every stone and lists it on the map', () => {
+  assert.equal(allOpen('?travel=all'),true);
+  assert.equal(allOpen('?travel=1'),false);
+  const {travel} = tour({all:true});
+  for (const id of Object.values(checklist)) assert.ok(travel.usable(id),id);
+  assert.deepEqual(new Set(travel.view().points.map(p => p.id)),new Set(travel.points().map(p => p.place.id)));
+  assert.equal(travel.request('bellback-arena'),'');
+});
+
+test('in normal play a stone must be visited first, and a visited stop is remembered', () => {
+  const t = tour();
+  for (const id of ['dawn-harbor','channel-causeway','bellback-arena','mist-isles']) assert.equal(t.travel.usable(id),false,id);
+  assert.equal(t.travel.request('channel-causeway'),'還沒走到過這裡');
+  t.go(stops[0].arrive);
+  assert.equal(t.travel.usable('channel-causeway'),true);
+  assert.equal(t.travel.usable('bellback-arena'),false);
+  const again = tour({storage:t.storage});
+  assert.equal(again.travel.usable('channel-causeway'),true);
+  assert.equal(again.travel.usable('bellback-arena'),false);
 });

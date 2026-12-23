@@ -1,4 +1,4 @@
-import { chalk, honey, navy, indigo, cedar, oak, rope } from '../materials/palette.js'
+import { chalk, honey, navy, indigo, cedar, oak, rope, lampGlass } from '../materials/palette.js'
 import { streetLamp } from '../street/lamp.js'
 
 export function quayKit({box, cyl, ball, rod, rim, obj, face, rand}) {
@@ -76,7 +76,7 @@ export function quayKit({box, cyl, ball, rod, rim, obj, face, rand}) {
   function chime(x, y, z, s) {
     cyl(x, y - 0.146 * s, z, 0.009 * s, 0.31 * s, navy)
     cyl(x, y - 0.32 * s, z, 0.057 * s, 0.039 * s, honey)
-    ball(0xffde91, x, y - 0.476 * s, z, 0.126 * s, 0.147 * s, 0.126 * s)
+    ball(lampGlass(0xffde91), x, y - 0.476 * s, z, 0.126 * s, 0.147 * s, 0.126 * s)
     for (let k = 0; k < 6; k++)
       cyl(
         x + 0.119 * s * cos((pi * k) / 3),

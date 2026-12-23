@@ -188,17 +188,28 @@ export const bedArea = {u:[-27,36],v:[-30,24]};
 const refuge = [platform,...boards.flatMap(way => way.parts.filter(p => Math.min(...p.levels) > 1).map(p => p.ring))].map(ring => ring.map(toMap));
 // The perch swims where nothing stands in the water, over the paving and over the deep. Its height is that of the surface.
 const swim = (x, y) => { const u = x-middle[0], v = y-middle[1]; return clearance(u,v) < margin || (ground(u,v) ?? street) > street ? null : 0; };
+const slimeRoam = [[12.5,-2.8],[16.4,-2.4],[18.4,-3.4],[22,-8.2],[22.2,-12.6],[24.6,-12.6],[24.2,-3],[24.6,1.6],[20.6,4.6],[14,4.6],[12.8,2]];
+const goblinRoam = [[4.4,-15.8],[12,-16.2],[21.6,-16],[21.6,-19],[14,-21.4],[6,-20.9],[-2.6,-21.2],[-.6,-18.9],[4.4,-18.9]];
+const perchRoam = [[22.4,3.2],[23.6,-1],[29,-1],[30.5,6],[29.4,14],[25,14.4],[24.7,8.6],[21.8,7.4],[24.6,5.8],[24,3.9]];
+const place = ({roam,spawns,patrol,...rest}) => ({...rest,roam:roam.map(toMap),...patrol && {patrol:patrol.map(toMap)},spawns:spawns.map(([u,v,yaw]) => [...toMap([u,v]),yaw,rest.swim ? 0 : street])});
 export const wilds = {
   refuge, over:-.1,
   areas:[
-    {kind:'slime',stroll:2.5,roam:[[12.5,-2.8],[16.4,-2.4],[18.4,-3.4],[22,-8.2],[22.2,-12.6],[24.6,-12.6],[24.2,-3],[24.6,1.6],[20.6,4.6],[14,4.6],[12.8,2]],
+    {kind:'slime',stroll:2.5,roam:slimeRoam,
       spawns:[[16.2,1.2,-1.57],[22.8,-6.4,0]]},
-    {kind:'goblin',stroll:3,patrol:[[7,-18],[12.5,-18.2],[19,-17.8]],roam:[[4.4,-15.8],[12,-16.2],[21.6,-16],[21.6,-19],[14,-21.4],[6,-20.9],[-2.6,-21.2],[-.6,-18.9],[4.4,-18.9]],
+    {kind:'goblin',stroll:3,patrol:[[7,-18],[12.5,-18.2],[19,-17.8]],roam:goblinRoam,
       spawns:[[7.5,-18.6,-1.57],[17.6,-18.4,-1.57]]},
     {kind:'guard',stroll:2,roam:[[5.2,-2.6],[12,-3],[17,-2],[17,4],[10,4],[7,3],[5.2,2.4]],spawns:[[10.8,1.3,1.57]]},
     // Below the eaves of the house by the north-east ramp, whose foot stands in its water.
-    {kind:'perch',stroll:2,swim,roam:[[22.4,3.2],[23.6,-1],[29,-1],[30.5,6],[29.4,14],[25,14.4],[24.7,8.6],[21.8,7.4],[24.6,5.8],[24,3.9]],spawns:[[26.8,9.6,0]]}
-  ].map(({roam,spawns,patrol,...rest}) => ({...rest,roam:roam.map(toMap),...patrol && {patrol:patrol.map(toMap)},spawns:spawns.map(([u,v,yaw]) => [...toMap([u,v]),yaw,rest.swim ? 0 : street])}))
+    {kind:'perch',stroll:2,swim,roam:perchRoam,spawns:[[26.8,9.6,0]]}
+  ].map(place),
+  // Only for the hours of ecology.js: the third of the slimes and goblins, the second perch, and the snails on the dry ground of the slimes and the guard.
+  extras:[
+    {kind:'slime',stroll:2.5,roam:slimeRoam,spawns:[[19,0,0]]},
+    {kind:'goblin',stroll:3,roam:goblinRoam,spawns:[[12,-18.4,-1.57]]},
+    {kind:'perch',stroll:2,swim,roam:perchRoam,spawns:[[28,3,0]]},
+    {kind:'snail',stroll:1.5,roam:slimeRoam,spawns:[[14.5,-1,1.57],[20,3,0],[23.5,-10,0]]}
+  ].map(place)
 };
 
 // ---------- placing ----------

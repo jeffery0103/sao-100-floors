@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "herb-rustle",
+  "title": "撥草",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.34,
+  "gain": 0.4,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.14,
+      "frequency": {
+        "from": 2600,
+        "to": 5200,
+        "curve": "exponential"
+      },
+      "gain": 0.6,
+      "envelope": {
+        "attack": 0.02,
+        "decay": 0.06,
+        "sustain": 0.4,
+        "release": 0.05
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 2600,
+        "to": 5200,
+        "q": 0.9
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.12,
+      "duration": 0.14,
+      "frequency": {
+        "from": 4800,
+        "to": 2200,
+        "curve": "exponential"
+      },
+      "gain": 0.5,
+      "envelope": {
+        "attack": 0.02,
+        "decay": 0.08,
+        "sustain": 0.35,
+        "release": 0.07
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 4800,
+        "to": 2200,
+        "q": 0.9
+      }
+    }
+  ]
+}

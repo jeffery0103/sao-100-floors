@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "id": "fish-cast",
+  "title": "拋竿",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.31,
+  "gain": 0.357262,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.22,
+      "frequency": {
+        "from": 700,
+        "to": 4200,
+        "curve": "exponential"
+      },
+      "gain": 0.9,
+      "envelope": {
+        "attack": 0.055,
+        "decay": 0.091667,
+        "sustain": 0.58,
+        "release": 0.078571
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 700,
+        "to": 4200,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.004,
+      "duration": 0.07,
+      "frequency": {
+        "from": 480,
+        "to": 280,
+        "curve": "exponential"
+      },
+      "gain": 0.18,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.029167,
+        "sustain": 0.32,
+        "release": 0.025
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.14,
+      "duration": 0.1,
+      "frequency": {
+        "from": 3500,
+        "to": 1600,
+        "curve": "exponential"
+      },
+      "gain": 0.55,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.041667,
+        "sustain": 0.32,
+        "release": 0.035714
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3500,
+        "to": 1600,
+        "q": 1.35
+      }
+    }
+  ]
+}

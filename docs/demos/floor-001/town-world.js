@@ -11,32 +11,36 @@ import { readSlot } from './palette.js?v=2';
  * - Canon Town of Beginnings: Brutalist Riveted Black Iron Palace, Multi-Story Half-Timbered Tudor Houses,
  *   European Fan-Cobblestone Amphitheater Plaza, Caustics/Fresnel Fountain, Wrought-Iron Streetlamps
  * - Organic Forked-Branch Alpha-Card Oak Trees (alphaTest + normalMap + GPU leaf-rustle wind)
- * - Winding Flagstone Cobble Road + Rustic Fence + 80,000 Slender Curved Grass Blades + 12,000 Wildflowers
+ * - Winding Flagstone Cobble Road + Rustic Fence + Clumped Meadow Grass + Drifts of Wildflowers (vegetation/meadow.js)
  */
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=6';
+import { TownAudioEngine } from './town-audio.js?v=7';
+import { isChristmasActive } from './season-config.js?v=1';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
-import { buildMarketStreet } from './market-street.js';
+import { buildMarketStreet } from './market-street.js?v=3';
+import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js?v=2';
+import { hewn } from './fabric.js?v=2';
 import { loadEnvGlb } from './env-model-loader.js?v=2';
-import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=2';
-import { AincradClock } from '../../shared/sky/sky-core.js';
+import { createTownLight } from './town-light.js';
+import { buildHills, hillWoods, plantWoods, boulderGeometry, mossy, meadowGround, turfNoise, capSnow, thin, bake, daisTexture } from './land.js?v=2';
+import { forest } from './vegetation/forest.js';
+import { plantMeadow } from './vegetation/meadow.js?v=2';
+import { windClock } from './vegetation/wind.js';
+import { AincradClock, sunState } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadPreset, loadStarData, detectQuality } from '../../shared/sky/sky-render.js';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
   buildSouthGatehouse,
-  buildOrganicOakTree,
   buildStreetLamp,
   buildLabyrinthCitadel,
   buildStonePlanterAndBench,
-  buildMossyBoulder,
   buildPlazaBuntingGarlands,
-  makePetalFlowerTexture
-} from './town-assets.js?v=16';
+} from './town-assets.js?v=17';
 
 function skipCast(node) { if (node.isMesh) node.castShadow = false; }
 
@@ -58,7 +62,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x755d51,
     dirColor: 0xfff0cc,
     dirIntensity: 2.35,
-    sssColor: new THREE.Color(0x8fc41c),
     warning: 0.0
   },
   dawn: {
@@ -72,7 +75,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x2b3b28,
     dirColor: 0xffc088,
     dirIntensity: 2.0,
-    sssColor: new THREE.Color(0xdea832),
     warning: 0.0
   },
   dusk: {
@@ -86,7 +88,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x261a16,
     dirColor: 0xff8848,
     dirIntensity: 2.1,
-    sssColor: new THREE.Color(0xe07b24),
     warning: 0.0
   },
   warning: {
@@ -101,8 +102,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x1c0d10,
     dirColor: 0xff4d5e,
     dirIntensity: 1.9,
-    sssColor: new THREE.Color(0xd92638),
-    grassTint: new THREE.Vector3(0.72, 0.24, 0.28),
     warning: 1.0
   },
   night: {
@@ -116,8 +115,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x161c2c,
     dirColor: 0x9ebcff,
     dirIntensity: 0.38,
-    sssColor: new THREE.Color(0x3a6494),
-    grassTint: new THREE.Vector3(0.22, 0.29, 0.42),
     warning: 0.0
   }
 };
@@ -138,7 +135,9 @@ export function getTerrainHeight(x, z) {
     Math.sin(x * 0.088 + z * 0.072) * 1.1 +
     Math.cos(x * 0.024 - z * 0.028) * 1.9;
 
-  return Math.max(-0.35, hills) * blend * roadFlat * towerFlat;
+  // 玩家走不到的外圍漸漸放平，和山腳相接。
+  const rim = 1.0 - THREE.MathUtils.smoothstep(Math.max(Math.abs(x), z - 46), 100.0, 136.0);
+  return Math.max(-0.35, hills) * blend * roadFlat * towerFlat * rim;
 }
 
 function makeTeleportSealTexture() {
@@ -190,6 +189,33 @@ function makeGroundMeadowTexture() {
     if (p < 0.45) ctx.fillStyle = 'rgba(34, 68, 22, 0.32)';
     else if (p < 0.80) ctx.fillStyle = 'rgba(72, 108, 36, 0.28)';
     else ctx.fillStyle = 'rgba(84, 68, 42, 0.24)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(32, 32);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeWinterSnowGroundTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#cdd8e6';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 6200; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 2.0 + Math.random() * 8.5;
+    const p = Math.random();
+    if (p < 0.48) ctx.fillStyle = 'rgba(232, 240, 248, 0.34)';
+    else if (p < 0.86) ctx.fillStyle = 'rgba(170, 186, 206, 0.24)';
+    else ctx.fillStyle = 'rgba(116, 134, 146, 0.16)';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -321,6 +347,15 @@ export class Floor001TownWorld {
     this.timeKey = 'realtime';
     this.qualityPref = 'auto';
     this.zone = 'town';
+    this.christmasMode = isChristmasActive();
+    this._reduceMotion = false;
+    this.nearWeather = null;
+    this._christmasCtrl = null;
+    this._northCourtyardOaks = [];
+    this._northOakColliders = [];
+    this._plazaStreetLamps = [];
+    this._lastWeatherSync = '';
+    if (this.christmasMode) this.audio.setChristmasMode(true);
     this.skyClock = new AincradClock();
     this.sharedSky = null;
     this._hdrLoaded = false;
@@ -328,8 +363,6 @@ export class Floor001TownWorld {
     this._lastShadowSunDir = new THREE.Vector3(0, 1, 0);
     this._tmpFog = new THREE.Color();
     this._tmpSunColor = new THREE.Color();
-    this._tmpGrassTint = new THREE.Vector3(1, 1, 1);
-    this._tmpSssColor = new THREE.Color();
 
     this.keys = {};
     // Default Spawn faces NORTH toward the Black Iron Palace & Teleport Plaza (Episode 1 Canon!)
@@ -350,7 +383,7 @@ export class Floor001TownWorld {
 
     this._initRenderer();
     this.lightTrace=skillLight(this.scene);
-    this.mats = createTownPBRMaterials(this.windTimeUniform);
+    this.mats = createTownPBRMaterials(this.windTimeUniform, { snowMix: this.christmasMode ? 0.62 : 0 });
     this._buildAtmosphericSky();
     this._buildFloor002CloudVeiledContinent();
     this._buildFoothills();
@@ -361,7 +394,11 @@ export class Floor001TownWorld {
     this._buildOrganicTreesAndLabyrinth();
     this._buildVolumetricRaysAndParticles();
     this._buildTeleportBeam();
-    this.scene.addEventListener('childadded', () => { this.renderer.shadowMap.needsUpdate = true; });
+    if (this.christmasMode) for (const child of this.scene.children) capSnow(child);
+    this.scene.addEventListener('childadded', ({ child }) => {
+      if (this.christmasMode) capSnow(child);
+      this.renderer.shadowMap.needsUpdate = true;
+    });
     this._buildPlayerAndNpcs();
     this._initEpisode1ArrivalAtmosphere();
     this._buildKayabaWarningAvatar();
@@ -370,6 +407,7 @@ export class Floor001TownWorld {
     setTimeout(() => {
       this._tryLoadPlayerGlb();
       this._upgradeEnvironmentModels();
+      if (this.christmasMode) this._initChristmasMode();
     }, 180);
 
     this.setTimeOfDay('realtime');
@@ -409,7 +447,7 @@ export class Floor001TownWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 2026 Three.js Cinema Standard: AgX Filmic Tone Mapping!
     this.renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = this.christmasMode ? 1.02 : 1.08;
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x88b9de, 0.0024);
@@ -441,14 +479,12 @@ export class Floor001TownWorld {
       this.camera.updateProjectionMatrix();
     });
 
-    // Aincrad Cinema Post-Processing Pipeline:
-    // 1x 4x MSAA WebGL2 RenderTarget + DepthTexture (14-tap golden-angle Contact AO + quarter-res soft linear Bloom
-    // + SAO anime filmic color grade), with zero HalfFloat MRT traps and instant fallback to direct rendering.
+    // 半精度線性緩衝、接觸陰影、空氣透視與電影調色。不支援時直接繪製。
     this.cinemaPipeline = null;
     try {
-      this.cinemaPipeline = createAincradCinemaPipeline(this.renderer, this.camera);
-    } catch {
-      this.cinemaPipeline = null;
+      this.cinemaPipeline = createTownLight(this.renderer, this.camera, this.windTimeUniform);
+    } catch (error) {
+      console.error(error);
     }
 
     this.hemiLight = new THREE.HemisphereLight(0x8bc6f8, 0x2f4624, 0.96);
@@ -457,7 +493,7 @@ export class Floor001TownWorld {
     this.sunLight = new THREE.DirectionalLight(0xfff0cc, 2.35);
     this.sunLight.position.set(45, 42, -78);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.setScalar(compact ? 1024 : 2048);
+    this.sunLight.shadow.mapSize.setScalar(compact ? 2048 : 4096);
     this.sunLight.shadow.normalBias = 0.032;
     this.sunLight.shadow.bias = -0.00025;
     this.sunLight.shadow.camera.near = 5;
@@ -467,8 +503,35 @@ export class Floor001TownWorld {
     this.sunLight.shadow.camera.top = 58;
     this.sunLight.shadow.camera.bottom = -58;
     this.sunLight.shadow.camera.updateProjectionMatrix();
-    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight, this.sunLight.target);
 
+  }
+
+  // 陰影貼圖不逐幀重算，只跟著玩家在城鎮與草原之間換位置。
+  _focusShadow(z) {
+    const next = z > (this._sunOrigin.z ? 38 : 46) ? 76 : 0;
+    if (next === this._sunOrigin.z) return;
+    this.sunLight.position.z += next - this._sunOrigin.z;
+    this._sunOrigin.z = this.sunLight.target.position.z = next;
+    this.sunLight.target.updateMatrixWorld();
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  // 強主光、低補光。共用天空決定日月方向與顏色，這裡只調整明暗比例。
+  _tuneLights({ mood, night, warning, sunDir, fogColor }) {
+    if (!this.cinemaPipeline) return;
+    const air = this.cinemaPipeline.setSky({ mood, night, warning, sun: sunDir, fog: fogColor, snow: this.christmasMode, preset: !this.sharedSky });
+    this.sunLight.intensity *= air.key;
+    this.hemiLight.intensity *= air.fill;
+    this.scene.environmentIntensity = air.env;
+    // 冬天的太陽很低，城門會整天遮住廣場。白天把主光抬高，傍晚回到真正的方向。
+    const lift = this.sharedSky?.lighting.isMoon ? 0 : THREE.MathUtils.smoothstep(sunDir.y, .16, .34);
+    const key = this.sunLight.position.copy(sunDir);
+    key.y = Math.max(key.y, THREE.MathUtils.lerp(key.y, .80, lift));
+    key.normalize().multiplyScalar(110).add(this._sunOrigin);
+    this.cloudBelt.material.uniforms.uDay.value = warning ? .12 : 1 - night * .94 - (mood === 'afternoon' ? 0 : .45 * (1 - night));
+    // 合成階段已計算空氣透視，材質不再重複加霧。
+    this.scene.fog.density = 0;
   }
 
   _buildAtmosphericSky() {
@@ -642,6 +705,7 @@ export class Floor001TownWorld {
 
     const hullMat = new THREE.ShaderMaterial({
       transparent: true,
+      depthWrite: false,
       uniforms: {
         uTime: this.skyUniforms.uTime,
         uSunDir: this.skyUniforms.uSunDir,
@@ -714,7 +778,8 @@ export class Floor001TownWorld {
       side: THREE.DoubleSide,
       uniforms: {
         uTime: this.skyUniforms.uTime,
-        uSunColor: this.skyUniforms.uSunColor
+        uSunColor: this.skyUniforms.uSunColor,
+        uDay: { value: 1 }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -726,19 +791,21 @@ export class Floor001TownWorld {
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform vec3 uSunColor;
+        uniform float uDay;
         varying vec2 vUv;
         void main() {
-          float w = sin(vUv.x * 38.0 + uTime * 0.25) * 0.5 + 0.5;
-          float w2 = cos(vUv.x * 21.0 - uTime * 0.18) * 0.5 + 0.5;
+          float w = sin(vUv.x * 37.69911 + uTime * 0.25) * 0.5 + 0.5;
+          float w2 = cos(vUv.x * 18.84956 - uTime * 0.18) * 0.5 + 0.5;
           float band = sin(vUv.y * 3.14159);
           float a = band * band * (0.14 + 0.22 * w * w2);
-          gl_FragColor = vec4(mix(vec3(0.88, 0.92, 0.97), uSunColor, 0.28), a);
+          gl_FragColor = vec4(mix(vec3(0.88, 0.92, 0.97), uSunColor, 0.28) * uDay, a);
         }
       `
     });
     const cloudBelt = new THREE.Mesh(new THREE.CylinderGeometry(165, 195, 28, 64, 1, true), cloudBeltMat);
     cloudBelt.position.y = -14;
     group.add(cloudBelt);
+    this.cloudBelt = cloudBelt;
 
     this.floor2Group = group;
     this.scene.add(group);
@@ -748,36 +815,7 @@ export class Floor001TownWorld {
    * 3. TEXTURED ROLLING TERRAIN + WINDING FLAGSTONE COBBLE ROAD
    * ========================================================= */
   _buildFoothills() {
-    // 兩層連續稜線合併為一次繪製，霧色隨時間與事件變化。
-    const positions = [], colors = [], indices = [];
-    const n = 512;
-    for (let layer = 0; layer < 2; layer++) {
-      for (let i = 0; i <= n; i++) {
-        const angle = i * 2 * Math.PI / n;
-        const a = angle + layer * 2.8;
-        const radius = 172 + layer * 92 + 9 * Math.cos(a * 9);
-        const ridge = Math.abs(Math.sin(6*a) + .47*Math.sin(17*a) + .22*Math.cos(39*a));
-        const noise = Math.sin(73*a) + .55*Math.cos(151*a);
-        const height = (layer ? 20 : 6) + (layer ? 16 : 6) * ridge + noise * (layer ? 2.7 : 1);
-        const shade = .65 + .15*Math.sin(17*a) + .07*noise;
-        const k = positions.length / 3;
-        for (const t of [0,.58,1]) {
-          const r = radius + t * 26;
-          positions.push(r*Math.sin(angle), -7 + t*(height+7), 46 + r*Math.cos(angle));
-          const v = shade * t;
-          if (layer) colors.push(.58+.36*v,.64+.3*v,.76+.24*v);
-          else colors.push(.21+.26*v,.47+.26*v,.39+.32*v);
-        }
-        if (i) indices.push(k-3,k-2,k, k,k-2,k+1, k-2,k-1,k+1, k+1,k-1,k+2);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
-    geo.setIndex(indices);
-    const mat = new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide });
-    mat.color = this.scene.fog.color;
-    this.scene.add(new THREE.Mesh(geo,mat));
+    this.scene.add(buildHills(this.christmasMode), hillWoods(this.christmasMode));
   }
 
   _buildTerrainAndCobbleRoad() {
@@ -794,10 +832,12 @@ export class Floor001TownWorld {
     terrainGeo.computeVertexNormals();
 
     const terrainMat = new THREE.MeshStandardMaterial({
-      map: makeGroundMeadowTexture(),
-      roughness: 0.92,
+      map: this.christmasMode ? makeWinterSnowGroundTexture() : makeGroundMeadowTexture(),
+      color: this.christmasMode ? 0xe4ecf5 : 0xffffff,
+      roughness: this.christmasMode ? 0.88 : 0.92,
       metalness: 0.02
     });
+    meadowGround(terrainMat, this.christmasMode);
     const terrain = new THREE.Mesh(terrainGeo, terrainMat);
     terrain.receiveShadow = true;
     this.scene.add(terrain);
@@ -836,40 +876,73 @@ export class Floor001TownWorld {
     const roadMat = this.mats.plazaCobbleMat.clone();
     // 以 UV 控制比例，讓顏色、法線和粗糙度貼圖共用同一組石紋。
     roadMat.normalScale.set(.92,.92);
-    roadMat.color = new THREE.Color(0xd2c4aa);
+    roadMat.color = new THREE.Color(this.christmasMode ? 0xcad2de : 0xd2c4aa);
+    // 路緣讓草皮不規則地蓋過石板。
+    roadMat.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying vec4 verge;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nverge=vec4(position,uv.x*10.);');
+      shader.fragmentShader = 'varying vec4 verge;\n' + turfNoise + shader.fragmentShader.replace('#include <map_fragment>', `
+        float rim=min(verge.w,1.-verge.w)*5.4;
+        float ragged=.10+.34*turfNoise(verge.xz*1.3)+.16*turfNoise(verge.xz*4.7);
+        if(rim<ragged) discard;
+        #include <map_fragment>
+        diffuseColor.rgb*=mix(.52,1.,smoothstep(ragged,ragged+.55,rim));
+        diffuseColor.rgb*=1.+.10*sin(verge.z*.31)*sin(verge.x*.7+verge.z*.13);`);
+    };
     const roadMesh = new THREE.Mesh(roadGeo, roadMat);
     roadMesh.receiveShadow = true;
     this.scene.add(roadMesh);
 
     // Rustic Wooden Road-Side Fence Posts & Stone Milestones lining the Emerald Plains road!
-    const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.15, 7);
-    const railGeo = new THREE.BoxGeometry(0.08, 0.1, 4.2);
-    for (let z = 32; z <= 96; z += 4.2) {
-      const cx = getRoadCenterX(z);
-      [-3.3, 3.3].forEach(side => {
-        if ((Math.floor(z) % 12 === 0) && side > 0) return; // Natural rustic gaps
-        const px = cx + side;
-        const py = getTerrainHeight(px, z);
+    const fence = new THREE.Group();
+    const postGeo = new THREE.CylinderGeometry(0.075, 0.11, 1.25, 7);
+    const railGeo = new THREE.BoxGeometry(0.07, 0.11, 1);
+    const at = (z, side) => {
+      const x = getRoadCenterX(z) + side;
+      return new THREE.Vector3(x, getTerrainHeight(x, z), z);
+    };
+    const fenceStart = this.christmasMode ? 36.2 : 32;
+    const railed = (z, side) => z >= fenceStart && z <= 90 && !(Math.floor(z) % 12 === 0 && side > 0);
+    for (let z = fenceStart; z <= 94.2; z += 4.2) {
+      for (const side of [-3.3, 3.3]) {
+        if (!railed(z, side) && !railed(z - 4.2, side)) continue;
+        const a = at(z, side), b = at(z + 4.2, side);
         const post = new THREE.Mesh(postGeo, this.mats.oakWoodMat);
-        post.position.set(px, py + 0.55, z);
-        post.castShadow = true;
-        this.scene.add(post);
-
-        const rail = new THREE.Mesh(railGeo, this.mats.oakWoodMat);
-        rail.position.set(px, py + 0.82, z + 2.0);
-        this.scene.add(rail);
-      });
+        post.position.copy(a).y += .5;
+        post.rotation.set(.05 * Math.sin(z * 3), z, .05 * Math.cos(z * 5));
+        post.castShadow = post.receiveShadow = true;
+        fence.add(post);
+        if (!railed(z, side)) continue;
+        // 橫桿兩端都落在木樁上，隨坡度傾斜。
+        for (const h of [.5, .92]) {
+          const rail = new THREE.Mesh(railGeo, this.mats.oakWoodMat);
+          rail.position.lerpVectors(a, b, .5).y += h;
+          rail.lookAt(b.x, b.y + h, b.z);
+          rail.scale.z = a.distanceTo(b) + .2;
+          rail.castShadow = rail.receiveShadow = true;
+          fence.add(rail);
+        }
+      }
     }
+    this.scene.add(bake(fence));
 
     // Raised Radial Carved Marble Teleport Gate Amphitheater Dais at Spawn (0, 0, 0)
-    const spawnPad = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.6, 0.22, 48), this.mats.marbleDaisMat);
+    const paving = new THREE.MeshStandardMaterial({
+      map: daisTexture(8), color: 0xd8d2c8, roughnessMap: this.mats.limestoneMat.roughnessMap, roughness: .72, metalness: 0
+    });
+    const step = new THREE.MeshStandardMaterial({ color: 0x8f836e, roughness: .82 });
+    const apron = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.6, 0.11, 72), step);
+    apron.position.y = .085;
+    apron.receiveShadow = true;
+    this.scene.add(apron);
+    const spawnPad = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.86, 0.22, 72), [step, paving, step]);
     spawnPad.position.set(0, 0.08, 0);
     spawnPad.receiveShadow = true;
     this.scene.add(spawnPad);
 
-    const spawnRing = new THREE.Mesh(new THREE.TorusGeometry(5.65, 0.095, 10, 56), this.mats.brassMat);
+    const spawnRing = new THREE.Mesh(new THREE.TorusGeometry(5.65, 0.045, 8, 96), this.mats.brassMat);
     spawnRing.rotation.x = Math.PI / 2;
-    spawnRing.position.set(0, 0.20, 0);
+    spawnRing.position.set(0, 0.185, 0);
     this.scene.add(spawnRing);
 
     this.sealMesh = new THREE.Mesh(
@@ -877,7 +950,7 @@ export class Floor001TownWorld {
       new THREE.MeshBasicMaterial({
         map: makeTeleportSealTexture(),
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.4,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
@@ -893,11 +966,27 @@ export class Floor001TownWorld {
   _buildCanonTownOfBeginnings() {
     // North: True Canon Walk-In Black Iron Palace (Hagia-Sophia Hall + Security Moat + 21m Monument of Life!)
     this.palaceCtrl = buildBlackIronPalace(this.mats);
+    clearOldShell(this.palaceCtrl.group, this.mats);
+    this.palaceCtrl.group.add(buildCastle(this.mats));
     this.palaceCtrl.group.position.set(0, 0, -51);
     this.scene.add(this.palaceCtrl.group);
+    // 大廳的兩道光柱在高動態合成下過亮，會蓋住石碑上的名字。
+    // 石材方塊按實際尺寸鋪貼圖，長條的橋面與矮牆才不會拉長石紋。
+    this.palaceCtrl.group.traverse(({ geometry, material }) => {
+      if (material === this.mats.limestoneMat && geometry.type === 'BoxGeometry') {
+        const { width: w, height: h, depth: d } = geometry.parameters, uv = geometry.attributes.uv;
+        const repeat = material.map.repeat, tile = 3.2;
+        const sizes = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+        for (let i = 0; i < uv.count; i++) {
+          const [u, v] = sizes[i >> 2];
+          uv.setXY(i, uv.getX(i) * u / (tile * repeat.x), uv.getY(i) * v / (tile * repeat.y));
+        }
+      }
+      if (material?.isShaderMaterial) material.fragmentShader = material.fragmentShader.replace('vert * 0.085', 'vert * 0.022');
+    });
 
     // SAO Launch-Day Festival Pennant Bunting & Warm Overhead Lantern Garlands along East/West Tudor Streets!
-    this.scene.add(buildPlazaBuntingGarlands(this.mats));
+    this.scene.add(bake(buildPlazaBuntingGarlands(this.mats)));
 
     // Live-engrave real GitHub Floor Keepers from ../../builders.json onto the 3D Monument of Life!
     this._liveBuilders = [];
@@ -914,6 +1003,7 @@ export class Floor001TownWorld {
     // Solid colliders ONLY on the flanking front fortress walls (leaving the 10m Moat Bridge & Open Gate walkable!)
     this.colliders.push({ x: -12.5, z: -32.8, r: 6.2 });
     this.colliders.push({ x: 12.5, z: -32.8, r: 6.2 });
+    for (const x of [-22, 22]) this.colliders.push({ x, z: -33.6, r: 5 }, { x, z: -73.8, r: 4.4 });
 
     // Interactive Monument of Life Inspector inside the Grand Public Hall
     this.interactables.push({
@@ -934,10 +1024,22 @@ export class Floor001TownWorld {
       [-12.5, 18, 0], [12.5, 18, Math.PI]
     ].forEach(([lx, lz, rot]) => {
       const lamp = buildStreetLamp(this.mats);
+      lamp.children.at(-1).material = this.mats.warmLanternMat;
       lamp.position.set(lx, 0.04, lz);
       lamp.rotation.y = rot;
-      this.scene.add(lamp);
+      const baked = bake(lamp);
+      this._plazaStreetLamps.push(baked);
+      this.scene.add(baked);
     });
+
+    // 路燈、火盆與店門燈籠在傍晚照亮周圍的石板。
+    const lanterns = [
+      ...[[-11.7, -12], [11.7, -12], [-13.5, 1.1], [13.5, .6], [-11.7, 18], [11.7, 18]].map(([x, z]) => [x, 3.7, z, 1]),
+      ...[[-7.2, -22], [7.2, -22], [-7.6, 18.8], [7.6, 18.8]].map(([x, z]) => [x, 2.7, z, .8]),
+      ...[[-17.4, -9.7], [-17.4, 4.6], [-17.4, 15.9], [17.4, -2], [17.4, 5.5], [17.4, 21]].map(([x, z]) => [x, 2.3, z, .7]),
+      ...[-4.9, 4.9].map(x => [x, 2.7, 101.5, 2.4])
+    ];
+    lanterns.forEach((lamp, i) => this.cinemaPipeline?.lamps[i].set(...lamp));
 
     // Carved Plaza Stone Benches & Flowering Shrub Planters framing the Teleport Square
     this._procBenchesGroup = new THREE.Group();
@@ -1215,205 +1317,23 @@ export class Floor001TownWorld {
   }
 
   /* =========================================================
-   * 6. 80,000 SLENDER CURVED GRASS BLADES + 12,000 WILDFLOWERS
+   * 6. CLUMPED MEADOW GRASS + DRIFTS OF WILDFLOWERS
    * ========================================================= */
   _buildGpuEmeraldGrassAndWildflowers() {
-    // 7-vertex slender naturally-arching grass blade (no chunky flat triangles!)
-    const baseGeo = new THREE.BufferGeometry();
-    const bladeVerts = new Float32Array([
-      -0.032, 0.00, 0.00,   0.032, 0.00, 0.00,
-      -0.024, 0.22, 0.02,   0.024, 0.22, 0.02,
-      -0.014, 0.46, 0.07,   0.014, 0.46, 0.07,
-       0.000, 0.68, 0.16
-    ]);
-    const bladeUvs = new Float32Array([
-      0, 0,   1, 0,
-      0, 0.35, 1, 0.35,
-      0, 0.72, 1, 0.72,
-      0.5, 1.0
-    ]);
-    baseGeo.setAttribute('position', new THREE.BufferAttribute(bladeVerts, 3));
-    baseGeo.setAttribute('uv', new THREE.BufferAttribute(bladeUvs, 2));
-    baseGeo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
-
-    const COUNT = 80000;
-    const offsets = new Float32Array(COUNT * 3);
-    const scales = new Float32Array(COUNT);
-    const rots = new Float32Array(COUNT);
-    const tints = new Float32Array(COUNT);
-
-    let placed = 0, attempts = 0;
-    while (placed < COUNT && attempts < COUNT * 3) {
-      attempts++;
-      const z = 27.2 + Math.pow(Math.random(), 0.85) * 90.0;
-      const x = (Math.random() - 0.5) * 144.0;
-      if (Math.abs(x - getRoadCenterX(z)) < 3.1 && z < 110) continue;
-      if (Math.hypot(x, z - 122) < 16.5) continue;
-
-      const y = getTerrainHeight(x, z);
-      offsets[placed * 3] = x;
-      offsets[placed * 3 + 1] = y - 0.02;
-      offsets[placed * 3 + 2] = z;
-      scales[placed] = 0.58 + Math.random() * 0.78;
-      rots[placed] = Math.random() * Math.PI * 2;
-      tints[placed] = Math.random();
-      placed++;
-    }
-
-    this.grassUniforms = {
-      uTime: this.windTimeUniform,
-      uPlayerPos: { value: new THREE.Vector3(0, 0, 0) },
-      uSunDir: this.skyUniforms.uSunDir,
-      uFogColor: { value: TIME_PRESETS.afternoon.fogColor.clone() },
-      uFogDensity: { value: TIME_PRESETS.afternoon.fogDensity },
-      uSssColor: { value: TIME_PRESETS.afternoon.sssColor.clone() },
-      uLightTint: { value: new THREE.Vector3(1, 1, 1) }
-    };
-
-    const grassMat = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      uniforms: this.grassUniforms,
-      vertexShader: /* glsl */ `
-        attribute vec3 aOffset;
-        attribute float aScale;
-        attribute float aRot;
-        attribute float aTint;
-        uniform float uTime;
-        uniform vec3 uPlayerPos;
-        varying float vHeight;
-        varying float vWave;
-        varying float vTint;
-        varying float vDist;
-        varying vec3 vWorldPos;
-
-        void main() {
-          vHeight = uv.y;
-          vTint = aTint;
-          float c = cos(aRot), s = sin(aRot);
-          vec3 local = vec3(position.x * c - position.z * s, position.y * aScale, position.x * s + position.z * c);
-
-          float wave1 = sin(aOffset.x * 0.085 + aOffset.z * 0.068 - uTime * 2.1);
-          float wave2 = cos(aOffset.x * 0.21 - aOffset.z * 0.15 + uTime * 3.0) * 0.42;
-          float gust = (wave1 + wave2) * 0.5;
-          vWave = gust;
-
-          float bend = vHeight * vHeight;
-          local.x += (0.20 + gust * 0.28) * bend * aScale;
-          local.z += (0.10 + gust * 0.18) * bend * aScale;
-
-          // Real-Time Player Parting/Trample Bend
-          vec2 toBlade = aOffset.xz - uPlayerPos.xz;
-          float pDist = length(toBlade);
-          float push = (1.0 - smoothstep(0.2, 2.0, pDist)) * bend;
-          if (pDist > 0.001) {
-            vec2 dir = toBlade / pDist;
-            local.x += dir.x * push * 0.85;
-            local.z += dir.y * push * 0.85;
-            local.y *= (1.0 - push * 0.45);
-          }
-
-          vec3 wp = aOffset + local;
-          vWorldPos = wp;
-          vec4 mv = viewMatrix * vec4(wp, 1.0);
-          vDist = -mv.z;
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uSunDir;
-        uniform vec3 uFogColor;
-        uniform float uFogDensity;
-        uniform vec3 uSssColor;
-        uniform vec3 uLightTint;
-        varying float vHeight;
-        varying float vWave;
-        varying float vTint;
-        varying float vDist;
-        varying vec3 vWorldPos;
-
-        void main() {
-          // Deep root Ambient Occlusion -> velvety emerald -> sunlit golden-green blade tip
-          vec3 rootCol = vec3(0.010, 0.036, 0.012);
-          vec3 midCol  = mix(vec3(0.028, 0.135, 0.032), vec3(0.056, 0.185, 0.030), vTint);
-          vec3 tipCol  = mix(vec3(0.115, 0.295, 0.048), vec3(0.220, 0.375, 0.072), vTint);
-
-          vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.50, vHeight));
-          col = mix(col, tipCol, smoothstep(0.45, 1.0, vHeight));
-          float meadowTone = sin(vWorldPos.x * .38 + sin(vWorldPos.z * .19)) * cos(vWorldPos.z * .32);
-          col *= (.80 + .13 * meadowTone) + .44 * (vWave * .5 + .5) * vHeight;
-          col += vec3(.035,.024,.002) * max(0.,meadowTone) * vHeight;
-
-          // Sun-backlit Subsurface Scattering + diurnal sky-light tinting (prevents neon grass at night)
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
-          col += uSssColor * backLight * vHeight * 0.42;
-          col *= uLightTint;
-
-          float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
-          col = mix(col, uFogColor, clamp(fogFactor * 0.82, 0.0, 0.82));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `
-    });
-    const tiles = new Map();
-    for (let i=0; i<placed; i++) {
-      const x = offsets[i*3], y = offsets[i*3+1], z = offsets[i*3+2];
-      const cell = Math.floor((x+72)/24) + 6*Math.floor((z-27)/18);
-      if (!tiles.has(cell)) tiles.set(cell, { xyz:[], size:[], angle:[], tint:[] });
-      const tile = tiles.get(cell);
-      tile.xyz.push(x,y,z);
-      tile.size.push(scales[i]);
-      tile.angle.push(rots[i]);
-      tile.tint.push(tints[i]);
-    }
-    for (const tile of tiles.values()) {
-      const geo = new THREE.InstancedBufferGeometry();
-      geo.index = baseGeo.index;
-      geo.setAttribute('position',baseGeo.attributes.position);
-      geo.setAttribute('uv',baseGeo.attributes.uv);
-      geo.instanceCount = tile.size.length;
-      for (const [name,data,n] of [['aOffset',tile.xyz,3],['aScale',tile.size,1],['aRot',tile.angle,1],['aTint',tile.tint,1]]) {
-        geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(data),n));
+    this.walker = { value: this.player };
+    const winter = this.christmasMode;
+    this.meadow = plantMeadow({
+      scene: this.scene, snow: winter, player: this.walker, height: getTerrainHeight, area: [-88, 88, -76, 124],
+      room: (x, z) => {
+        // 城內與城牆外的鋪石邊。
+        if (Math.abs(x) < 35 && z < 29.2) return 0;
+        const road = Math.abs(x - getRoadCenterX(z)) - 2.65;
+        if (z < 110 && road < 0 || Math.hypot(x, z - 122) < 16.5) return 0;
+        // 聖誕道具四周留空。
+        if (winter && (Math.hypot(x - 7, z - 35) < 1.9 || Math.hypot(x - 19, z - 49.5) < 3.2)) return 0;
+        return z < 110 ? .6 + .4 * THREE.MathUtils.smoothstep(road, 0, 2.4) : 1;
       }
-      geo.boundingBox = new THREE.Box3().setFromBufferAttribute(geo.attributes.aOffset).expandByScalar(2.4);
-      geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
-      this.scene.add(new THREE.Mesh(geo,grassMat));
-    }
-
-    // 10,000 Wildflowers (Alpine White Daisies, Golden Buttercups, Soft Sky-Blue Blossoms!)
-    const fCount = 10000;
-    const fPos = new Float32Array(fCount * 3);
-    const fCol = new Float32Array(fCount * 3);
-    const palette = [
-      [0.95, 0.92, 0.78], // White daisy
-      [0.98, 0.78, 0.16], // Golden buttercup
-      [0.52, 0.76, 0.96]  // Sky-blue wildflower
-    ];
-    let fp = 0;
-    for (let i = 0; i < fCount * 2 && fp < fCount; i++) {
-      const z = 29 + Math.random() * 82;
-      const x = (Math.random() - 0.5) * 124;
-      if (Math.abs(x - getRoadCenterX(z)) < 3.4) continue;
-      if (Math.hypot(x, z - 122) < 17) continue;
-      const y = getTerrainHeight(x, z) + 0.36 + Math.random() * 0.25;
-      fPos[fp * 3] = x; fPos[fp * 3 + 1] = y; fPos[fp * 3 + 2] = z;
-      const c = palette[fp % palette.length];
-      fCol[fp * 3] = c[0]; fCol[fp * 3 + 1] = c[1]; fCol[fp * 3 + 2] = c[2];
-      fp++;
-    }
-    const fGeo = new THREE.BufferGeometry();
-    fGeo.setAttribute('position', new THREE.BufferAttribute(fPos.subarray(0, fp * 3), 3));
-    fGeo.setAttribute('color', new THREE.BufferAttribute(fCol.subarray(0, fp * 3), 3));
-    const fMat = new THREE.PointsMaterial({
-      map: makePetalFlowerTexture(),
-      size: 0.34,
-      vertexColors: true,
-      transparent: true,
-      alphaTest: 0.42,
-      opacity: 0.96
     });
-    this.wildflowerMat = fMat;
-    this.scene.add(new THREE.Points(fGeo, fMat));
   }
 
   /* =========================================================
@@ -1428,27 +1348,50 @@ export class Floor001TownWorld {
     // Ornamental courtyard oaks flanking the Moat approach to the Black Iron Palace
       [-14.5, -20], [14.5, -20], [-14.4, -10], [14.4,-9], [-14.3, 15], [14.3,15]
     ];
+    this.forest = forest(this.scene, this.christmasMode);
     treeSpots.forEach(([tx, tz], idx) => {
+      // 聖誕活動在這裡擺放雪松。
+      if (tz < 26 && this.christmasMode) return;
       const ty = tz < 26 ? 0.04 : getTerrainHeight(tx, tz);
-      const tree = buildOrganicOakTree(this.mats, idx + 7);
-      tree.position.set(tx, ty, tz);
-      tree.scale.setScalar(0.88 + (idx % 4) * 0.16);
-      tree.rotation.y = idx * 1.37;
-      this.scene.add(tree);
+      this.forest.plant('oak', tx, ty, tz, (tz < 26 ? 1.22 : 1.45) + (idx % 4) * .14);
       this.colliders.push({ x: tx, z: tz, r: 0.85 });
     });
+    plantWoods((kind, x, y, z, size) => {
+      this.forest.plant(kind, x, y, z, size);
+      // 玩家走得到的樹才需要碰撞。
+      if (Math.abs(x) < 68 && z > -66 && z < 110) this.colliders.push({ x, z, r: .5 * size });
+    }, getTerrainHeight);
+    // 樹腳與岩石邊的灌木，讓物件和地面相接。
+    treeSpots.filter(([,z]) => z > 26).forEach(([x,z], i) => {
+      for (let k = 0; k < 3; k++) {
+        const a = i * 1.7 + k * 2.2, r = 2 + (i + k) % 3 * .7;
+        const bx = x + r * Math.cos(a), bz = z + r * Math.sin(a);
+        if (Math.abs(bx - getRoadCenterX(bz)) < 4.4 || bz < 29) continue;
+        this.forest.plant(k === 1 ? 'broom' : 'shrub', bx, getTerrainHeight(bx,bz) + .02, bz, .62 + .12 * ((i + k) % 4));
+      }
+    });
 
-    // Sculpted Mossy Granite Field Boulders & Outcrops scattered naturally across the Emerald Plains
+    // 切面岩塊，朝上的面長青苔。旁邊各有一塊落石。
+    const granite = mossy(this.mats.boulderMat.clone(), this.christmasMode);
+    granite.color.setRGB(1.75, 1.66, 1.5);
+    granite.normalScale.set(.45, .45);
+    const rocks = new THREE.Group();
     [
       [-11, 34], [12, 41], [-22, 46], [19, 58], [-12, 62], [27, 66],
       [-29, 72], [15, 78], [-18, 86], [21, 88], [-35, 58], [34, 52],
       [-9, 74], [9, 92]
     ].forEach(([rx, rz], idx) => {
-      const rock = buildMossyBoulder(this.mats, idx + 3);
-      rock.position.set(rx, getTerrainHeight(rx, rz) + 0.35, rz);
-      rock.rotation.set(idx * 0.4, idx * 1.1, idx * 0.2);
-      this.scene.add(rock);
+      for (const [dx, dz, size] of [[0, 0, 1.15 + idx % 3 * .32], [1.7, .9, .52], [-1.1, 1.5, .34]]) {
+        const rock = new THREE.Mesh(boulderGeometry(idx * 3 + Math.round(size * 10)), granite);
+        const x = rx + dx, z = rz + dz;
+        rock.position.set(x, getTerrainHeight(x, z) + size * .26, z);
+        rock.rotation.y = idx * 1.1 + dx;
+        rock.scale.setScalar(size);
+        rock.castShadow = rock.receiveShadow = true;
+        rocks.add(rock);
+      }
     });
+    this.scene.add(bake(rocks));
 
     // Monumental Weathered Gothic Stone Labyrinth Citadel (z = 122 — upgraded to sculpted env_labyrinth_tower.glb!)
     const citadel = buildLabyrinthCitadel(this.mats);
@@ -1456,6 +1399,7 @@ export class Floor001TownWorld {
     this._procCitadel = citadel;
     this.scene.add(citadel);
     this.colliders.push({ x: 0, z: 122, r: 13.5 });
+    for (const x of [-4.9, 4.9]) this.colliders.push({ x, z: 101.5, r: .8 });
 
     this.interactables.push({
       id: 'labyrinth_gate',
@@ -1469,41 +1413,6 @@ export class Floor001TownWorld {
    * 8. SILKY FRESNEL GOD-RAYS + 3,000 GPU DANDELION MOTES
    * ========================================================= */
   _buildVolumetricRaysAndParticles() {
-    const rayMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      uniforms: { uColor: this.skyUniforms.uSunColor },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        varying vec3 vNV;
-        varying vec3 vVP;
-        void main() {
-          vUv = uv;
-          vNV = normalize(normalMatrix * normal);
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vVP = -mv.xyz;
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uColor;
-        varying vec2 vUv;
-        varying vec3 vNV;
-        varying vec3 vVP;
-        void main() {
-          float fres = pow(abs(dot(normalize(vNV), normalize(vVP))), 3.4);
-          float vert = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.22, vUv.y);
-          gl_FragColor = vec4(uColor, fres * vert * 0.026);
-        }
-      `
-    });
-    [[-14, 24, -18, 0.36], [14, 22, 22, 0.34], [-8, 22, 56, 0.32]].forEach(([rx, ry, rz, tilt]) => {
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 14.5, 48, 20, 1, true), rayMat);
-      cone.position.set(rx, ry, rz);
-      cone.rotation.z = -tilt;
-      cone.rotation.x = 0.22;
-      this.scene.add(cone);
-    });
-
     // 3,000 GPU-Animated Dandelion Motes
     const PCOUNT = 3000;
     const pPos = new Float32Array(PCOUNT * 3);
@@ -1545,7 +1454,8 @@ export class Floor001TownWorld {
         }
       `
     });
-    this.scene.add(new THREE.Points(pGeo, pMat));
+    this._dandelionMotes = new THREE.Points(pGeo, pMat);
+    this.scene.add(this._dandelionMotes);
   }
 
   _buildTeleportBeam() {
@@ -1555,22 +1465,26 @@ export class Floor001TownWorld {
       uniforms: this.beamUniforms,
       vertexShader: /* glsl */ `
         varying vec2 vUv;
+        varying float vFacing;
         void main() {
           vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec4 eye = modelViewMatrix * vec4(position, 1.0);
+          vFacing = abs(dot(normalize(normalMatrix * normal), normalize(eye.xyz)));
+          gl_Position = projectionMatrix * eye;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uAlpha;
         varying vec2 vUv;
+        varying float vFacing;
         void main() {
           float h1 = sin(vUv.x * 18.849 + vUv.y * 16.0 - uTime * 5.2);
           float h2 = cos(vUv.x * 12.566 - vUv.y * 12.0 - uTime * 3.8);
           float ribbons = smoothstep(0.35, 0.96, h1 * 0.6 + h2 * 0.4);
           float vertFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
           vec3 col = mix(vec3(0.28, 0.82, 1.0), vec3(0.92, 0.99, 1.0), ribbons);
-          gl_FragColor = vec4(col * 1.3, (0.14 + ribbons * 0.58) * vertFade * uAlpha);
+          gl_FragColor = vec4(col * .8, (0.14 + ribbons * 0.58) * vertFade * uAlpha * smoothstep(0.0, 0.85, vFacing));
         }
       `
     });
@@ -1848,7 +1762,7 @@ export class Floor001TownWorld {
       this.fountainGroup.add(res.group);
       this.renderer.shadowMap.needsUpdate = true;
       if (this.fountainWater) {
-        this.fountainWater.scale.setScalar(0.60);
+        this.fountainWater.scale.setScalar(0.52);
         this.fountainWater.position.y = 0.66;
       }
       if (this.fountainSpray) {
@@ -1863,6 +1777,11 @@ export class Floor001TownWorld {
       if (this._procGate) this._procGate.visible = false;
       if (this._procGateBanners) this._procGateBanners.visible = false;
       res.group.position.set(0, 0, 26.2);
+      // 門樓的石色與兩側新城牆一致。
+      const tinted = new Set();
+      res.group.traverse(({ material }) => {
+        if (material?.color && !tinted.has(material)) { tinted.add(material); material.color.multiply(new THREE.Color(1.5, 1.27, .96)); }
+      });
       this.scene.add(res.group);
     });
 
@@ -1887,6 +1806,15 @@ export class Floor001TownWorld {
       if (!res) return;
       if (this._procCitadel) this._procCitadel.visible = false;
       res.group.position.set(0, 0, 122);
+      const stones = new Set();
+      res.group.traverse(({ material }) => {
+        if (material?.color && !stones.has(material)) { stones.add(material); material.color.multiply(new THREE.Color(1.75, 1.6, 1.42)); }
+      });
+      for (const stone of stones) hewn(stone);
+      const gate = buildLabyrinthGate(this.mats);
+      gate.position.set(0, getTerrainHeight(0, 108), 109.9);
+      gate.rotation.y = Math.PI;
+      this.scene.add(gate);
       res.group.rotation.y = Math.PI;
       this.scene.add(res.group);
     });
@@ -1919,6 +1847,7 @@ export class Floor001TownWorld {
       benchSpots.map(([bx, bz, rot]) =>
         loadEnvGlb('env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }).then((res) => {
           if (!res) return false;
+          thin(res.group, 130);
           res.group.position.set(bx, 0.04, bz);
           res.group.rotation.y = rot;
           this.scene.add(res.group);
@@ -1936,12 +1865,16 @@ export class Floor001TownWorld {
       { x: -7.2, y: 0.04, z: -22.0, hasLight: true },
       { x:  7.2, y: 0.04, z: -22.0, hasLight: true },
       { x: -7.6, y: 0.04, z:  18.8, hasLight: false },
-      { x:  7.6, y: 0.04, z:  18.8, hasLight: false }
+      { x:  7.6, y: 0.04, z:  18.8, hasLight: false },
+      // 迷宮塔入口兩側的火盆，從草原上就能看見門在哪裡。
+      { x: -4.9, y: getTerrainHeight(-4.9, 101.5), z: 101.5, hasLight: false },
+      { x:  4.9, y: getTerrainHeight(4.9, 101.5), z: 101.5, hasLight: false }
     ];
     const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6e1e });
     brazierSpots.forEach((spot, idx) => {
       loadEnvGlb('env_gothic_brazier.glb', { targetHeight: 2.45, sinkY: 0.05, preset: 'iron' }).then((res) => {
         if (!res) return;
+        thin(res.group, 90);
         res.group.position.set(spot.x, spot.y, spot.z);
         res.group.rotation.y = idx * 0.8;
         // Mount glowing embers + animated 3-plane GLSL fire right inside the sculpted iron bowl!
@@ -2098,10 +2031,97 @@ export class Floor001TownWorld {
     return detectQuality(this.renderer);
   }
 
+  _nearWeatherQualityFor(pref = this.qualityPref) {
+    if (pref === 'detail') return 'high';
+    if (pref === 'smooth') return 'low';
+    return matchMedia('(pointer:coarse)').matches ? 'mobile' : 'medium';
+  }
+
+  _weatherLightParams() {
+    const night = Math.max(0, Math.min(1, this._currentNight || 0));
+    const hour = night > 0.5 ? 22 : (this._currentMood === 'dusk' ? 17.5 : (this._currentMood === 'dawn' ? 6.0 : 14.5));
+    const brightness = THREE.MathUtils.clamp(1.0 - night * 0.68, 0.30, 1.0);
+    return { hour, brightness: Math.round(brightness * 20) / 20 };
+  }
+
+  async _initChristmasMode() {
+    if (this._christmasInitStarted) return;
+    this._christmasInitStarted = true;
+    this.audio.setChristmasMode(true);
+
+    if (this._dandelionMotes) this._dandelionMotes.visible = false;
+    for (const lamp of this._plazaStreetLamps) lamp.visible = false;
+    for (const oak of this._northCourtyardOaks) oak.visible = false;
+    for (const col of this._northOakColliders) {
+      const i = this.colliders.indexOf(col);
+      if (i >= 0) this.colliders.splice(i, 1);
+    }
+
+    try {
+      const { createNearWeather } = await import('../../shared/near-weather/near-weather.mjs');
+      const { hour, brightness } = this._weatherLightParams();
+      const quality = this._nearWeatherQualityFor(this.qualityPref);
+      this.nearWeather = createNearWeather({
+        scene: this.scene,
+        camera: this.camera,
+        renderer: this.renderer,
+        type: 'snow',
+        intensity: 0.58,
+        windDeg: 300,
+        windSpeed: 1.6,
+        hour,
+        brightness,
+        quality,
+        reduceMotion: this._reduceMotion,
+      });
+      this._lastWeatherSync = `${quality}|${this._reduceMotion}|${hour}|${brightness}`;
+      this.menuDirty = true;
+    } catch (err) {
+      console.warn('[floor-001][christmas] near-weather failed to load:', err);
+    }
+
+    try {
+      const { loadChristmasMvpProps } = await import('./christmas-mvp.js?v=3');
+      this._christmasCtrl = await loadChristmasMvpProps({
+        scene: this.scene,
+        colliders: this.colliders,
+        gltfLoader: this.gltfLoader,
+        getTerrainHeight,
+        mats: this.mats,
+        onShadowDirty: () => {
+          this.renderer.shadowMap.needsUpdate = true;
+          this.menuDirty = true;
+        },
+      });
+      this.menuDirty = true;
+    } catch (err) {
+      console.warn('[floor-001][christmas] props failed to load:', err);
+    }
+  }
+
+  setReduceMotion(flag) {
+    this._reduceMotion = !!flag;
+    if (this.nearWeather) {
+      this._lastWeatherSync = '';
+      this._syncNearWeatherState();
+    }
+  }
+
+  _syncNearWeatherState() {
+    if (!this.nearWeather) return;
+    const { hour, brightness } = this._weatherLightParams();
+    const quality = this._nearWeatherQualityFor(this.qualityPref);
+    const key = `${quality}|${this._reduceMotion}|${hour}|${brightness}`;
+    if (key === this._lastWeatherSync) return;
+    this._lastWeatherSync = key;
+    this.nearWeather.setOptions({ quality, reduceMotion: this._reduceMotion, hour, brightness });
+  }
+
   setQuality(mode) {
     this.qualityPref = mode || 'auto';
     this.budget?.choose(this.qualityPref);
     this.sharedSky?.setQuality(this._skyQualityFor(this.qualityPref));
+    this._syncNearWeatherState();
   }
 
   getSkySummary() {
@@ -2154,9 +2174,7 @@ export class Floor001TownWorld {
     sunDir,
     sunColor,
     fogColor,
-    fogDensity,
-    sssColor,
-    grassTint
+    fogDensity
   }) {
     this._currentMood = mood;
     this._currentNight = night;
@@ -2168,14 +2186,9 @@ export class Floor001TownWorld {
     this.scene.fog.color.copy(fogColor);
     this.scene.fog.density = fogDensity;
     this.floor2HullMat.uniforms.uFogColor.value.copy(fogColor);
-    this.grassUniforms.uFogColor.value.copy(fogColor);
-    this.grassUniforms.uFogDensity.value = fogDensity;
-    this.grassUniforms.uSssColor.value.copy(sssColor);
-    this.grassUniforms.uLightTint.value.copy(grassTint);
-    this.wildflowerMat?.color.setRGB(grassTint.x, grassTint.y, grassTint.z);
     this.scene.environmentIntensity = this._targetEnvIntensity(night, warning);
 
-    if (this.cinemaPipeline) this.cinemaPipeline.setMood(warning ? 'warning' : mood);
+    this._tuneLights({ mood, night, warning, sunDir, fogColor });
 
     const evening = warning ? 0.65 : Math.max(night, mood === 'dusk' ? 0.75 : (mood === 'dawn' ? 0.40 : 0));
     if (this.mats?.windowGlassMat) {
@@ -2201,7 +2214,7 @@ export class Floor001TownWorld {
       this.hemiLight.intensity = 0.96;
       this.sunLight.color.setHex(wp.dirColor);
       this.sunLight.intensity = wp.dirIntensity;
-      this.sunLight.position.copy(wp.sunDir).multiplyScalar(110);
+      this.sunLight.position.copy(wp.sunDir).multiplyScalar(110).add(this._sunOrigin);
       this._applyWorldMood({
         mood: 'warning',
         night: 0.45,
@@ -2209,9 +2222,7 @@ export class Floor001TownWorld {
         sunDir: wp.sunDir,
         sunColor: wp.sunColor,
         fogColor: wp.fogColor,
-        fogDensity: wp.fogDensity,
-        sssColor: wp.sssColor,
-        grassTint: wp.grassTint
+        fogDensity: wp.fogDensity
       });
       return;
     }
@@ -2257,20 +2268,6 @@ export class Floor001TownWorld {
       this._tmpSunColor.multiplyScalar(lum);
     }
 
-    // Diurnal color/brightness modulation for 80,000 Emerald Plains grass blades
-    const gDayR = 1.0 - twilightWeight * 0.06;
-    const gDayG = 1.0 - twilightWeight * 0.28;
-    const gDayB = 1.0 - twilightWeight * 0.44;
-    const gNightR = 0.16 + 0.10 * moonBoost;
-    const gNightG = 0.22 + 0.12 * moonBoost;
-    const gNightB = 0.33 + 0.16 * moonBoost;
-    this._tmpGrassTint.set(
-      THREE.MathUtils.lerp(gDayR, gNightR, night),
-      THREE.MathUtils.lerp(gDayG, gNightG, night),
-      THREE.MathUtils.lerp(gDayB, gNightB, night)
-    );
-    this._tmpSssColor.setHex(0x8fc41c).lerp(new THREE.Color(0xe07b24), twilightWeight * 0.75).lerp(new THREE.Color(0x3a6494), night);
-
     if (forceShadow || this._lastShadowSunDir.distanceToSquared(L.keyDir) > 0.0008) {
       this._lastShadowSunDir.copy(L.keyDir);
       this.renderer.shadowMap.needsUpdate = true;
@@ -2283,10 +2280,17 @@ export class Floor001TownWorld {
       sunDir: L.keyDir,
       sunColor: this._tmpSunColor,
       fogColor: this._tmpFog,
-      fogDensity: L.fogDensity,
-      sssColor: this._tmpSssColor,
-      grassTint: this._tmpGrassTint
+      fogDensity: L.fogDensity
     });
+  }
+
+  // 日出日落時刻隨季節改變。從 from 往 to 找太陽升到指定仰角的時刻。
+  _setSunHeight(from, to, elevation) {
+    const step = Math.sign(to - from) / 12;
+    for (let h = from; (to - h) * step > 0; h += step) {
+      this.skyClock.setHours(h);
+      if (sunState(this.skyClock.ms).el >= elevation) return;
+    }
   }
 
   setTimeOfDay(key) {
@@ -2296,9 +2300,9 @@ export class Floor001TownWorld {
     this.menuDirty = true;
 
     if (key === 'realtime') this.skyClock.sync();
-    else if (key === 'dawn') this.skyClock.setHours(5.8);
-    else if (key === 'afternoon') this.skyClock.setHours(14.8);
-    else if (key === 'dusk') this.skyClock.setHours(17.2);
+    else if (key === 'dawn') this._setSunHeight(4, 9, 5);
+    else if (key === 'afternoon') this.skyClock.setHours(13.8);
+    else if (key === 'dusk') this._setSunHeight(20, 15, 4.5);
     else if (key === 'night') this.skyClock.setHours(2.0);
     else if (key === 'warning') this.skyClock.setHours(17.75);
 
@@ -2314,7 +2318,7 @@ export class Floor001TownWorld {
       this.hemiLight.intensity = key === 'night' ? 0.92 : 0.96;
       this.sunLight.color.setHex(p.dirColor);
       this.sunLight.intensity = p.dirIntensity;
-      this.sunLight.position.copy(p.sunDir).multiplyScalar(110);
+      this.sunLight.position.copy(p.sunDir).multiplyScalar(110).add(this._sunOrigin);
       this.renderer.shadowMap.needsUpdate = true;
       this._applyWorldMood({
         mood: fbKey === 'night' ? 'afternoon' : fbKey,
@@ -2323,9 +2327,7 @@ export class Floor001TownWorld {
         sunDir: p.sunDir,
         sunColor: p.sunColor,
         fogColor: p.fogColor,
-        fogDensity: p.fogDensity,
-        sssColor: p.sssColor,
-        grassTint: p.grassTint || new THREE.Vector3(1, 1, 1)
+        fogDensity: p.fogDensity
       });
     }
 
@@ -2368,7 +2370,9 @@ export class Floor001TownWorld {
     if (Math.hypot(x, z - 12.2) < 5.6) return 'water';
     if (Math.hypot(x, z) < 6.0 || z <= -33.2) return 'marble';
     if ((z < -23.0 && z > -33.2) || onFootway) return 'bridge';
-    if (z >= 26.5 && !onRoad) return 'grass';
+    if (this.christmasMode && this._christmasCtrl?.isOnStonePlatform?.(x, z)) return 'cobble';
+    if (z >= 26.5 && !onRoad) return this.christmasMode ? 'snow' : 'grass';
+    if (this.christmasMode && this._christmasCtrl?.isOnSnow(x, z)) return 'snow';
     return 'cobble';
   }
 
@@ -2468,6 +2472,8 @@ export class Floor001TownWorld {
     p.x = THREE.MathUtils.clamp(p.x, -66, 66);
     p.z = THREE.MathUtils.clamp(p.z, -63.5, 108);
     // Keep player inside the walkable Moat Bridge when crossing z = -23.5..-33, and inside the Hall walls when z < -33
+    // 橋以外的地方碰到護城河就停下，不會被拉到橋面上。
+    if (Math.abs(prevX) > 4.5 && p.z < -23.8 && p.z > -33.2) p.z = prevZ >= -23.8 ? -23.8 : -33.2;
     if (p.z < -23.8 && p.z > -33.2) {
       p.x = THREE.MathUtils.clamp(p.x, -4.4, 4.4);
     } else if (p.z <= -33.2) {
@@ -2496,7 +2502,10 @@ export class Floor001TownWorld {
     const onRoad = p.z >= 25.5 && p.z <= 108.5 && Math.abs(p.x-getRoadCenterX(p.z)) <= 2.7;
     const onFootway = Math.abs(p.x) >= 15.85 && Math.abs(p.x) < 29.35 && p.z > -21.5 && p.z < 23.5;
     const plazaY = Math.hypot(p.x,p.z) < 6 ? .20 : (onFootway ? .105 : .04);
-    const groundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z);
+    const baseGroundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z);
+    const groundY = (this.christmasMode && this._christmasCtrl?.floorHeightAt)
+      ? this._christmasCtrl.floorHeightAt(p.x, p.z, baseGroundY)
+      : baseGroundY;
     if (!p.grounded) {
       p.vy -= 18.5 * dt;
       p.y += p.vy * dt;
@@ -2560,8 +2569,6 @@ export class Floor001TownWorld {
       });
     }
 
-    this.grassUniforms.uPlayerPos.value.set(p.x, p.y, p.z);
-
     const newZone = p.z < -33.0 ? 'palace' : (p.z > 27.5 ? 'plains' : 'town');
     if (newZone !== this.zone) {
       this.zone = newZone;
@@ -2619,8 +2626,9 @@ export class Floor001TownWorld {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 
-    this.windTimeUniform.value = t;
+    this.windTimeUniform.value = windClock.value = t;
     this.skyUniforms.uTime.value = t;
+    this._focusShadow(this.mode === 'explore' ? this.player.z : 0);
     this._syncSharedSkyFrame(dt, false);
     this.sealMesh.rotation.z = t * 0.22;
     // Canon SAO: Teleport beam flashes cleanly on arrival and dissolves completely to 0 during exploration (NO fake permanent sky beam!)
@@ -2711,10 +2719,22 @@ export class Floor001TownWorld {
       this._updateExplore(dt);
     }
 
+    if (this._christmasCtrl) {
+      const eveningBoost = this.timeKey === 'warning' ? 0.4 : Math.max(this._currentNight || 0, this._currentMood === 'dusk' ? 0.72 : 0);
+      this._christmasCtrl.update(t, eveningBoost, this._reduceMotion);
+    }
+    if (this.nearWeather) {
+      this._syncNearWeatherState();
+      this.nearWeather.update(dt);
+    }
+
+    this.forest.update(this.camera);
+    this.meadow.update(this.camera);
     if (this.cinemaPipeline) {
       try {
         this.cinemaPipeline.render(this.scene);
-      } catch {
+      } catch (error) {
+        console.error(error);
         this.cinemaPipeline = null;
         this.renderer.render(this.scene, this.camera);
       }

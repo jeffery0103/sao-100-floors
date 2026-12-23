@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared status layer (S36): HP, level, effects, quick bar, foe bars, combo, damage numbers, skill title, place, objective, message and key hints, plus bag and quest-log menu pages, and the interface frame with its touch keys. Tests (from the repository root): node --test \"docs/shared/status-hud/tests/*.test.mjs\""
+}

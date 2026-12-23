@@ -9,6 +9,10 @@ EXT_meshopt_compression) -> import -> collapse-decimate with UV seams kept -> ex
 put the original WebP bytes back so textures are not re-encoded -> meshopt-compress
 (npx @gltf-transform/cli@4.5.1) -> render before/after sheets.
 """
+import os as _os, tempfile as _tempfile
+from pathlib import Path as _Path
+# Scratch/concept dir outside the repo; override with F024_WORK_DIR.
+WORK_DIR = _Path(_os.environ.get("F024_WORK_DIR") or _Path(_tempfile.gettempdir()) / "floor-024-work")
 from pathlib import Path
 import shutil
 import subprocess
@@ -29,7 +33,7 @@ SEAM_FACTOR = float(next((a.split("=")[1] for a in sys.argv if a.startswith("sea
 root = Path(__file__).resolve().parents[1]
 rel = "docs/shared/models/npcs/npc_town_gate_guard.glb"
 out = root / rel
-work = root / ".omc/floor-024-work/gateguard-lod"
+work = WORK_DIR / "gateguard-lod"
 work.mkdir(parents=True, exist_ok=True)
 tool = root / "scripts/floor_024_glb_tool.mjs"
 original = work / "original.glb"

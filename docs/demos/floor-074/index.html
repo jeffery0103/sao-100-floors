@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kamdet · 補給街與旅舍 / The Amber Key — 074</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"../floor-041/three.module.min.js"}}</script>
+<body>
+<canvas tabindex="0" aria-label="卡姆戴特 / Kamdet"></canvas>
+<header><b>074</b><div><small>K A M D E T</small><strong id="place">南城門</strong></div></header>
+<nav><button id="lang">EN</button><button id="pause" hidden>Ⅱ</button></nav>
+<div id="goal"></div>
+<div id="aim" hidden></div>
+<section>
+  <small>FLOOR 074 &nbsp; / &nbsp; KAMDET</small>
+  <h1 id="title">卡姆戴特南城門</h1>
+  <p id="hint">載入中… / Loading…</p>
+  <div><button id="start" hidden>開始探索</button> <button id="reset" hidden>重新出發</button></div>
+  <output id="status"></output>
+</section>
+<div id="pad" hidden><i></i></div>
+<pre hidden></pre>
+<script type="module">
+import('./main.js').then(m=>m.boot()).catch(e=>{
+  console.error(e);
+  document.querySelector('#hint').textContent='啟動失敗 / Launch failed · HTTP + WebGL 2';
+  document.querySelector('#status').textContent=e.message;
+});
+</script>
+</body></html>

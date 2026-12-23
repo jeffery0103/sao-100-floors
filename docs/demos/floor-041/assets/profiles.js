@@ -11,6 +11,13 @@ export function turned(points, sides, sceneSides = Math.ceil(sides*.625)) {
 }
 
 // Food, glaze and glass do not take the architectural wood/plaster atlas.
+export function finishAs(g,kind) {
+  g.userData.workshop=kind
+  const scene=sceneProfiles.get(g)
+  if(scene) scene.userData.workshop=kind
+  return g
+}
+
 export function smoothProfile(...args) {
   const g = turned(...args)
   g.userData.smoothFinish = sceneProfiles.get(g).userData.smoothFinish = true

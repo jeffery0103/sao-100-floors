@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "id": "fish-reel",
+  "title": "收線",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.16,
+  "gain": 0.428288,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.03,
+      "frequency": {
+        "from": 3300,
+        "to": 1300,
+        "curve": "exponential"
+      },
+      "gain": 0.8,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0125,
+        "sustain": 0.32,
+        "release": 0.010714
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3300,
+        "to": 1300,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0,
+      "duration": 0.034,
+      "frequency": {
+        "from": 720,
+        "to": 540,
+        "curve": "exponential"
+      },
+      "gain": 0.28,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.014167,
+        "sustain": 0.32,
+        "release": 0.012143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.056,
+      "duration": 0.028,
+      "frequency": {
+        "from": 3100,
+        "to": 1500,
+        "curve": "exponential"
+      },
+      "gain": 0.75,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.011667,
+        "sustain": 0.32,
+        "release": 0.01
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3100,
+        "to": 1500,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.056,
+      "duration": 0.03,
+      "frequency": {
+        "from": 770,
+        "to": 580,
+        "curve": "exponential"
+      },
+      "gain": 0.24,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0125,
+        "sustain": 0.32,
+        "release": 0.010714
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.11,
+      "duration": 0.029,
+      "frequency": {
+        "from": 3200,
+        "to": 1250,
+        "curve": "exponential"
+      },
+      "gain": 0.8,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.012083,
+        "sustain": 0.32,
+        "release": 0.010357
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3200,
+        "to": 1250,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.11,
+      "duration": 0.03,
+      "frequency": {
+        "from": 740,
+        "to": 520,
+        "curve": "exponential"
+      },
+      "gain": 0.28,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0125,
+        "sustain": 0.32,
+        "release": 0.010714
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

@@ -72,12 +72,21 @@ function finalizeColorTex(canvas, repeatX = 1, repeatY = 1) {
  * Adds world-space anti-tiling macro weathering, vertical ground-contact AO,
  * and subtle roughness wear variation directly into MeshStandardMaterial!
  */
-function injectWorldWeathering(mat, { isPlaza = false, groundAoH = 2.2, groundAoStr = 0.28, macroStr = 0.14 } = {}) {
-  mat.customProgramCacheKey = () => [isPlaza, groundAoH, groundAoStr, macroStr].join(",");
+function injectWorldWeathering(mat, { isPlaza = false, groundAoH = 2.2, groundAoStr = 0.28, macroStr = 0.14, snowMix = 0 } = {}) {
+  mat.customProgramCacheKey = () => [isPlaza, groundAoH, groundAoStr, macroStr, snowMix.toFixed(2)].join(",");
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+
+    const snowExtra = isPlaza && snowMix > 0.001 ? `
+      float sEdgeX = smoothstep(8.2, 16.0, abs(vWorldP.x)) * step(vWorldP.z, 25.8);
+      float sMoat = smoothstep(-16.0, -23.0, vWorldP.z) * smoothstep(3.8, 7.6, abs(vWorldP.x));
+      float sGate = smoothstep(16.8, 24.5, vWorldP.z) * step(vWorldP.z, 26.2) * smoothstep(3.6, 8.2, abs(vWorldP.x));
+      float sPatch = smoothstep(0.18, 0.72, wN1 * 0.55 + wN2 * 0.45 + 0.15) * step(vWorldP.z, 25.8) * smoothstep(6.2, 9.5, length(vWorldP.xz));
+      float sMask = clamp(max(max(sEdgeX * 0.72, sMoat * 0.85), max(sGate * 0.75, sPatch * 0.42)), 0.0, 1.0) * ${snowMix.toFixed(3)};
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.82, 0.90), sMask);
+    ` : '';
 
     const plazaExtra = isPlaza ? `
       // Subtle concentric medieval plaza paving rings radiating around Teleport Gate (0,0)
@@ -88,6 +97,7 @@ function injectWorldWeathering(mat, { isPlaza = false, groundAoH = 2.2, groundAo
       float wallAo = smoothstep(14.0, 20.5, abs(vWorldP.x)) * 0.24;
       float moatAo = smoothstep(-18.5, -23.5, vWorldP.z) * 0.18;
       diffuseColor.rgb *= (1.0 - max(wallAo, moatAo));
+      ${snowExtra}
     ` : `
       // Natural vertical ground-contact Ambient Occlusion so architecture feels deeply grounded!
       float gAo = 1.0 - (1.0 - smoothstep(0.0, ${groundAoH.toFixed(2)}, vWorldP.y)) * ${groundAoStr.toFixed(2)};
@@ -151,17 +161,17 @@ function loadPbrMap(file, repeatX, repeatY, isColor = false) {
   return tex;
 }
 
-export function createTownPBRMaterials(windTimeUniform) {
+export function createTownPBRMaterials(windTimeUniform, { snowMix = 0 } = {}) {
   // --- A. Real European Cobblestone Plaza (Poly Haven cobblestone_floor_02) ---
   const plazaCobbleMat = injectWorldWeathering(new THREE.MeshStandardMaterial({
     map: loadPbrMap('cobble_diff.webp', 18, 18, true),
     normalMap: loadPbrMap('cobble_nor.webp', 18, 18, false),
     normalScale: new THREE.Vector2(1.45, 1.45),
     roughnessMap: loadPbrMap('cobble_rough.webp', 18, 18, false),
-    color: 0xe6dccb,
+    color: snowMix > 0 ? 0xd9e0ea : 0xe6dccb,
     roughness: 0.86,
     metalness: 0.06
-  }), { isPlaza: true, macroStr: 0.14 });
+  }), { isPlaza: true, macroStr: 0.14, snowMix });
 
   // --- B. Real Forged Dark Iron Plates (Black Iron Palace — Poly Haven metal_plate) ---
   const blackIronMat = injectWorldWeathering(new THREE.MeshStandardMaterial({

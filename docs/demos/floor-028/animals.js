@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt, waterLevelAt, surfaceAt, inTown, FOREST, GLADE, POND, STREAM, forestK, forestClear, CABINS } from './world.js';
+import { USE_TRIPO, deerModelFactory } from './tripo-models.js';
 
 function mulberry(seed) {
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -293,6 +294,7 @@ export function createAnimals(scene, { snagTops = [], birches = [], hooks = {} }
       if (!l) return;
       const off = run ? (i < 2 ? 0 : Math.PI * 0.9) + (i % 2) * 0.35 : [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5][i];
       l.rotation.x = Math.sin(a.phase + off) * amp * (a.kind === 'hare' && run ? 1.6 : 1);
+      l.lift = Math.max(0, -Math.cos(a.phase + off)) * Math.min(1, a.speed / K.walk) * (run ? 1.2 : 0.8);   // 往前擺的那半拍抬腳（給有骨架的模型折膝）
     });
     let bob = 0;
     if (run && (a.kind === 'deer' || a.kind === 'hare')) bob = Math.max(0, Math.sin(a.phase)) * (a.kind === 'deer' ? 0.35 : 0.22);   // 跳躍
@@ -387,8 +389,22 @@ export function createAnimals(scene, { snagTops = [], birches = [], hooks = {} }
       if (a.gx !== a.x || a.gz !== a.z) { a.gy = heightAt(a.x, a.z); a.gx = a.x; a.gz = a.z; }   // 沒動就不重算地面高度
       a.g.position.set(a.x, a.gy + bob, a.z);
       a.g.rotation.y = a.heading;
+      if (a.rig && !far) a.rig({ legs: a.legs.map((l) => l.rotation.x), lift: a.legs.map((l) => l.lift || 0), headX: a.head.rotation.x, headY: a.head.rotation.y, tailY: a.tail ? a.tail.rotation.y : 0 });
       if (a.flash > 0) { a.flash -= dt; a.body.material = a.flash > 0 ? flashMat : mat; }
     }
+  }
+  // 紅鹿換成 Tripo 模型（tripo-models.js）：程序化的軀幹、頭、腿、尾照算但不畫，擺動角度每幀套到骨頭上
+  if (USE_TRIPO) {
+    deerModelFactory().then((make) => {
+      for (const a of list) {
+        if (a.kind !== 'deer') continue;
+        const m = make(!!a.stag);
+        a.body.visible = false;
+        for (const pv of [a.head, a.tail, ...a.legs]) if (pv) pv.children.forEach((c) => { c.visible = false; });
+        a.g.add(m.root);
+        a.rig = m.drive;
+      }
+    }).catch((e) => console.warn('[f028] 紅鹿模型載入失敗，沿用程序化的鹿', e));
   }
   const flashMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, flatShading: true, emissive: 0xff4422, emissiveIntensity: 0.6 });
 

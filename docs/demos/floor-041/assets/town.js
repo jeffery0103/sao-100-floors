@@ -1,11 +1,15 @@
+import {workshop} from './materials/workshop.js'
+import {awning,tiledRoof} from './architecture/craft.js'
+import { lampGlass } from './materials/palette.js'
+import * as signs from './signage.js'
 import { tableware } from './tableware.js'
 import { fruits, fruitKit } from './fruit.js'
 import { confectionery } from './confections.js'
 import { TextureLoader, SRGBColorSpace, CatmullRomCurve3, Vector3, TubeGeometry } from '../three.module.min.js'
-import { boards, turned } from './profiles.js'
+import { boards, finishAs, turned, smoothProfile, sceneProfiles } from './profiles.js'
 import { archStone } from './architecture/stone.js'
 
-const stones = new Map()
+const stones = new Map(), tiles=tiledRoof()
 const arm = new TubeGeometry(new CatmullRomCurve3([
   [0,.394,.216],[0,.547,.205],[0,.723,.132],[0,.772,.022],[0,.767,-.17],[0,.755,-.32],
 ].map(v=>new Vector3(...v))),16,.032,8)
@@ -13,6 +17,26 @@ const bowl = turned([[.273,.044],[.3,.094],[.38,.172],[.444,.29],[.469,.43],
   [.46,.545],[.427,.656],[.359,.767],[.352,.821],[.369,.857]],32)
 const lip = turned([[.351,.792],[.39,.809],[.408,.845],[.4,.879],[.377,.9],
   [.34,.902],[.321,.877],[.323,.816]],32)
+
+// Wall lantern: rolled drip edge, shouldered glass and a scrolled bracket.
+const hood = smoothProfile([[.15,.012],[.2,.008],[.212,.02],[.205,.037],[.15,.095],
+  [.095,.158],[.058,.208],[.045,.24]],48)
+const lantern = smoothProfile([[.84,-.5],[.95,-.47],[1,-.38],[1,.38],[.95,.47],[.84,.5]],40)
+const tray = smoothProfile([[0,-.388],[.1,-.386],[.165,-.372],[.178,-.352],[.174,-.316],
+  [.155,-.3],[0,-.3]],48)
+const shade = smoothProfile([[.2,2.752],[.25,2.748],[.262,2.765],[.255,2.79],[.215,2.86],
+  [.13,2.94],[.06,3],[.036,3.07]],48)
+const scrollCurve = new CatmullRomCurve3([
+  [0,.13,-.32],[0,.16,-.2],[0,.25,-.09],[0,.345,.03],[0,.372,.15],
+].map(v=>new Vector3(...v)))
+const scroll = new TubeGeometry(scrollCurve,24,.018,10)
+sceneProfiles.set(scroll,new TubeGeometry(scrollCurve,10,.018,6))
+for (const g of [scroll,sceneProfiles.get(scroll)]) g.userData.smoothFinish = true
+
+for(const g of [hood,tray,shade]) finishAs(g,3)
+finishAs(scroll,1)
+finishAs(lantern,4)
+for(const g of [bowl,lip]) finishAs(g,5)
 
 // Share one face between the street, the gallery model and its thumbnails.
 const sign = await new TextureLoader().loadAsync(new URL('./cafe-sign.svg', import.meta.url).href)
@@ -23,7 +47,7 @@ if (sign) {
 }
 
 // The scene and gallery supply their own geometry sink and random stream.
-export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, cluster, texture, mesh, rnd}) {
+export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, texture, mesh, rnd}) {
   const {sin, cos, PI:pi} = Math
   const pick = a => a[Math.floor(rnd()*a.length)]
 
@@ -36,9 +60,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     wood = 0x945230,
     roof = 0xc05a32
   const brass = 0xf4b958
-  const mahogany = 0x60331e,
-    biscuit = 0xcf8641,
-    berry = 0xa52745
+  const mahogany = 0x60331e
 
   function arch(x, y, z, R, w, c, depth = w*1.3) {
     const trim = w < .1, count = trim ? 1 : 19, step = pi/count
@@ -54,7 +76,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
       const a = (j+.5)*step, crown = !trim && j===(count-1)/2
       const cut = crown ? 2 : !trim && j%3===1 ? 1 : 0
       const dz = trim ? 0 : crown ? .042 : .012*sin(j*4.3+x)
-      obj(cuts[cut],crown ? cream : hues[j%4],x,y,z+dz,1,1,crown ? 1.1 : 1,0,0,a)
+      obj(cuts[cut],crown ? cream : hues[j%4],x,y,z+dz,1+.004*sin(j*17),1+.006*sin(j*4),crown ? 1.1 : 1+.058*sin(j*23),.009*sin(j*31),0,a)
     }
   }
 
@@ -64,8 +86,8 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     box(cream, x, y, z + 0.2, 0.06, 1.69, 0.06)
     box(cream, x, y + 0.18, z + 0.21, w, 0.07, 0.06)
     for (let s of [-1, 1]) {
-      box(blue, x + s * w * 0.8, y, z + 0.13, w * 0.47, 1.76, 0.17)
-      for (let j = 0; j < 6; j++) box(0x386ca4, x + s * w * 0.8, y - 0.65 + j * 0.26, z + 0.23, w * 0.41, 0.048, 0.06)
+      box(blue, x + s * w * 0.8, y, z + 0.13, w * 0.47, 1.76, 0.17,0,s*.075,.009*s)
+      for (let j = 0; j < 6; j++) box(0x386ca4, x + s * w * 0.8, y - 0.65 + j * 0.26, z + 0.23, w * 0.41, 0.056, 0.078,.24+.055*sin(j*17+x),s*.075,.009*s)
     }
     box(stone, x, y - 0.96, z + 0.18, w + 0.5, 0.16, 0.48)
   }
@@ -112,7 +134,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
         let dy = 0.13 + 0.13 * rnd()
         cyl(x, y - dy / 2, z, 0.013, dy, wood)
         cyl(x, y - dy, z, 0.055, 0.079, gold)
-        ball(0xffe6a2, x, y - dy - 0.1, z, 0.084, 0.11, 0.084)
+        ball(lampGlass(0xffe6a2), x, y - dy - 0.1, z, 0.084, 0.11, 0.084)
         if (k % 4 === 1) {
           cyl(x, y - dy - 0.3, z, 0.009, 0.2, gold)
           box(pick([0x277ea3, 0xe67354, 0xffdda2]), x, y - dy - 0.51, z, 0.1, 0.31, 0.014, 0.22, rnd(), 0.09)
@@ -120,37 +142,30 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
       }
     }
   }
-  function plaque(x, y, z, w, h, title, sub, col = '#123f59') {
-    let t = texture(512, (c) => {
-      c.fillStyle = col
-      c.fillRect(0, 0, 512, 512)
-      c.strokeStyle = '#e8bd72'
-      c.lineWidth = 5
-      c.strokeRect(8, 12, 496, 488)
-      c.lineWidth = 2
-      c.strokeRect(15, 25, 482, 462)
-      c.fillStyle = '#fff1cb'
-      c.textAlign = 'center'
-      c.save()
-      c.scale(1, w / h)
-      c.font = 'bold ' + Math.min((405 / title.length) * 1.56, (125 * h) / w) + 'px Georgia'
-      c.fillText(title, 256, (235 * h) / w, 440)
-      c.font = 'italic ' + Math.min((74 * h) / w, (360 / sub.length) * 1.75) + 'px Georgia'
-      c.fillText(sub, 256, (395 * h) / w, 403)
-      c.restore()
-      c.fillStyle = '#edbc70'
-      c.fillRect(138, 285, 236, 4)
-    })
-    box(0x593421, x, y, z - 0.045, w + 0.08, h + 0.09, 0.08)
-    mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t }), x, y, z)
+  function plaque(x,y,z,w,h,paint=signs.cafe) {
+    const map=texture(768,paint)
+    map.anisotropy=8
+    box(0x593421,x,y,z-.045,w+.08,h+.09,.08)
+    const face=new T.MeshStandardMaterial({map,roughness:.79})
+    face.onBeforeCompile=sh=>workshop(sh,'craft=position;',`
+      float stain=sampleCraft(craft.xy,4.);
+      diffuseColor.rgb*=1.+strength*.14*stain;
+      roughnessFactor-=strength*.21*stain;
+      bump=stain*.00025;
+    `)
+    mesh(new T.PlaneGeometry(w,h),face,x,y,z)
   }
   function wallLamp(x, y, z) {
-    box(iron, x, y + 0.38, z, 0.11, 0.095, 0.69)
-    cyl(x, y + 0.23, z + 0.32, 0.04, 0.32, iron)
+    box(iron, x, y + 0.27, z - 0.33, 0.13, 0.42, 0.04)
+    for (const h of [0.11, 0.43]) ball(brass, x, y + h, z - 0.305, 0.024, 0.024, 0.016)
+    rod([x, y + 0.38, z - 0.33], [x, y + 0.38, z + 0.34], 0.034, iron)
+    ball(brass, x, y + 0.38, z + 0.355, 0.048, 0.048, 0.048)
+    obj(scroll, iron, x, y, z, 1, 1, 1)
+    cyl(x, y + 0.3, z + 0.32, 0.026, 0.18, iron)
     let u = z + 0.32
-    obj(cone, iron, x, y + 0.12, u, 0.205, 0.22, 0.205)
-    cyl(x, y - 0.14, u, 0.14, 0.35, 0xffdf8a)
-    cyl(x, y - 0.336, u, 0.17, 0.072, iron)
+    obj(hood, iron, x, y, u, 1, 1, 1)
+    obj(lantern, lampGlass(0xffdf8a), x, y - 0.14, u, 0.14, 0.35, 0.14)
+    obj(tray, iron, x, y, u, 1, 1, 1)
     for (let j = 0; j < 4; j++)
       cyl(x + 0.14 * sin((j * pi) / 2), y - 0.15, u + 0.14 * cos((j * pi) / 2), 0.014, 0.38, iron)
     ball(brass, x, y - 0.413, u, 0.053, 0.07, 0.053)
@@ -168,7 +183,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   function gardenWall(x, z, w, h) {
     box(stone, x, h / 2, z, w, h, 0.73)
     for (let i = 0; i < w; i++) {
-      box(cream, x - w * 0.5 + i + 0.5, h, z, 0.993, 0.12, 0.89)
+      box(cream, x - w * 0.5 + i + 0.5, h+.011*sin(i*7), z, 0.993, 0.12, 0.89,0,.014*sin(i*4),.012*sin(i*5))
       cluster(i % 4 ? 'lemon' : 'pink', x - w * 0.5 + i + 0.5, h + 0.36, z + 0.27, 1.81, 1.41, 0.45 * sin(i), 0.12)
     }
   }
@@ -197,38 +212,6 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   }
 
   const {bottle,mug}=tableware({obj,cyl,box,ball,rim})
-  function chalk(x, y, z, title, rows) {
-    let t = texture(768, (c, n) => {
-      c.fillStyle = '#1b393b'
-      c.fillRect(0, 0, n, n)
-      c.strokeStyle = '#dfbd78'
-      c.lineWidth = 3
-      c.strokeRect(14, 14, 740, 740)
-      c.strokeRect(24, 24, 720, 720)
-      c.fillStyle = '#f6c36b'
-      c.textAlign = 'center'
-      c.font = 'italic bold 84px Georgia'
-      c.fillText(title, 384, 141, 660)
-      c.font = '28px Georgia'
-      c.fillText('~   C A F É    D E S    C H A T S   ~', 384, 206)
-      c.fillRect(94, 236, 580, 3)
-      rows.forEach(([a, b], j) => {
-        c.font = 'italic 52px Georgia'
-        c.textAlign = 'left'
-        c.fillStyle = '#fff2ce'
-        c.fillText(a, 76, 334 + j * 99, 496)
-        c.fillStyle = '#efc777'
-        c.textAlign = 'right'
-        c.fillText(b, 687, 334 + j * 99)
-      })
-      c.font = '31px Georgia'
-      c.textAlign = 'center'
-      c.fillText('✧     P O R T    0 4 1     ✧', 384, 710)
-    })
-    box(mahogany, x, y, z - 0.036, 2.04, 1.8, 0.071)
-    mesh(new T.PlaneGeometry(1.94, 1.7), new T.MeshBasicMaterial({ map: t }), x, y, z)
-  }
-
   function bench(x) {
     for (let j=0; j<4; j++)
       obj(boards[j%3],[0xaf703e,0xb57949,0xaa6739,0xb07141][j],x,.43,8.09+j*.135,1.94+.012*sin(x+j),.075,.122)
@@ -259,24 +242,23 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   }
 
   function menu() {
-    plaque(-9.89, 0.82, 0.84, 0.94, 1.19, 'MENU', 'Lemon tart    12', '#194239')
+    plaque(-9.89, 0.82, 0.84, 0.94, 1.19, c=>signs.menu(c))
     for (let dx of [-0.45, 0.45]) box(wood, -9.89 + dx, 0.72, 0.78, 0.066, 1.41, 0.071)
   }
 
   function coffeeMenu() {
-    chalk(-15, 2.63, -8.81, 'Maison 041', [
+    plaque(-15, 2.63, -8.81, 1.94, 1.7, c=>signs.menu(c, [
       ['Espresso', '6'],
       ['Café au lait', '9'],
       ['Tarte au citron', '12'],
       ['Brioche', '8'],
-    ])
+    ]))
   }
 
   function pendant(u) {
     cyl(u, 3.31, -4.69, 0.024, 1.22, iron)
-    cyl(u, 2.78, -4.69, 0.244, 0.085, iron)
-    obj(cone, iron, u, 2.92, -4.69, 0.25, 0.29, 0.25)
-    ball(0xffdf8a, u, 2.675, -4.69, 0.116, 0.134, 0.116)
+    obj(shade, iron, u, 0, -4.69, 1, 1, 1)
+    ball(lampGlass(0xffdf8a), u, 2.675, -4.69, 0.116, 0.134, 0.116)
   }
 
   function balcony(x) {
@@ -329,7 +311,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     box(stone, x, 1.23, -3, 0.53, 2.46, 0.72)
     box(cream, x, 2.29, -3, 0.72, 0.23, 0.86)
     box(cream, x, 0.27, -3, 0.82, 0.54, 0.88)
-    for (let i = 0; i < 9; i++) box(i % 3 ? 0xf7dab7 : 0xe9ca9c, x, 0.62 + i * 0.175, -2.622, 0.514, 0.162, 0.063)
+    for (let i = 0; i < 9; i++) box(i % 3 ? 0xf7dab7 : 0xe9ca9c, x, 0.62 + i * 0.175, -2.622, 0.514, 0.162, 0.063+.018*sin(i*13+x),0,.023*sin(i*2+x),.009*sin(i*7))
   }
 
   function globe(x) {
@@ -341,7 +323,16 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     box(white, -15, 5.75, -6.5, 13, 3.7, 7)
     box(cream, -15, 2, -9.78, 13, 4, 0.4)
     box(roof, -15, 7.88, -6.5, 13.7, 0.43, 7.7)
-    box(0xe38145, -15, 8.18, -6.5, 12.85, 0.21, 6.6)
+    // Close both gables under the overhanging pans.
+    for(const side of [-1,1]){
+      box(0x884128,-15,8.40,-6.5+side*1.96,13.78,.115,4.06,side*.19)
+      for(let j=0;j<12;j++){
+        const y=.785*(1-j/12)
+        for(const end of [-1,1]) box(0xc57148,-15+end*6.76,8.08+y*.5,-6.5+side*(j+.5)*.32,.16,y,.33)
+      }
+    }
+    obj(tiles,roof,-15,8.065,-6.5,1,1,1)
+    rod([-21.98,8.98,-6.5],[-8.02,8.98,-6.5],.135,0x9b4127)
     box(cream, -15, 4, -3, 13.3, 0.4, 0.6)
     for (let j = 0; j < 4; j++) {
       let x = -21.15 + j * 4.1
@@ -386,10 +377,12 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     }
     for (let k = 0; k < 65; k++) {
       let x = -21.7 + k * 0.21
-      rod([x, 8.09, -2.65], [x, 8.41, -5.41], 0.111, pick([0xa84321, 0xcb5432, 0xde6e40]))
+      // Retain one palette draw per pan to keep the shared town seed stable.
+      const clay=pick([0xa84321, 0xcb5432, 0xde6e40])
+      box(clay,x,8.121+.008*sin(k*3),-2.615,.206,.113,.228,.17,0,.021*sin(k))
     }
     box(cream, -15, 7.39, -2.73, 13.44, 0.155, 0.62)
-    plaque(-15, 4.37, -2.126, 2.75, 0.62, 'Café des Chats', 'Pâtisserie  ·  041')
+    plaque(-15, 4.37, -2.126, 2.75, 0.62)
   }
 
   function cafeInterior() {
@@ -421,24 +414,18 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     }
   }
 
-  const panel = new T.BufferGeometry()
-  panel.setAttribute('position', new T.Float32BufferAttribute([0, 0.36, 0, 0, -0.36, 2.03, 1.015, -0.36, 1.758], 3))
-  panel.computeVertexNormals()
+  const panels=[0,2,4].map(seed=>awning(2.03,.72,.19,0,seed))
 
   function parasol(x) {
     cyl(x, 1.55, 0.35, 0.053, 3.1, wood)
-    for (let i = 0; i < 12; i++) obj(panel, i % 2 ? blue : white, x, 2.88, 0.35, 1, 1, 1, 0, (i * pi) / 6)
+    for (let i = 0; i < 12; i++) obj(panels[i%3], i % 2 ? blue : white, x, 2.88, 0.35, 1, 1, 1, 0, (i * pi) / 6)
     for (let j = 0; j < 24; j++) {
       let a = (j * pi) / 12
 
       if (j % 2 === 0) rod([x, 3.218, 0.35], [x + 2.013 * sin(a), 2.495, 0.35 + 2.013 * cos(a)], 0.017, cream)
     }
     ball(gold, x, 3.31, 0.35, 0.09, 0.125, 0.09)
-    for (let j = 0; j < 12; j++) {
-      let a = ((j + 0.5) * pi) / 6
-      box(j % 2 ? blue : white, x + 1.961 * sin(a), 2.416, 0.35 + 1.961 * cos(a), 1.052, 0.222, 0.029, 0, a)
-      box(0xe3c38a, x + 1.962 * sin(a), 2.321, 0.35 + 1.962 * cos(a), 1.057, 0.032, 0.037, 0, a)
-    }
+
   }
 
   function chair(x,s) {
@@ -449,7 +436,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     // Bentwood hoops connect directly to the seat and replace the solid chair panel.
     for (const r of [0.33, 0.217]) {
       const point = a => [u + s * (0.37 + 0.06 * sin(a)), 1 + r * sin(a), 0.35 + r * cos(a)]
-      for (let i = 0; i < 12; i++) rod(point(i * pi / 12), point((i + 1) * pi / 12), 0.031, wood)
+      for (let i = 0; i < 24; i++) rod(point(i * pi / 24), point((i + 1) * pi / 24), 0.031, wood)
       for (const a of [0, pi]) rod([u + s * 0.26, 0.48, 0.35 + r * cos(a)], point(a), 0.033, wood)
     }
     for (let a of [-0.3, 0.3]) box(0xcb8855, u, 0.38, 0.35 + a, 0.51, 0.042, 0.066)

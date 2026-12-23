@@ -128,6 +128,8 @@ human_curator: "@roblox01011"
 
 原作已知怪物只有醉狂猿人（與活動 Boss 尼可拉斯）；本層不另外編造一整套「原作野怪」。原創補完只調整分布與行為：森林外圍以低密度巡邏為主，危險來自換位與迷路；深處醉狂猿人成群活動，葫蘆壺的碰撞聲是牠們接近的聽覺提示；巨樅周邊在非聖誕期間異常安靜。
 
+醉狂猿人的數值、換手節奏、森林規則下的行為與掉落，見 [`monsters.md`](./monsters.md)（原作／原創逐項標示）。
+
 ### 守層 Boss 與活動 Boss
 
 - **守層 Boss**：迷森古猿王・巴魯加——原作未公開守層 Boss，本計畫以醉狂猿人與一分鐘換位為母題原創設計，詳見 [`boss.md`](./boss.md)。
@@ -153,6 +155,7 @@ human_curator: "@roblox01011"
 
 ## 7. 全感官環境與音樂（Sensory Environment & Audio）
 
+- 怪物生態與掉落規格：見 [`monsters.md`](./monsters.md)
 - 環境物理與五感規格：見 [`environment.yaml`](./environment.yaml)
 - 城鎮／森林／迷宮／Boss 音樂規格：見 [`audio.md`](./audio.md)
 - 感官核心（本計畫原創整理）：**紅瓦、起司蛋糕、巨樹、一分鐘**。密歇是鵝卵石、熱湯與蛋糕香；森林是苔蘚、樹根與換位前的寂靜；巨樅下是雪與斧頭的風聲。
@@ -324,3 +327,8 @@ floor_35:
 | `flag_f035_labyrinth_entered` | 首次進入迷宮塔 | 報時員教學、迷宮地圖解鎖 |
 | `flag_f035_caravan_node_active` | 雲帆商隊節點啟用（琥珀樹脂出貨） | 商隊班次、跨層價格 |
 | `flag_f035_tamer_corner_joined` | 加入馴獸師互助角 | 凜對話、心之道具保管教學 |
+| `flag_f035_map_branch_wait`／`flag_f035_map_branch_carry`／`flag_f035_map_branch_messenger` | 《地圖只有一張》選定分支 A／B／C（三選一） | 受困隊伍對話 |
+| `flag_f035_cheesecake_branch_escort`／`flag_f035_cheesecake_branch_cheap`／`flag_f035_cheesecake_branch_forage` | 《風見雞亭的起司蛋糕》選定分支 A／B／C（三選一） | 商隊信任、風見雞亭菜單、《綠色游標》觸發 |
+| `flag_f035_green_cursor_public`／`flag_f035_green_cursor_private`／`flag_f035_green_cursor_silent` | 《綠色游標》選定分支 A／B／C（三選一） | 瑪塔與賽門的態度、伏擊機率 |
+
+《地圖只有一張》與《風見雞亭的起司蛋糕》的分支旗標只記錄玩家選了哪條路線；後續效果須同時有該任務的完成旗標才生效。

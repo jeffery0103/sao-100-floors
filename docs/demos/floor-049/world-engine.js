@@ -26,8 +26,12 @@ export function glareStep(spec, stacks, dtSec, inGlare, inShadow, gear){
 export function walkSpeed(lamp){ return lamp === "dark" ? 0.9 : 1.4; }   // Demo 詮釋
 
 /** 桁架蛛：僅全夜、柱腳段、熄燈且移動中成立。照 environment.yaml 的 lantern_state。 */
-export function spiderGrabs(phaseId, metres, lamp, moving){
-  return phaseId === "full_night" && metres >= 1200 && metres <= 1600 && lamp === "dark" && moving;
+/** 柱腳段（夜梁下）：石柱 4 到 5 之間。由 stoneGapM 推導；巨柱位置同樣由 stoneGapM 推導（render/terrain.js），所以間距變了兩者一起動。 */
+export function shadowBand(spec){ return [3 * spec.stoneGapM, 4 * spec.stoneGapM]; }
+
+export function spiderGrabs(phaseId, metres, lamp, moving, spec){
+  const [from, to] = shadowBand(spec);
+  return phaseId === "full_night" && metres >= from && metres <= to && lamp === "dark" && moving;
 }
 
 /** 石柱編號：自東端 0 m 起算，每 400 m 一根，1 至 8。 */

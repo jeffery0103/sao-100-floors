@@ -4,9 +4,10 @@ import dialogue from './strings/dialogue.js';
 import quest from './strings/quest.js';
 import boss from './strings/boss.js';
 import hollow from './strings/hollow.js';
+import audio from './strings/audio.js';
 
 /** One file per owner; every key in strings/<ns>.js must start with "<ns>.". */
-export const STRINGS = {core, dialogue, quest, boss, hollow};
+export const STRINGS = {core, dialogue, quest, boss, hollow, audio};
 export const LANGS = ['zh', 'en'];
 export const STORE_KEY = 'f049_lang';
 

@@ -281,9 +281,9 @@ hdri_environments_cc0:
     usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
 
 shared_3d_library_v2:
-  # 45 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18,
-  # three anime-stylized heroes and two weapon sets added 2026-12-18)
-  # Except for the four Floor 024 monsters and the five hero/arms entries (art_style: anime-stylized), every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
+  # 48 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18,
+  # three anime-stylized heroes and two weapon sets added 2026-12-18, Floor 001 entry-state Kirito added 2026-12-19, anime-style Marla and Corin added 2026-12-22)
+  # Except for the four Floor 024 monsters and the entries marked art_style: anime-stylized, every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
   base_path: "docs/shared/models/"
   relative_from_demo: "../../shared/models/"
   catalog_readme: "docs/shared/models/README.md"
@@ -345,6 +345,37 @@ shared_3d_library_v2:
       textures: "JPEG"
       animations: ["idle", "sneak", "run", "taunt", "strike", "throw", "hit", "flee", "death"]
       floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: hero_kirito_floor001
+      category: "players"
+      name: "桐人（第 1 層進入狀態・初期冒險者） (Kirito — Floor 001 Entry Starter Outfit)"
+      path: "docs/shared/models/players/hero_kirito_floor001.glb"
+      relative_from_demo: "../../shared/models/players/hero_kirito_floor001.glb"
+      pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_kirito_floor001.glb"
+      low_detail_path: "docs/shared/models/players/hero_kirito_floor001_low.glb"
+      preview_image: "docs/shared/models/previews/hero_kirito_floor001.webp"
+      design_sheet: "docs/shared/models/previews/hero_kirito_floor001_sheet.webp"
+      size_kb: 1423
+      triangles: 32500
+      low_detail_triangles: 12000
+      joints: 0
+      target_height_m: 1.70
+      textures: "WebP (BaseColor 2048px, ORM 1024px, Normal 1024px; low detail all 1024px)"
+      colors: "第 1 層進入狀態初期輕裝：深炭黑碎髮、桃膚色、深灰藍長袖上衣、銀白半身輕胸甲與灰銀窄滾邊、棕色斜跨胸帶（圓角銀扣＋縫線）、棕色腰帶銀方扣、背部對稱雙皮革腰包（各附居中銀色暗扣）、深棕露指手套、深炭灰長褲、灰褐翻口長靴與深褐鞋底"
+      palette_hex: ["#3E3B39", "#516E8A", "#D2D7DC", "#745542", "#37383B", "#5E554D"]
+      compression: "EXT_meshopt_compression + EXT_texture_webp"
+      art_style: "anime-stylized"
+      outfit_state: "floor-001-entry-starter"
+      animations: []
+      features:
+        - "第 1 層剛進入起始之鎮的初期輕裝狀態（無黑風衣／無披風）"
+        - "4K 烘焙母版降採樣 3 通道 PBR：BaseColor + ORM(AO/Roughness/Metallic) + Normal(scale 0.85)"
+        - "分區材質光澤：啞光布料 / 緞面銀白胸甲 / 半光皮革 / 高亮金屬扣具與雙腰包暗扣 / 微光澤頭髮"
+        - "後腰對稱雙腰包（居中銀色暗扣）、胸帶縫線與圓角扣環、露指手套指節分層、靴口翻折陰影"
+        - "精修五官與髮際線：雙高光灰藍眼、C 型耳朵、V 型鬢角、後頸鋸齒髮梢、耳後頸側無破面"
+        - "身高 1.70 m、居中貼地(minY=0)，靜態未綁骨可接 shared/models/rig-loader.js GPU 11 骨自動綁骨"
+      notes: "Static unrigged mesh (joints=0); pair with getSmartGltfLoader() (MeshoptDecoder + WebP) and GPU 11-bone auto-skinning, or use hero_kirito.glb for the 46-bone black-coat version."
+      floors_usable: ["001", "001-010"]
       license: "CC BY-SA 4.0"
     - id: hero_kirito
       category: "players"
@@ -539,6 +570,42 @@ shared_3d_library_v2:
       compression: "EXT_meshopt_compression"
       floors_usable: ["001-075"]
       license: "CC BY-SA 4.0"
+    - id: npc_blacksmith_marla
+      category: "npcs"
+      name: "鐵匠 Marla（動漫風格） (Marla, Blacksmith (Anime Style))"
+      path: "docs/shared/models/npcs/npc_blacksmith_marla.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_blacksmith_marla.glb"
+      preview_image: "docs/shared/models/previews/npc_blacksmith_marla.webp"
+      size_kb: 2446
+      target_height_m: 1.59
+      art_style: "anime-stylized"
+      joints: 18
+      animations: ["Idle", "Talk", "Walk", "Wave"]
+      textures: "BaseColor WebP"
+      colors: "粉紅短髮、米白蓬袖上衣、紅色束腰裙與金邊、深棕圍裙、單手皮手套與長靴"
+      palette_hex: ["#BD1532", "#573329", "#F3CEBC", "#67151D"]
+      compression: "none"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+      notes: "原創角色。搭配 docs/shared/anime/anime-material.js 與 docs/shared/outline/outline.js 顯示動漫光影和描線。臉與頭髮改自 VRoid 範例，來源與授權見 scripts/data/README.md。"
+    - id: npc_swordsman_corin
+      category: "npcs"
+      name: "劍士 Corin（動漫風格） (Corin, Swordsman (Anime Style))"
+      path: "docs/shared/models/npcs/npc_swordsman_corin.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_swordsman_corin.glb"
+      preview_image: "docs/shared/models/previews/npc_swordsman_corin.webp"
+      size_kb: 1884
+      target_height_m: 1.68
+      art_style: "anime-stylized"
+      joints: 18
+      animations: ["Idle", "Talk", "Walk", "Wave"]
+      textures: "BaseColor WebP"
+      colors: "薄荷綠頭髮、深藍披肩、青綠開衩外衣與橙邊、深棕手套與長靴、腰間彎刀"
+      palette_hex: ["#11334C", "#218486", "#694B3F", "#502D22"]
+      compression: "none"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+      notes: "原創角色。搭配 docs/shared/anime/anime-material.js 與 docs/shared/outline/outline.js 顯示動漫光影和描線。臉與頭髮改自 VRoid 範例，來源與授權見 scripts/data/README.md。"
     - id: monster_frenzied_boar
       category: "monsters"
       name: "狂暴野豬（Frenzy Boar — 起始草原經典小怪） (Frenzy Boar)"
@@ -1016,6 +1083,21 @@ shared_audio_library_v1:
       size_kb: 869.0
       fade_in_ms: 1200
       fade_out_ms: 1200
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: "bgm_christmas"
+      role: "seasonal_christmas"
+      source_label: "圣诞节专用游戏背景音乐"
+      name: "聖誕節專用遊戲背景音樂（Christmas Special BGM）"
+      path: "docs/demos/floor-001/audio/bgm-christmas.ogg"
+      relative_from_demo: "../floor-001/audio/bgm-christmas.ogg"
+      codec: "ogg_vorbis"
+      sample_rate_hz: 44100
+      channels: 2
+      duration_sec: 57.72
+      size_kb: 927.3
+      fade_in_ms: 1800
+      fade_out_ms: 1400
       floors_usable: ["001-100"]
       license: "CC BY-SA 4.0"
 

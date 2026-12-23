@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>合照按鈕範例（S37）</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#000;overflow:hidden;font:14px system-ui,sans-serif}
+#bar{position:fixed;top:12px;right:12px;display:flex;gap:8px}
+#log{position:fixed;left:10px;top:10px;color:#fff;max-width:60vw}
+html.gp-busy #log,html.gp-busy #bar{visibility:hidden}
+</style>
+<div id="log">範例：按 P 或右上相機鈕拍合照。?enemy=1 模擬附近有敵人；?solo=1 模擬只能單人合照。</div>
+<div id="bar"></div>
+<script type="module">
+import * as T from '../../demos/floor-061/vendor/three.module.js';
+import { createGroupPhoto } from './group-photo.js';
+const q = new URLSearchParams(location.search);
+const renderer = new T.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+const scene = new T.Scene();
+scene.background = new T.Color(.08,.1,.16);
+const camera = new T.PerspectiveCamera(55,innerWidth/innerHeight,.1,200);
+camera.position.set(0,3,7); camera.lookAt(0,1,0);
+const sun = new T.DirectionalLight(0xffffff,2.2); sun.position.set(4,8,6); sun.castShadow = true;
+scene.add(sun,new T.HemisphereLight(0xaabbff,0x332211,1.2));
+const floor = new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshStandardMaterial({color:0x445566}));
+floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+// A landmark: a red cone "tree" 6 m behind where the party stands.
+const tree = new T.Mesh(new T.ConeGeometry(1.4,4,12),new T.MeshStandardMaterial({color:0x2e7d4f}));
+tree.position.set(0,2,-6); tree.castShadow = true; scene.add(tree);
+const star = new T.Mesh(new T.SphereGeometry(.25),new T.MeshStandardMaterial({color:0xffd34d,emissive:0x664400}));
+star.position.set(0,4.1,-6); scene.add(star);
+
+// A block figure that takes the calls of the module. Its "pose" lifts the arm by the pose's own number.
+function figure(color) {
+  const root = new T.Group(), mat = new T.MeshStandardMaterial({color,transparent:false});
+  const body = new T.Mesh(new T.BoxGeometry(.45,1.1,.3),mat); body.position.y = .95;
+  const head = new T.Mesh(new T.SphereGeometry(.2),mat); head.position.y = 1.7;
+  const arm = new T.Mesh(new T.BoxGeometry(.12,.6,.12),mat); arm.geometry.translate(0,-.3,0); arm.position.set(.3,1.45,0);
+  const legs = [-.12,.12].map(x => { const l = new T.Mesh(new T.BoxGeometry(.15,.45,.15),mat); l.geometry.translate(0,-.22,0); l.position.set(x,.45,0); return l; });
+  root.add(body,head,arm,...legs);
+  root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return {
+    object:root,
+    where:() => ({x:root.position.x,y:root.position.y,z:root.position.z,heading:root.rotation.y}),
+    place({x,y,z,heading}) { root.position.set(x,y,z); root.rotation.y = heading; },
+    walk({speed,time}) { legs.forEach((l,i) => { l.rotation.x = speed ? Math.sin(time*9+i*Math.PI)*.5 : 0; }); arm.rotation.z = 0; },
+    pose(set,{since}) { legs.forEach(l => { l.rotation.x = 0; }); arm.rotation.z = Math.min(1,since/.3)*set.arm; },
+    face() {},
+    opacity(v) { mat.transparent = v < 1; mat.opacity = v; },
+    leave() { root.removeFromParent(); },
+    release() {}
+  };
+}
+const leader = figure(0x222831); scene.add(leader.object); leader.place({x:0,y:0,z:0,heading:0});
+const colors = {asuna:0xe8e2d8,yuuki:0x6a4bb0};
+const photo = createGroupPhoto({
+  THREE:T, renderer, scene, camera, leader,
+  companions:() => ['asuna','yuuki'],
+  loadCompanion:async id => { await new Promise(r => setTimeout(r,100)); const f = figure(colors[id]); scene.add(f.object); return f; },
+  poses:[{id:'up',arm:2.6},{id:'side',arm:1.4},{id:'down',arm:.4}],
+  canShoot:() => q.get('enemy') ? '附近有敵人，無法合照' : true,
+  budget:() => q.get('solo') ? 'solo' : true,
+  landmarks:[{name:'聖誕樹',at:[0,-6]}],
+  level:() => matchMedia('(pointer:coarse)').matches ? 'phone' : 'laptop',
+  notify:text => { document.getElementById('log').textContent = text; },
+  watermark:{floor:'範例場景',date:true},
+  quality:{lights:() => [sun]}
+});
+document.getElementById('bar').append(photo.button());
+const clock = new T.Clock();
+addEventListener('resize',() => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(.05,clock.getDelta());
+  if (!photo.busy) { camera.position.set(0,3,7); camera.lookAt(0,1,0); }
+  photo.update(dt);
+  renderer.render(scene,camera);
+});
+</script>

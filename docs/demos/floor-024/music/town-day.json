@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "town-day",
+  "title": "帕納雷澤・晴橋日常",
+  "scene": "帕納雷澤主城白天",
+  "description": "以三角波撥弦勾出明亮開闊的四拍句，木質節奏保留港都工作感。",
+  "original": true,
+  "bpm": 88,
+  "timeSignature": [4, 4],
+  "key": { "tonic": "D", "scale": "major pentatonic" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 64 },
+  "mix": { "lowpassHz": 7600, "echo": { "delayMs": 120, "feedback": 0.14, "mix": 0.10, "stereo": 0.12 }, "targetLoudnessDb": -20 },
+  "instruments": {
+    "pluck": {
+      "waveform": "triangle",
+      "range": [60, 84],
+      "gain": 0.18,
+      "envelope": { "attack": 0.008, "decay": 0.16, "sustain": 0.34, "release": 0.28 },
+      "filterHz": 4200
+    },
+    "bass": {
+      "waveform": "sine",
+      "range": [36, 60],
+      "gain": 0.14,
+      "envelope": { "attack": 0.02, "decay": 0.12, "sustain": 0.62, "release": 0.42 },
+      "filterHz": 1800
+    },
+    "wood": {
+      "waveform": "triangle",
+      "range": [36, 64],
+      "gain": 0.1,
+      "envelope": { "attack": 0.003, "decay": 0.045, "sustain": 0.08, "release": 0.06 },
+      "filterHz": 5600
+    }
+  },
+  "patterns": {
+    "leadA": [[0, 74, 0.75, 0.68], [1, 76, 0.5, 0.58], [1.5, 78, 1, 0.72], [3, 76, 0.5, 0.54]],
+    "leadB": [[0, 81, 0.5, 0.74], [0.75, 78, 0.5, 0.58], [1.5, 76, 0.75, 0.66], [2.5, 74, 1, 0.7], [3.5, 71, 0.5, 0.52]],
+    "leadC": [[0, 76, 1, 0.62], [1.5, 78, 0.5, 0.58], [2, 81, 0.5, 0.76], [2.75, 78, 0.5, 0.58], [3.5, 76, 0.5, 0.5]],
+    "leadD": [[0, 74, 0.5, 0.64], [0.5, 78, 0.5, 0.58], [1.25, 81, 0.75, 0.7], [2.5, 78, 0.5, 0.56], [3, 76, 0.75, 0.62]],
+    "bassA": [[0, 38, 1.75, 0.62], [2, 45, 1.5, 0.54]],
+    "bassB": [[0, 43, 1.75, 0.6], [2, 40, 1.5, 0.5]],
+    "bassC": [[0, 47, 1.5, 0.58], [2, 45, 1.75, 0.52]],
+    "woodA": [[0, 48, 0.12, 0.54], [1.5, 55, 0.12, 0.42], [2.5, 48, 0.12, 0.48]],
+    "woodB": [[0.5, 48, 0.1, 0.4], [2, 55, 0.12, 0.5], [3.25, 52, 0.1, 0.38]],
+    "woodRest": []
+  },
+  "voices": [
+    {
+      "instrument": "pluck",
+      "sequence": ["leadA", "leadB", "leadC", "leadD", "leadA", "leadC", "leadB", "leadD", "leadB", "leadC", "leadA", "leadD", "leadC", "leadB", "leadD", "leadA"]
+    },
+    {
+      "instrument": "bass",
+      "sequence": ["bassA", "bassA", "bassB", "bassA", "bassC", "bassB", "bassA", "bassC", "bassA", "bassB", "bassC", "bassA", "bassB", "bassC", "bassB", "bassA"]
+    },
+    {
+      "instrument": "wood",
+      "sequence": ["woodA", "woodB", "woodA", "woodRest", "woodA", "woodB", "woodA", "woodB", "woodA", "woodRest", "woodA", "woodB", "woodA", "woodB", "woodRest", "woodA"]
+    }
+  ]
+}

@@ -7,7 +7,7 @@ home_floor: 90
 faction_or_guild: "前線自由攻略編隊（常駐第 90 層開荒聯軍）"
 is_ai_npc: false
 ai_assisted: true
-ai_role: "依 CORE_MECHANICS_SPEC.md AI 攻略夥伴仇恨表與 Switch 行為樹規範及 v2.2 設計聖經升級人格卡"
+ai_role: "依 CORE_MECHANICS_SPEC.md AI 攻略夥伴仇恨表與 Switch 行為樹規範編寫長戟副坦人格卡"
 human_curator: "@tommykm"
 ---
 

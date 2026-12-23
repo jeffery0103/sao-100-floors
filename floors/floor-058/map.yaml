@@ -1,4 +1,5 @@
-# 機讀空間拓撲與座標表（Machine-Readable Spatial Topology v1.0）
+# 機讀空間拓撲與座標表（Machine-Readable Spatial Topology v1.1）
+# 座標系：右手 Y 軸朝上（-Z 為北側高地、+Z 為南側水下、+X 為東側路線、-X 為西側路線）
 floor: 58
 zone_id: "floor-058-glass-tide-citadel"
 diameter_km: 4.30
@@ -6,76 +7,169 @@ unit: "meter"
 coordinate_system: "right_handed_y_up"
 
 spawn_point:
-  name: "中央神殿安全圈・凌空白石長橋入口"
-  position: [0.0, 1.58, 18.0]
-  look_at: [0.0, 2.2, 0.0]
+  name: "潮汐神殿安全圈前庭（北側高地入口）"
+  position: [0.0, 2.78, -10.5]
+  look_at: [0.0, 2.4, -22.0]
+
+safe_zone:
+  name_zh: "潮汐神殿極小安全圈（僅限前庭與火盆圈）"
+  center: [0.0, 1.2, -16.0]
+  radius_m: 11.0
+  boundary_note: "踏出前庭石階或驅霧松脂火盆圈即刻脫離安全圈，進入紅名高危區域。"
+
+unlock_conditions:
+  target_zone: "sunken-mirror-hall"
+  target_flag: "flag_f058_mirror_hall_unlocked"
+  mode: "sequential_three_step"
+  steps:
+    - order: 1
+      id: "step-1-auction-token"
+      zone: "auction-hall"
+      action: "於東側海鹽群青彩繪玻璃拍賣行取得《潮汐調律信物》"
+      flag: "flag_f058_tuning_token_obtained"
+      interaction_point: [23.5, 0.0, 2.0]
+    - order: 2
+      id: "step-2-lighthouse-beam"
+      zone: "outer-edge-beacon"
+      action: "於西側外緣斷崖燈塔轉動光束鎖定南側湖心（燈室朝外海／鏡湖方向）"
+      flag: "flag_f058_lighthouse_beam_locked"
+      interaction_point: [-33.5, 0.0, 24.0]
+      beam_target: [0.0, 0.0, 34.0]
+    - order: 3
+      id: "step-3-bell-tower-valve"
+      zone: "grand-bell-tower"
+      action: "於北側高地巨型潮汐鐘樓操作排水閥門退潮降霧（霧高 2.0m → 1.1m，啟動 D 大調和聲與水位退去）"
+      flag: "flag_f058_bell_valve_calibrated"
+      interaction_point: [0.0, 1.2, -25.8]
+      on_complete:
+        mist_height_m: 1.10
+        water_level_m: 0.20
+        acoustics: "D_major_pure_fifth"
+        stairs_revealed: true
+
+pvp_ambush_hotspots:
+  - code: "A"
+    zone: "west-reef-outpost"
+    name_zh: "紅名埋伏熱點 A（西礁柱廊哨站）"
+    center: [-30.0, 0.0, 0.0]
+    radius_m: 10.0
+    tactics: "石柱遮蔽與視線死角，適合紅名短兵近身伏擊"
+  - code: "B"
+    zone: "white-stone-causeway"
+    name_zh: "紅名夾擊熱點 B（凌空白石長橋）"
+    center: [30.0, 0.0, 15.0]
+    radius_m: 11.0
+    tactics: "視野開闊且兩側無掩體，漲潮濕滑期急停會產生 0.40m 側滑風險"
+  - code: "C"
+    zone: "outer-edge-beacon"
+    name_zh: "紅名狙擊／堵截熱點 C（外緣斷崖燈塔）"
+    center: [-38.0, 0.0, 24.0]
+    radius_m: 10.0
+    tactics: "懸崖單線出口與高台射界，易於堵截前往操作燈塔光束的攻略組"
 
 zones:
-  - id: "central-citadel-safe-zone"
-    name_zh: "琉璃汐城・中央神殿安全圈"
-    name_en: "Glass-Tide Citadel Safe Zone"
-    type: "safe_zone"
-    center: [0.0, 0.0, 0.0]
-    radius_m: 38.0
+  - id: "tide-temple"
+    sector: "north_highland"
+    name_zh: "潮汐神殿"
+    name_en: "Tide Temple"
+    type: "safe_zone_core"
+    role: "極小安全圈核心（僅限前庭與火盆圈）；接取調查委託與戰前整補，踏出石階即脫離安全圈"
+    center: [0.0, 1.2, -16.0]
+    elevation_m: 1.2
+    radius_m: 11.0
     landmarks:
-      - "中央鐘樓聖壇"
-      - "海鹽琉璃圓頂拍賣行"
-      - "驅霧松脂火盆陣列"
+      - "潮汐神殿前庭"
+      - "驅霧松脂火盆圈"
+
+  - id: "grand-bell-tower"
+    sector: "north_highland"
+    name_zh: "巨型潮汐鐘樓"
+    name_en: "Grand Tide Bell Tower"
+    type: "mechanism_landmark"
+    role: "【步驟 3】操作排水閥門退潮降霧（霧高 2.0m → 1.1m，D 大調和聲與水位聯動）"
+    center: [0.0, 1.2, -32.0]
+    elevation_m: 1.2
+    radius_m: 9.0
+    unlock_step: 3
+    required_flag: "flag_f058_bell_valve_calibrated"
+
+  - id: "auction-hall"
+    sector: "east_route"
+    name_zh: "海鹽群青彩繪玻璃拍賣行"
+    name_en: "Sea-Salt Ultramarine Auction Hall"
+    type: "trade_and_token"
+    role: "主幹交易地標與【步驟 1】取得《潮汐調律信物》"
+    center: [32.0, 0.0, 2.0]
+    elevation_m: 0.0
+    radius_m: 11.5
+    unlock_step: 1
+    required_flag: "flag_f058_tuning_token_obtained"
 
   - id: "white-stone-causeway"
+    sector: "east_route"
     name_zh: "凌空白石長橋"
     name_en: "Elevated White-Stone Causeway"
     type: "field_bridge"
-    start: [-38.0, 0.0, 0.0]
-    end: [-110.0, 0.0, 0.0]
+    role: "東側主幹通道；⚠️ 紅名夾擊熱點 B（視野開闊，漲潮濕滑 0.40m 側滑風險）"
+    start: [14.0, 0.0, -4.0]
+    end: [30.0, 0.0, 26.0]
     width_m: 6.0
     submerge_threshold_m: 1.15
     friction: 0.62
     slide_inertia_m: 0.40
+    ambush_hotspot: "B"
 
   - id: "west-reef-outpost"
+    sector: "west_route"
     name_zh: "西礁柱廊哨站"
     name_en: "West-Reef Colonnade Outpost"
     type: "outpost"
-    center: [-128.0, 0.0, 0.0]
-    radius_m: 22.0
+    role: "西側隱蔽哨站與情報交換點；⚠️ 紅名埋伏熱點 A（石柱遮蔽與視線死角）"
+    center: [-30.0, 0.0, 0.0]
+    elevation_m: 0.0
+    radius_m: 11.0
+    ambush_hotspot: "A"
 
   - id: "outer-edge-beacon"
-    name_zh: "外緣斷崖燈塔島"
-    name_en: "Outer-Edge Beacon Islet"
-    type: "landmark"
-    center: [0.0, 0.0, -240.0]
-    radius_m: 26.0
+    sector: "west_route"
+    name_zh: "外緣斷崖燈塔"
+    name_en: "Outer-Edge Cliff Lighthouse"
+    type: "mechanism_landmark"
+    role: "【步驟 2】轉動光束鎖定湖心（燈室朝外海／鏡湖方向）；⚠️ 紅名狙擊／堵截熱點 C"
+    center: [-38.0, 0.0, 24.0]
+    elevation_m: 0.0
+    radius_m: 10.0
     fog_horn_interval_minutes: 15
-
-  - id: "mist-locked-labyrinth"
-    name_zh: "霧鎖柱林神殿"
-    name_en: "Mist-Locked Colonnade Labyrinth"
-    type: "labyrinth"
-    center: [140.0, 0.0, -140.0]
-    min_corridor_width_m: 4.0
+    unlock_step: 2
+    required_flag: "flag_f058_lighthouse_beam_locked"
+    ambush_hotspot: "C"
 
   - id: "sunken-mirror-hall"
-    name_zh: "沉沒鏡廳（Boss 房）"
+    sector: "south_underwater"
+    name_zh: "沉沒鏡廳（Boss 房入口）"
     name_en: "The Sunken Mirror Hall"
     type: "boss_arena"
-    center: [210.0, 0.0, -210.0]
+    role: "南側水下核心終點（48.0m × 22.0m 水下鏡面大廳）；需依序完成步驟 1→2→3 退潮顯露石階後進入"
+    center: [0.0, -1.6, 40.0]
+    entrance_stairs_start: [0.0, 0.0, 20.0]
+    entrance_stairs_end: [0.0, -1.6, 36.0]
     diameter_m: 48.0
     ceiling_height_m: 22.0
     water_depth_m: 0.15
     friction: 0.48
     destructible_pillars: 8
+    locked_until_flag: "flag_f058_mirror_hall_unlocked"
 
 npcs:
   - id: "npc-f058-dominic"
     name_zh: "鐘樓調音師・多米尼克"
-    position: [12.4, 0.0, -8.0]
-    zone: "central-citadel-safe-zone"
+    position: [11.5, 1.2, -22.0]
+    zone: "grand-bell-tower"
   - id: "npc-f058-victor"
     name_zh: "維克多・洛朗"
-    position: [-8.5, 0.0, -14.0]
-    zone: "central-citadel-safe-zone"
+    position: [24.5, 0.0, 5.5]
+    zone: "auction-hall"
   - id: "npc-f058-kael"
     name_zh: "「灰隼」凱爾"
-    position: [-124.0, 0.0, 4.5]
+    position: [-26.5, 0.0, 4.0]
     zone: "west-reef-outpost"

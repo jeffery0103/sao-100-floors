@@ -2,7 +2,7 @@
 # 氣壓、氣溫與濕度取第 90 層與第 94 層現有數值之間，避免相鄰樓層落差過大。
 floor: 93
 zone_id: "floor-093-oathkeep"
-zone_name: "極光櫻庭與守誓騎士城【暫名】"
+zone_name: "未曉櫻庭與守誓騎士城"
 human_curator: "@NatsusakaCalice"
 ai_assisted: true
 ai_role: "協助整理環境參數與五感描述；已由層主逐字審校"
@@ -20,7 +20,7 @@ climate:
   wind:
     dominant_direction: "NW"
     speed_m_s_range: [8.0, 23.0]
-    gust_character: "風從外緣護欄灌進來，先捲起帶微光的霜瓣，再撞上城牆；城內街道與封櫻庭背風。"
+    gust_character: "風從外緣護欄灌進來，先捲起帶微光的霜瓣，再撞上城牆；城內街道與眠櫻庭背風。"
   weather_cycle:
     - state: "clear_aurora"
       probability: 0.48
@@ -35,7 +35,7 @@ lighting:
   sky_dome_ceiling_height_m: 209
   sunlight_kelvin_noon: 6800
   sunset_kelvin: 4300
-  night_ambient_source: "天幕投影的綠紫極光，連續多日不滅；城內只有少數油燈，西側鍛造區的爐火是全層唯一的暖光。離枝不久的花瓣帶微光。正午僅有短暫的深藍薄明。"
+  night_ambient_source: "真正的極光在異變那年就停了。現在看見的綠紫光，是魔櫻的細根爬滿天幕後垂下的發光細線。城內禁火，街道與城牆用青色晶燈，窗台用淡粉色花燈；西側鍛造區的爐火是全層唯一的暖光。離枝不久的花瓣帶微光。正午僅有短暫的深藍薄明。"
   steel_castle_visibility: "約 90%。黑鋼城牆與裸露桁架相連，暖管沿鋼骨穿過街道，上層底盤的鉚接樑在極光後方清晰可見。"
 
 sensory_details:
@@ -45,14 +45,14 @@ sensory_details:
       note: "淡淡的櫻葉香，靠近暖管時混入潮濕泥土味。"
     - source: "騎士城兵器庫"
       intensity: 0.45
-      note: "劍油、冷鋼與燃盡的燭蠟。"
+      note: "劍油、冷鋼與受潮的皮革。"
     - source: "黑鋼鍛造區"
       intensity: 0.70
       note: "櫻木炭的甜煙味、熱鐵與淬火油。"
     - source: "櫻花山坑道"
       intensity: 0.40
       note: "潮濕石粉與生鐵味，風口處飄進花香。"
-    - source: "封櫻庭"
+    - source: "眠櫻庭"
       intensity: 0.60
       note: "花香過濃，底下壓著朽木與鐵鏽味。"
   tactile_surfaces:
@@ -76,28 +76,56 @@ sensory_details:
     - "城內供應鹽漬櫻葉熱湯與烤麥餅。"
     - "離開城牆後，空氣乾冷，嘴唇很快乾裂。"
   soundscape_layers:
-    ambient_bed: "外緣風聲低而平，城內安靜得能聽見油燈燃燒。"
+    ambient_bed: "外緣風聲低而平，城內安靜得能聽見花燈的玻璃罩結霜。"
     midground_events: ["霜瓣落在甲片上", "暖管冷縮的輕敲聲", "鍛造區規律的落錘聲", "山頂低沉的龍息", "極光最盛時，頭頂細線繃緊的輕響", "北方偶爾傳來鎖鏈拉緊的聲音"]
-    spatial_acoustics: "霜瓣原吸去大部分回音；誓約迴廊的腳步聲會從前方傳回；封櫻庭的鎖鏈聲環繞全場。"
+    spatial_acoustics: "櫻並木道的積霜吸去大部分回音，空甲的腳步聲要很近才聽得見；眠櫻庭的鎖鏈聲環繞全場。"
 
 microclimates:
   - {zone: "櫻並木道", temp_delta_c: 6, note: "地下暖管漏熱，花開得最盛。"}
   - {zone: "黑鋼鍛造區", temp_delta_c: 20, note: "全層唯一獲准生火的地方，餘熱直接排向外緣。"}
   - {zone: "櫻花山", temp_delta_c: -3, note: "高約 85 m，山頂風強；坑道內恆溫且無風。"}
-  - {zone: "外緣極光望台", temp_delta_c: -4, note: "直接受風，護欄結霜。"}
-  - {zone: "封櫻庭", temp_delta_c: -5, note: "刻意維持低溫，使魔櫻沉睡。樹皮裂縫透出積存的極光，地下為星海共振晶體礦脈。"}
+  - {zone: "眠櫻庭", temp_delta_c: -5, note: "刻意維持低溫，使魔櫻沉睡。樹皮裂縫透出積存的極光，地下為星海共振晶體礦脈。"}
 
-# 魔櫻誕生的三項條件，須同時成立；目前只有根部受熱可由人為排除
+# 魔櫻誕生的三項條件，當年碰巧同時成立；只有根部受熱可由人為排除
 demon_sakura_conditions:
-  prolonged_aurora: true        # 極光連續多日不滅，櫻樹吸收過量光能
+  prolonged_aurora: true        # 異變那年極光連續多日不滅，櫻樹吸收過量光能；真正的極光之後就停了
   resonance_crystal_roots: true # 根系長入星海共振晶體礦脈，光能無法散去
-  heated_roots: false           # 暖管加熱根部；鍛造區餘熱導回城中後轉為 true
+  heated_roots: false           # 熄暖後解除。第 5 章導回餘熱只會讓樹變強，不足以驚醒，仍為 false
 
 # 世界旗標初值
 world_flags:
-  flag_f093_oath: "none"  # none / no_backstab / one_at_a_time / no_pursuit
-  flag_f093_forge_heat_shared: false
+  flag_f093_oath: "none"  # none / no_backstab / one_at_a_time / no_pursuit / unshaken
+  flag_f093_forge_heat_shared: false  # 第 5 章決定前也是 false，是否已決定看主線進度
+  flag_f093_gate_answer: "none"  # none / go_home / wake_them / unsure，第 6 章席格問「你替誰來？」的回答
   flag_f093_dragon: "unmet"  # unmet / slain / freed
   flag_f093_golem_passed: "none"  # none / defeated / yielded
   flag_f093_boss_cleared: false
   flag_f093_epitaph: "none"  # none / name / oath / blank
+
+# 旗標成立後，世界怎麼變
+world_flag_effects:
+  flag_f093_oath:
+    none: "不立誓。對手照常應戰，主線仍可完成。"
+    no_backstab: "對手出招前必先舉劍示意。"
+    one_at_a_time: "對手逐一上前。"
+    no_pursuit: "玩家撤退時，對手不追擊。"
+    unshaken: "對手不再勸退，舉劍行禮後正面應戰。"
+  flag_f093_forge_heat_shared:
+    "true": "居民得以取暖，外圍的沉睡者較容易醒來。守層戰的分身上限由 3 增為 4。"
+    "false": "第 5 章決定維持低溫後，外圍的沉睡者有人撐不過當晚。分身上限維持 3。"
+  flag_f093_gate_answer:
+    go_home: "團長開戰前以「為了回家」的台詞回應，碑文內容也不同。不影響難度與獎勵。"
+    wake_them: "團長開戰前以「為了叫醒他們」的台詞回應，碑文內容也不同。不影響難度與獎勵。"
+    unsure: "團長開戰前以「我不知道」的台詞回應，碑文內容也不同。不影響難度與獎勵。"
+  flag_f093_dragon:
+    slain: "取得黑鋼龍鱗與櫻嵐角片。山頂不再有龍息聲。"
+    freed: "牠飛離山頂，山頂不再有龍息聲。鍛造師贈送等值素材，守層戰第二階段少一次「根潮」。"
+  flag_f093_golem_passed:
+    defeated: "取得古代黑鋼片。主礦道落石時，不再有它擋在前面。"
+    yielded: "它側身讓路，繼續守在主礦道。可由鍛造師取得同等素材。"
+  flag_f093_boss_cleared:
+    "true": "發光的細線全部墜下，天氣不再出現 clear_aurora 與 aurora_peak。晶燈與花燈熄滅，櫻花落盡，晨光照進全層。禁火解除，窗裡有了火光。沉睡者醒來，通往第 94 層的樓梯露出。"
+  flag_f093_epitaph:
+    name: "團長的碑刻上她的本名。"
+    oath: "團長的碑刻上誓詞。"
+    blank: "團長的碑留白。"

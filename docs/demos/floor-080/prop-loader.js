@@ -1,9 +1,61 @@
-// 改寫自 floor-001/env-model-loader.js（MIT），新增 basePath 參數、TD-1W 風化注入與 InstancedMesh 批次建置
+// 改寫自 floor-001/env-model-loader.js（MIT），新增 basePath 參數、風化注入與 InstancedMesh 批次建置
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 let _sharedLoader = null;
+
+// 道具貼圖載入時依畫質檔位在 CPU 縮小，之後才上傳 GPU。
+// high 不變；medium 的 normal、粗糙度／金屬度（含 AO）縮到 512，baseColor 不變；low／off 三種都縮到 512。
+// ?tdMatCompat=f4f 還原成全部維持原尺寸（逗號可接其他材質相容的還原開關）。
+const TEX_CAP = 512;
+const MAT_COMPAT = new Set((new URLSearchParams(location.search).get("tdMatCompat") ?? "").split(",").map((t) => t.trim()).filter(Boolean));
+const TEX_ROLES = { map: "color", emissiveMap: "color", normalMap: "normal", roughnessMap: "rough", metalnessMap: "rough", aoMap: "rough" };
+
+function texShrinkRoles(quality) {
+  if (MAT_COMPAT.has("f4f") || quality === "high") return null;
+  if (quality === "medium") return { color: false, normal: true, rough: true };
+  return { color: true, normal: true, rough: true }; // low、off 和不認得的值都走最省的
+}
+
+// 每個 Source 只縮一次（GLTFLoader 會讓複製出來的貼圖共用 Source）。失敗就保留原圖，不讓道具消失
+async function shrinkMaterialTextures(root, quality, slug) {
+  const roles = texShrinkRoles(quality);
+  if (!roles) return;
+  const sources = new Map();
+  root.traverse((node) => {
+    if (!node.isMesh) return;
+    for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+      if (!mat) continue;
+      for (const [slot, role] of Object.entries(TEX_ROLES)) {
+        const tex = mat[slot];
+        if (!tex || !tex.image || !roles[role]) continue;
+        const entry = sources.get(tex.source) ?? { textures: new Set(), role };
+        entry.textures.add(tex);
+        sources.set(tex.source, entry);
+      }
+    }
+  });
+  const log = [], t0 = performance.now();
+  await Promise.all([...sources].map(async ([source, { textures, role }]) => {
+    const img = source.data;
+    const w = img?.width, h = img?.height;
+    if (!w || !h || Math.max(w, h) <= TEX_CAP) return;
+    const k = TEX_CAP / Math.max(w, h);
+    const nw = Math.max(1, Math.round(w * k)), nh = Math.max(1, Math.round(h * k));
+    try {
+      const bmp = await createImageBitmap(img, { resizeWidth: nw, resizeHeight: nh, resizeQuality: "high", premultiplyAlpha: "none", colorSpaceConversion: "none", imageOrientation: "none" });
+      source.data = bmp;
+      source.needsUpdate = true;
+      for (const t of textures) t.needsUpdate = true;
+      img.close?.();
+      log.push({ role, from: `${w}x${h}`, to: `${nw}x${nh}` });
+    } catch (err) {
+      console.warn(`[prop-loader] ${slug} 貼圖縮小失敗，保留原尺寸:`, err);
+    }
+  }));
+  if (typeof window !== "undefined") (window.__td ??= {}).propTexLog = [...(window.__td.propTexLog ?? []), { slug, quality, ms: Math.round(performance.now() - t0), shrunk: log }];
+}
 
 function getLoader() {
   if (_sharedLoader) return _sharedLoader;
@@ -49,6 +101,7 @@ export function createPropLoader({
   basePath = "./models/props/",
   version = "td4j2",
   onMaterial = null,
+  getQuality = () => "medium", // 載入當下的畫質檔位（off／low／medium／high）
 } = {}) {
   const cache = new Map();
 
@@ -61,8 +114,9 @@ export function createPropLoader({
     const promise = new Promise((resolve) => {
       loader.load(
         url,
-        (gltf) => {
+        async (gltf) => {
           const root = gltf.scene;
+          await shrinkMaterialTextures(root, getQuality(), slug);
           root.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(root);
           const size = new THREE.Vector3();
@@ -84,7 +138,7 @@ export function createPropLoader({
           root.traverse((node) => {
             if (!node.isMesh || !node.geometry) return;
             const geom = node.geometry.clone();
-            // T-41：將 KHR_mesh_quantization（Int16/Int8）位置與法線轉為 Float32Array，防止 applyMatrix4 超過 1.0 m 時 Int16 溢位反轉
+            // 將 KHR_mesh_quantization（Int16/Int8）位置與法線轉為 Float32Array，防止 applyMatrix4 超過 1.0 m 時 Int16 溢位反轉
             for (const attrName of ["position", "normal"]) {
               const attr = geom.getAttribute(attrName);
               if (attr && !(attr.array instanceof Float32Array)) {

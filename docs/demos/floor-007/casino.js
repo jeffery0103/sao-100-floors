@@ -34,6 +34,8 @@ export const LOTS=[{id:'ping',name:'平潮',p:.65,odds:1.4},{id:'zhang',name:'�
 export const GEAR=[{id:'cloak',name:'抗火披風',price:800},{id:'cloak_tribra',name:'耐熱披風・特里布拉製',price:0,hidden:true},{id:'sword',name:'破勢劍',price:1500},{id:'crystal',name:'回復水晶',price:300}];
 export const DETERMINISTIC=[{id:'tutorial',name:'潮汐教學局',amount:100,hint:'可直接領取'},{id:'chamber',name:'密室查扣',amount:300,hint:'密室查扣籌碼箱後自動入帳'},{id:'arena_quest',name:'鬥技場委託',amount:400,hint:'委託尚未開放'},{id:'explore',name:'探索潮汐碎片',amount:300,hint:'委託尚未開放'},{id:'life',name:'生活技能委託',amount:300,hint:'完成生活技能烹調後可領'},{id:'broker',name:'情報販子委託',amount:300,hint:'委託尚未開放'}]; // total 1700 / gear 2300 = 73.9%
 export const INFO_COST=10, INFO_BONUS=.10, DAILY_INFO_CAP=10, DAILY_WAGER_CAP=2000;
+export const TIDE_BET_CAP=100; // 潮汐三籤單注上限（經濟審查修復，不改賠率）
+export const DAILY_LABOUR=300; // 非下注勞務小遊戲日上限（搬貨，完成即付）
 export const SAVE_KEY='floor007-casino-v1';
 // Provisional dice values (maintainer ruling pending): see header note 3.
 export const DICE=Object.freeze({gold:[.48,.52],near:[.42,.58],goldOdds:1.7,nearOdds:1.05,jitter:.10});
@@ -62,12 +64,12 @@ export function trapTabTarget(focusables,active,shiftKey){
 function defaultStorage(){ try{ return typeof localStorage!=='undefined'?localStorage:null; }catch{ return null; } }
 const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=Math.random,canClaim,storage=defaultStorage(),now=()=>Date.now(),startingChips=500,balanceAuthority='casino'}={}){
- let infoLot=null,infoUsed=0,wagered=0,played=0,owned=new Set(),claimed=new Set(),unlocked=new Set(),bjHand=null,lastKnown=null;
+ let infoLot=null,infoUsed=0,wagered=0,played=0,owned=new Set(),claimed=new Set(),unlocked=new Set(),bjHand=null,lastKnown=null,labourDate=null;
  const todayStr=()=>localDateStr(new Date(now()));
  let saveDate=todayStr();
  const chipsNow=()=>{ const c=typeof getChips==='function'?getChips():0; return Number.isFinite(c)?c:0; };
  function save(){ const balance=chipsNow(); lastKnown=balance; if(!storage)return;
-   try{ storage.setItem(SAVE_KEY,JSON.stringify({date:saveDate,infoLot,infoUsed,wagered,played,owned:[...owned],claimed:[...claimed],unlocked:[...unlocked],bjHand,balance,savedAt:now()})); }catch{} }
+   try{ storage.setItem(SAVE_KEY,JSON.stringify({date:saveDate,infoLot,infoUsed,wagered,played,owned:[...owned],claimed:[...claimed],unlocked:[...unlocked],bjHand,labourDate,balance,savedAt:now()})); }catch{} }
  // Single entry point for casino-initiated balance changes: host applies the
  // delta first, then the new balance (and the already-mutated state) persists.
  const pay=d=>{ if(onChips)onChips(d); save(); };
@@ -92,6 +94,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=M
    if(s.date===saveDate){ // same local day: daily counters + held info survive
      infoUsed=s.infoUsed||0; wagered=s.wagered||0; played=s.played||0;
      infoLot=LOTS.some(l=>l.id===s.infoLot)?s.infoLot:null; }
+   labourDate=typeof s.labourDate==='string'?s.labourDate:null;
    bjHand=validHand(s.bjHand)?s.bjHand:null; // mid-hand reload keeps the hand
    if(Number.isFinite(s.balance)){
      const hostBal=chipsNow();
@@ -103,7 +106,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=M
    } else save();
    owned.forEach(id=>{ try{ grantGear&&grantGear(id); }catch{} }); }
  restore();
- function resetSave(){ infoLot=null;infoUsed=0;wagered=0;played=0;owned=new Set();claimed=new Set();unlocked=new Set();bjHand=null;saveDate=todayStr();lastKnown=chipsNow();
+ function resetSave(){ infoLot=null;infoUsed=0;wagered=0;played=0;labourDate=null;owned=new Set();claimed=new Set();unlocked=new Set();bjHand=null;saveDate=todayStr();lastKnown=chipsNow();
    if(storage){ try{storage.removeItem(SAVE_KEY);}catch{} } }
  function unlockClaim(id){ beginOp(); if(!DETERMINISTIC.some(x=>x.id===id))return false;
    unlocked.add(id); save(); return true; }
@@ -111,6 +114,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=M
    if(unlocked.has(id)) return true;
    if(typeof canClaim==='function'){ try{ return Boolean(canClaim(id)); }catch{ return false; } }
    return false; } // truly locked by default; host must wire canClaim/unlockClaim
+ function reachableDeterministic(){ return DETERMINISTIC.filter(x=>claimUnlocked(x.id)).reduce((a,x)=>a+x.amount,0); }
  function wagerGuard(bet){ if(!Number.isFinite(bet)||bet<=0) return '注碼無效。';
    if(wagered+bet>DAILY_WAGER_CAP) return '今日注碼到頂了。收手，潮明天還在。';
    if(chipsNow()<bet) return '籌碼不足，生活技能保底回桌。'; return null; }
@@ -121,6 +125,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=M
    infoUsed++; infoLot=LOTS[Math.min(2,Math.floor(rng()*3))].id; pay(-INFO_COST);
    return {ok:true,lot:infoLot,msg:`情報：本局${LOTS.find(l=>l.id===infoLot).name}勝率 +10%，改選它才有小幅正期望。`}; }
  function playTide(lotId,bet){ beginOp(); const lot=LOTS.find(l=>l.id===lotId); if(!lot) return {ok:false,msg:'選籤無效。'};
+   if(Number.isFinite(bet)&&bet>TIDE_BET_CAP) return {ok:false,msg:`潮汐三籤單注上限 ${TIDE_BET_CAP} VC。`};
    const err=wagerGuard(bet); if(err) return {ok:false,msg:err};
    const bonus=infoLot===lotId?INFO_BONUS:0, win=rng()<Math.min(.95,lot.p+bonus);
    const payout=win?Math.floor(bet*lot.odds):0;
@@ -194,11 +199,15 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=M
  function claimDeterministic(id){ beginOp(); const s=DETERMINISTIC.find(x=>x.id===id);
    if(!s||claimed.has(id))return{ok:false,msg:'已領或不存在。'};
    if(!claimUnlocked(id))return{ok:false,locked:true,msg:`${s.name}尚未解鎖，先完成對應委託（主程式解鎖後才能領）。`};
-   claimed.add(id); pay(s.amount); return {ok:true,amount:s.amount,msg:`${s.name} +${s.amount} VC（確定收入，目前可達 700／總額 1700）。`}; }
- function buyGear(id){ beginOp(); const g=GEAR.find(x=>x.id===id); if(!g||owned.has(id))return{ok:false,msg:'已持有或不存在。'};
+   claimed.add(id); pay(s.amount); return {ok:true,amount:s.amount,msg:`${s.name} +${s.amount} VC（確定收入，目前可達 ${reachableDeterministic()}／總額 ${DETERMINISTIC.reduce((a,x)=>a+x.amount,0)}）。`}; }
+ function buyGear(id){ beginOp(); const g=GEAR.find(x=>x.id===id); if(!g||g.hidden||owned.has(id))return{ok:false,msg:'已持有或不存在。'}; // hidden 商品不販售
    if(chipsNow()<g.price)return{ok:false,msg:`${g.name}需要 ${g.price} VC。`};
    owned.add(id); pay(-g.price); try{ grantGear&&grantGear(id); }catch{}
    return {ok:true,msg:`兌換${g.name}。`,bossReady:(owned.has('cloak')||owned.has('cloak_tribra'))&&owned.has('sword')}; }
+ function claimLabour(){ beginOp();
+   if(labourDate===saveDate) return {ok:false,msg:'今日搬貨勞務已領 300 VC，明日再來。'};
+   labourDate=saveDate; pay(DAILY_LABOUR);
+   return {ok:true,amount:DAILY_LABOUR,msg:`搬貨勞務完成 +${DAILY_LABOUR} VC（每日上限，明日再來）。`}; }
  let panel=null,backdrop=null,onKey=null,diceTimer=null,prevFocus=null;
  function closePanel(restoreFocus=true){ if(onKey&&typeof document!=='undefined'){document.removeEventListener('keydown',onKey,true);onKey=null;}
    if(diceTimer&&typeof cancelAnimationFrame!=='undefined')cancelAnimationFrame(diceTimer); diceTimer=null;
@@ -220,14 +229,14 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=M
    const p=document.createElement('section'); p.id='casinoPanel'; panel=p;
    p.setAttribute('role','dialog'); p.setAttribute('aria-modal','true'); p.setAttribute('aria-label','沃爾普塔賭場');
    p.style.cssText='position:fixed;top:calc(64px + env(safe-area-inset-top));right:12px;left:auto;bottom:auto;width:min(400px,calc(100vw - 24px));z-index:60;background:#10201cee;color:#f4f3d6;border-radius:16px;padding:0 16px 16px;max-height:calc(100dvh - 140px);overflow:auto;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
-   p.innerHTML=`<style>#casinoPanel button{min-height:44px;padding:8px 12px;margin:4px;touch-action:manipulation}#casinoPanel button[aria-pressed="true"]{outline:3px solid #ffd60a;font-weight:700}#casinoPanel button[data-info="1"]{box-shadow:inset 0 0 0 2px #7be0a3}#casinoPanel button:disabled{opacity:.45}#casinoPanel button:focus-visible{outline:3px solid #7be0a3;outline-offset:2px}</style><div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10201c;padding:12px 0"><h2 style="margin:0">🏮 沃爾普塔賭場・莊家 Elias Vane（伊萊亞斯・韋恩）· 落潮先生</h2><button id="cCloseTop" type="button" aria-label="關閉賭場" style="flex:0 0 auto;font-weight:700">✕ 關閉</button></div><p>籌碼 <b id="cBal">${chipsNow()}</b> VC｜確定收入目前可達 700（總額 1700 其餘未解鎖）／抗火套裝 2300（回復水晶另計 300）｜情報揭露 +10% 籤，改選才有正期望｜每日情報 ${DAILY_INFO_CAP} 局、注碼上限 ${DAILY_WAGER_CAP} VC（provisional）｜潮汐三籤莊家：Elias Vane（伊萊亞斯・韋恩）· 落潮先生</p>
+   p.innerHTML=`<style>#casinoPanel button{min-height:44px;padding:8px 12px;margin:4px;touch-action:manipulation}#casinoPanel button[aria-pressed="true"]{outline:3px solid #ffd60a;font-weight:700}#casinoPanel button[data-info="1"]{box-shadow:inset 0 0 0 2px #7be0a3}#casinoPanel button:disabled{opacity:.45}#casinoPanel button:focus-visible{outline:3px solid #7be0a3;outline-offset:2px}</style><div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10201c;padding:12px 0"><h2 style="margin:0">🏮 沃爾普塔賭場・莊家 Elias Vane（伊萊亞斯・韋恩）· 落潮先生</h2><button id="cCloseTop" type="button" aria-label="關閉賭場" style="flex:0 0 auto;font-weight:700">✕ 關閉</button></div><p>籌碼 <b id="cBal">${chipsNow()}</b> VC｜確定收入目前可達 ${reachableDeterministic()}（總額 ${DETERMINISTIC.reduce((a,x)=>a+x.amount,0)} 其餘未解鎖）／抗火套裝 2300（回復水晶另計 300）｜情報揭露 +10% 籤，改選才有正期望｜每日情報 ${DAILY_INFO_CAP} 局、注碼上限 ${DAILY_WAGER_CAP} VC（provisional）｜潮汐三籤莊家：Elias Vane（伊萊亞斯・韋恩）· 落潮先生</p>
    <div>${LOTS.map(l=>`<button data-lot="${l.id}" aria-pressed="false">${l.name} ${l.p*100}% ×${l.odds}</button>`).join('')}</div>
    <p>注碼 ${[20,50,100].map(v=>`<button data-bet="${v}" aria-pressed="${v===50}">${v}</button>`).join('')} <button id="cPlay" type="button">確認下注</button></p>
    <button id="cInfo">買情報 10 VC</button><button id="cDice">骰子節奏：開始</button><span id="cDicePos" aria-live="polite"></span><button id="cClose" type="button">收手（關閉）</button>
    <p>骰子（provisional 防套利）：金區 0.48–0.52 ×${DICE.goldOdds}、近區 0.42–0.58 ×${DICE.nearOdds}，停點另加 ±0.10 隨機滑移，完美停點期望約 ${diceExpectedAtPerfectAim().toFixed(2)}，節奏再準也刷不出正期望。</p>
    <p>21點：先發牌看自己的牌與莊家明牌，再決定要牌／停牌；派彩 ×${BJ_PAYOUT_ODDS}、和局退注（provisional）。<br><button id="cBjDeal" type="button">21點・發牌</button><button data-bj="hit" type="button">要牌</button><button data-bj="stand" type="button">停牌</button><span id="cBjHand" aria-live="polite"></span></p>
    <p id="cMsg">每局獨立，機率公開。先選籤與注碼，再按確認下注。</p>
-   <h3>確定收入（目前可達700 VC；其餘預設未解鎖，完成對應委託由主程式解鎖）</h3>${DETERMINISTIC.map(s=>`<button data-claim="${s.id}">${s.name} +${s.amount}</button>`).join('')}
+   <h3>確定收入（目前可達${reachableDeterministic()} VC；其餘預設未解鎖，完成對應委託由主程式解鎖）</h3>${DETERMINISTIC.map(s=>`<button data-claim="${s.id}">${s.name} +${s.amount}</button>`).join('')}
    <h3>🕵️ 情報販子</h3><button id="cBroker" type="button">🕵️ 找情報販子</button><h3>兌換櫃</h3>${GEAR.filter(g=>!g.hidden).map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">${(owned.has('cloak')||owned.has('cloak_tribra'))&&owned.has('sword')?'✅ 抗火裝集齊，可挑戰火龍。':'未集齊抗火裝，Boss 打不贏。'}</p>`;
    document.body.append(p); let bet=50,selectedLot=null,dicePos=null,diceStart=0;
    const msg=t=>{p.querySelector('#cMsg').textContent=t;p.querySelector('#cBal').textContent=chipsNow();onStatus&&onStatus(t);refresh()};
@@ -266,8 +275,8 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,rng=M
      else if(e.key==='Tab'){ const target=trapTabTarget(focusables(),document.activeElement,e.shiftKey);
        if(target){ e.preventDefault?.(); e.stopPropagation?.(); target.focus(); } } };
    document.addEventListener('keydown',onKey,true); refresh(); p.querySelector('#cCloseTop').focus(); }
- return {buyInfo,playTide,dice,blackjack,dealBlackjack,actBlackjack,claimDeterministic,unlockClaim,buyGear,syncBalance,openPanel,closePanel,togglePanel,isOpen,resetSave,
+ return {buyInfo,playTide,dice,blackjack,dealBlackjack,actBlackjack,claimDeterministic,unlockClaim,buyGear,claimLabour,syncBalance,openPanel,closePanel,togglePanel,isOpen,resetSave,
    getState:()=>{ checkDaily(); return {infoLot,infoUsed,wagered,played,owned:[...owned],claimed:[...claimed],unlocked:[...unlocked],
      locked:DETERMINISTIC.filter(s=>!claimed.has(s.id)&&!claimUnlocked(s.id)).map(s=>s.id),
-     bjHand:publicHand(bjHand),balance:chipsNow(),date:saveDate}; }};
+     bjHand:publicHand(bjHand),balance:chipsNow(),date:saveDate,labourClaimedToday:labourDate===saveDate,reachableDeterministic:reachableDeterministic()}; }};
 }

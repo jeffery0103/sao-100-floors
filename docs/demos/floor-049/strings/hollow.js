@@ -2,7 +2,7 @@
 export default {
   zh: {
     "hollow.gate.title": "白燈窪",
-    "hollow.gate.far": "白燈窪在第 4 至 5 根石柱之間（1200–1600 m）。你現在在 {m} m。",
+    "hollow.gate.far": "白燈窪在第 4 至 5 根石柱之間。你現在在 {m} m。",
     "hollow.gate.moving": "已到白燈窪外。先停下腳步（空白鍵），才進得去。",
     "hollow.gate.ready": "前面是白燈窪，一片清白的燈光。按 E 或下面的按鈕進去。",
     "hollow.btn.enter": "進入白燈窪（E）",
@@ -30,11 +30,19 @@ export default {
     "hollow.scene.ridge.full_night": "脊上，全夜。旅店與茶屋的窗子是暖黃的，腳下谷底那一片白光，就是白燈窪。",
     "hollow.canvas.stone": "石柱 {n}",
     "hollow.canvas.board": "今日退片",
-    "hollow.canvas.you": "你"
+    "hollow.sign.inn": "旅店・挑夫宿舍",
+    "hollow.sign.depot": "挑夫貨棧",
+    "hollow.sign.gate": "轉移門",
+    "hollow.sign.register": "燈籍所",
+    "hollow.sign.ridgeinn": "脊上旅店",
+    "hollow.sign.oil": "榨油坊",
+    "hollow.sign.tea": "茶屋「兩盞」",
+    "hollow.sign.market": "穹頂市集",
+    "hollow.sign.grind": "磨晶鋪"
   },
   en: {
     "hollow.gate.title": "Whitelamp Hollow",
-    "hollow.gate.far": "Whitelamp Hollow lies between milestones 4 and 5 (1200–1600 m). You are at {m} m.",
+    "hollow.gate.far": "Whitelamp Hollow lies between milestones 4 and 5. You are at {m} m.",
     "hollow.gate.moving": "You are at the edge of the Hollow. Stop walking (Space) to go in.",
     "hollow.gate.ready": "Ahead is Whitelamp Hollow, a patch of plain white light. Press E or the button below to go in.",
     "hollow.btn.enter": "Enter Whitelamp Hollow (E)",
@@ -62,6 +70,14 @@ export default {
     "hollow.scene.ridge.full_night": "The ridge, full night. The inn and teahouse windows are warm yellow, and the white glow far below your feet is Whitelamp Hollow.",
     "hollow.canvas.stone": "Milestone {n}",
     "hollow.canvas.board": "Panes returned today",
-    "hollow.canvas.you": "You"
+    "hollow.sign.inn": "Inn and porters' dorm",
+    "hollow.sign.depot": "Porters' depot",
+    "hollow.sign.gate": "Transfer gate",
+    "hollow.sign.register": "Lamp Register",
+    "hollow.sign.ridgeinn": "Ridge Inn",
+    "hollow.sign.oil": "Oil press",
+    "hollow.sign.tea": "Teahouse “Two Lamps”",
+    "hollow.sign.market": "Dome Market",
+    "hollow.sign.grind": "Crystal grinding shop"
   }
 };

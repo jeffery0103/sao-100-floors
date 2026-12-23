@@ -55,19 +55,35 @@ export function rim([x,y], goal, radius) {
 export function createMapState({places,routes,yards}, storage, review = false) {
   const known = {places:new Set(['panareze']),routes:new Set(),charts:new Set()};
   let warning = '', nav = null, radius = 60;
+  // AI-assisted: an unreadable record is not an empty slot.
+  let locked = review, raw = null;
   try {
-    const raw = review ? null : storage().getItem(key);
+    const store = review ? null : storage();
+    if (store?.memoryOnly === true) warning = '瀏覽器無法儲存地圖，重新整理後將失去本次探索紀錄';
+    if (!review) raw = store.getItem(key);
     if (raw !== null) {
       const data = JSON.parse(raw);
       const valid = (list,ids) => Array.isArray(list) && list.every(id => ids.some(o => o.id === id));
       if (data?.version !== 1 || !valid(data.places,places) || !valid(data.routes,routes) || !valid(data.charts,places)) throw Error();
       for (const part in known) for (const id of data[part]) known[part].add(id);
     }
-  } catch { warning = '地圖紀錄無法讀取，從主城重新開始'; }
+  } catch {
+    locked = true;
+    warning = '地圖紀錄無法讀取，已保留原資料。本次探索不會儲存';
+  }
   function save() {
-    if (review) return;
+    if (locked) return;
     try {
-      storage().setItem(key,JSON.stringify({version:1,places:[...known.places],routes:[...known.routes],charts:[...known.charts]}));
+      const store = storage();
+      if (store.getItem(key) !== raw) {
+        locked = true;
+        warning = '地圖紀錄已變更，已暫停儲存。請重新整理以讀取最新紀錄';
+        return;
+      }
+      const next = JSON.stringify({version:1,places:[...known.places],routes:[...known.routes],charts:[...known.charts]});
+      store.setItem(key,next);
+      raw = next;
+      if (store.memoryOnly !== true) warning = '';
     } catch { warning = '本次地圖紀錄未保存'; }
   }
   const standing = point => places.find(p => p.open && inside(point,p.outline));

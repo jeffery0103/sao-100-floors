@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-scatter",
+ "title": "分身被擊散",
+ "purpose": "分身被擊散",
+ "original": true,
+ "duration": 0.31,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.28,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.208,
+   "envelope": {
+    "attack": 0.07,
+    "decay": 0.084,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 5200,
+    "to": 1600,
+    "q": 1.2
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.16,
+   "frequency": {
+    "from": 520,
+    "to": 260,
+    "curve": "exponential"
+   },
+   "gain": 0.05,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.056,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

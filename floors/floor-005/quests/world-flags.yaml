@@ -1,8 +1,8 @@
-# Floor 005 World Flags 登記表（v0.1）
+# Floor 005 World Flags 登記表（v1.0，自評待核驗）
 # 規則：程式管狀態、AI 只敘事；旗標只能由任務 world_flags_set 或本表 set_by 明列的 NPC 事件寫入，敘事層不得自創。
 # 命名：flag_f005_<主題>[_<子主題>]；同一任務內「只差最後一段」的旗標視為互斥（link-start 引擎規則）。
 floor: 5
-version: "0.1"
+version: "1.0"
 provisional: true
 ai_assisted: true
 human_curator: "@Dawnowo1101"
@@ -42,6 +42,16 @@ flags:
     set_by: ["quest-f005-main-02-inhibitor-road"]
     effects: ["迷宮塔門廳 24 遊戲小時內可通行"]
     duration_days: 1
+  - id: "flag_f005_teleport_circle_found"
+    default: false
+    set_by: ["quest-f005-main-02-inhibitor-road"]
+    effects: ["挖掘場深處隱藏傳送陣已發現並充能亮起（Demo 座標 48.0, -417.0）", "解鎖跨頁傳送至迷宮入口"]
+    duration_days: null
+  - id: "flag_f005_labyrinth_entered"
+    default: false
+    set_by: ["quest-f005-main-02-inhibitor-road"]
+    effects: ["已由隱藏傳送陣切入迷宮空間（Demo 500.0, -53.2），可循五階冷暖地標推進至菌膜門"]
+    duration_days: null
   - id: "flag_f005_raid_prepared"
     default: false
     set_by: ["quest-f005-main-03-breathing-wall"]
@@ -50,7 +60,12 @@ flags:
   - id: "flag_f005_mycelia_cleared"
     default: false
     set_by: ["quest-f005-main-03-breathing-wall"]
-    effects: ["菌母被擊敗；呼吸廳乾縮為菌殼", "迷宮塔門廳首次保持乾燥", "活絲圓盾 LA 發放"]
+    effects: ["菌母被擊敗；呼吸廳乾縮為菌殼，後方龕室開啟", "迷宮塔門廳首次保持乾燥", "活絲圓盾／活織圓盾可領取"]
+    duration_days: null
+  - id: "flag_f005_buckler_claimed"
+    default: false
+    set_by: ["quest-f005-main-03-breathing-wall"]
+    effects: ["已於 Boss 房後方龕室台座領取活織圓盾（活絲圓盾），對應 Demo localStorage rewardGranted 狀態"]
     duration_days: null
   - id: "flag_f005_water_dispute_side_burn"
     default: false

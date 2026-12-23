@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-root",
+ "title": "主根浮起",
+ "purpose": "主根浮起",
+ "original": true,
+ "duration": 1.43,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "sine",
+   "start": 0,
+   "duration": 1.4,
+   "frequency": {
+    "from": 60,
+    "to": 42,
+    "curve": "exponential"
+   },
+   "gain": 0.3,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.49,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 1.2,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.25,
+   "envelope": {
+    "attack": 0.3,
+    "decay": 0.36,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 200,
+    "to": 90,
+    "q": 1
+   }
+  }
+ ]
+}

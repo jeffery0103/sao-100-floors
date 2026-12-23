@@ -1,0 +1,49 @@
+# 第 14 層全感官環境規格 v0.1（數值為暫定值，待人工校對）
+floor: 14
+zone_id: "floor-014-crystal-canyon"
+zone_name: "晶脈峽谷"
+human_curator: "@yuan0202"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  carry_weight_slowdown: "揹負寶石越多移動越慢（蒐集取捨機制，數值待定）"
+
+climate:
+  base_temp_c:
+    day: 14.0
+    night: 6.0
+  humidity_percent: 45
+  wind:
+    dominant_direction: "待定"
+    speed_m_s_range: [2.0, 8.0]
+    gust_character: "帶礦砂的風，吹在臉上有細微顆粒感；風吹晶簇發出玻璃風鈴聲，音高隨風速改變"
+
+lighting:
+  day: "晶簇折射陽光，在岩壁與石獅上投出彩色光斑"
+  dusk: "晶脈峽谷依序變成琥珀、玫瑰、藍紫"
+  night: "寶脈自發光"
+  weather_color_shift: "同一顆寶石雨天偏冷藍，晴天偏金黃"
+
+sensory_details:
+  olfactory_scents:
+    - source: "礦洞"
+      note: "潮濕金屬味與石粉味"
+    - source: "琢磨坊"
+      note: "砂輪摩擦後的焦味與冷卻水氣"
+    - source: "城內小吃攤"
+      note: "烤栗子，緩和礦區冷硬感"
+  tactile_surfaces:
+    - material: "石獅石面"
+      note: "冰涼粗糙"
+    - material: "嵌寶石處"
+      note: "光滑，與石面手感不同"
+  gustatory:
+    - item: "鹽茶"
+      note: "礦工喝，帶礦物微鹹"
+    - item: "寶石糖"
+      note: "蜂蜜凝成晶塊，特產料理；不同顏色提升對應寶石共鳴"
+  soundscape_layers:
+    ambient_bed: "晶簇風鈴聲"
+    midground_events: ["切割輪嗡鳴", "鑿子敲擊聲", "石獅走動的石頭摩擦聲與低吼"]
+    spatial_acoustics: "獅心洞有長迴音；進入後只剩吼聲與自己的腳步聲"

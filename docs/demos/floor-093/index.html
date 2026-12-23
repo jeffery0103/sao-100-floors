@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>第 93 層：未至黎明的夜天使（機制原型）</title>
+<!-- 第 93 層守層戰的機制原型。規則在 rules/，場景在 zones/、scene/、models/，介面在 ui/。全部由程式產生，沒有外部素材。 -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="./ui/hud.css">
+</head>
+<body>
+<div id="hud" hidden>
+  <div id="boss" class="hud"><div class="name" data-hud="boss-title" data-i18n="boss.name">未至黎明的夜天使</div><div class="pips"><b></b><b></b><b></b></div><div class="bar" data-hud="boss-bar"><i></i></div></div>
+  <div id="team" class="hud">
+    <div class="unit me"><span class="who" data-i18n="hud.you">你</span><div class="bar" id="pBar" data-hud="player-bar"><i></i></div><span class="info" id="pState"></span></div>
+    <div class="unit"><span class="who" data-i18n="hud.ally">隊友</span><div class="bar" id="aBar" data-hud="ally-bar"><i></i></div><span class="info" id="aState"></span></div>
+  </div>
+  <div id="sw" class="hud off" data-hud="switch"><kbd>Q</kbd> Switch<div class="bar"><i></i></div></div>
+  <div id="skills" class="hud" data-hud="skills"></div>
+  <div id="mark" class="hud mark" hidden data-hud="mark"><span></span><div class="bar"><i></i></div></div>
+  <div id="nums" data-hud="parry-timing"></div>
+</div>
+<div id="hurt" class="hud" aria-hidden="true"></div>
+<div id="msg" class="hud off" role="status" aria-live="polite" data-hud="message"><strong></strong><span></span></div>
+<div id="fps" class="hud" aria-hidden="true"></div>
+<div id="badge" class="hud" data-hud="prototype-badge" data-i18n="page.badge">機制原型</div>
+
+<section id="start" class="sheet" aria-labelledby="startTitle">
+  <h1 id="startTitle" data-i18n="boss.name">未至黎明的夜天使</h1>
+  <p><span data-i18n="floor.name">第 93 層：未曉櫻庭與守誓騎士城</span>・<span data-i18n="zone.court">眠櫻庭</span>。<span data-i18n="title.lead"></span></p>
+  <h3 data-i18n="about.heading">關於這個原型</h3>
+  <p data-i18n="about.lead"></p>
+  <ul><li data-i18n="about.item1"></li><li data-i18n="about.item2"></li><li data-i18n="about.item3"></li><li data-i18n="about.item4"></li><li data-i18n="about.item5"></li><li data-i18n="about.models"></li></ul>
+  <table><tbody>
+    <tr><th data-i18n="help.move"></th><td data-i18n="help.moveKeys"></td><th data-i18n="help.dodge"></th><td data-i18n="help.dodgeKeys"></td></tr>
+    <tr><th data-i18n="help.attack"></th><td data-i18n="help.attackKeys"></td><th data-i18n="help.guard"></th><td data-i18n="help.guardKeys"></td></tr>
+    <tr><th data-i18n="help.switch"></th><td data-i18n="help.switchKeys"></td><th data-i18n="help.other"></th><td data-i18n="help.otherKeys"></td></tr>
+  </tbody></table>
+  <table><thead><tr><th data-i18n="help.movesHead"></th><th data-i18n="help.tellHead"></th><th data-i18n="help.howHead"></th></tr></thead><tbody id="moveRows"></tbody></table>
+  <table><tbody id="skillRows"></tbody></table>
+  <p data-i18n="help.note"></p>
+  <p id="touch" data-i18n="error.touch" hidden></p>
+  <div class="row"><button id="go" class="primary" disabled data-i18n="title.loading">載入中…</button><button id="openSettings" data-i18n="title.settings">設定</button></div>
+</section>
+
+<section id="end" class="sheet" aria-labelledby="endTitle" hidden>
+  <h2 id="endTitle"></h2><p></p>
+  <table><thead><tr><th data-i18n="result.move"></th><th data-i18n="result.count"></th><th data-i18n="result.avoid"></th><th data-i18n="result.guard"></th><th data-i18n="result.parry"></th><th data-i18n="result.hit"></th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="again" class="primary" data-i18n="result.again"></button><button id="copy" data-i18n="result.copy"></button></div>
+</section>
+
+<dialog id="settings"></dialog>
+<div id="fail" hidden><p></p></div>
+
+<script type="module">
+// 先檢查 WebGL2 與裝置，再載入遊戲。載入失敗時顯示原因，不留白畫面。
+const fail = (msg, reload) => {
+  const f = document.getElementById('fail'); f.querySelector('p').textContent = msg; f.hidden = false;
+  if (reload && !f.querySelector('button')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = MSG.reload; b.onclick = () => location.reload(); f.append(b); }
+};
+let saved = ''; try { saved = localStorage.getItem('f093.demo.prefs.v1') || ''; } catch {}
+const en = /[?&]lang=en\b/.test(location.search) || saved.includes('"lang":"en"');
+const MSG = en
+  ? { webgl: 'This browser does not support WebGL2, so the 3D view cannot be shown. Please use a recent Chrome, Edge, Firefox or Safari.', load: 'Failed to load: ', reload: 'Reload', touch: 'This prototype needs a keyboard and mouse. Please open it on a computer.' }
+  : { webgl: '這個瀏覽器不支援 WebGL2，無法顯示 3D 畫面。請改用新版的 Chrome、Edge、Firefox 或 Safari。', load: '載入失敗：', reload: '重新整理', touch: '這個原型需要鍵盤與滑鼠。手機與平板請改用電腦開啟。' };
+if (!document.createElement('canvas').getContext('webgl2')) fail(MSG.webgl);
+else {
+  // 只有觸控（沒有滑鼠）時，在標題畫面提醒需要鍵盤與滑鼠，但仍可開始
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { const t = document.getElementById('touch'); t.textContent = MSG.touch; t.hidden = false; }
+  import('./game.mjs').then(m => m.main()).catch(e => { console.error(e); fail(MSG.load + (e?.message || e), true); });
+}
+</script>
+</body>
+</html>

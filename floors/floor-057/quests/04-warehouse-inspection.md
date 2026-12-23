@@ -10,7 +10,6 @@ prerequisites:
 world_flags_set:
 - f057_daily_warehouse_inspection_done_today
 - f057_daily_mountain_patrol_done_today
-- f057_registry_reputation # A 段完成結算 +15、B 段完成另 +15，int 0-1000
 ai_workflow: "多代理編劇室：原創發想、護欄考據、日常節奏與獎勵上限壓力測試、感官精修；三位審查者互審後送 human_curator 終審"
 ai_assisted: true
 ai_role: 發想與撰寫協助

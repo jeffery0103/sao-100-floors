@@ -290,7 +290,7 @@ export function buildCity(scene, city, kit, outside) {
 
 // Distance from every given outline, baked once for the water shader. Map metres to texels.
 export function shoreField(outlines, [x0,y0,width,height]) {
-  const reach = 7, scale = 1.5, across = width*scale, down = height*scale;
+  const reach = 7, scale = 1, across = width*scale, down = height*scale;
   const values = new Float32Array(across*down).fill(reach);
   for (const polygon of outlines) {
     for (let k=0;k<polygon.length;k++) {

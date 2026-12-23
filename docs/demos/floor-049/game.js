@@ -1,9 +1,16 @@
 // Floor 049 core: shared state, scene registry, main loop, HUD shell. See CONTRACT.md.
 // Features never import this file: they receive the game object G in install(G).
 import {loadSpec} from './world-data.js';
-import {phaseAt, tempAt, totalMetres, stoneAt} from './world-engine.js';
+import {phaseAt, tempAt, stoneAt} from './world-engine.js';
+import {walkEnd} from './render/terrain.js';
 import * as I18N from './i18n.js';
 import FEATURES from './features/manifest.js';
+import {createApp3D} from './app3d.js';
+import {loadDeps} from './deps3d.js';
+import {mountTouch} from './touch3d.js';
+import {mountMinimap} from './minimap.js';
+import {mountMenu} from './menu.js';
+import {launchLinkStartLogin} from '../../shared/link-start-login.js';
 
 const listeners = {}, scenes = {}, flagDefaults = {};
 let booted = false;
@@ -19,7 +26,7 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 export function snapshot(s, scene){
   const ext = {};
   for (const [k, v] of Object.entries(s.ext)) if (!TRANSIENT_EXT.has(k)) ext[k] = {...v};
-  return {v: SAVE_VERSION, scene, lamp: s.player.lamp, metres: s.player.metres, tMin: s.clock.tMin, flags: {...s.flags}, ext};
+  return {v: SAVE_VERSION, scene, lamp: s.player.lamp, metres: s.player.metres, z: s.player.z, tMin: s.clock.tMin, flags: {...s.flags}, ext};
 }
 
 /** Apply a saved string onto a freshly reset `s`. Returns the scene id to enter, or null (nothing applied: bad or old save). */
@@ -37,6 +44,7 @@ export function restore(s, raw, {sceneIds, maxMetres}){
   }
   if (['coloured', 'white', 'dark'].includes(d.lamp)) s.player.lamp = d.lamp;
   s.player.metres = Math.min(Math.max(d.metres, 0), maxMetres);
+  if (num(d.z)) s.player.z = d.z;   // older saves have no z: it stays null, walk3d puts the player on the road
   s.clock.tMin = Math.max(d.tMin, 0);
   return d.scene !== 'boss' && sceneIds.includes(d.scene) ? d.scene : 'valley';
 }
@@ -53,7 +61,7 @@ function save(){
 }
 function saveSoon(){ if (!saveQueued){ saveQueued = true; queueMicrotask(() => setTimeout(save)); } }   // after the feature handlers of the same event ran
 
-const cv = $('c'), ctx = cv.getContext('2d');
+let app3d = null;           // set in boot(); never created at import time (selftest imports this file)
 
 export const G = {
   spec: null,                 // parsed environment.yaml (or FALLBACK)
@@ -66,6 +74,8 @@ export const G = {
   on(ev, fn){ (listeners[ev] ||= []).push(fn); },
   emit(ev, data){ (listeners[ev] || []).forEach(f => f(data)); },
 
+  /** 3D side of a scene (see CONTRACT.md): same id as the logic scene registered with registerScene. */
+  registerScene3D: def => app3d && app3d.registerScene3D(def),
   registerScene(sc){
     if (!sc.id || scenes[sc.id]) throw new Error('scene id missing or duplicated: ' + sc.id);
     scenes[sc.id] = sc;
@@ -82,6 +92,7 @@ export const G = {
     document.body.dataset.scene = id;
     document.querySelectorAll('[data-scene]').forEach(el => el.classList.toggle('hidden', el.dataset.scene !== id));
     if (next.enter) next.enter(G, params);
+    if (app3d) app3d.setScene3D(id, params);
     G.emit('scene:change', {from: prev && prev.id, to: id});
   },
 
@@ -122,7 +133,7 @@ export const G = {
     G.state = {
       scene: G.state ? G.state.scene : null,
       clock: {tMin:0, speed},
-      player: {lamp:'coloured', metres:0, moving:false, glare:0, lost:0},
+      player: {lamp:'coloured', metres:0, z:null, moving:false, glare:0, lost:0},
       flags: {...flagDefaults},
       msg: null,
       ext: {}
@@ -131,10 +142,6 @@ export const G = {
     if (booted) store.clear();    // restart = new game; only the language (f049_lang) survives
   }
 };
-
-// The canvas fills #stage (the window minus the docked info bar), so no dead band sits under the drawing.
-function resize(){ G.size.w = cv.width = cv.clientWidth; G.size.h = cv.height = cv.clientHeight; }
-new ResizeObserver(resize).observe(cv); resize();
 
 function hud(p){
   const s = G.state, t = I18N.t;
@@ -152,33 +159,52 @@ function hud(p){
   $('msg').textContent = s.msg ? t(s.msg.key, s.msg.params) : '';
 }
 
-let last = performance.now();
-function frame(now){
-  const dtReal = Math.min(0.1, (now - last) / 1000); last = now;
+/** One logic step (clock, scene update, HUD, 'tick'). Called by app3d's loop; drawing is app3d's job. */
+G.tick = function(dtReal){
   const sc = scenes[G.state.scene], s = G.state;
   const dtSim = dtReal * s.clock.speed;
   if (!sc.pauseClock) s.clock.tMin += dtSim / 60;
   const phase = phaseAt(G.spec, s.clock.tMin);
   G.frame = {dtReal, dtSim, phase};
   if (sc.update) sc.update(G, G.frame);
-  if (sc.draw) sc.draw(G, ctx, G.size.w, G.size.h, G.frame);
   hud(phase);
   if (sc.hud) sc.hud(G, G.frame);
   G.emit('tick', G.frame);
-  requestAnimationFrame(frame);
-}
+};
 
+let introOn = false;   // the LINK START login is on screen: its ID field must not drive the game (Space, digits, F ...)
 addEventListener('keydown', e => {
+  if (introOn) return;
   G.emit('key', e);
   const sc = scenes[G.state.scene];
   if (sc && sc.key) sc.key(G, e);
 });
 
+/** The shared LINK START login in front of the world. The game underneath is inert until it ends; it is started below, after the world is ready, so the 60x clock does not run while the player types an ID. */
+function startLogin(){
+  const shell = ['stage', 'ui', 'overlay-root', 'sao-seo-backlink'].map($);
+  introOn = true; shell.forEach(el => { el.inert = true; });
+  return launchLinkStartLogin({floorNumber: 49, floorTitle: I18N.t('core.login.title'), allowCustomId: true, muted: true})
+    .finally(() => { introOn = false; shell.forEach(el => { el.inert = false; }); });
+}
+
 async function boot(){
   I18N.initLangToggle();
   I18N.applyDom();
+  const q = new URLSearchParams(location.search);
+  const login = q.get('linkstart') === '0' || q.has('debug') ? null : startLogin();   // same switch-off as floor 80: automation and debug skip it
   const {spec, source} = await loadSpec();
   G.spec = spec; G.source = source;
+  G.size = {w: 0, h: 0};
+  try {
+    const THREE = await import('three');
+    app3d = createApp3D(G, THREE, await loadDeps(THREE));
+  } catch (e) {   // no WebGL, or the three.js CDN is unreachable: say so instead of a blank page
+    console.error(e);
+    $('nogl').classList.remove('hidden');
+    return;
+  }
+  G.app3d = app3d;                // exposed for inspection (scene, camera, renderer)
   const ids = new Set();
   for (const f of FEATURES){
     if (ids.has(f.id)) throw new Error('duplicate feature id: ' + f.id);
@@ -193,13 +219,17 @@ async function boot(){
   I18N.onChange(l => G.emit('lang:change', l));
   G.reset();                      // wipes whatever install() set: install registers, it does not play
   const raw = store.read();
-  const sc = raw && restore(G.state, raw, {sceneIds: Object.keys(scenes), maxMetres: totalMetres(G.spec)});
+  const sc = raw && restore(G.state, raw, {sceneIds: Object.keys(scenes), maxMetres: walkEnd(G.spec)});
   if (raw && !sc) store.clear();  // unreadable or old-format save: start a new game quietly
   booted = true;
   G.setScene(sc || 'valley');
   for (const ev of ['flag:set', 'scene:change', 'lamp:change', 'quest:accept', 'quest:verify', 'quest:turnin']) G.on(ev, saveSoon);
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-  requestAnimationFrame(frame);
+  mountTouch(G);
+  mountMinimap(G, app3d.cam);
+  mountMenu(G);
+  if (login) await login;
+  app3d.start();
 }
 if (!new URLSearchParams(location.search).get('selftest')) boot();   // selftest imports this file for snapshot/restore only

@@ -321,6 +321,19 @@ roads.splice(0,roads.length,...corridors);
 export const ridgeLinks=[];
 line(ridgeLinks,4.2,ridgeTrail);
 roads.push(...ridgeLinks);
+// Keep the original seed corridors for parcel and planting generation.
+export const seedRoads=roads.slice();
+function traverse(x,z,u,v,width,via){
+ const i=roads.findIndex(e=>e[0]===x&&e[1]===z&&e[2]===u&&e[3]===v);
+ const path=[[x,z],...via,[u,v]];
+ if(i<0)throw Error("Missing traverse");
+ if(x===-240)gardenWalks[gardenWalks.length-1]=path;
+ else avenues.push(path);
+ roads.splice(i,1,...via.concat([[u,v]]).map((p,j)=>[...path[j],...p,width]));
+}
+traverse(-1440,-1090,-1570,-1010,6,[[-1495,-1175],[-1530,-1000],[-1570,-1060]]);
+traverse(-240,-840,-40,-950,5,[[-136,-897.2],[-102,-825],[-82,-953],[-62,-895]]);
+
 export const isRidge=e=>ridgeLinks.includes(e);
 // Survey both edges and propagate the clearance required by the next bent.
 // The same piecewise-linear deck is used for rendering and foot height.
@@ -340,6 +353,8 @@ for(const [i,p] of bents.entries()){
  const top=Math.max(...[-2.18,0,2.18].map(s=>ground(x+dx*s,z+dz*s)));
  p.push(top+Math.min(1.35,.52+Math.min(x-160,Math.hypot(x-550,z+1598))*.055),dx,dz);
 }
+// Lower end meets the main headrace span (214.04 m water + 2.5 m clear + .5 m deck).
+bents.at(-1)[2]=217.04;
 for(const rows of [bents,[...bents].reverse()]){
  for(let i=1;i<rows.length;i++){
   const p=rows[i-1],q=rows[i];
@@ -422,7 +437,7 @@ export const canals=[
  [[400,-1200],[400,-910],[360,-810],[360,-710],[430,-610],[520,-550],[510,-480],[480,-310]],
  [[700,-1200],[800,-1200],[800,-1000],[700,-940]],
  [[20,-1240],[0,-880],[40,-760],[80,-600],[80,-550],[-40,-510],[-270,-470]],
- [[700,-940],[600,-574],[510,-480],[250,-220],[340,20]]
+ [[700,-940],[612,-618],[616,-592],[600,-574],[510,-480],[250,-220],[340,20]]
 ];
 for(const path of canals)canal(12,...path);
 // High, gravity-fed water reaches the header behind the moving curtains.
@@ -446,18 +461,412 @@ export function wet(x,z,pad=0){
  }
  return lakes.some(([a,b,w,d])=>((x-a)/(w+pad))**2+((z-b)/(d+pad))**2<1)||hits(x,z,streams,pad);
 }
-export const paved=(x,z)=>hits(x,z,roads);
-export const bridge=(x,z)=>paved(x,z)&&wet(x,z);
-export const freeboard=.96,riser=.16;
-export function steep([x,h,z],[a,y,b],[u,k,v]){
- const det=(a-x)*(v-z)-(u-x)*(b-z);
- return Math.abs(det)>1e-5&&Math.hypot((y-h)*(v-z)-(k-h)*(b-z),(a-x)*(k-h)-(u-x)*(y-h))>.225*Math.abs(det);
+// Same priority as survey clipping. Limit per-frame probes to nearby roads.
+const streets=new Map(),streetKey=(x,z)=>Math.floor(x/32)*1000+Math.floor(z/32);
+for(const e of roads){
+ const [a,b,c,d,w]=e;
+ for(let i=Math.floor((Math.min(a,c)-w)/32);i<=Math.floor((Math.max(a,c)+w)/32);i++)
+ for(let j=Math.floor((Math.min(b,d)-w)/32);j<=Math.floor((Math.max(b,d)+w)/32);j++){
+  const k=i*1000+j;
+  if(!streets.has(k))streets.set(k,[]);
+  streets.get(k).push(e);
+ }
 }
+const localRoads=(x,z)=>streets.get(streetKey(x,z))||[];
+export const paved=(x,z)=>hits(x,z,localRoads(x,z));
+export const bridge=(x,z)=>paved(x,z)&&wet(x,z);
+export const freeboard=.96;
+// Shared pool elevations in metres. The high village uses the plateau datum.
+const datum=new Map([
+ ['0,-2100',399.04],
+ ['0,-1840',399.04],
+ ['3,-1820',397.04],
+ ['0,-1800',392.04],
+ ['-8,-1780',386.04],
+ ['-12,-1772',351.04],
+ ['-17,-1760',348.04],
+ ['-22,-1740',345.04],
+ ['-15,-1720',330.04],
+ ['0,-1700',315.04],
+ ['10,-1692',311.04],
+ ['12,-1684',261.04],
+ ['17,-1674',258.04],
+ ['29,-1660',255.04],
+ ['38,-1640',245.04],
+ ['43,-1620',219.04],
+ ['40,-1600',214.04],
+ ['40,-1580',214.04],
+ ['25,-1410',214.04],
+ ['20,-1240',214.04],
+ ['-62,-1100',172.44],
+ ['-160,-970',plateau?129.61:122.77],
+ ['-180,-810',plateau?109.46:99.27],
+ ['-180,-720',plateau?97.71:92.92],
+ ['-213,-596',73.2],
+ ['-270,-470',61.74],
+ ['-320,-340',48.4],
+ ['-365,-210',35.07],
+ ['-383,-60',34.04],
+ ['-420,80',34.04],
+ ['-545,220',34.04],
+ ['-603,363',30.64],
+ ['-750,560',25.94],
+ ['-786,685',20.93],
+ ['-810,825',19.04],
+ ['400,-1580',214.04],
+ ['700,-1580',214.04],
+ ['700,-1200',214.04],
+ ['700,-940',174.04],
+ ['680,-800',160.04],
+ ['680,-555',126.51],
+ ['480,-310',62.83],
+ ['340,20',34.04],
+ ['405,172',34.04],
+ ['555,295',32.25],
+ ['650,530',26.66],
+ ['614,688',22.9],
+ ['692,850',17.64],
+ ['700,1100',9.04],
+ ['700,1300',9.04],
+ ['-810,1280',9.04],
+ ['-690,1520',9.04],
+ ['-462,1570',9.04],
+ ['-277,1520',9.04],
+ ['250,1550',9.04],
+ ['-671,892',19.03],
+ ['-575,1010',9.63],
+ ['-408,1080',9.04],
+ ['-285,1245',9.04],
+ ['205,1440',9.04],
+ ['430,1720',9.04],
+ ['410,2020',9.04],
+ ['268,2130',8.61],
+ ['90,2280',7.04],
+ ['28,2440',5.81],
+ ['-120,2640',4.27],
+ ['-120,2796',3.07],
+ ['80,-550',125.89],
+ ['80,-490',123.65],
+ ['80,-225',121.27],
+ ['140,-225',121.27],
+ ['180,-225',40.58],
+ ['220,-180',34.04],
+ ['400,-1200',214.04],
+ ['70,-1200',214.04],
+ ['-240,-900',plateau?114.36:98.97],
+ ['-255,-820',plateau?98.04:83.54],
+ ['-305,-820',plateau?98.04:83.54],
+ ['-355,-820',plateau?98.04:83.54],
+ ['-405,-820',plateau?98.04:83.54],
+ ['-605,-820',plateau?98.04:83.54],
+ ['-555,-820',plateau?98.04:83.54],
+ ['-505,-820',plateau?98.04:83.54],
+ ['-455,-820',plateau?98.04:83.54],
+ ['-605,-710',plateau?82.04:77.54],
+ ['-605,-600',72.59],
+ ['-605,-580',71.46],
+ ['-555,-710',plateau?82.04:77.54],
+ ['-555,-600',72.59],
+ ['-555,-580',71.46],
+ ['-505,-710',plateau?82.04:77.54],
+ ['-505,-600',72.59],
+ ['-505,-580',71.46],
+ ['-455,-710',plateau?82.04:77.54],
+ ['-455,-600',72.59],
+ ['-455,-580',71.46],
+ ['-405,-710',plateau?82.04:77.54],
+ ['-405,-600',72.59],
+ ['-405,-580',71.46],
+ ['-355,-710',plateau?82.04:77.54],
+ ['-355,-600',72.59],
+ ['-355,-580',71.46],
+ ['-305,-710',plateau?82.04:77.54],
+ ['-305,-600',72.59],
+ ['-305,-580',71.46],
+ ['-255,-710',plateau?82.04:77.54],
+ ['-255,-600',72.59],
+ ['-255,-580',71.46],
+ ['-580,-548',69.53],
+ ['-430,-452',59.89],
+ ['-480,-548',69.53],
+ ['-380,-548',69.53],
+ ['-315,-505',65.33],
+ ['-280,-548',69.53],
+ ['-361,-401',54.66],
+ ['-1000,-1580',plateau?139.62:119.62],
+ ['-1200,-1580',plateau?124.04:104.04],
+ ['-1200,-1390',104.04],
+ ['-1200,-1090',plateau?104.04:89.33],
+ ['-1200,-900',plateau?104.04:84.04],
+ ['-1200,-820',plateau?98.04:83.54],
+ ['-1082,-820',plateau?98.04:83.54],
+ ['-918,-820',plateau?98.04:83.54],
+ ['-80,-1200',208.25],
+ ['-280,-1200',plateau?194.36:193.18],
+ ['-460,-1170',plateau?155.92:148.52],
+ ['-560,-1110',plateau?131.38:117.73],
+ ['-560,-980',plateau?115.26:97.23],
+ ['400,-910',171.04],
+ ['360,-810',161.04],
+ ['360,-710',151.04],
+ ['430,-610',137.9],
+ ['520,-550',125.35],
+ ['510,-480',107.31],
+ ['800,-1200',214.04],
+ ['800,-1000',183.27],
+ ['0,-880',172.48],
+ ['40,-760',156.26],
+ ['80,-600',135.86],
+ ['-40,-510',106.54],
+ ['612,-618',139.54],['616,-592',125.46],['600,-574',125.46],
+ ['250,-220',34.04],
+ ['-200,-1580',214.04],
+ ['-600,-1580',plateau?175.88:165.62],
+ ['-1000,-1500',plateau?138.9:118.9],
+ ['-1000,-1080',plateau?135.12:115.12],
+ ['-1000,-954',plateau?130.2:110.2],
+ ['-1070,-954',plateau?130.2:110.2],
+ ['-1076,-924',plateau?109.31:89.31],
+ ['-1076,-907',plateau?104.84:84.84],
+ ['-1082,-907',plateau?104.84:84.84],
+ ['-1082,-840',plateau?99.54:83.67],
+ ['-930,-954',plateau?130.2:110.2],
+ ['-924,-924',plateau?109.31:89.31],
+ ['-924,-907',plateau?104.84:84.84],
+ ['-918,-907',plateau?104.84:84.84],
+ ['-918,-840',plateau?99.54:83.67],
+]);
+function axis(e){
+ const [x,z,u,v,width]=e,L=Math.hypot(u-x,v-z),dx=(u-x)/L,dz=(v-z)/L;
+ return {e,x,z,L,dx,dz,width,at:(a,b)=>(a-x)*dx+(b-z)*dz,
+  point:(s,t=0)=>[x+s*dx-t*dz,z+s*dz+t*dx]};
+}
+export const basins=lakes.map(([x,z,w,d],i)=>({x,z,w,d,y:[399.04,9.04,9.04,19.04,214.04][i]}));
+export const channels=new Map();
+for(const e of [...trunks,...branches]){
+ const a=axis(e),[x,z,u,v,w]=e;
+ const head=datum.get(x+','+z),tail=datum.get(u+','+v);
+ const cuts=[{s:0,y:head}];
+ // Keep the full width of each confluence at one datum. Place weirs between mouths.
+ const fall=head-tail,margin=Math.min(a.L*.36,w*.56+1);
+ // Surveyed knickpoints. The lower floodplain and the lake inlet have
+ // already bottomed out well before the downstream graph node.
+ const stations={
+  '480,-310':[[23,53],[54,41],[99,tail]],
+  '692,850':[[21,12.4],[68,tail]],
+  '180,-225':[[14,tail]],
+  '-560,-1110':[[11,head-fall*.37],[55,head-fall*.70],[88,tail]],
+  '-560,-980':[[24,head-fall*.47],[87,tail]],
+  '510,-480':u===480?[[29,96],[64,81],[112,tail]]:[[17,96],[66,84],[139,66],[210,51],[299,tail]],
+  '680,-555':[[19,115],[72,99],[149,85],[222,72],[272,tail]]
+ }[x+','+z];
+ const n=Math.min(Math.ceil(fall/(gorgeEdges.has(e)?3.5:9)),Math.max(1,Math.floor((a.L-2*margin)/18)));
+ if(stations){
+  for(const [s,y] of stations)cuts.push({s,y});
+ }else if(x===-120&&z===2640){
+  cuts.push({s:50,y:tail});
+ }else if(x===-160&&z===-970&&u===-180){
+  for(let j=1;j<=5;j++)cuts.push({s:11*j,y:head-fall*j/5});
+ }else if(x===-810&&z===825&&u===-810){
+  for(let j=1;j<=4;j++)cuts.push({s:80+j*28,y:head-fall*j/4});
+ }else if(x===612&&z===-618){
+  // Divert below the sluice approach before passing beneath the east court.
+  for(let j=1;j<=3;j++)cuts.push({s:j*7,y:head-fall*j/3});
+ }else if(x===-180&&z===-720){
+  // The low garden bridge follows the last plunge, not the upstream basin.
+  for(let j=1;j<=5;j++)cuts.push({s:j*10,y:head-fall*j/5});
+ }else if(x===-240&&z===-900){
+  for(let j=1;j<=5;j++)cuts.push({s:6*j,y:head-fall*j/5});
+ }else if(spillways.includes(x)&&x===u&&z>=-820&&v<=-600){
+  for(let i=0;i<drops.length;i++){
+   const lip=drops[i]+20;
+   if(lip>z&&lip<v)cuts.push({s:lip-z,y:levels[i+1]-freeboard});
+  }
+  if(tail<cuts.at(-1).y-.01)cuts.push({s:a.L-11,y:tail});
+ }else for(let i=1;i<=n;i++){
+  const shift=gorgeEdges.has(e)?0:.16*Math.sin(x+z+i*4)-.22;
+  const s=margin+(a.L-2*margin)*(i-.5+shift)/n;
+  cuts.push({s,y:i===n?tail:head-fall*i/n});
+ }
+ a.cuts=cuts;
+ a.level=s=>cuts.findLast(p=>p.s<=s)?.y??head;
+ channels.set(e,a);
+}
+export function waterLevelAt(x,z){
+ for(const b of basins)if(((x-b.x)/b.w)**2+((z-b.z)/b.d)**2<=1)return b.y;
+ for(const [e,a] of channels)if(nearest(x,z,e)<=e[4]/2)return a.level(a.at(x,z));
+}
+// Horizontal reservations are shared by every arm. Work in road chainage,
+// so a transverse hillside can only affect the height of a retaining wall.
+export const profiles=new Map(roads.filter(e=>!isRidge(e)).map(e=>[e,axis(e)]));
+function root(p){
+ while(p.parent){p.parent=p.parent.parent||p.parent;p=p.parent}
+ return p;
+}
+function reserve(a,l,r,node){
+ a.pads.push({l:Math.max(0,l),r:Math.min(a.L,r),node});
+}
+const axes=[...profiles.values()];
+for(const a of axes)a.pads=[];
+// Intersection of a line with a buffered segment is a single interval.
+// Use the closest centreline stations, including clipped endpoint caps.
+function overlap(a,b){
+ const radius=(a.width+b.width)/2;
+ let l=Math.max(0,Math.min(a.at(b.x,b.z),a.at(...b.point(b.L)))-radius);
+ let r=Math.min(a.L,Math.max(a.at(b.x,b.z),a.at(...b.point(b.L)))+radius);
+ if(l>r)return;
+ const hit=s=>nearest(...a.point(s),b.e)<radius;
+ while(l<=r&&!hit(l))l+=.5;
+ if(l>r)return;
+ while(r>l&&!hit(r))r-=.5;
+ // Project the actual strip overlap. A right-angle crossing needs the
+ // other road's half-width, not the sum of both radii on every arm.
+ const cross=a.dx*b.dz-a.dz*b.dx;
+ if(Math.abs(cross)>.01){
+  const mid=((b.x-a.x)*b.dz-(b.z-a.z)*b.dx)/cross;
+  const half=(b.width+a.width*Math.abs(a.dx*b.dx+a.dz*b.dz))/(2*Math.abs(cross));
+  l=Math.max(l,mid-half);r=Math.min(r,mid+half);
+ }
+ const margin=Math.abs(cross)>.999 ? 1 : 1.5;
+ return [l-margin,r+margin];
+}
+for(const [i,a] of axes.entries()){
+ for(const b of axes.slice(i+1)){
+  const ab=overlap(a,b);
+  if(!ab)continue;
+  const ba=overlap(b,a);
+  if(!ba)continue;
+  const node={};
+  reserve(a,...ab,node);reserve(b,...ba,node);
+ }
+ // Inspect the whole width, including oblique crossings. Retain dry abutments.
+ let span;
+ const near=[...channels.values()].filter(b=>nearest(a.x,a.z,b.e)<=a.L+(a.width+b.width)/2+2);
+ for(let s=0;s<=a.L+1;s++){
+  const [x,z]=a.point(Math.min(s,a.L));
+  if(!near.some(b=>nearest(x,z,b.e)<(a.width+b.width)/2+.5)){span=null;continue}
+  let min=-Infinity;
+  for(const b of near)if(nearest(x,z,b.e)<(a.width+b.width)/2+.5){
+   min=Math.max(min,b.level(b.at(x,z)-a.width/2)+(b.width>=28?2.5:1.2)+.5);
+  }
+  if(!span){
+   span={min};reserve(a,s-2,s+2,span);
+  }
+  span.min=Math.max(min,span.min);
+  a.pads.at(-1).r=Math.min(a.L,s+2);
+ }
+ const pads=[];
+ for(const p of a.pads.sort((u,v)=>u.l-v.l)){
+  const last=pads.at(-1);
+  if(!last||p.l>last.r+4){pads.push(p);continue}
+  const u=root(last.node),v=root(p.node);
+  if(u!==v){u.min=Math.max(u.min??-Infinity,v.min??-Infinity);v.parent=u}
+  last.r=Math.max(last.r,p.r);
+ }
+ a.pads=pads;
+}
+for(const a of axes)for(const p of a.pads){
+ const node=root(p.node);
+ if(a.e[2]===600&&a.e[3]===-550&&p.r===a.L)node.target=127.16;
+ if(a.x===-240&&a.z===-630&&p.l===0)node.target=Math.max(node.min??0,76.24);
+ if(a.x===-240&&a.z===-840&&a.e[2]===-40&&p.l>40&&p.l<60)node.target=Math.max(node.min,plateau?114:102.4);
+ if(a.x===-40&&a.z===-650&&p.l===0)node.target=124;
+ (node.heights??=[]).push(ground(...a.point((p.l+p.r)/2))+.52);
+}
+// Maximum climb with two approaches, uniform treads and a rest every 16 rises.
+// Set pad levels jointly, so short links cannot turn into nearly vertical ramps.
+function capacity(d){
+ let n=Math.floor(d/.30);
+ while(n>0&&n*.30+2*Math.ceil(n/16)>d-1e-5)n--;
+ return Math.max(.1799*d,n*.16999);
+}
+const links=[];
+for(const a of axes)for(const [i,p] of a.pads.entries()){
+ const node=root(p.node),v=node.heights.sort((a,b)=>a-b);
+ node.h=node.target??Math.max(node.min??-Infinity,v[Math.floor(v.length/2)]);
+ node.low=node.target??Math.max(node.min??-Infinity,node.h-11);
+ node.high=node.target??node.h+14;
+ if(i){
+  const prev=a.pads[i-1];
+  links.push([root(prev.node),node,capacity(p.l-prev.r)]);
+ }
+}
+// Share cut/fill between adjacent landings, never lower a bridge below
+// clearance or move a fixed gate. Limit earthworks near existing buildings.
+links.sort((a,b)=>b[2]-a[2]);
+for(let pass=0;pass<48;pass++){
+ for(const [a,b,rise] of links){
+  const [lo,hi]=a.h<b.h?[a,b]:[b,a];
+  const excess=hi.h-lo.h-rise;
+  if(excess<=0)continue;
+  const cut=Math.min(hi.h-hi.low,Math.max(excess/2,excess-(lo.high-lo.h)));
+  hi.h-=cut;
+  lo.h=Math.min(lo.high,lo.h+excess-cut);
+ }
+}
+function buildRoad(a){
+ const sections=a.sections=[];
+ const bed=s=>ground(...a.point(s))+.52;
+ function put(l,r,y,end=y,kind='road',rise=0){
+  if(r-l>1e-6)sections.push({l,r,y,end,kind,rise});
+ }
+ function link(l,r,y,end){
+  const D=r-l,H=end-y;
+  if(D<1e-6)return;
+  const count=Math.ceil(Math.abs(H)/.17),flights=Math.ceil(count/16);
+  const tread=D>=count*.32+2*flights ? .32 : .30;
+  const length=count*tread+2*(flights-1);
+  // A flight needs two level approaches and a real destination at either end.
+  if(Math.abs(H)/D<=.18||count<3||length+2>D){
+   put(l,r,y,end);return;
+  }
+  const run=(D-length)/2,rise=H/count;
+  let s=l+run;
+  put(l,s,y);
+  for(let i=0;i<count;i++){
+   const h=y+i*rise;
+   if(i&&i%16===0){put(s,s+2,h,h,'landing');s+=2}
+   put(s,s+tread,h,h,'step',rise);s+=tread;
+  }
+  put(s,r,end);
+ }
+ let start=0,y=bed(0);
+ for(const p of [...a.pads,{l:a.L,r:a.L}]){
+  const node=p.node&&root(p.node);
+  const h=node?.h??bed(a.L);
+  // Follow long undulations only along the walking axis, between reservations.
+  const overall=Math.abs(h-y)/Math.max(.001,p.l-start);
+  const n=overall>.18?1:Math.ceil((p.l-start)/38);
+  for(let i=0;i<n;i++){
+   const l=start+(p.l-start)*i/n,r=start+(p.l-start)*(i+1)/n;
+   const grade=Math.max(.31,Math.abs(h-y)/(p.l-l));
+   const end=i===n-1?h:clamp(bed(r),Math.max(y-grade*(r-l),h-grade*(p.l-r)),Math.min(y+grade*(r-l),h+grade*(p.l-r)));
+   link(l,r,y,end);y=end;
+  }
+  put(p.l,p.r,h,h,Number.isFinite(node?.min)?'bridge':'landing');
+  start=p.r;y=h;
+ }
+ a.section=s=>{
+  let l=0,r=sections.length-1;
+  while(l<r){const m=(l+r)>>1;if(s<sections[m].r)r=m;else l=m+1}
+  return sections[l];
+ };
+ a.level=s=>{
+  const p=a.section(s);
+  return p.y+(p.end-p.y)*clamp((s-p.l)/(p.r-p.l),0,1);
+ };
+}
+for(const a of axes)buildRoad(a);
 export function roadBed(x,z){
- const X=Math.floor(x/cell)*cell,Z=Math.floor(z/cell)*cell;
- const pt=(a,b)=>[a,node(a,b),b],h=ground(x,z);
- const stair=steep(pt(X,Z),x-X>z-Z?pt(X+cell,Z):pt(X,Z+cell),pt(X+cell,Z+cell));
- return .52+(stair?(Math.floor(h/riser)+.5)*riser:h);
+ for(const e of localRoads(x,z)){
+  const a=profiles.get(e);
+  if(a&&nearest(x,z,e)<=e[4]/2){
+   const s=a.at(x,z),p=a.section(s);
+   if(p.kind==='step'&&Math.abs((z-a.z)*a.dx-(x-a.x)*a.dz)>4)return p.y+p.rise*(s-p.l)/(p.r-p.l);
+   return a.level(s);
+  }
+ }
+ return ground(x,z)+.52;
 }
 export const villageFloor=(plateau?105:85)+.52;
 export function gardenFloor(x,z){
@@ -471,30 +880,37 @@ export function gardenFloor(x,z){
   return villageFloor+Math.floor((v-3)*80/23)*.175;
  if(Math.abs(u)<=63&&v>=-10&&v<=18)return villageFloor;
 }
-export const stairAxes=[-380,-240];
-export const stairCount=i=>Math.ceil((levels[i]-levels[i+1])/.17);
+
+
 // Walk decks use the same metre profiles as the built masonry. The roof
 // remains part of the mountain for flying and the atlas.
 export const hallX=68,axisZ=-234;
 export const galleryY=x=>37.5+(8/48)*Math.floor(clamp(x-130,0,48));
 export const hallY=r=>37.5-.16*Math.floor(clamp((22-r)*15/7,0,15));
 export const pierY=x=>11.22-.18*Math.floor(clamp((x+864)*2,0,3));
-export const marshY=z=>ground(-821,z)+.53;
+export const gaugeY=roadBed(-810,1260);
+export const marshY=z=>Math.max(ground(-821,z)+.53,gaugeY-Math.max(0,1256-z)*.09);
+export const courtSteps=[];
+for(let i=0;i<30;i++)courtSteps.push({z:-554-i*.32-(i>=15?3.4:0),y:127.16+i*(4.64/30)});
+export function courtY(z){
+ const i=courtSteps.findLastIndex(p=>z<=p.z);
+ return i<0?127.16:z<=-567?131.8:courtSteps[i].y;
+}
 export function worksFloor(x,z){
  if(z< -1595){
   const h=ridgeHeight(x,z);
   if(h!==undefined)return h;
  }
  const v=Math.abs(z-axisZ),r=Math.hypot(x-hallX,v);
- if(x>=592.5&&x<=597.5&&z<=-552&&z> -569)return 127.16+.14*Math.floor((-552-z)*2);
+ if(x>=592.5&&x<=597.5&&z<=-552&&z> -569)return courtY(z);
  if(x>=580&&x<=597.5&&z<=-569&&z>=-575.5)return 131.8;
  if(r<29.25)return hallY(r);
  if(x>=96&&x<=200&&v<(x>=106&&x<=126?8.4:x<177?5.28:2.65)){
   if(x>194)return 45.5+(ground(200,z)+.52-45.5)*(x-194)/6;
   return galleryY(x);
  }
- if(z>=1260&&z<=1270&&Math.abs(x+821)<1.38)return 10.59;
- if(z>1267&&z<=1270&&x>=-821&&x<=-812)return 10.59;
+ if(z>=1260&&z<=1270&&Math.abs(x+821)<1.38)return gaugeY;
+ if(z>1267&&z<=1270&&x>=-821&&x<=-812)return gaugeY;
  if(z>=940&&z<=1260&&(Math.abs(x+821)<2.05||Math.abs(x+833)<1.92||
     x>=-833&&x<=-821&&[940,1030,1150,1259].some(b=>Math.abs(z-b)<1.65)))return marshY(z);
  if(x>=-875&&x<=-854&&Math.abs(z-1550)<3.75)return pierY(x);
@@ -503,13 +919,6 @@ export function worksFloor(x,z){
 export function height(x,z){
  const deck=worksFloor(x,z);
  if(deck!==undefined)return deck;
- if(z>=-800&&z<=-660&&stairAxes.some(a=>Math.abs(a-x)<=2.5)){
-  const i=drops.findIndex(a=>z>=a&&z<a+20);
-  if(i>=0){
-   const n=stairCount(i);
-   return levels[i]+.52-Math.floor((z-drops[i])*n/20)*(levels[i]-levels[i+1])/n;
-  }
- }
  if(x>=-1063&&x<=-810&&z>=-910&&z<=-858){
   const y=gardenFloor(x,z);
   if(y!==undefined)return y;
@@ -554,6 +963,12 @@ export function canWalk(x,z){
  if(distance(x,z)>R-3||distance(x,z)<151)return false;
  const deck=worksFloor(x,z);
  if(deck===undefined&&wet(x,z)&&!bridge(x,z))return false;
+ for(const e of localRoads(x,z)){
+  const a=profiles.get(e);
+  if(!a||nearest(x,z,e)>a.width/2)continue;
+  if(a.section(a.at(x,z)).kind==='step'&&Math.abs((z-a.z)*a.dx-(x-a.x)*a.dz)>Math.min(4,a.width/2)-.23)return false;
+  break;
+ }
  if(deck!==undefined){
   if(x>=96&&x<=178&&Math.abs(z-axisZ)<10&&galleryWall(x,z))return false;
   const r=Math.hypot(x-hallX,z-axisZ);
@@ -571,6 +986,22 @@ export function canWalk(x,z){
   if(item.bottom!==undefined&&item.bottom>=height(x,z)+eye+.2)return false;
   return Math.abs(x-a)<w+clearance&&Math.abs(z-b)<d+clearance;
  });
+}
+// Start at the projected flight coordinate. Use close rings near obstacles
+// and wider spacing only over large expanses of water.
+export function landingNear(x,z){
+ const scale=Math.max(1,Math.hypot(x,z)/(R-3.1));
+ x/=scale;z/=scale;
+ if(canWalk(x,z))return [x,z];
+ for(let r=.5;r<=512;r+=r<12?.5:r<60?1:3){
+  const count=Math.ceil(Math.PI*2*r/(r<30?.75:3));
+  for(let i=0;i<count;i++){
+   const t=2*Math.PI*i/count,u=x+Math.cos(t)*r,v=z+Math.sin(t)*r;
+   if(canWalk(u,v))return [u,v];
+  }
+ }
+ // If no nearby ground is available, leave the player in flight.
+ return null;
 }
 export function walk(p,dx,dz){
  // Prevent entering the sides of raised decks and stepping over their edges.
@@ -598,7 +1029,7 @@ export const quarters=[
 export const lots=[];
 export const districts=[...quarters,['上城',110,999,-1590,-898,14,0xe3d3ac,0x316866,3],
  ['蘆灣',-1090,-884,1517,1583,12,0xd8b68c,0x4a6666,2]];
-for(const [a,b,c,e,width] of roads){
+for(const [a,b,c,e,width] of seedRoads){
  const length=Math.hypot(c-a,e-b),dx=(c-a)/length,dz=(e-b)/length;
  if(Math.min(Math.abs(dx),Math.abs(dz))>.001)continue;
  for(const s of [-1,1])for(let k=10;k<length-7;k+=12){
@@ -613,7 +1044,7 @@ for(const [a,b,c,e,width] of roads){
   const key=Math.abs(Math.round(x*19+z*53));
   const [name,,,,,,wall,roof,floors]=districts[id];
   const w=dx?10:11,d=dx?11:10;
-  if(wet(x,z,8)||hits(x,z,roads,7.9)||places.some(([,u,v])=>distance(x-u,z-v)<14))continue;
+  if(wet(x,z,8)||hits(x,z,seedRoads,7.9)||places.some(([,u,v])=>distance(x-u,z-v)<14))continue;
   if(lots.some(p=>Math.abs(p.x-x)<(w+p.w)*.5+1.9&&Math.abs(p.z-z)<(d+p.d)*.5+1.9))continue;
   const corners=[-1,1].flatMap(i=>[-1,1].map(j=>ground(x+i*w/2,z+j*d/2)));
   const y=Math.max(...corners),base=Math.min(...corners);

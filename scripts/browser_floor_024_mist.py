@@ -1,10 +1,13 @@
 """The Mist Isles and the causeway kit: the models load near and are let go far, the isles and the roads to them can be seen
 within the budget, and the kit shows its own pieces in place of the gray boxes."""
+import os as _os, tempfile as _tempfile
+from pathlib import Path as _Path
+# Scratch/concept dir outside the repo; override with F024_WORK_DIR.
+WORK_DIR = _Path(_os.environ.get("F024_WORK_DIR") or _Path(_tempfile.gettempdir()) / "floor-024-work")
 import os
-import tempfile
 from pathlib import Path
 
-SHOTS = Path(os.environ.get("SHOTS_DIR") or Path(tempfile.gettempdir()) / "floor-024-mist-shots")
+SHOTS = WORK_DIR / "batch21-shots"
 MIST = "(() => { let there = false; review24.scene.traverse(o => { if (o.name === 'mist-isles') there = true; }); return there; })()"
 KIT = "(() => { let n = 0; review24.scene.traverse(o => { if (o.isInstancedMesh && o.name.startsWith('causeway:') && o.visible) n += o.count; }); return n; })()"
 # Draws and triangles of a frame with and without this scenery (the isles, the kit and the gray boxes), shadows included.

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Floor 31: Greystone Village & Twin-Crest Citadel — Hybrid Interactive Map</title>
+  <style>
+    :root {
+      --bg-obsidian: #14161A;
+      --bg-glass: rgba(20, 22, 26, 0.88);
+      --ivory: #EBE7DF;
+      --ivory-dim: #B5B0A4;
+      --gold: #C8A96A;
+      --cyan: #8BA8B8;
+      --cyan-bright: #A9D8EB;
+      --purple-tunnel: #9B86D6;
+      --safe-green: #6FB58E;
+      --danger-red: #D46A6A;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #14161A; color: var(--ivory);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    #map-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden; cursor: grab;
+      background: radial-gradient(circle at 50% 48%, #22303A 0%, #161F26 62%, #0F1419 100%);
+    }
+    #map-container.dragging { cursor: grabbing; }
+    svg#world-map { width: 100%; height: 100%; display: block; }
+
+    .region-title {
+      font-weight: 700; letter-spacing: 0.08em; fill: var(--ivory);
+      paint-order: stroke; stroke: rgba(12, 14, 18, 0.92); stroke-width: 4.5px; stroke-linejoin: round; pointer-events: none;
+    }
+    .region-sub {
+      font-size: 11px; letter-spacing: 0.06em; fill: #D4CFC2;
+      paint-order: stroke; stroke: rgba(12, 14, 18, 0.95); stroke-width: 3.5px; pointer-events: none;
+    }
+    .pin-label {
+      font-size: 12px; font-weight: 600; fill: var(--ivory);
+      paint-order: stroke; stroke: rgba(10, 12, 16, 0.96); stroke-width: 4px; stroke-linejoin: round; pointer-events: none;
+    }
+    .monster-badge-text { font-size: 9.5px; font-weight: 700; fill: #EBE7DF; pointer-events: none; }
+
+    .map-marker { cursor: pointer; transition: filter 0.18s ease; }
+    .map-marker:hover { filter: drop-shadow(0 0 9px rgba(200, 169, 106, 0.95)); }
+    .map-marker.selected .marker-ring { stroke: var(--gold); stroke-width: 2.5; opacity: 1; }
+    .marker-ring { opacity: 0; transition: opacity 0.2s ease; }
+
+    @keyframes tunnelFlow { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+    .tunnel-path { animation: tunnelFlow 1.8s linear infinite; }
+
+    /* NerveGear HUD */
+    #top-right-hud { position: fixed; top: 18px; right: 20px; z-index: 20; display: flex; gap: 10px; }
+    .hud-pill {
+      display: flex; align-items: center; gap: 8px; background: var(--bg-glass);
+      border: 1px solid rgba(200, 169, 106, 0.42); backdrop-filter: blur(10px);
+      padding: 7px 14px; border-radius: 999px; font-size: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .hud-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan-bright); box-shadow: 0 0 8px var(--cyan-bright); }
+    .hud-pill .gold { color: var(--gold); font-weight: 600; }
+
+    #top-left-title {
+      position: fixed; top: 18px; left: 20px; z-index: 20; background: var(--bg-glass);
+      border: 1px solid rgba(139, 168, 184, 0.35); backdrop-filter: blur(10px);
+      padding: 10px 16px; border-radius: 8px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+    #top-left-title h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.05em; }
+    #top-left-title .sub { font-size: 11px; color: var(--ivory-dim); margin-top: 2px; }
+
+    #zoom-controls {
+      position: fixed; left: 22px; top: 50%; transform: translateY(-50%); z-index: 20;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      background: var(--bg-glass); border: 1px solid rgba(139, 168, 184, 0.32); backdrop-filter: blur(10px);
+      padding: 12px 8px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+    .zoom-btn {
+      width: 24px; height: 24px; border-radius: 50%; background: rgba(235, 231, 223, 0.08);
+      border: 1px solid rgba(235, 231, 223, 0.25); color: var(--ivory); font-size: 15px; cursor: pointer;
+    }
+    .zoom-btn:hover { background: rgba(200, 169, 106, 0.25); border-color: var(--gold); }
+    .zoom-slider-wrap { height: 120px; width: 20px; display: flex; align-items: center; justify-content: center; }
+    #zoom-slider { -webkit-appearance: none; appearance: none; width: 110px; height: 4px; transform: rotate(-90deg); background: rgba(235, 231, 223, 0.25); border-radius: 2px; outline: none; cursor: pointer; }
+    #zoom-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 2px; transform: rotate(45deg); background: var(--ivory); border: 2px solid var(--gold); }
+
+    #layer-toggles {
+      position: fixed; left: 20px; bottom: 20px; z-index: 20; display: flex; flex-direction: column; gap: 8px;
+      background: var(--bg-glass); border: 1px solid rgba(139, 168, 184, 0.32); backdrop-filter: blur(10px);
+      padding: 12px 14px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 12px; cursor: pointer; }
+    .switch { position: relative; width: 34px; height: 18px; background: rgba(235, 231, 223, 0.16); border: 1px solid rgba(235, 231, 223, 0.25); border-radius: 999px; transition: 0.2s; }
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--ivory-dim); transition: 0.2s; }
+    .toggle-row.active .switch { background: rgba(200, 169, 106, 0.28); border-color: var(--gold); }
+    .toggle-row.active .switch::after { transform: translateX(16px); background: var(--gold); }
+
+    #detail-drawer {
+      position: fixed; top: 68px; right: 20px; width: 330px; max-height: calc(100vh - 108px); overflow-y: auto; z-index: 25;
+      background: var(--bg-glass); border: 1px solid var(--gold); backdrop-filter: blur(14px);
+      border-radius: 10px; padding: 18px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); transition: 0.25s ease;
+    }
+    #detail-drawer.hidden { transform: translateX(360px); opacity: 0; pointer-events: none; }
+    .drawer-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid rgba(200, 169, 106, 0.28); padding-bottom: 10px; margin-bottom: 12px; }
+    .drawer-title-zh { font-size: 16px; font-weight: 700; }
+    .drawer-title-en { font-size: 11px; color: var(--cyan); margin-top: 2px; }
+    #close-drawer { background: none; border: 1px solid rgba(235, 231, 223, 0.25); color: var(--ivory-dim); width: 24px; height: 24px; border-radius: 4px; cursor: pointer; }
+    .zone-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 4px; margin-bottom: 10px; }
+    .zone-safe { background: rgba(111, 181, 142, 0.16); border: 1px solid var(--safe-green); color: #A6DFBF; }
+    .zone-danger { background: rgba(212, 106, 106, 0.16); border: 1px solid var(--danger-red); color: #F0A3A3; }
+    .drawer-desc { font-size: 12.5px; line-height: 1.6; color: #DFDAD0; margin-bottom: 14px; }
+    .drawer-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(235, 231, 223, 0.12); }
+    .drawer-section h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); margin-bottom: 6px; }
+    .drawer-list { list-style: none; font-size: 12px; line-height: 1.55; color: #D4CFC5; }
+    .drawer-list li { padding: 2px 0 2px 12px; position: relative; }
+    .drawer-list li::before { content: "◆"; position: absolute; left: 0; top: 3px; font-size: 7px; color: var(--cyan); }
+
+    #scale-compass { position: fixed; right: 22px; bottom: 18px; z-index: 15; display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--ivory-dim); pointer-events: none; }
+    .scale-bar { width: 68px; height: 2px; background: var(--ivory-dim); position: relative; }
+    .scale-bar::before, .scale-bar::after { content: ""; position: absolute; bottom: 0; width: 1px; height: 5px; background: var(--ivory-dim); }
+    .scale-bar::before { left: 0; } .scale-bar::after { right: 0; }
+  </style>
+</head>
+<body>
+  <div id="map-container">
+    <svg id="world-map" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="cyanGlow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="3.5" result="blur" />
+          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <filter id="goldGlow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="4" result="blur" />
+          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+
+      <g id="viewport">
+        <!-- Base Map Image -->
+        <image href="/demos/floor-031/floor-031.webp" x="0" y="0" width="1280" height="720" preserveAspectRatio="xMidYMid meet" />
+
+        <!-- Subtle vignette -->
+        <rect x="0" y="0" width="1280" height="720" fill="rgba(16, 20, 26, 0.14)" pointer-events="none" />
+
+        <!-- Safe Zones -->
+        <g id="layer-safe-zones">
+          <circle cx="556" cy="466" r="142" fill="rgba(111, 181, 142, 0.08)" stroke="#6FB58E" stroke-width="2" stroke-dasharray="7 5" pointer-events="none" />
+          <path d="M 308,342 C 332,272 414,272 436,342 C 446,406 432,480 384,496 C 322,498 292,424 308,342 Z"
+                fill="rgba(111, 181, 142, 0.07)" stroke="#6FB58E" stroke-width="1.5" stroke-dasharray="5 4" pointer-events="none" />
+        </g>
+
+        <!-- Underground Secret Tunnel -->
+        <g id="layer-underground">
+          <path class="tunnel-path" d="M 358,292 C 362,188 424,116 544,96"
+                fill="none" stroke="#9B86D6" stroke-width="3.5" stroke-dasharray="8 6" opacity="0.95" pointer-events="none" />
+          <path d="M 358,292 C 362,188 424,116 544,96"
+                fill="none" stroke="#A9D8EB" stroke-width="1.2" stroke-dasharray="8 6" opacity="0.85" pointer-events="none" />
+          <text x="364" y="198" class="region-sub" fill="#C9BAFF">地底排水暗道（圈外）</text>
+        </g>
+
+        <!-- Region Labels -->
+        <text x="556" y="672" text-anchor="middle" class="region-title" font-size="16">灰石鎮 Greystone Village</text>
+        <text x="556" y="689" text-anchor="middle" class="region-sub">安全圈 · 制式試劍會</text>
+        <text x="556" y="42" text-anchor="middle" class="region-title" font-size="15">雙徽要塞 Twin-Crest Citadel</text>
+        <text x="888" y="542" text-anchor="middle" class="region-title" font-size="14">黑霧深林 Black Mist Forest</text>
+        <text x="882" y="138" text-anchor="middle" class="region-title" font-size="14">秘銀礦谷 Mithril Mine Valley</text>
+        <text x="342" y="446" text-anchor="middle" class="region-title" font-size="12">貧民窟暗巷</text>
+
+        <!-- Monster Badges -->
+        <g id="layer-monsters" pointer-events="none">
+          <g transform="translate(768, 412)">
+            <rect x="-32" y="-9.5" width="64" height="18" rx="9" fill="rgba(20, 22, 26, 0.88)" stroke="#D46A6A" stroke-width="1" />
+            <text x="0" y="3" text-anchor="middle" class="monster-badge-text">Lv.46–47</text>
+          </g>
+          <g transform="translate(868, 444)">
+            <rect x="-32" y="-9.5" width="64" height="18" rx="9" fill="rgba(20, 22, 26, 0.88)" stroke="#D46A6A" stroke-width="1" />
+            <text x="0" y="3" text-anchor="middle" class="monster-badge-text">Lv.48–49</text>
+          </g>
+          <g transform="translate(848, 224)">
+            <rect x="-32" y="-9.5" width="64" height="18" rx="9" fill="rgba(20, 22, 26, 0.88)" stroke="#D46A6A" stroke-width="1" />
+            <text x="0" y="3" text-anchor="middle" class="monster-badge-text">Lv.49–50</text>
+          </g>
+        </g>
+
+        <!-- Twin-Crest Tower Badges (Silver Order vs Obsidian Shadow) -->
+        <g pointer-events="none">
+          <circle cx="526" cy="242" r="5" fill="#EBE7DF" stroke="#14161A" stroke-width="1.2" />
+          <circle cx="586" cy="242" r="5" fill="#14161A" stroke="#8BA8B8" stroke-width="1.2" />
+        </g>
+
+        <!-- Interactive Landmark Markers -->
+        <g id="layer-markers"></g>
+      </g>
+    </svg>
+  </div>
+
+  <div id="top-left-title">
+    <h1>第 31 層：灰石鎮與雙徽要塞</h1>
+    <div class="sub">FLOOR 031 // HYBRID TOPOGRAPHIC MAP</div>
+  </div>
+  <div id="top-right-hud">
+    <div class="hud-pill"><span class="dot"></span><span>Floor 31 · <span class="gold">Ø 7.0 km</span></span></div>
+    <div class="hud-pill"><span>Lv. <span class="gold">46–50</span></span></div>
+  </div>
+  <div id="zoom-controls">
+    <button class="zoom-btn" id="zoom-in" title="Zoom In">+</button>
+    <div class="zoom-slider-wrap"><input type="range" id="zoom-slider" min="0.7" max="2.4" step="0.05" value="1" /></div>
+    <button class="zoom-btn" id="zoom-out" title="Zoom Out">−</button>
+  </div>
+  <div id="layer-toggles">
+    <div class="toggle-row active" data-layer="layer-safe-zones"><span>安全圈 Safe Zones</span><div class="switch"></div></div>
+    <div class="toggle-row active" data-layer="layer-underground"><span>地底暗道 Underground Tunnel</span><div class="switch"></div></div>
+    <div class="toggle-row active" data-layer="layer-monsters"><span>怪物等級 Monsters &amp; Levels</span><div class="switch"></div></div>
+  </div>
+  <aside id="detail-drawer" class="hidden">
+    <div class="drawer-header">
+      <div><div class="drawer-title-zh" id="d-title-zh">—</div><div class="drawer-title-en" id="d-title-en">—</div></div>
+      <button id="close-drawer" title="Close">×</button>
+    </div>
+    <div id="d-badge" class="zone-badge zone-safe">✅ 圈內</div>
+    <p id="d-desc" class="drawer-desc"></p>
+    <div id="d-sections"></div>
+  </aside>
+  <div id="scale-compass">
+    <span>Ø 7.0 km</span><div class="scale-bar"></div>
+    <svg width="26" height="26" viewBox="0 0 26 26">
+      <circle cx="13" cy="13" r="11" fill="none" stroke="rgba(235,231,223,0.3)" stroke-width="1" />
+      <polygon points="13,3 16,13 13,11 10,13" fill="#C8A96A" />
+      <polygon points="13,23 16,13 13,15 10,13" fill="rgba(235,231,223,0.4)" />
+    </svg>
+  </div>
+
+  <script>
+    const LANDMARKS = [
+      { id: 'teleport-plaza', x: 556, y: 540, type: 'waypoint', nameZh: '轉移門廣場', nameEn: 'Teleport Gate Plaza', safe: true, desc: '第 31 層抵達樞紐與區域事件觸發點。玩家步出廣場時即響起試劍會銅號並跳出活動公告。', sections: [{ title: '主要 NPC', items: ['林默（旅行玩家／觀光客・試劍會引導者）'] }] },
+      { id: 'greystone-inn', x: 604, y: 544, type: 'pin', nameZh: '灰石旅宿', nameEn: 'Greystone Inn', safe: true, desc: '中立商會與情報交換核心。招牌燉肉餐與安神花草茶提供情報交談氛圍，也可購買座標情報。', sections: [{ title: '主要 NPC', items: ['白小滿（旅宿老闆・中立商會情報核心）'] }, { title: '服務與價格', items: ['普通房：650 Col / 晚', '免費傳聞／座標情報：300 Col'] }] },
+      { id: 'central-arena', x: 556, y: 454, type: 'pin', nameZh: '中央演武場', nameEn: 'Central Arena', safe: true, desc: '制式試劍會舉辦地。統一發放系統制式訓練木劍消除裝備差距，採安全圈決鬥規則（HP 降至 30% 或出界判負）。', sections: [{ title: '取勝三路徑', items: ['路徑 A 正大光明：吸引守秩軍與中立商會', '路徑 B 巧用規則：吸引中立商會', '路徑 C 下三濫手段：降低善惡值並吸引地下暗影黑市'] }, { title: '優勝獎勵', items: ['3,000 Col + EXP 6,000（個人獎勵）'] }] },
+      { id: 'twin-scales', x: 642, y: 454, type: 'pin', nameZh: '雙秤雜貨鋪', nameEn: 'Twin-Scales Sundries', safe: true, desc: '象徵公平交易的中立雜貨行，常備販售 Act IV 規格的結晶道具與調合材料。', sections: [{ title: '常備價格（Col）', items: ['高階回復結晶：1,600', '異常狀態淨化結晶：1,400', '轉移結晶：5,000', '煙塵粉材料 / 解毒藥水 / 磨刀石：350 / 400 / 250'] }] },
+      { id: 'black-iron-smithy', x: 642, y: 392, type: 'pin', nameZh: '黑鐵鑄兵坊', nameEn: 'Black-Iron Smithy', safe: true, desc: '鍛冶師程硯秋的工坊，高地秘銀、黑鐵與龍骨鋼武器防具的鍛造據點。', sections: [{ title: '主要 NPC', items: ['程硯秋（系統鍛冶師 NPC）'] }, { title: '價格區間', items: ['精鍊秘銀／龍骨鋼武器：12,000–22,000 Col'] }] },
+      { id: 'slum-alley', x: 372, y: 372, type: 'pin', nameZh: '貧民窟暗巷', nameEn: 'Slum Alley', safe: true, desc: '位於鎮西低窪處的廉價通鋪區，緊鄰北側懸崖岩壁與鑄鐵排水柵暗門。', sections: [{ title: '住宿價格', items: ['貧民窟通鋪：100 Col / 晚（緊鄰黑市入口）'] }] },
+      { id: 'black-market', x: 358, y: 292, type: 'domain', color: '#9B86D6', labelOffsetX: -20, labelOffsetY: -6, nameZh: '地下暗影黑市', nameEn: 'Shadow Black Market', safe: false, desc: '隱藏於灰石鎮地底舊排水道的法外黑市（圈外）。深處暗道直通雙徽殿堂地底密庫。', sections: [{ title: '進入條件', items: ['善惡值 ≤ -20（灰名／橘名／紅名）或持有 flag_f031_trial_dirty_win'] }, { title: '黑市首領 & 商店', items: ['首領：夜鴉', '聲望商店：Lv.1 原價 / Lv.2 85折 / Lv.3 7折（2,000–25,000 Col）'] }] },
+      { id: 'citadel-drawbridge', x: 556, y: 286, type: 'pin', nameZh: '雙徽要塞：正門吊橋', nameEn: 'Citadel Drawbridge', safe: true, desc: '鋼骨吊橋與雙徽重閘；城門懸掛白銀秩序之徽與漆黑暗影之徽。', sections: [{ title: '勢力設施', items: ['守秩軍總部、武庫、議事廳', '要塞景觀上房：1,200 Col / 晚'] }, { title: '主要 NPC', items: ['沈霜（女城主）、陸衡山（守秩軍執行官）'] }] },
+      { id: 'trap-corridor', x: 556, y: 186, type: 'pin', nameZh: '雙徽要塞：機關走廊', nameEn: 'Trap Corridor', safe: false, desc: '通往雙徽殿堂的要塞內部通道。路線 1 佈有連弩暗格與毒煙陷阱；路線 2 為狂暴守秩軍防線。', sections: [{ title: '路線差異', items: ['持沈霜情報可提前看見地面陷阱預覽'] }] },
+      { id: 'boss-sanctum', x: 556, y: 96, type: 'domain', color: '#C8A96A', labelOffsetY: -22, nameZh: '雙徽殿堂（Boss 房）', nameEn: 'Twin-Crest Sanctum', safe: false, desc: '直徑 48 m、淨空 ≥18 m 的圓形石構殿堂，地面刻有黑白雙徽浮雕，下方連通黑市地底密道。', sections: [{ title: '雙路線 Boss（總 HP 600,000 / 6 條血）', items: ['路線 1：隱藏 Boss「暗影首領・夜鴉」', '路線 2：狂暴化 Boss「雙徽狂主・沈霜」'] }, { title: 'LA 專屬獎勵', items: ['雙徽平衡之戒（accessory）'] }] },
+      { id: 'forest-entrance', x: 758, y: 454, type: 'pin', nameZh: '深林入口', nameEn: 'Forest Entrance', safe: false, desc: '出灰石鎮東門的第一段林區，三大陣營外勤巡邏隊的交鋒前哨。', sections: [{ title: '怪物分布', items: ['樹冠猿 Lv.46（10 隻）', '苔甲獸 Lv.47（8 隻）'] }] },
+      { id: 'black-mist-forest', x: 848, y: 492, type: 'pin', nameZh: '黑霧深林', nameEn: 'Black Mist Forest', safe: false, desc: '終年瀰漫薄霧的密林中段（深霧天氣能見度僅 40 m），三大陣營在此爭奪物資車隊。', sections: [{ title: '怪物分布', items: ['黑霧蛛 Lv.48', '迷霧影豹 Lv.48', '腐木食腐蜥 Lv.49'] }] },
+      { id: 'mithril-valley', x: 832, y: 256, type: 'pin', nameZh: '秘銀礦谷', nameEn: 'Mithril Mine Valley', safe: false, desc: '東北林深處的高地秘銀露頭與古森琥珀樹脂採集地，設有鋼軌絞車，主線關鍵物證藏於暗哨。', sections: [{ title: '怪物分布', items: ['峽谷地龍獸 Lv.49（掉落地龍鱗片）', '黑市暗殺者／叛逃衛兵 Lv.50（菁英）'] }] }
+    ];
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const markersLayer = document.getElementById('layer-markers');
+    const drawer = document.getElementById('detail-drawer');
+    let selectedId = null;
+
+    function createEl(tag, attrs = {}) {
+      const el = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    LANDMARKS.forEach((lm) => {
+      const g = createEl('g', { class: 'map-marker', transform: `translate(${lm.x}, ${lm.y})`, 'data-id': lm.id });
+      g.appendChild(createEl('circle', { class: 'marker-ring', r: lm.type === 'domain' ? 18 : 14, fill: 'none', stroke: '#C8A96A', 'stroke-width': 2 }));
+      if (lm.type === 'waypoint') {
+        g.appendChild(createEl('path', { d: 'M 0,-13 L 8,-2 L 0,11 L -8,-2 Z', fill: '#E8F7FC', stroke: '#2C4A57', 'stroke-width': 1.8, filter: 'url(#cyanGlow)' }));
+        g.appendChild(createEl('circle', { cy: -2, r: 3, fill: '#57A9C9' }));
+      } else if (lm.type === 'domain') {
+        const c = lm.color || '#C8A96A';
+        g.appendChild(createEl('polygon', { points: '0,-13 13,0 0,13 -13,0', fill: 'rgba(20, 22, 26, 0.88)', stroke: c, 'stroke-width': 2.5, filter: 'url(#goldGlow)' }));
+        g.appendChild(createEl('polygon', { points: '0,-6 6,0 0,6 -6,0', fill: c }));
+      } else {
+        g.appendChild(createEl('circle', { r: 6.5, fill: '#14161A', stroke: '#EBE7DF', 'stroke-width': 1.8 }));
+        g.appendChild(createEl('circle', { r: 2.5, fill: '#C8A96A' }));
+      }
+      const label = createEl('text', { class: 'pin-label', x: lm.labelOffsetX || 0, y: lm.labelOffsetY !== undefined ? lm.labelOffsetY : (lm.type === 'domain' ? -18 : 22), 'text-anchor': lm.labelOffsetX ? 'end' : 'middle' });
+      label.textContent = lm.nameZh;
+      g.appendChild(label);
+      g.addEventListener('click', (e) => { e.stopPropagation(); selectLandmark(lm); });
+      markersLayer.appendChild(g);
+    });
+
+    function selectLandmark(lm) {
+      if (selectedId) { const prev = markersLayer.querySelector(`[data-id="${selectedId}"]`); if (prev) prev.classList.remove('selected'); }
+      selectedId = lm.id;
+      const cur = markersLayer.querySelector(`[data-id="${lm.id}"]`); if (cur) cur.classList.add('selected');
+      document.getElementById('d-title-zh').textContent = lm.nameZh;
+      document.getElementById('d-title-en').textContent = lm.nameEn;
+      const badge = document.getElementById('d-badge');
+      badge.textContent = lm.safe ? '✅ 圈內（安全圈）' : '❌ 圈外（非安全圈）';
+      badge.className = 'zone-badge ' + (lm.safe ? 'zone-safe' : 'zone-danger');
+      document.getElementById('d-desc').textContent = lm.desc;
+      const secWrap = document.getElementById('d-sections'); secWrap.innerHTML = '';
+      (lm.sections || []).forEach((sec) => {
+        const div = document.createElement('div'); div.className = 'drawer-section';
+        div.innerHTML = `<h4>${sec.title}</h4><ul class="drawer-list">${sec.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+        secWrap.appendChild(div);
+      });
+      drawer.classList.remove('hidden');
+    }
+
+    document.getElementById('close-drawer').addEventListener('click', () => {
+      drawer.classList.add('hidden');
+      if (selectedId) { const prev = markersLayer.querySelector(`[data-id="${selectedId}"]`); if (prev) prev.classList.remove('selected'); selectedId = null; }
+    });
+    document.querySelectorAll('.toggle-row').forEach((row) => {
+      row.addEventListener('click', () => {
+        row.classList.toggle('active');
+        const target = document.getElementById(row.dataset.layer);
+        if (target) target.style.display = row.classList.contains('active') ? '' : 'none';
+      });
+    });
+
+    const container = document.getElementById('map-container');
+    const viewport = document.getElementById('viewport');
+    const zoomSlider = document.getElementById('zoom-slider');
+    let scale = 1, tx = 0, ty = 0, isDragging = false, startX = 0, startY = 0;
+    function applyTransform() { viewport.setAttribute('transform', `translate(${640 + tx}, ${360 + ty}) scale(${scale}) translate(-640, -360)`); zoomSlider.value = scale.toFixed(2); }
+    function setZoom(next) { scale = Math.min(2.4, Math.max(0.7, next)); applyTransform(); }
+    document.getElementById('zoom-in').addEventListener('click', () => setZoom(scale + 0.2));
+    document.getElementById('zoom-out').addEventListener('click', () => setZoom(scale - 0.2));
+    zoomSlider.addEventListener('input', (e) => setZoom(parseFloat(e.target.value)));
+    container.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(scale + (e.deltaY < 0 ? 0.12 : -0.12)); }, { passive: false });
+    container.addEventListener('pointerdown', (e) => { if (e.target.closest('.map-marker')) return; isDragging = true; startX = e.clientX - tx; startY = e.clientY - ty; container.classList.add('dragging'); });
+    window.addEventListener('pointermove', (e) => { if (!isDragging) return; tx = e.clientX - startX; ty = e.clientY - startY; applyTransform(); });
+    window.addEventListener('pointerup', () => { isDragging = false; container.classList.remove('dragging'); });
+
+    selectLandmark(LANDMARKS.find(l => l.id === 'central-arena'));
+
+    // Dev tool: click anywhere on map to inspect exact SVG (x, y) coordinates
+    const coordReadout = document.createElement('div');
+    coordReadout.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(20,22,26,0.92);border:1px solid #C8A96A;color:#EBE7DF;padding:6px 14px;border-radius:6px;font-size:12px;z-index:99;pointer-events:none;';
+    coordReadout.textContent = '點擊地圖任意處查看座標 (x, y)';
+    document.body.appendChild(coordReadout);
+
+    const svgEl = document.getElementById('world-map');
+    svgEl.addEventListener('click', (e) => {
+      const pt = svgEl.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const localPt = pt.matrixTransform(viewport.getScreenCTM().inverse());
+      const rx = Math.round(localPt.x);
+      const ry = Math.round(localPt.y);
+      coordReadout.textContent = `目前點擊座標： x: ${rx}, y: ${ry}`;
+      console.log(`x: ${rx}, y: ${ry}`);
+    });
+  </script>
+</body>
+</html>

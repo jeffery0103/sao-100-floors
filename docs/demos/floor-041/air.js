@@ -3,6 +3,7 @@
 // gulls soaring high above the town, a far flock over the south hills, and faint aether sparkles
 // highest of all. Everything moves as a function of time, so nothing is stored per frame.
 import { mulberry } from './cats.js'
+import {nightfall} from './night.js'
 
 const { sin, cos, PI: pi } = Math
 
@@ -184,18 +185,23 @@ void main(){
  glow=smoothstep(0.,.12,f)*(1.-smoothstep(.85,1.,f))*mix(tw,pow(tw,6.),pulse);
  vec4 mv=modelViewMatrix*vec4(p,1.);
  float d=-mv.z;
- glow*=smoothstep(.6,2.5,d);
- gl_PointSize=min(size*(.6+.8*seed.w)*px/max(d,.01),24.);
+ glow*=smoothstep(1.,4.,d);
+ // Cap near points by angle. Distant ones keep a steady dot and lose light instead.
+ float across=min(size*(.6+.8*seed.w)*px/max(d,.01),px*.009);
+ glow*=min(1.,across/1.6);
+ gl_PointSize=max(across,1.6);
  gl_Position=projectionMatrix*mv;
 }`
   const fragment = `
 uniform vec3 tint;uniform float day,night,dusk;varying float glow;
 void main(){
  float r=length(gl_PointCoord-.5)*2.;
- float a=1.-smoothstep(0.,1.,r);a=a*a+.6*(1.-smoothstep(0.,.35,r));
+ // A small bright body inside a thin halo.
+ float a=1.-smoothstep(0.,1.,r);a=.34*a*a+1.1*(1.-smoothstep(.08,.42,r));
  gl_FragColor=vec4(tint*a*glow*mix(day,night,dusk),1.);
 }`
   const layers = []
+  cam.layers.enable(1)
   function swarm(n, lo, hi, opts) {
     const seeds = new Float32Array(n * 4)
     for (let i = 0; i < seeds.length; i++) seeds[i] = rand()
@@ -205,7 +211,7 @@ void main(){
     const mat = new T.ShaderMaterial({
       uniforms: {
         t: { value: 0 },
-        dusk: twilight,
+        dusk: opts.hour ?? twilight,
         px: scale,
         lo: { value: new T.Vector3(...lo) },
         hi: { value: new T.Vector3(...hi) },
@@ -226,24 +232,30 @@ void main(){
     const points = new T.Points(g, mat)
     points.frustumCulled = false
     points.renderOrder = 5
+    // Only the visitor's camera sees them. The small reflection targets would
+    // enlarge each point, and the ripples would tear it into a flashing patch.
+    points.layers.set(1)
     scene.add(points)
     layers.push(mat)
   }
   // Pollen and seed fluff drifting over every street.
   swarm(2600, [-76, 0.3, -15], [52, 7.5, 22], { size: 0.07, rise: 0.05, sway: 0.9, tint: 0xfff1c4, day: 0.9, night: 0.4 })
   // Fireflies low over the gardens, terraces and springs, only at dusk.
-  swarm(900, [-76, 0.25, -14], [52, 2.6, 20], { size: 0.12, rise: 0.03, sway: 1.4, pulse: 0.75, tint: 0xc4ff6a, day: 0, night: 2.2 })
-  swarm(100, [-62, 5.5, -21], [-41, 12, -9], { size: 0.09, rise: 0.03, sway: 1, pulse: 0.75, tint: 0xe1ff88, day: 0, night: 1.8 })
+  swarm(900, [-76, 0.25, -14], [52, 2.6, 20], { size: 0.09, rise: 0.03, sway: 1.4, pulse: 0.75, tint: 0xc4ff6a, day: 0, night: 2.2 })
+  swarm(100, [-62, 5.5, -21], [-41, 12, -9], { size: 0.055, rise: 0.03, sway: 1, pulse: 0.75, tint: 0xe1ff88, day: 0, night: 1.8 })
   // Blue aether rising from the portal and spreading as it climbs.
   swarm(360, [-3.5, 0.4, -9.5], [3.5, 11, -4.5], { size: 0.12, rise: 0.55, sway: 0.5, tint: 0x8fd8ff, day: 1, night: 1.6 })
   // A faint high layer of sparkles that makes the sky feel deep.
-  swarm(650, [-95, 11, -45], [75, 34, 45], { size: 0.24, rise: 0.12, sway: 2.5, pulse: 0.5, tint: 0xffe8f4, day: 0.35, night: 1 })
+  swarm(650, [-95, 11, -45], [75, 34, 45], { size: 0.16, rise: 0.12, sway: 2.5, pulse: 0.5, tint: 0xffe8f4, day: 0.35, night: 1 })
 
   for (const [x,y,z,dx,dz] of [[88,38,-155,32,38], [135,22,-90,57,28], [-223,30,-151,44,37],
     [-153,18,-76,49,29], [119,.7,139,42,34], [-31,.6,181,57,32], [-190,.1,16,54,35]]) {
-    swarm(390,[x,y,z],[x+dx,y+6,z+dz],{size:.128,rise:.055,sway:1.4,pulse:.82,
+    swarm(390,[x,y,z],[x+dx,y+6,z+dz],{size:.095,rise:.055,sway:1.4,pulse:.82,
       tint:z<0?0xcaed69:0x83f9ef,day:.15,night:2.4})
   }
+  // Aether lifts off the bay and the square under the eclipse.
+  swarm(1100, [-60, -1, 10], [70, 17, 95], { size: 0.115, rise: 0.22, sway: 1.8, pulse: 0.4, tint: 0x66dcff, day: 0, night: 1.5, hour: nightfall })
+  swarm(320, [-22, 0.2, -10], [26, 13, 12], { size: 0.08, rise: 0.17, sway: 1.1, pulse: 0.35, tint: 0x9fd4ff, day: 0, night: 1.4, hour: nightfall })
   const m = new T.Object3D(),
     bird = new T.Matrix4(),
     part = new T.Matrix4(),

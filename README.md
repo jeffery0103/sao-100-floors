@@ -57,7 +57,7 @@
 
 | 2D 機制原型 | 亮點特色 | 試玩 / 原始碼 |
 | :--- | :--- | :--- |
-| **🏮 第 49 層《邁延山丘與暗夜交易道》可通關層** | 層主 `@dimon-kee` 打造，**戰鬥數值運行時讀 `floors/floor-049/boss.md` 與 `environment.yaml` 原始檔（非副本）**：谷底行走（提燈三態驅動桁架蛛 AI）→ 白燈窪與脊上四名 NPC → 支線《試片》→ 曦喚者四階段 Boss 戰。**封存數據會真的改變 Boss**（鎖死第四柱後「正照」落點由 4 m 縮為 2.6 m、前搖由 1.8 s 延至 2.3 s），中英雙語＋localStorage 存檔 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/)** · [`docs/demos/floor-049/`](./docs/demos/floor-049/) |
+| **🏮 第 49 層《邁延山丘與暗夜交易道》第三人稱 3D 世界＋Boss 戰** | 層主 `@dimon-kee` 打造：LINK START 登入、180 分鐘日夜循環、3.0 km 谷底自由行走直達關隘塔、提燈三態驅動桁架蛛、四名 NPC、《試片》支線、曦喚者四階段 Boss 與通關演出。**玩法數值運行時讀 `floors/floor-049/` 原始檔**，封存數據會真的改變 Boss——鎖死第四柱後「正照」落點 4 m→2.6 m、前搖 1.8 s→2.3 s。接共用桐人骨架與跟隨鏡頭、SAO 版面 HUD 與小地圖、中英雙語、手機觸控 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/)** |
 | **🌉 第 11 層《塔夫特主城與鋼鐵橋谷》載重吊橋互動原型** | `@james941022` 打造：即時載重傾角物理（60%/80%/100% 觸發 3°/6°/9° 傾斜與索鳴）與單人檢修棧道承重試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
 
 </details>

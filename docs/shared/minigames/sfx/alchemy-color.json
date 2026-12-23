@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "id": "alchemy-color",
+  "title": "變色",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.35,
+  "gain": 0.720094,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0,
+      "duration": 0.19,
+      "frequency": {
+        "from": 523,
+        "to": 784,
+        "curve": "exponential"
+      },
+      "gain": 0.37,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.079167,
+        "sustain": 0.32,
+        "release": 0.067857
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.075,
+      "duration": 0.2,
+      "frequency": {
+        "from": 784,
+        "to": 1047,
+        "curve": "exponential"
+      },
+      "gain": 0.33,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.083333,
+        "sustain": 0.32,
+        "release": 0.071429
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.161,
+      "duration": 0.135,
+      "frequency": {
+        "from": 1318,
+        "to": 1568,
+        "curve": "exponential"
+      },
+      "gain": 0.15,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.05625,
+        "sustain": 0.32,
+        "release": 0.048214
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

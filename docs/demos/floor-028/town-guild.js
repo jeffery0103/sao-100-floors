@@ -9,6 +9,7 @@
 // 下面的「東／西」是本地座標（+x＝東）；本部正面朝北（RY＝π），所以本地的西牆在世界座標的東邊（進門左手邊）。
 // AI-assisted（Claude），human_curator: @clktease。
 
+import { USE_TRIPO, placeProp } from './tripo-models.js';
 import { flameMaterial } from './paint.js';
 import { levelKit, makeStorey } from './storey.js';
 
@@ -325,13 +326,20 @@ export function buildGuildHall(K, { X, hangBanner }) {
   {
     // 三段式接待櫃台（正對大門）＋兩側回頭板接到樓梯側邊，圍成米拉的位置
     const cz0 = -5.0, cz1 = -4.3, CX = 6.0;
-    seg(M.plank, -CX, CX, cz0, cz1, FY1, 1.05); seg(M.door, -CX - 0.1, CX + 0.1, cz0 - 0.08, cz1 + 0.1, 1.05, 1.14);
-    seg(M.quoin, -CX, CX, cz1 - 0.04, cz1 + 0.02, FY1, 0.18);
-    for (let x = -CX + 0.4; x <= CX - 0.39; x += 0.8) seg(M.beam, x - 0.06, x + 0.06, cz1 - 0.02, cz1 + 0.04, FY1, 1.05);
+    if (USE_TRIPO) {
+      // Tripo 接待櫃台（tripo-models.js）：模型本身寬高約 2:1，不拉長，高 1.1 m 時一段約 2.2 m；五段並排接成原本 12 m 的三段式櫃台
+      placeProp(scene, 'guildCounter', [-4.4, -2.2, 0, 2.2, 4.4].map((x) => at(F, x, FY1, (cz0 + cz1) / 2)));
+    } else {
+      seg(M.plank, -CX, CX, cz0, cz1, FY1, 1.05); seg(M.door, -CX - 0.1, CX + 0.1, cz0 - 0.08, cz1 + 0.1, 1.05, 1.14);
+      seg(M.quoin, -CX, CX, cz1 - 0.04, cz1 + 0.02, FY1, 0.18);
+      for (let x = -CX + 0.4; x <= CX - 0.39; x += 0.8) seg(M.beam, x - 0.06, x + 0.06, cz1 - 0.02, cz1 + 0.04, FY1, 1.05);
+    }
     for (const s of [-1, 1]) { seg(M.plank, Math.min(s * (CX - 0.55), s * CX), Math.max(s * (CX - 0.55), s * CX), SZ, cz0, FY1, 1.05); seg(M.door, Math.min(s * (CX - 0.6), s * (CX + 0.1)), Math.max(s * (CX - 0.6), s * (CX + 0.1)), SZ, cz0, 1.05, 1.14); }
-    for (const x of [-2.0, 2.0]) seg(M.beam, x - 0.08, x + 0.08, cz0 - 0.1, cz1 + 0.12, 1.14, 1.5);       // 分段的隔板
-    put(X.red, boxG(1.8, 0.5, 0.03), at(F, 0, 0.62, cz1 + 0.05));
-    put(signMat('hq'), new THREE.PlaneGeometry(1.0, 0.48), at(F, 0, 0.62, cz1 + 0.07));
+    if (!USE_TRIPO) {
+      for (const x of [-2.0, 2.0]) seg(M.beam, x - 0.08, x + 0.08, cz0 - 0.1, cz1 + 0.12, 1.14, 1.5);       // 分段的隔板
+      put(X.red, boxG(1.8, 0.5, 0.03), at(F, 0, 0.62, cz1 + 0.05));
+      put(signMat('hq'), new THREE.PlaneGeometry(1.0, 0.48), at(F, 0, 0.62, cz1 + 0.07));
+    }
     lvBox(1, -CX - 0.1, CX + 0.1, cz0 - 0.08, cz1 + 0.1, 0.25);
     for (const s of [-1, 1]) lvBox(1, Math.min(s * (CX - 0.6), s * (CX + 0.1)), Math.max(s * (CX - 0.6), s * (CX + 0.1)), SZ, cz0, 0.2);
     // 每一段的吊牌與桌上的東西
@@ -352,10 +360,13 @@ export function buildGuildHall(K, { X, hangBanner }) {
 
     // 討伐公告板（西牆）＋旁邊的隊員階級榜
     const bw = 3.4, bh = 2.1, by = 2.1;
-    put(M.board, new THREE.PlaneGeometry(bw, bh), at(F, -ix + 0.05, by, bz, E));
-    for (const s of [-1, 1]) seg(M.beam, -ix, -ix + 0.15, bz + s * (bw / 2 + 0.06) - 0.09, bz + s * (bw / 2 + 0.06) + 0.09, FY1, by + bh / 2 + 0.24);
-    seg(M.beam, -ix, -ix + 0.18, bz - bw / 2 - 0.18, bz + bw / 2 + 0.18, by + bh / 2, by + bh / 2 + 0.18);
-    seg(M.beam, -ix, -ix + 0.15, bz - bw / 2, bz + bw / 2, by - bh / 2 - 0.12, by - bh / 2);
+    if (USE_TRIPO) placeProp(scene, 'noticeBoard', [at(F, -ix + 0.65, FY1, bz, E)]);   // Tripo 布告欄（自帶小屋頂，約 2.7×3.0 m），靠西牆、正面朝東
+    else {
+      put(M.board, new THREE.PlaneGeometry(bw, bh), at(F, -ix + 0.05, by, bz, E));
+      for (const s of [-1, 1]) seg(M.beam, -ix, -ix + 0.15, bz + s * (bw / 2 + 0.06) - 0.09, bz + s * (bw / 2 + 0.06) + 0.09, FY1, by + bh / 2 + 0.24);
+      seg(M.beam, -ix, -ix + 0.18, bz - bw / 2 - 0.18, bz + bw / 2 + 0.18, by + bh / 2, by + bh / 2 + 0.18);
+      seg(M.beam, -ix, -ix + 0.15, bz - bw / 2, bz + bw / 2, by - bh / 2 - 0.12, by - bh / 2);
+    }
     put(X.red, boxG(0.04, 0.4, 2.0), at(F, -ix + 0.19, by + bh / 2 + 0.42, bz));
     put(signMat('hq'), new THREE.PlaneGeometry(1.35, 0.64), at(F, -ix + 0.22, by + bh / 2 + 0.42, bz, E));
     for (const s of [-1, 1]) { put(M.lamp, boxG(0.15, 0.22, 0.15), at(F, -ix + 0.32, by + bh / 2 + 0.3, bz + s * (bw / 2 + 0.4))); seg(M.iron, -ix, -ix + 0.32, bz + s * (bw / 2 + 0.4) - 0.02, bz + s * (bw / 2 + 0.4) + 0.02, by + bh / 2 + 0.42, by + bh / 2 + 0.46); }

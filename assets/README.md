@@ -54,24 +54,25 @@
 | `env_blacksmith_stall.glb` | 紅棚鐵匠鍛造與武器攤（含鐵砧武器架） | ~1.5 MB | 高 `3.4 m` | F001–F075 武器鍛造區 |
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
-### 1.8 🧊 全服擴充 3D PBR 共用模型庫（45 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **82.29 MB**，單檔全數 ≤ 3 MB）
+### 1.8 🧊 全服擴充 3D PBR 共用模型庫（46 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **84.40 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
-- **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
+- **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../../shared/models/rig-loader.js` 的 `getSmartGltfLoader()`；`../floor-001/glb-rig-loader.js` 為向下兼容轉接層）
 
-#### 可操作玩家角色（3 款）與第 24 層配套武器
+#### 可操作玩家角色（4 款）與第 24 層配套武器
 
-第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。
+第 24 層預設載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭（`hero_kirito_floor001.glb` 啟用了 `EXT_meshopt_compression` 與 `EXT_texture_webp`，請使用 `getSmartGltfLoader()` 載入）。
 
 | 預覽 | 模型 | 遠距版 | 全身設定圖 | 三角面 |
 |---|---|---|---|---:|
+| <img src="../docs/shared/models/previews/hero_kirito_floor001.webp" width="84" alt="桐人（第 1 層進入狀態）"> | [桐人（第 1 層進入狀態）](../docs/shared/models/players/hero_kirito_floor001.glb) | [低面數](../docs/shared/models/players/hero_kirito_floor001_low.glb) | [多角度檢視](../docs/shared/models/previews/hero_kirito_floor001_sheet.webp) | 32,500 |
 | <img src="../docs/shared/models/previews/hero_kirito.webp" width="84" alt="桐人"> | [桐人](../docs/shared/models/players/hero_kirito.glb) | [低面數](../docs/shared/models/players/hero_kirito_low.glb) | [設定圖](../docs/shared/models/previews/hero_kirito_sheet.webp) | 32,223 |
 | <img src="../docs/shared/models/previews/hero_asuna.webp" width="84" alt="亞絲娜"> | [亞絲娜](../docs/shared/models/players/hero_asuna.glb) | [低面數](../docs/shared/models/players/hero_asuna_low.glb) | [設定圖](../docs/shared/models/previews/hero_asuna_sheet.webp) | 30,623 |
 | <img src="../docs/shared/models/previews/hero_yuuki.webp" width="84" alt="優希"> | [優希](../docs/shared/models/players/hero_yuuki.glb) | [低面數](../docs/shared/models/players/hero_yuuki_low.glb) | [設定圖](../docs/shared/models/previews/hero_yuuki_sheet.webp) | 31,209 |
 | <img src="../docs/shared/models/previews/arms.webp" width="84" alt="桐人與亞絲娜武器組"> | [桐人與亞絲娜武器組](../docs/shared/models/weapons/arms.glb) | — | — | 3,096 |
 | <img src="../docs/shared/models/previews/arms_yuuki.webp" width="84" alt="優希武器組"> | [優希武器組](../docs/shared/models/weapons/arms_yuuki.glb) | — | — | 1,750 |
 
-> 本區 5 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
+> 本區 6 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。其中 **`hero_kirito_floor001.glb` 為桐人「第 1 層進入狀態」初期冒險者造型**（無黑風衣／無披風，深灰藍圓領長袖＋銀白半身輕胸甲＋棕色斜跨胸帶與圓角銀扣＋背部對稱雙腰包銀暗扣＋露指手套＋翻口長靴；4K PBR 烘焙母版降採樣 3 通道 WebP + Meshopt 壓縮，靜態未綁骨可接 `rig-loader.js` GPU 11 骨自動綁骨，詳見 [`docs/shared/models/README.md`](../docs/shared/models/README.md#桐人第-1-層進入狀態初期冒險者說明與特點)）。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
 
 #### 1. 全服通用 NPC 角色（7 款）
 

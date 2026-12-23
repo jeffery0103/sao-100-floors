@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
-  <title>第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 15 層完整 3D 可探索世界：18 公尺動態潮汐鹽峽、650 公尺可搭乘高空鐵索吊籠、布萊恩港主城與東岸索爾特崖、5 位完整 NPC 與 5 條支線主線（含 @bruceko 洛緹）、5 種野外迷宮怪與直通斷潮重螯・克萊斯 Boss 廳。" />
+  <title>第 15 層：潮汐鹽峽與懸索渡口（圓盤 3D 完整世界 · Ø8.6 km 視界）| SAO 100 Floors</title>
+  <meta name="description" content="SAO 100 Floors 第 15 層真實圓盤浮空層 3D 世界（實走圓盤 Ø640m / 遠景全層 Ø8.6 km）：串連布萊恩港主城、西崖海風市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、風車鹽田鎮、南東岬角大燈塔與南峽潮鐘環礁，內建 11 位 NPC、10 條任務、4 間 S19 共用商店、4 座解謎機關與 11 款 Blender PBR 專屬模型。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="第 15 層：潮汐鹽峽與懸索渡口 — 完整 3D 可探索世界 | SAO 100 Floors" />
-  <meta property="og:description" content="18m 動態潮汐鹽峽、650m 可搭乘懸索吊籠、5 位 NPC 與 5 條聯動劇本、5 種怪物即時戰鬥，直通守層 Boss「斷潮重螯・克萊斯」。" />
+  <meta property="og:description" content="18m 動態潮汐鹽峽、實走跨度 116m 可搭乘懸索吊籠（世界觀設定 650m）、豐富採集點／寶箱／東岸聚落與故事小景，直通守層 Boss「斷潮重螯・克萊斯」。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,9 +24,15 @@
   }
   </script>
 
-  <!-- Floor styles first, then official shared Aincrad UI menu stylesheet -->
-  <link rel="stylesheet" href="./world-ui.css?v=1" />
+  <!-- Preload shared Aincrad Sky v0.3 astronomical tables (S04) -->
+  <link rel="preload" href="../../shared/sky/data/bsc5.bin" as="fetch" crossorigin />
+  <link rel="preload" href="../../shared/sky/data/eclipses.json" as="fetch" crossorigin />
+  <link rel="preload" href="../../shared/sky/data/dome-heights.json" as="fetch" crossorigin />
+
+  <!-- Floor styles first, then official shared Aincrad UI & Touch HUD stylesheets -->
+  <link rel="stylesheet" href="./world-ui.css?v=6" />
   <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1" />
+  <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors" />
@@ -42,11 +48,11 @@
   <!-- Arrival Hero Overlay -->
   <div id="title-overlay">
     <div class="hero-box">
-      <div class="hero-tag">AINCRAD ACT II · FLOOR 15 · Ø 8.6 KM</div>
+      <div class="hero-tag">AINCRAD ACT II · FLOOR 15 · 圓盤實走 Ø640m / 全層視界 Ø8.6 km</div>
       <h1 class="hero-title">第 15 層：潮汐鹽峽與懸索渡口</h1>
       <p class="hero-desc">
-        完整 PBR 貼圖呈現布萊恩港主城、雙擺青銅潮鐘樓、650 公尺可搭乘高空鐵索吊籠、東岸索爾特崖、白殼鹽灘、鋼柱潮穴（6×8m 防鏽鋼柱）、隱藏沉鐵淬火室、海霧鹽沼與沉潮海閘塔。<br>
-        內建 5 位完整 NPC 與 5 條聯動劇本（含 <code>@bruceko</code> 洛緹支線）、5 種野外迷宮怪即時戰鬥、18 公尺動態潮汐物理，直通守層 Boss「斷潮重螯・克萊斯」！
+        真實圓盤浮空層結構（實走圓盤直徑 640m / 遠景全層直徑 Ø8.6 km 與上方第 16 層天穹桁架）：串連布萊恩港主城、海風西崖市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、東台風車鹽田鎮、南東岬角大燈塔、南峽潮鐘環礁與沉潮海閘塔。<br>
+        內建 11 位駐守 NPC、10 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間 S19 共用買賣商店、11 款 Blender PBR 專屬模型與 18m 動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！
       </p>
       <div class="cta-row">
         <button type="button" class="btn-primary" id="btn-enter-world">
@@ -95,6 +101,10 @@
           <span id="hud-hp-text">HP 1200 / 1200</span>
           <span id="hud-dur-text">耐久 100%</span>
         </div>
+        <div class="sp-row" title="體力（SP）與裝備負重（S16）">
+          <div class="sp-track"><div class="sp-fill" id="hud-sp-fill"></div></div>
+          <span class="sp-text" id="hud-sp-text">SP 100</span>
+        </div>
       </div>
       <div class="status-strip">
         <div class="zone-pill"><span class="zone-dot" id="hud-zone-dot"></span><span id="hud-zone-text">主城：索橋鎮・布萊恩港（+32m 安全圈）</span></div>
@@ -113,7 +123,7 @@
 
     <!-- Top-Right Clean Aincrad SVG Orbs (Main Menu + Quick Tools) -->
     <div class="top-orbs">
-      <button type="button" class="sao-orb" id="btn-pov-mode" title="切換第一人稱 / 第三人稱視角 (C)" aria-label="切換第一人稱或第三人稱視角">3P</button>
+      <button type="button" class="sao-orb" id="btn-pov-mode" title="目前 3P，點擊切換第一人稱 (C)" aria-label="目前第三人稱，點擊切換第一人稱">切1P</button>
       <button type="button" class="sao-orb" id="btn-cam-mode" title="切換冒險視角 / 全圖俯瞰軌道視角 (V)" aria-label="切換俯瞰軌道視角">
         <span data-icon="eye"></span>
       </button>
@@ -131,8 +141,53 @@
       <div id="zb-sub"></div>
     </div>
 
+    <!-- Floating SAO Sword Skill Callout Banner -->
+    <div id="skill-callout" role="status" aria-live="polite"></div>
+
+    <!-- Live Hit & Total Damage Combo Badge -->
+    <div id="combo-hud" hidden>
+      <strong id="combo-hits">0</strong>
+      <span class="combo-lbl">HITS</span>
+      <small id="combo-dmg">0 DMG</small>
+    </div>
+
     <button type="button" id="interact-prompt" disabled></button>
     <div id="toast-feed" aria-live="polite"></div>
+
+    <!-- Bottom-Right SAO Circular Sword Skill Cluster (matching reference video!) -->
+    <div id="skill-cluster" aria-label="劍技快捷按鈕">
+      <button type="button" class="sk-btn sk-burst" id="sk-burst" title="爆氣奧義 [T]">
+        <svg class="sk-ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="sk-ring-bg" cx="32" cy="32" r="28" />
+          <circle class="sk-ring-fg" id="sk-burst-ring" cx="32" cy="32" r="28" stroke-dasharray="175.93" stroke-dashoffset="105.56" />
+        </svg>
+        <span class="sk-pct" id="sk-burst-pct">40%</span>
+        <small id="sk-burst-lbl">[T] 四方斬</small>
+      </button>
+      <button type="button" class="sk-btn sk-main" id="sk-main" title="主力劍技 [R / 右鍵]">
+        <span class="sk-name" id="sk-main-lbl">垂直弧斬</span>
+        <kbd>R</kbd>
+        <span class="sk-cd" id="sk-main-cd" hidden></span>
+      </button>
+      <button type="button" class="sk-btn sk-guard" id="sk-guard" title="格擋 / 彈反 [X]">
+        <span class="sk-name">格擋</span>
+        <kbd>X</kbd>
+        <span class="sk-cd" id="sk-guard-cd" hidden></span>
+      </button>
+      <button type="button" class="sk-btn sk-dash" id="sk-dash" title="突進劍技 [Z]">
+        <span class="sk-name" id="sk-dash-lbl">音速衝擊</span>
+        <kbd>Z</kbd>
+        <span class="sk-cd" id="sk-dash-cd" hidden></span>
+      </button>
+      <button type="button" class="sk-btn sk-dodge" id="sk-dodge" title="閃避 / 跳躍 [SPACE]">
+        <span class="sk-name">閃避</span>
+        <kbd>SP</kbd>
+      </button>
+      <button type="button" class="sk-btn sk-atk" id="sk-atk" title="普通攻擊 [左鍵 / J]">
+        <span class="sk-name">攻擊</span>
+        <kbd>J</kbd>
+      </button>
+    </div>
 
     <!-- Bottom-Left Live 2D Canvas Fjord Mini-Radar -->
     <div class="radar-wrap">
@@ -153,26 +208,16 @@
     </div>
 
     <div class="controls-hint" id="controls-hint">
-      <div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/完美閃 <kbd>M</kbd>選單</div>
-      <div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>Q</kbd>Switch! <kbd>E</kbd>互動 <kbd>C</kbd>1P/3P <kbd>V</kbd>俯瞰</div>
+      <kbd>WASD</kbd>移動 <kbd>SPACE</kbd>閃/跳 <kbd>J</kbd>普攻 <kbd>Z</kbd>突進 <kbd>R</kbd>主力 <kbd>X</kbd>格擋 <kbd>T</kbd>爆氣 <kbd>Q</kbd>Switch <kbd>E</kbd>互動 <kbd>K</kbd>技能
     </div>
   </div>
 
-  <!-- Mobile Touch Controls (auto-shown only on coarse-pointer touch devices) -->
-  <div id="touch-controls" aria-label="行動裝置觸控操作">
-    <div class="joy-zone" id="world-joy"><div class="joy-knob" id="world-joy-knob"></div></div>
-    <div class="touch-pad">
-      <button type="button" class="t-btn act" id="t-interact">E 互動</button>
-      <button type="button" class="t-btn" id="t-jump">跳 / 閃</button>
-      <button type="button" class="t-btn skill" id="t-skill">劍技</button>
-      <button type="button" class="t-btn atk" id="t-atk">⚔ 揮劍</button>
-    </div>
-  </div>
+  <!-- Shared Aincrad Touch HUD mounts here via createTouchHud() in world-ui.js -->
 
   <!-- Official Shared Aincrad System Menu & Confirmation Dialogs -->
   <dialog id="window" aria-labelledby="heading"></dialog>
   <dialog id="confirm" aria-labelledby="question"></dialog>
 
-  <script type="module" src="./world-ui.js?v=1"></script>
+  <script type="module" src="./world-ui.js?v=5"></script>
 </body>
 </html>

@@ -1,0 +1,83 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-echo",
+ "title": "花影齊斬的分身出現",
+ "purpose": "花影齊斬的分身出現",
+ "original": true,
+ "duration": 1.28,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.5,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.125,
+   "envelope": {
+    "attack": 0.125,
+    "decay": 0.15,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 700,
+    "to": 3400,
+    "q": 1.6
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 1.2,
+   "frequency": {
+    "from": 294,
+    "to": 588,
+    "curve": "exponential"
+   },
+   "gain": 0.03,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.42,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0.05,
+   "duration": 1.2,
+   "frequency": {
+    "from": 440,
+    "to": 880,
+    "curve": "exponential"
+   },
+   "gain": 0.025,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.42,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

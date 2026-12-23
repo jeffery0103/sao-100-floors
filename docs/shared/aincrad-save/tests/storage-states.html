@@ -1,0 +1,110 @@
+<!DOCTYPE html><meta charset="utf-8"><title>aincrad-save storage states</title>
+<!-- AI-assisted (Claude Code). 四種儲存狀態的驗收：每種記錄這個 session 的結果、重新開啟後的主檔、舊鍵、隔離副本。
+     在 repo 根目錄執行 python -m http.server 8000 --bind 127.0.0.1，開啟 http://127.0.0.1:8000/docs/shared/aincrad-save/tests/storage-states.html
+     只用測試專用的資料庫和鍵名，結束時清掉；舊鍵用記憶體替身，不碰這個來源的 sao_save_state。 -->
+<pre id="out">running…</pre>
+<script type="module">
+import { openSave, idbAdapter, localStorageAdapter, createDefault, SLOT, STORE, hasKeyItem } from '../save.js';
+const rows = [];
+const handle = (raw) => { try { return raw == null ? null : JSON.parse(raw).player.handle; } catch { return '(unparsed)'; } };
+const seedDoc = (h, pad = '') => { const d = createDefault(24, h); d.key_items = [{ item_id: 'flute', qty: 1 }]; if (pad) d.floor024_world = { pad }; return JSON.stringify(d); };
+const fakeLegacy = (raw) => { const m = new Map([['sao_save_state', raw]]); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+const idbKeys = (name) => new Promise((res, rej) => {
+  const q = indexedDB.open(name, 1);
+  q.onupgradeneeded = () => q.result.createObjectStore(STORE);
+  q.onsuccess = () => { const db = q.result; const r = db.transaction(STORE).objectStore(STORE).getAllKeys(); r.onsuccess = () => { db.close(); res(r.result.map(String)); }; r.onerror = () => rej(r.error); };
+  q.onerror = () => rej(q.error);
+});
+const abortNextPut = () => {
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (v, k) {
+    const r = put.call(this, v, k);
+    if (k === SLOT) { IDBObjectStore.prototype.put = put; const tx = this.transaction; queueMicrotask(() => tx.abort()); }
+    return r;
+  };
+};
+const record = (state, action, r, reopened, legacy, quarantine, expect) => rows.push({ state, action, ok: r.ok, status: r.status, persistent: r.persistent, reopened, legacy, quarantine, pass: expect });
+
+const base = 'aincrad-save-states-' + Date.now();
+try {
+  // 1 正常 IndexedDB：寫入成功、確認替換把舊主檔放進隔離區，鏡像到舊鍵
+  {
+    const name = base + '-normal';
+    const a = idbAdapter({ name });
+    await a.update(() => ({ puts: [[SLOT, seedDoc('ORIGINAL')]] }));
+    const legacy = fakeLegacy(seedDoc('STALE'));
+    const s = openSave({ floor: 24, adapter: a, legacy, channel: null, dev: false });
+    await s.load();
+    const p = await s.patch((w) => w.setFlag('flag_f024_ok', true));
+    const re = await s.replace(seedDoc('NEW'), { confirmed: true });
+    const reopened = handle(await idbAdapter({ name }).read());
+    const q = (await idbKeys(name)).filter((k) => k.startsWith('quarantine-'));
+    const qh = await Promise.all(q.map(async (k) => handle(await a.read(k))));
+    record('normal IndexedDB', 'patch', p, '-', '-', '-', p.ok && p.persistent === true);
+    record('normal IndexedDB', 'replace', re, reopened, handle(legacy.m.get('sao_save_state')), qh.join(','), re.ok && reopened === 'NEW' && handle(legacy.m.get('sao_save_state')) === 'NEW' && qh.includes('ORIGINAL'));
+    indexedDB.deleteDatabase(name);
+  }
+  // 2 讀取出錯：讀到過主檔後後端失效，本分頁以那份內容繼續；正式主檔、舊鍵不變，沒有隔離副本
+  {
+    const name = base + '-readerr';
+    const a = idbAdapter({ name });
+    await a.update(() => ({ puts: [[SLOT, seedDoc('ORIGINAL')]] }));
+    const legacy = fakeLegacy(seedDoc('STALE'));
+    let down = false;
+    const flaky = { read: (k) => (down ? Promise.reject(new DOMException('', 'InvalidStateError')) : a.read(k)), update: (fn, k) => (down ? Promise.reject(new DOMException('', 'InvalidStateError')) : a.update(fn, k)) };
+    let notes = 0;
+    const s = openSave({ floor: 24, adapter: flaky, legacy, channel: null, dev: false, onStorageIssue: () => notes++ });
+    await s.load();
+    down = true;
+    const l = await s.load();
+    const p = await s.patch((w) => w.setFlag('flag_f024_tmp', true));
+    const reopened = handle(await idbAdapter({ name }).read());
+    const q = (await idbKeys(name)).filter((k) => k.startsWith('quarantine-'));
+    record('read error (empty message)', 'load+patch', p, reopened, handle(legacy.m.get('sao_save_state')), q.length || 'none',
+      l.status === 'ok' && p.ok && p.persistent === false && hasKeyItem(p.doc, 'flute') && notes === 1 && reopened === 'ORIGINAL' && handle(legacy.m.get('sao_save_state')) === 'STALE' && q.length === 0);
+    indexedDB.deleteDatabase(name);
+  }
+  // 3 提交中止：真實交易在 put 之後 abort；patch 結果只在記憶體、回呼一次；replace 回報失敗；正式主檔和舊鍵不變
+  for (const action of ['patch', 'replace']) {
+    const name = base + '-abort-' + action;
+    const a = idbAdapter({ name });
+    await a.update(() => ({ puts: [[SLOT, seedDoc('ORIGINAL')]] }));
+    const legacy = fakeLegacy(seedDoc('STALE'));
+    let calls = 0;
+    const s = openSave({ floor: 24, adapter: a, legacy, channel: null, dev: false });
+    await s.load();
+    abortNextPut();
+    const r = action === 'patch'
+      ? await s.patch((w) => { calls++; w.setFlag('flag_f024_n', calls); })
+      : await s.replace(seedDoc('NEW'), { confirmed: true });
+    const reopened = handle(await idbAdapter({ name }).read());
+    const q = (await idbKeys(name)).filter((k) => k.startsWith('quarantine-'));
+    const okCase = action === 'patch' ? (r.ok && r.persistent === false && calls === 1) : (!r.ok && r.status === 'unavailable');
+    record('commit aborted', action, r, reopened, handle(legacy.m.get('sao_save_state')), q.length || 'none',
+      okCase && reopened === 'ORIGINAL' && handle(legacy.m.get('sao_save_state')) === 'STALE' && q.length === 0);
+    indexedDB.deleteDatabase(name);
+  }
+  // 4 localStorage 額度用盡：兩份各約 310 萬字元的存檔放不下主檔加隔離副本；替換失敗時主檔不變，重開仍是原檔
+  {
+    const key = 'aincrad-save-states.main';
+    const old = seedDoc('OLD_MAIN', 'x'.repeat(3100000));
+    try { localStorage.setItem(key, old); } catch (e) { rows.push({ state: 'localStorage quota', action: 'setup', pass: false, note: 'seed did not fit: ' + e.name }); }
+    // 不同瀏覽器的額度不同：先用填充鍵把空間塞滿，再空出約 100 萬字元（放得下同樣大小的新主檔，放不下 310 萬字元的隔離副本）
+    const chunk = 'f'.repeat(512 * 1024);
+    let n = 0;
+    try { for (; n < 400; n++) localStorage.setItem(`${key}.fill-${n}`, chunk); } catch { /* 滿了 */ }
+    for (let i = 0; i < 2 && n > 0; i++) localStorage.removeItem(`${key}.fill-${--n}`);
+    const legacy = fakeLegacy(seedDoc('STALE'));
+    const s = openSave({ floor: 24, adapter: localStorageAdapter(localStorage, key), legacy, channel: null, dev: false });
+    await s.load();
+    const r = await s.replace(seedDoc('NEW', 'y'.repeat(3100000)), { confirmed: true });
+    const reopened = handle(localStorage.getItem(key));
+    const q = Object.keys(localStorage).filter((k) => k.startsWith(key + '.quarantine-'));
+    record('localStorage quota', 'replace', r, reopened, handle(legacy.m.get('sao_save_state')), q.length || 'none',
+      !r.ok && reopened === 'OLD_MAIN' && localStorage.getItem(key) === old && handle(legacy.m.get('sao_save_state')) === 'STALE');
+    for (const k of Object.keys(localStorage)) if (k.startsWith(key)) localStorage.removeItem(k);
+  }
+} catch (e) { rows.push({ state: 'exception', action: String(e), pass: false }); }
+document.getElementById('out').textContent = rows.map((r) =>
+  `${r.pass ? 'PASS' : 'FAIL'} | ${r.state} | ${r.action} | session ok=${r.ok} status=${r.status} persistent=${r.persistent} | reopened main=${r.reopened} | legacy=${r.legacy} | quarantine=${r.quarantine}${r.note ? ' | ' + r.note : ''}`).join('\n');
+</script>

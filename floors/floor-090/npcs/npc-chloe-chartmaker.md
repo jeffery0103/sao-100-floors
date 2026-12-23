@@ -7,7 +7,7 @@ home_floor: 90
 faction_or_guild: "獨立情報網（承襲阿爾戈情報商經濟體系）"
 is_ai_npc: false
 ai_assisted: true
-ai_role: "依 CORE_MECHANICS_SPEC.md 情報商與地圖卷軸交易規範及 v2.2 設計聖經升級人格卡"
+ai_role: "依 CORE_MECHANICS_SPEC.md 情報商與地圖卷軸交易規範編寫高空測繪情報商人格卡"
 human_curator: "@tommykm"
 ---
 

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared group photo button (S37): layout, timing, framing and watermark (pure) plus the browser runtime. Tests (from the repository root): node --test \"docs/shared/group-photo/tests/*.test.mjs\""
+}

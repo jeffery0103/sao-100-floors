@@ -10,6 +10,9 @@ cross_floor_thread: ""
 prerequisites: []
 world_flags_set:
 - "flag_f035_map_sharing_learned"
+- "flag_f035_map_branch_wait"
+- "flag_f035_map_branch_carry"
+- "flag_f035_map_branch_messenger"
 ai_assisted: true
 ai_workflow: "AI 依原作迷路森林規則擴寫原創支線，待層主審校"
 ---
@@ -49,6 +52,22 @@ state_machine:
   initial: "board_notice"
   states: ["board_notice", "forest_encounter", "branch_wait", "branch_carry", "branch_messenger", "return_mishe", "resolved"]
 
+  transitions:
+    - {from: "board_notice", to: "forest_encounter", when: "接下「森林救援」委託後找到受困隊伍；若在森林中隨機遭遇，直接進入此狀態"}
+    - {from: "forest_encounter", to: "branch_wait", when: "第一幕處理完畢，選擇分支 A：守著等", set_flag: "flag_f035_map_branch_wait"}
+    - {from: "forest_encounter", to: "branch_carry", when: "第一幕處理完畢，選擇分支 B：背人闖", set_flag: "flag_f035_map_branch_carry"}
+    - {from: "forest_encounter", to: "branch_messenger", when: "第一幕處理完畢，選擇分支 C：分頭求援", set_flag: "flag_f035_map_branch_messenger"}
+    - {from: "branch_wait", to: "return_mishe", when: "守到隊長醒來，並一起走回密歇"}
+    - {from: "branch_carry", to: "return_mishe", when: "背著隊長穿越森林，抵達密歇"}
+    - {from: "branch_messenger", to: "return_mishe", when: "求援者帶救援隊抵達，並一起返回密歇"}
+    - {from: "return_mishe", to: "resolved", when: "受困隊伍在「地圖持有人登記」欄補上第二個名字", set_flag: "flag_f035_map_sharing_learned"}
+  failure_rules:
+    - "玩家撐不住時可撤退回密歇，補給後從該路線起點重試；已選定的路線不可改選。尚未選路線時撤退，則從第一幕重試。HP 歸零依全塔通則處理"
+    - "撤退須自行走出森林，轉移結晶不能回城"
+    - "撤退時，受困隊伍（含隊長）回到最初相遇的地點等待，不會因玩家撤退而死亡；撤退回密歇不算完成護送"
+    - "分支 B 換位失誤走散時，隊員在下一次換位後重新會合；護送途中隊長由玩家背著，不會走失"
+    - "分支 C 求援者迷路時，告示板會多一張尋人啟事；玩家找到他後，任務繼續進行"
+    - "中途放棄則本任務失敗，沒有獎勵，也不寫入完成旗標；之後可重新接取，但已選定的路線不變。本層其他任務與樓層推進不受影響"
   branch_costs:
     note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
   sensory_hooks:

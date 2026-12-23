@@ -1,0 +1,55 @@
+{
+  "$schema": "../../shared/sky/sky-preset.schema.json",
+  "id": "floor-016",
+  "floor": 16,
+  "name": {
+    "zh": "第 16 層・濕木雨林",
+    "en": "Floor 16 · Drowned Wetwood"
+  },
+  "notes": "Act II rainforest: humid, hazy air with a green-grey horizon; heavy broken cloud. Steel visibility 20%.",
+  "dome": {
+    "heightM": 400,
+    "seams": 0.22
+  },
+  "atmosphere": {
+    "turbidity": 5.5,
+    "rayleigh": 0.9,
+    "exposure": 1.0,
+    "tint": "#f2fbee",
+    "gradient": {
+      "mix": 0.78,
+      "day": {
+        "zenith": "#6d9aa6",
+        "horizon": "#cfdcc4"
+      },
+      "dusk": {
+        "zenith": "#44566a",
+        "horizon": "#c9966a"
+      },
+      "night": {
+        "zenith": "#081418",
+        "horizon": "#1d2f2c"
+      }
+    }
+  },
+  "fog": {
+    "color": null,
+    "density": 0.0052,
+    "horizonHaze": 0.7
+  },
+  "clouds": {
+    "coverage": 0.55,
+    "density": 0.8,
+    "speed": 1.0,
+    "altitudeM": 1300,
+    "windDeg": 135
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.2,
+    "milkyWay": 1.2
+  }
+}

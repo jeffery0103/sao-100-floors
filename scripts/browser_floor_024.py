@@ -3,6 +3,7 @@
 Each scripts/browser_floor_024_<module>.py adds its own checks in run(session), where
 session(**context options) opens a ready page with window.test24 and fails on page errors."""
 import argparse
+import os
 from base64 import b64decode
 from contextlib import contextmanager
 from functools import partial
@@ -14,6 +15,9 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+# The shared minigames before they are upstream: F024_MINIGAMES=<folder> serves it under /shared/minigames/ and turns
+# minigame-flag.js on in the test pages only. Without it the flag stays as committed and the minigames module skips.
+MG_DIR = os.environ.get("F024_MINIGAMES")
 MAIN = ROOT / "docs/demos/floor-024/main.js"
 
 
@@ -22,6 +26,30 @@ class Server(ThreadingHTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}  # the shared modules; Windows may not know it
+
+    def translate_path(self, path):
+        p = path.split("?")[0]
+        if MG_DIR and p.startswith("/shared/minigames/"):
+            return os.path.join(MG_DIR, p[len("/shared/minigames/"):])
+        return super().translate_path(path)
+
+    def do_GET(self):
+        # The opening of LINK START is skipped in test pages, except where ?login asks for it.
+        path = self.path.split("?")[0]
+        if path.rstrip("/").endswith("floor-024") or path.endswith("floor-024/index.html"):
+            page = (ROOT / "docs/demos/floor-024/index.html").read_bytes().decode("utf8")
+            if "login" not in self.path.split("?", 1)[-1].replace("nologin", ""):
+                page = page.replace("<title>", "<script>window.floor024NoLogin = true</script><title>", 1)
+            body = page.encode("utf8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
+
     def log_message(self, *args):
         pass
 
@@ -32,12 +60,17 @@ def instrument(route):
         "new AincradClock()", "new AincradClock({nowMs:()=> (window.slot??41)*1800000+3000})"
     ).replace("frame(performance.now());", """
       window.test24 = {
-        player: player.position, camera, actions, hud, solids, Raycaster: T.Raycaster, scene, settings, travel,
-        send:e => actions.dispatch(e),
+        player: player.position, camera, actions, hud, solids, Raycaster: T.Raycaster, foes, vitals,
+        wilds, townLife, herbs, herbalist, life, chests, rulers, pets, stand:(x,z,y)=>footing({city,land})(x,z,y), quest, progress, growth, bag, loot, scene, music, ambient, sound, wallet, shop, gear, smithy, gearHouses, city, items, menu, settings, travel, winter, status, sail, crabLead, winterScene, nearLayer, xmas, snowCover, mastBlock,
+        get board(){ return dayBoard; },
+        get groupPhoto(){ return groupPhoto; },
         hours(){ return clock.time.hours; },
+        get fight(){ return typeof fight === 'undefined' ? null : fight; },
         teleport(x,z){ player.position.set(x,.8,z); },
         face(yaw){ actions.dispatch({id:'camera.look',dx:(actions.yaw-yaw)/.008}); },
-        read(){return {fog:scene.fog.density, moving:travel.moving,
+        read(){return {rain:sky.rain.visible, fog:scene.fog.density,
+          flip, hand:notice.rotation.x, lights:scene.children.filter(
+            o=>o.isInstancedMesh && o.material.emissiveIntensity>2).length,
           geometry:renderer.info.memory.geometries, draws:renderer.info.render.calls,
       camera:camera.position.toArray()}}
       };
@@ -52,7 +85,7 @@ def instrument(route):
       renderer.info.autoReset = false; renderer.info.reset();
       pipeline.render(scene, camera);
       if (window.samples) samples.push([performance.now(), renderer.info.render.calls, renderer.info.render.triangles]);
-      window.review24 = {renderer, scene};""")
+      window.review24 = {renderer, scene, heroes:hero.models};""")
     route.fulfill(status=200, content_type="text/javascript", body=code)
 
 
@@ -69,6 +102,8 @@ def opened(browser, url, **options):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.route("**/floor-024/main.js", instrument)
+    if MG_DIR:
+        page.route("**/floor-024/minigame-flag.js", lambda route: route.fulfill(status=200, content_type="text/javascript", body="export const minigames = true;"))
     waiting, broken = [], []  # for the message only: leaving a page cancels requests too
     page.on("request", lambda r: waiting.append(r.url))
     for done in ("requestfinished", "requestfailed"):
@@ -109,6 +144,16 @@ def check(browser, url, mobile, long_walk):
     page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
     page.route("**/floor-024/main.js", instrument)
     ready(page,url)
+    expect(page.locator("#board")).to_contain_text("強風、湖霧")
+    assert page.evaluate("test24.read().lights > 0")
+    page.evaluate("window.slot=1")
+    page.wait_for_function("test24.read().rain")
+    page.evaluate("window.slot=0")
+    page.wait_for_function("!test24.read().rain && !test24.read().lights")
+    page.evaluate("window.slot=41")
+    if mobile:
+        page.locator("#sound").tap()
+        expect(page.locator("#sound")).to_have_text("音效關")
     cdp = ctx.new_cdp_session(page)
     stick = page.locator("#stick").bounding_box()
 
@@ -154,23 +199,54 @@ def check(browser, url, mobile, long_walk):
         page.keyboard.up("w")
     if not long_walk:
         page.evaluate("test24.teleport(-430,0)")
+    page.wait_for_function("test24.read().flip===1 && test24.read().hand===0")
     if long_walk:
         travel("s","test24.player.x >= 0")
         print("round trip passed",mobile,flush=True)
+    order = ["logbook","buoy"]
+    if mobile:
+        order.reverse()
+    for i,id_ in enumerate(order):
+        page.evaluate("([x,z])=>test24.teleport(x,z)",[-430,0] if id_=="logbook" else [-434,6])
+        action = page.locator("#inspect")
+        expect(action).to_be_visible()
+        if mobile:
+            action.tap()
+        else:
+            page.keyboard.press("f")
+        expect(page.locator("#clueDialog")).to_be_visible()
+        expect(page.locator("#clueClose button")).to_be_focused()
+        if i:
+            expect(page.locator("#clueDialog svg")).to_be_visible()
+        else:
+            expect(page.locator("#clueDialog svg")).to_be_hidden()
+        page.keyboard.press("Escape")
+        expect(page.locator("#clueDialog")).to_be_hidden()
+        ready(page,url)
+        assert page.evaluate("JSON.parse((JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024.bells']).found") == order[:i+1]
+    expect(page.locator("#summary")).to_contain_text("東北步橋")
     assert not errors, errors
-    print("PASS", "touch" if mobile else "keyboard",flush=True)
+    print("PASS", "touch" if mobile else "keyboard", order,flush=True)
     ctx.close()
 
 
 def failures(browser,url):
     page = browser.new_page()
     page.route("**/floor-024/main.js",instrument)
+    page.add_init_script("Storage.prototype.setItem=()=>{throw new DOMException('quota')}")
     ready(page,url)
+    for point in [[-430,0],[-434,6]]:
+        page.evaluate("([x,z])=>test24.teleport(x,z)",point)
+        page.locator("#inspect").click()
+        page.keyboard.press("Escape")
+    expect(page.locator("#summary")).to_contain_text("本次進度未保存")
+    expect(page.locator("#summary")).to_contain_text("東北步橋")
     page.route("**/world/data.json", lambda route: route.fulfill(status=503,body="unavailable"))
     page.goto(url)
     expect(page.locator("output")).to_contain_text("地圖資料讀取失敗 503")
     page.close()
-    print("PASS HTTP 503",flush=True)
+    print("PASS quota and HTTP 503",flush=True)
+
 
 def perf(browser, url, width, height, label):
     """Measure frame intervals at the harbor: 10 s warmup then 60 s sample."""
@@ -179,7 +255,8 @@ def perf(browser, url, width, height, label):
     page.route("**/floor-024/main.js", instrument)
     ready(page, url)
     page.evaluate("test24.teleport(-430,0)")
-    page.wait_for_timeout(2000)
+    page.wait_for_function("test24.read().flip===1")
+    # Inject frame-interval + draw-call collector (reads renderer.info BEFORE autoReset)
     page.evaluate("""() => {
         window._frames = [];
         window._drawSamples = [];
@@ -231,6 +308,11 @@ SHOTS = [
     ("dock", -98, 40, [[-97,3.6,28],[-111,3,54]]),
     ("gate", -124, 1, [[-118,2.6,.5],[-131,4.6,0]]),
     ("grocery", -121.55, -2.3, [[-116.5,2.8,1.6],[-120.2,2.2,-5.9]]),
+    ("smithy", -114, -30.6, [[-109,3.2,-22.6],[-113,2.6,-33.6]]),
+    ("tailor", -69, -30.6, [[-63,2.4,-30.1],[-71,1.8,-33.6]]),
+    ("xmas", 0, 12, [[0,4.5,14],[0,4,-14]]),
+    ("xmas-harbor", -12, 18, [[-12,3.5,18],[-14,1.5,36]]),
+    ("xmas-bridge", 97, -50, [[97,3.6,-50],[97.5,2,-66]]),
     ("north", 0, -40, [[12,2.2,-50],[0,1.4,-50]]),
     ("road", -165, 0, None),
     ("harbor", -426, 1, [[-421,3.4,3.6],[-430,1.9,-3]]),
@@ -240,13 +322,14 @@ SHOTS = [
     ("lookout", 314, -703, [[309.5,3.2,-704],[400,5,-699]]),
     ("isle", 394, -699, [[388,3.4,-694],[400,3,-700]]),
     ("ring", 400, -709, [[391,6.5,-721],[401,2.4,-705]]),
+    ("hero", -165, 0, [[-167.6,2.1,1.5],[-165,1.75,0]]),
 ]
 LIMITS = dict(p95=16.7, calls=120, triangles=1_200_000, textures=180)
 # Includes the hero standing by, and textures that only a compiled shader refers to.
 TEXTURES = """() => {
-  const {renderer,scene} = review24, seen = new Set();
+  const {renderer,scene,heroes} = review24, seen = new Set();
   const add = v => { if (v?.isTexture && !v.isRenderTargetTexture && !v.isDepthTexture) seen.add(v.source); };
-  for (const root of [scene]) root.traverse(o => {
+  for (const root of [scene,...Object.values(heroes()).map(h => h.group)]) root.traverse(o => {
     for (const m of [o.material].flat()) {
       if (!m) continue;
       Object.values(m).forEach(add);
@@ -259,6 +342,12 @@ TEXTURES = """() => {
 }"""
 
 
+def load_both_heroes(page):
+    for key, name in (("2","亞絲娜"),("1","桐人")):
+        page.keyboard.press(key)
+        expect(page.locator("#hero")).to_have_text(name,timeout=60000)
+
+
 def review(browser, url, folder):
     """Day and night stills from fixed cameras, then the frame budget at each place."""
     folder.mkdir(parents=True,exist_ok=True)
@@ -269,7 +358,7 @@ def review(browser, url, folder):
     page.on("response", lambda res: errors.append(res.url) if res.status >= 400 else None)
     page.route("**/floor-024/main.js", instrument)
     page.add_init_script("window.slot = 0")
-    ready(page,url)
+    ready(page,url + "?winter=preview")  # the fir and the city decorations are part of the budget
     for light, slot in (("day",0),("night",24)):
         page.evaluate(f"window.slot={slot}")
         for name, x, z, camera in SHOTS:
@@ -277,7 +366,8 @@ def review(browser, url, folder):
             page.wait_for_timeout(2500)
             page.screenshot(path=folder/f"{name}-{light}.jpg",type="jpeg",quality=88)
     page.evaluate("window.slot=0; window.shotCamera=null")
-    for name, x, z, _ in SHOTS:
+    load_both_heroes(page)
+    for name, x, z, _ in SHOTS[:-1]:
         page.evaluate("([x,z])=>test24.teleport(x,z)",[x,z])
         page.wait_for_timeout(2500)
         page.evaluate("window.samples=[]")

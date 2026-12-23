@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "quest-complete",
+  "title": "任務完成",
+  "purpose": "任務或主線階段完成",
+  "description": "三聲上行的木箱與鐘音，補齊第 24 層的港口三拍。",
+  "original": true,
+  "duration": 0.9,
+  "gain": 0.42,
+  "stackable": false,
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0, "duration": 0.2,
+      "frequency": { "from": 392, "to": 440, "curve": "linear" }, "gain": 0.32,
+      "envelope": { "attack": 0.004, "decay": 0.06, "sustain": 0.24, "release": 0.11 },
+      "filter": { "type": "lowpass", "from": 6200, "to": 3600, "q": 0.8 }
+    },
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0.22, "duration": 0.23,
+      "frequency": { "from": 494, "to": 523, "curve": "linear" }, "gain": 0.34,
+      "envelope": { "attack": 0.004, "decay": 0.06, "sustain": 0.24, "release": 0.13 },
+      "filter": { "type": "lowpass", "from": 7600, "to": 4600, "q": 0.7 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.46, "duration": 0.28,
+      "frequency": { "from": 587, "to": 784, "curve": "exponential" }, "gain": 0.3,
+      "envelope": { "attack": 0.005, "decay": 0.08, "sustain": 0.32, "release": 0.15 },
+      "filter": { "type": "lowpass", "from": 8000, "to": 4800, "q": 0.8 }
+    }
+  ]
+}

@@ -73,10 +73,16 @@ event_boss:
   source_tier: "canon"
   level_band: [65, 72]
   note: "聖誕活動Boss，非守層Boss；正典等級/HP查無"
+  recommended_party_size: 4
+  solo_allowed: true
+  hp_bars: 4
+  hp_per_bar: 20000
+  hp_total: 80000
+  activity_note: "血量為本計畫原創暫定值，待試玩調整；4 條血依 SAO Wiki，小說原文待核對；單人由 AI 夥伴補位"
 quests:
-  - {quest_id: quest-only-one-map, flags_set: [flag_f035_map_sharing_learned]}
-  - {quest_id: quest-weathercock-cheesecake, flags_set: [flag_f035_cheesecake_supply_secured]}
-  - {quest_id: quest-green-cursor, flags_set: [flag_f035_green_cursor_warned]}
+  - {quest_id: quest-only-one-map, flags_set: [flag_f035_map_sharing_learned, flag_f035_map_branch_wait, flag_f035_map_branch_carry, flag_f035_map_branch_messenger]}
+  - {quest_id: quest-weathercock-cheesecake, flags_set: [flag_f035_cheesecake_supply_secured, flag_f035_cheesecake_branch_escort, flag_f035_cheesecake_branch_cheap, flag_f035_cheesecake_branch_forage]}
+  - {quest_id: quest-green-cursor, flags_set: [flag_f035_green_cursor_warned, flag_f035_green_cursor_public, flag_f035_green_cursor_private, flag_f035_green_cursor_silent]}
   - {quest_id: quest-ten-seconds, flags_set: [flag_f035_ten_seconds_understood]}
 world_flags:
   - flag_f035_boss_cleared
@@ -89,6 +95,15 @@ world_flags:
   - flag_f035_labyrinth_entered
   - flag_f035_caravan_node_active
   - flag_f035_tamer_corner_joined
+  - flag_f035_map_branch_wait
+  - flag_f035_map_branch_carry
+  - flag_f035_map_branch_messenger
+  - flag_f035_cheesecake_branch_escort
+  - flag_f035_cheesecake_branch_cheap
+  - flag_f035_cheesecake_branch_forage
+  - flag_f035_green_cursor_public
+  - flag_f035_green_cursor_private
+  - flag_f035_green_cursor_silent
 npcs:
   - {character_id: char-f035-marta-kazami, npc_type: 3, same_name_note: "與55層瑪爾塔不同人"}
   - {character_id: char-f035-jeff-mapkeeper, npc_type: [1, 2]}
@@ -108,4 +123,4 @@ npc_contract_optional:
   - {character_id: char-f035-marta-kazami, aliases: ["瑪塔", "Marta"], appears_when: "always (weathercock_pavilion)"}
   - {character_id: char-f035-jeff-mapkeeper, aliases: ["老傑夫", "Jeff"], appears_when: "always (map_shop_board)"}
   - {character_id: char-f035-rin-tamer, aliases: ["凜", "Rin"], appears_when: "flag_f035_tamer_corner_joined or daytime"}
-  - {character_id: char-f035-simon-silverflag, aliases: ["賽門", "Simon"], appears_when: "after flag_f035_green_cursor_warned or rumor stage"}
+  - {character_id: char-f035-simon-silverflag, aliases: ["賽門", "Simon"], appears_when: "rumor stage or after flag_f035_green_cursor_public / flag_f035_green_cursor_private / flag_f035_green_cursor_silent"}

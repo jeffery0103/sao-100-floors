@@ -2,11 +2,12 @@
 // AI-assisted（Claude），human_curator: @clktease。
 // 模型（wolf-body.js）是距離場取出的一整塊平滑身體＋鬃毛、厚尾、耳殼與發光眼，腳掌踩在地形上，不用球體／膠囊冒充。
 import { createWolfBody } from './wolf-body.js';
+import { USE_TRIPO, wolfModelFactory } from './tripo-models.js';
 import { DESIGN, CHOSEN, scentLevel, shouldStartTracking, windFromVector } from './scent-rules.js';
 
-/** 建一隻狼：平滑身體、頭、耳、尾與動作都在 wolf-body.js。 */
-export function createWolfMesh({ leader = false, seed = 0 } = {}) {
-  return createWolfBody({ leader, seed });
+/** 建一隻狼：平滑身體、頭、耳、尾與動作都在 wolf-body.js。model：Tripo 模型（tripo-models.js），沒有就用程序化身體。 */
+export function createWolfMesh({ leader = false, seed = 0, model = null } = {}) {
+  return createWolfBody({ leader, seed, model });
 }
 
 /**
@@ -19,11 +20,12 @@ export function createPacks(scene, { heightAt }) {
     const wolves = [];
     for (let i = 0; i < total; i++) {
       const isLeader = cfg.leader && i === 0;
-      const mesh = createWolfMesh({ leader: isLeader, seed: wolves.length + cfg.den[0] });
+      const bodySeed = wolves.length + cfg.den[0];
+      const mesh = createWolfMesh({ leader: isLeader, seed: bodySeed });
       const a = rand() * Math.PI * 2, r = 2 + rand() * 5;
       const maxHp = isLeader ? CHOSEN.leaderHp : CHOSEN.wolfHp;
       const w = {
-        mesh, leader: isLeader, extra: i >= cfg.wolves, seed: rand() * 10,
+        mesh, bodySeed, leader: isLeader, extra: i >= cfg.wolves, seed: rand() * 10,
         x: cfg.den[0] + Math.cos(a) * r, z: cfg.den[1] + Math.sin(a) * r,
         heading: rand() * 6.28, speedNow: 0, gait: rand() * 6, lie: 1, sniff: 0, howl: 0,
         slot: i - (total - 1) / 2, ringA: (i / total) * Math.PI * 2, state: 'rest', wanderT: rand() * 8, wx: 0, wz: 0,
@@ -38,6 +40,19 @@ export function createPacks(scene, { heightAt }) {
     }
     return { ...cfg, wolves, mode: 'rest', lowTimer: 0, searchA: 0, aggro: 0, calmT: 0 };
   });
+  // Tripo 模型（血狼、血狼首領）：先用程序化的狼開場，模型載入完再逐隻換掉身體（位置、可見與狀態都在 w 上，不受影響）
+  if (USE_TRIPO) {
+    Promise.all([wolfModelFactory('blood'), wolfModelFactory('alpha')]).then(([blood, alpha]) => {
+      for (const pack of packs) for (const w of pack.wolves) {
+        const old = w.mesh;
+        const mesh = createWolfMesh({ leader: w.leader, seed: w.bodySeed, model: (w.leader ? alpha : blood)() });
+        mesh.group.position.copy(old.group.position); mesh.group.rotation.copy(old.group.rotation);
+        mesh.group.visible = old.group.visible;
+        scene.remove(old.group); scene.add(mesh.group);
+        w.mesh = mesh;
+      }
+    }).catch((e) => console.warn('[f028] 狼的模型載入失敗，沿用程序化的狼', e));
+  }
   let packsHuntAnnounced = false;
   const alive = (w) => w.active && !w.dead;
 

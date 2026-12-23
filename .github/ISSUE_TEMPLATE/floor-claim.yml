@@ -3,6 +3,14 @@ description: "認領艾恩葛朗特 1～100 層中的某一層，成為該層的
 title: "[Floor Claim] 認領第 XXX 層："
 labels: ["floor-claim"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        ### 💡 開發分工溫馨提醒（開始動工前建議先讀）
+        感謝您加入艾恩葛朗特百層共創！目前全塔共用系統正朝**「主程式統一掛載、主力開發夥伴各司其職」**的方向推進（詳見 [PR #630 RFC-0011](https://github.com/waterdolphinkiller/sao-100-floors/pull/630) 與 [公告 Discussion #700](https://github.com/waterdolphinkiller/sao-100-floors/discussions/700)）。為了幫您省下寶貴的時間與 AI Token，建議先這樣安排開發重心：
+        - ✅ **請優先打磨本層核心靈魂**：**地圖地形與城鎮／迷宮環境、材質與場景細節、守層 Boss（外觀／機制／王房）**，以及專屬於本層的劇情、NPC 與機關。
+        - ⏸️ **暫時不建議自行花大量精力重造**：通用招式／劍技框架、玩家人物與通用骨架、戰鬥／角色／不同裝備數值、武器系統、通用 UI／HUD／選單、跨層背包與存檔等共用底層（此外，**全塔共用天空／天氣與共用音樂套件皆已就位**，直接套用 preset 或引用即可，無須重寫天氣或音樂引擎）。
+        - 🤝 **歡迎一起打造共用系統**：等您的個人樓層打磨到一段落後，若對底層架構或共用模組有興趣、有餘力與能力，非常歡迎一起加入全塔共用系統的開發行列！
   - type: input
     id: floor_number
     attributes:
@@ -34,4 +42,6 @@ body:
       label: 共創確認
       options:
         - label: 我已確認此內容為非營利原創同人創作，不含任何官方拆包資源或未授權素材，並同意依 CC BY-SA 4.0 開源釋出。
+          required: true
+        - label: 我已了解全塔共用系統將由主力團隊逐步統一掛載，初期會優先把時間與 Token 聚焦於本層地圖環境與守層 Boss 的打磨。
           required: true

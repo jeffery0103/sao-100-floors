@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-beat",
+ "title": "彈反節拍",
+ "purpose": "彈反節拍",
+ "original": true,
+ "duration": 0.12,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.09,
+   "frequency": {
+    "from": 880,
+    "to": 880,
+    "curve": "exponential"
+   },
+   "gain": 0.08,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.032,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

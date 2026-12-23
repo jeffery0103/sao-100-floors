@@ -4,6 +4,9 @@
 // 可玩核心區（競技場／廣場／賭場台地）由沉積場壓平，不動玩法與碰撞假設。
 
 export const TERRAIN_SEED = 'f007-aegean01';
+import { city2RoadInfo } from './second-city.js'; // 之字路廊切山/避散佈（單向依賴，無循環）
+import { tribulaPathInfo } from './tribula.js';
+import { waystationBranchInfo } from './waystation.js'; // 驛站支路切山/避散佈
 
 // P0 必填控制欄位（寫死數字）
 export const TERRAIN_PARAMS = {
@@ -251,6 +254,16 @@ export function createTerrainField(seed = TERRAIN_SEED) {
       deposition = Math.max(deposition, w * 0.85);
     }
 
+    // 6) 步行路廊切山：之字山路（往 Lectio）與西北山路（往 Tribula）穿過
+    // 山環，路心壓到路面高、兩側漸入山體作切坡（舊版路口被 18m 山體埋住，
+    // 步行通道中斷）。只切路廊，不動核心台地與景觀山體。
+    for (const info of [city2RoadInfo(x, z), tribulaPathInfo(x, z), waystationBranchInfo(x, z)]) {
+      if (info.d >= 11) continue;
+      const w = 1 - smoothstep(3.4, 11, info.d);
+      h = lerp(h, info.y, w);
+      deposition = Math.max(deposition, w * 0.8);
+    }
+
     return {
       height: h, ridge, spur, drainage: channel, moisture, deposition, beach, fracture,
       terrace: terraceBand, talus, islandR: r, mask,
@@ -356,7 +369,8 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // 橄欖樹：緩坡近水密、陡坡稀；核心台地外
   const treePts = sample(eco ? 80 : 150, (x, z, f, slope) =>
     f.height > 0.6 && f.height < 20 && slope < 0.5 && f.deposition < 0.25
-    && Math.hypot(x, z) > 78 && rng() < 0.25 + f.moisture);
+    && Math.hypot(x, z) > 78 && city2RoadInfo(x, z).d > 5.2 && tribulaPathInfo(x, z).d > 4.6 && waystationBranchInfo(x, z).d > 4.6
+    && rng() < 0.25 + f.moisture); // scatter 避步行路廊，樹不落路面
   const trunkIM = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.16, 0.3, 1.7, 6),
     new THREE.MeshStandardMaterial({ color: 0x6e5638, roughness: 1 }), treePts.length);
@@ -380,7 +394,8 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   rng = seededRng(TERRAIN_SEED + ':scatter-rocks');
   const rockPts = sample(eco ? 110 : 200, (x, z, f, slope) =>
     f.height > -0.2 && f.deposition < 0.2 && Math.hypot(x, z) > 74
-    && rng() < 0.15 + f.ridge * 0.7 + slope * 0.4);
+    && city2RoadInfo(x, z).d > 4.6 && tribulaPathInfo(x, z).d > 4.2 && waystationBranchInfo(x, z).d > 4.2
+    && rng() < 0.15 + f.ridge * 0.7 + slope * 0.4); // 岩石避路廊，護石另在路緣
   const rockIM = new THREE.InstancedMesh(
     new THREE.DodecahedronGeometry(0.9, 0),
     new THREE.MeshStandardMaterial({ color: 0xa79a84, roughness: 0.95, flatShading: true }), rockPts.length);
@@ -440,7 +455,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // index.html exploreBlocked 半徑 113 封頂，玩家走不到任一條路線的遠段，無路線碰撞。
   const ROUTES = {
     fairWind: [[26, 34], [30, 52], [18, 66], [-20, 66]],       // 順風：南側海濱平坦帶往西南港灣
-    headWind: [[-30, -34], [-52, -58], [-72, -82], [-88, -104]], // 逆風：西北陡坡
+    headWind: [[-30, -34], [-46, -52], [-58, -70], [-76, -78], [-64, -94], [-84, -101], [-91, -98]], // 逆風：西北之字山路往 Tribula（與 tribula.js TRIBULA_PATH 同源後段）
   };
   const slabPts = [];
   for (const line of Object.values(ROUTES)) {

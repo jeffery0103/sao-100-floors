@@ -956,6 +956,76 @@ export function createCasinoHall(THREE, opts = {}) {
     group.traverse(m => { if (m.isMesh) m.castShadow = false; if (m.userData?.ecoHide) m.visible = false; });
     flickers.forEach((f, i) => { if (i > 0) f.light.visible = false; });
   }
+  // 靜態合批（沿用室外 perfMergeStats 同邏輯；BufferGeometry 手工合併本地化，不依賴 CDN BufferGeometryUtils）：大廳延後建立、室外合批跑時不存在，
+  // 故在此對 hall group 跑同判準。依 (material, castShadow, receiveShadow, 屬性簽名) 分組，
+  // 幾何烘進 group 本地座標合併。排除：NPC、spinners、rouletteBall、sprites（非 Mesh）、
+  // instanced、多材質、透明（保排序）、shader 材質、隱藏件。colliders/interactables 為座標式，不受影響。
+  // rollback：?merge=0（與室外合批同一開關）或 opts.merge=false。
+  const mergeStats = { before: 0, after: 0, mergedMeshes: 0, mergedGroups: 0, disabled: false };
+  const mergedCells = [];
+  const hallMerge = opts.merge ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('merge') === '0');
+  if (!hallMerge) mergeStats.disabled = true;
+  else if (THREE.BufferGeometry && THREE.BufferAttribute && THREE.Matrix4?.prototype?.invert) {
+    group.updateMatrixWorld?.(true);
+    const dynamic = new Set([...spinners, rouletteBall].filter(Boolean));
+    // detectAnimated：動態標記／spinner／輪盤球／NPC 子樹一律排除合併
+    const detectAnimated = (o) => {
+      for (let a = o; a; a = a.parent) {
+        if (a === npcs.group || dynamic.has(a) || a.visible === false || a.userData?.dynamic || a.userData?.animated) return true;
+      }
+      return false;
+    };
+    const groups = new Map();
+    group.traverse(o => {
+      if (o.isMesh && o.visible) mergeStats.before++;
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
+      if (!o.material || o.material.transparent || o.material.isShaderMaterial || o.userData?.noMerge || o.userData?.dynamic) return; // skip dynamic 標記
+      if (detectAnimated(o)) return;
+      const g = o.geometry;
+      if (!g?.attributes?.position?.array || g.morphAttributes?.position?.length) return;
+      if (typeof g.clone !== 'function' || typeof g.applyMatrix4 !== 'function') return;
+      const sig = ['position', 'normal', 'uv', 'color'].filter(a => g.attributes[a]).join(',');
+      const wp = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+      // key = 材質 + 陰影旗標 + 10m 格（保 frustum culling 與距離門檻裁切）
+      const cell = `${Math.floor((wp.x - HALL_CONFIG.center[0]) / 10)},${Math.floor((wp.z - HALL_CONFIG.center[2]) / 10)}`;
+      const key = `${cell}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${sig}`;
+      if (!groups.has(key)) groups.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, sig, cell, items: [] });
+      groups.get(key).items.push(o);
+    });
+    const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    const removed = [];
+    for (const grp of groups.values()) {
+      if (grp.items.length < 2) continue;
+      const parts = grp.items.map(o => {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        return g;
+      });
+      const attrs = grp.sig.split(',');
+      const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+      const merged = new THREE.BufferGeometry();
+      for (const a of attrs) {
+        const itemSize = parts[0].attributes[a].itemSize;
+        const arr = new Float32Array(total * itemSize); let off = 0;
+        for (const g of parts) { arr.set(g.attributes[a].array, off); off += g.attributes[a].array.length; }
+        merged.setAttribute(a, new THREE.BufferAttribute(arr, itemSize));
+      }
+      merged.computeBoundingSphere?.();
+      const m = new THREE.Mesh(merged, grp.material);
+      m.name = 'hall-merged-static'; m.castShadow = grp.cast; m.receiveShadow = grp.receive;
+      m.raycast = () => {}; // 合併格不參與 raycast（互動走座標式 colliders/interactables）
+      m.userData.mergedCell = grp.cell;
+      mergedCells.push(m);
+      m.matrixAutoUpdate = false; m.updateMatrix();
+      group.add(m);
+      mergeStats.mergedMeshes += grp.items.length; mergeStats.mergedGroups++;
+      removed.push(...grp.items);
+    }
+    removed.forEach(o => o.parent?.remove(o));
+    group.traverse(o => { if (o.isMesh && o.visible) mergeStats.after++; });
+    if (typeof console !== 'undefined') console.info('[floor-007 hall] 靜態合批',
+      `${mergeStats.mergedMeshes}→${mergeStats.mergedGroups} 組，mesh ${mergeStats.before}→${mergeStats.after}`);
+  }
   for (const n of npcs.npcs) interactables.push({ id: 'npc-' + n.name, label: `E 與${n.name}對話`,
     pos: [n.x, 1, n.z], npc: n, action: () => onStatus(`${n.name}：「${npcs.talk(n)}」`) });
   function nearestInteract(pos) { // pos: 世界座標 {x,y,z}
@@ -968,7 +1038,7 @@ export function createCasinoHall(THREE, opts = {}) {
     }
     return best;
   }
-  return { group, colliders, interactables, npcs, nearestInteract,
+  return { group, colliders, interactables, npcs, nearestInteract, mergeStats, mergedCells,
     update(t) {
       lastT = t;
       for (const s of spinners) s.rotation.y = t * (t < roulette.spinUntil ? 4.5 : .7);

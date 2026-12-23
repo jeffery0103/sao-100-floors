@@ -10,6 +10,9 @@ cross_floor_thread: "雲帆商隊補給線（建議接力）"
 prerequisites: []
 world_flags_set:
 - "flag_f035_cheesecake_supply_secured"
+- "flag_f035_cheesecake_branch_escort"
+- "flag_f035_cheesecake_branch_cheap"
+- "flag_f035_cheesecake_branch_forage"
 ai_assisted: true
 ai_workflow: "AI 依原作風見雞亭起司蛋糕錨點擴寫原創支線，待層主審校"
 ---
@@ -49,6 +52,20 @@ state_machine:
   initial: "inn_request"
   states: ["inn_request", "branch_escort_caravan", "branch_cheap_supply", "branch_forage", "dinner_service", "resolved"]
 
+  transitions:
+    - {from: "inn_request", to: "branch_escort_caravan", when: "第一幕採集完成，選擇分支 A：等商隊", set_flag: "flag_f035_cheesecake_branch_escort"}
+    - {from: "inn_request", to: "branch_cheap_supply", when: "第一幕採集完成，選擇分支 B：買便宜貨", set_flag: "flag_f035_cheesecake_branch_cheap"}
+    - {from: "inn_request", to: "branch_forage", when: "第一幕採集完成，選擇分支 C：自己採", set_flag: "flag_f035_cheesecake_branch_forage"}
+    - {from: "branch_escort_caravan", to: "dinner_service", when: "護送商隊抵達密歇，食材交給瑪塔"}
+    - {from: "branch_cheap_supply", to: "dinner_service", when: "買下便宜食材，交給瑪塔"}
+    - {from: "branch_forage", to: "dinner_service", when: "採齊新鮮食材，交給瑪塔"}
+    - {from: "dinner_service", to: "resolved", when: "晚餐上桌，與瑪塔對話", set_flag: "flag_f035_cheesecake_supply_secured"}
+  failure_rules:
+    - "玩家撐不住時可撤退回密歇，補給後從該路線起點重試；已選定的路線不可改選。尚未選路線時撤退，則從第一幕重試。HP 歸零依全塔通則處理"
+    - "分支 A 撤退時，商隊退回出發點等待，不會因此損失人員或貨物"
+    - "分支 C 撤退時，已採到的食材保留"
+    - "分支 B 沒有戰鬥；任務完成後自動開啟《綠色游標》"
+    - "中途放棄則本任務失敗，沒有獎勵，也不寫入完成旗標；之後可重新接取，但已選定的路線不變。本層其他任務與樓層推進不受影響"
   branch_costs:
     note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
   sensory_hooks:

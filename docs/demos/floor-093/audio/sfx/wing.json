@@ -1,0 +1,35 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-wing",
+ "title": "翼壓前兆",
+ "purpose": "翼壓前兆",
+ "original": true,
+ "duration": 1.03,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 1,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.208,
+   "envelope": {
+    "attack": 0.25,
+    "decay": 0.3,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 180,
+    "to": 900,
+    "q": 1.2
+   }
+  }
+ ]
+}

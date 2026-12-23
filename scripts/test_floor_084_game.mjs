@@ -110,6 +110,10 @@ try {
     await at(32, -9);
     await press('e');
     assert.match(await page.textContent('#toast'), /觀測記錄 1／3/);
+    await at(80, 0);
+    await page.waitForFunction(() => document.querySelector('#location')?.textContent?.includes('格擋抗側風'));
+    assert.equal(await page.locator('#prompt').isVisible(), false);
+    await page.screenshot({ path: resolve(dest, gpu ? 'wind-bridge-webgpu.png' : 'wind-bridge-compat.png') });
     await at(104, 5);
     await press('e');
     assert.match(await page.textContent('#toast'), /觀測記錄 2／3/);

@@ -1,0 +1,334 @@
+# 第 84 層空間拓撲與座標規格（Floor 84 Spatial Map Spec）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# z = 0 為星穹王城轉移門廣場甲板面；floor_z 是可行走地面高度，top_z 是結構頂部高度
+# Three.js 轉換：X = map.x、Y = map.floor_z、Z = -map.y（北為 -Z）
+# 佈局依層主提供的三張概念圖（images/concept-01..03.webp）：環形鋼甲板城市，中央為可見雲海的雲淵
+# 環上位置以 ring_angle_deg 表示（0° = 正東，逆時針為正，北 = 90°）
+# 標 provisional 的數值待層主實測後定案
+floor: 84
+map_version: "0.2"
+name_zh: "第 84 層：星穹鋼鐵之城"
+name_en: "Floor 84: Astral Steel Citadel"
+strata_act: 8
+human_curator: "@Angus20030"
+ai_assisted: true
+human_review: pending
+human_reviewed: false
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（單位：公尺）"
+  z_zero: "星穹王城轉移門廣場甲板面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+  ring_angle: "0° = 正東，逆時針為正（北 90°、西 180°、南 270°）"
+
+dimensions:
+  diameter_m: 1850.0                  # 對齊 floors/INDEX.md 1.85 km
+  radius_m: 925.0
+  ceiling_z_m: 380.0                  # 對齊 environment.yaml sky_dome_ceiling_height_m
+  outer_shell_ring_m: [860.0, 925.0]  # 外露承重環與格柵外殼帶，不開放行走
+  ring_deck:
+    centerline_radius_m: 690.0
+    width_m: 70.0                     # 內緣 655 m、外緣 725 m
+    deck_z_m: [0.0, 8.0]              # 西側王城 0 m，向東南緩升
+    underdeck_truss_z_m: -30.0        # 甲板下桁架層（外殼檢修層）
+  cloud_abyss:
+    name_zh: "中央雲淵"
+    radius_m: 655.0
+    note: "環甲板內側鏤空，可俯瞰樓層下方雲海；只能經由橋梁與中央平台通行，墜落即離開可玩區"
+
+art_scale_compliance:
+  unit: "1.0 unit = 1.0 meter"
+  corridor_min_width_m: 3.6           # ART_DIRECTION_BIBLE.md 下限；三衡風橋即按此寬度
+  ring_promenade_width_m: 12.0        # 環甲板內側步道，外側為建築帶
+  door_size_m: [1.5, 2.4]
+  boss_arena_diameter_m: 78.0         # 對齊 boss.md
+  male_height_m: 1.72
+  female_height_m: 1.62
+  eye_height_m: 1.58
+
+wind_field_reference:
+  dominant_direction: "NW"            # 對齊 environment.yaml；西北來風，吹向東南
+  dominant_direction_deg: 315.0
+  ring_speed_m_s: [4.0, 7.0]          # 環甲板建築帶擋風
+  bridge_speed_m_s: [8.0, 14.0]       # 雲淵上方無遮蔽，environment.yaml 上限出現在三衡風橋
+  shelter_note: "迎風欄杆後、工棚與配重井內風勢減弱；橋頭機械鐘在轉向前兩聲預告"
+
+concept_art:
+  # 層主提供的概念圖；camera 為推定拍攝位置與朝向（方位角 0° = 北、順時針）
+  - file: "images/concept-01-wind-bridge.webp"
+    view: "站在三衡風橋上望向子午觀星台；左方工棚煙囪、右方鋼冠殿"
+    camera: { x: -15.0, y: -560.0, z: 12.0, heading_deg: 0 }
+  - file: "images/concept-02-aerial.webp"
+    view: "由北側高空俯瞰全城；夕陽在西（畫面右側）"
+    camera: { x: 120.0, y: 1150.0, z: 520.0, heading_deg: 190 }
+  - file: "images/concept-03-side.webp"
+    view: "由南緣外殼側望環甲板與下方桁架、吊塔、鋼冠殿"
+    camera: { x: 80.0, y: -900.0, z: -20.0, heading_deg: 10 }
+
+blueprint_preview:
+  file: "floors/floor-084/assets/map.svg"
+  generated_by: "assets/gen_map.py 依本檔座標程序化繪製（北朝上，等比例俯視，另附高度剖面與概念圖拍攝位置）"
+  fog_of_war_default: "初抵僅解鎖星穹王城與西環；南環以東與雲淵各橋須實地探索，或完成支線〈星圖借據〉取得觀星台風勢記錄後顯示全圖"
+
+zones:
+  - id: "astral-royal-city"
+    recommended_level: "105-106"
+    name_zh: "星穹王城・轉移門"
+    name_en: "Astral Royal City (Teleport Gate)"
+    type: "main_town"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: -598.0, y: 345.0 }   # ring_angle 150°
+    ring_arc_deg: [120, 185]
+    floor_z: 0.0
+    top_z: 46.0                       # provisional：王宮穹頂
+    radius_m: 120.0
+    landmarks:
+      - id: "f84-teleport-gate"
+        name: "轉移門廣場"
+        pos: { x: -598.0, y: 345.0, floor_z: 0.0 }
+      - id: "f84-royal-palace"
+        name: "紅旗王宮（玻璃穹頂、星紋紅旗）"
+        pos: { x: -676.0, y: 137.0, floor_z: 0.0 }
+        provisional: true
+    sightlines: ["子午觀星台巨鏡", "鋼冠殿尖塔群"]
+
+  - id: "rivetfire-workshop"
+    recommended_level: "105-106"
+    name_zh: "鉚火工棚"
+    name_en: "Rivetfire Workshop"
+    type: "outpost"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: -648.0, y: -236.0 }  # ring_angle 200°
+    ring_arc_deg: [192, 212]
+    floor_z: 4.0
+    top_z: 58.0                       # 雙煙囪頂
+    radius_m: 70.0
+    npcs: ["陸鉚（工棚領班）"]
+    landmarks:
+      - id: "f84-twin-chimneys"
+        name: "雙煙囪（西環視覺地標）"
+        pos: { x: -690.0, y: -251.0, floor_z: 4.0 }
+      - id: "f84-scale-bridge-lock"
+        name: "縮尺橋鎖（制動與配重教學裝置）"
+        pos: { x: -625.0, y: -210.0, floor_z: 4.0 }
+        provisional: true
+      - id: "f84-maintenance-hatch"
+        name: "外殼檢修層下行口"
+        pos: { x: -600.0, y: -300.0, floor_z: 4.0 }
+        provisional: true
+
+  - id: "south-ring-promenade"
+    recommended_level: "106"
+    name_zh: "南環步道"
+    name_en: "South Ring Promenade"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -345.0, y: -598.0 }  # ring_angle 240°
+    ring_arc_deg: [212, 268]
+    floor_z: 6.0
+    top_z: 20.0
+    monsters: ["廢鋼甲蟲"]
+    note: "工棚到風橋橋頭的環甲板路段；外側為倉庫帶，內側欄杆直望雲淵"
+
+  - id: "three-balance-wind-bridge"
+    recommended_level: "106"
+    name_zh: "三衡風橋"
+    name_en: "Three-Balance Wind Bridge"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -12.0, y: -385.0 }
+    floor_z: 18.0
+    top_z: 30.0
+    span: { from: { x: -24.0, y: -655.0, floor_z: 8.0 }, to: { x: 0.0, y: -115.0, floor_z: 30.0 } }
+    deck_width_m: 3.6
+    monsters: ["廢鋼甲蟲", "巡梁獵犬"]
+    landmarks:
+      - id: "f84-bridgehead-clock"
+        name: "橋頭機械鐘（兩聲預告風向轉變）"
+        pos: { x: -24.0, y: -655.0, floor_z: 8.0 }
+      - id: "f84-wind-flags"
+        name: "三面風旗"
+        points:
+          - { x: -18.0, y: -520.0, floor_z: 13.0 }
+          - { x: -12.0, y: -385.0, floor_z: 18.0 }
+          - { x: -6.0, y: -250.0, floor_z: 24.0 }
+      - id: "f84-bridge-lanterns"
+        name: "銅製提燈欄柱（每 12 m 一對）"
+        note: "概念圖 1 的雙側提燈與鋼纜扶手"
+      - id: "f84-windward-shelters"
+        name: "迎風欄杆後遮蔽位"
+        note: "每面風旗東南側各一處 6 × 2 m 遮蔽凹位"
+
+  - id: "meridian-observatory"
+    recommended_level: "106-107"
+    name_zh: "子午觀星台"
+    name_en: "Meridian Observatory"
+    type: "landmark"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 0.0, y: -20.0 }
+    floor_z: 33.0
+    top_z: 112.0                      # 巨鏡頂緣
+    radius_m: 95.0
+    npcs: ["岑曜（觀星台值夜員）"]
+    landmarks:
+      - id: "f84-giant-mirror"
+        name: "巨鏡與雙環鏡架（中段視覺地標）"
+        pos: { x: 28.0, y: -6.0, floor_z: 33.0 }
+      - id: "f84-glass-dome"
+        name: "玻璃穹頂觀測廳"
+        pos: { x: -30.0, y: -35.0, floor_z: 33.0 }
+      - id: "f84-armillary"
+        name: "渾天儀立柱"
+        pos: { x: 70.0, y: 30.0, floor_z: 33.0 }
+        provisional: true
+      - id: "f84-parking-pin"
+        name: "停車銷（釋放後配重回中位、打開迷宮外門）"
+        pos: { x: 85.0, y: 20.0, floor_z: 33.0 }
+        provisional: true
+
+  - id: "counterweight-shaft-labyrinth"
+    recommended_level: "107"
+    name_zh: "配重井迷宮"
+    name_en: "Counterweight Shaft Labyrinth"
+    type: "labyrinth"
+    zone_tag: "labyrinth"
+    safe_zone: false
+    center: { x: 300.0, y: 170.0 }
+    floor_z: 33.0
+    top_z: 78.0                       # 吊塔門架頂
+    radius_m: 110.0
+    note: "概念圖 2、3 中的下沉圓形井，井口跨一座門形吊塔，懸掛圓柱配重"
+    landmarks:
+      - id: "f84-gantry-weight"
+        name: "門形吊塔與圓柱配重"
+        pos: { x: 300.0, y: 170.0, floor_z: 33.0 }
+    levels:
+      - { level: "L1", name: "井口外門與上平台", floor_z: 33.0, corridor_width_m: 5.0 }
+      - { level: "L2", name: "升降槽環形看台（煞車燈號）", floor_z: 5.0, corridor_width_m: 4.0 }
+      - { level: "L3", name: "井底制動層", floor_z: -25.0, corridor_width_m: 4.0 }
+      - { level: "L4", name: "東側登坡棧道與殿前廳", floor_z: 42.0, corridor_width_m: 4.5 }
+
+  - id: "hull-maintenance-deck"
+    recommended_level: "106-107"
+    name_zh: "外殼檢修層"
+    name_en: "Hull Maintenance Deck"
+    type: "hidden_area"
+    zone_tag: "field"
+    optional: true
+    safe_zone: false
+    center: { x: -100.0, y: -683.0 }  # 南環甲板正下方
+    ring_arc_deg: [200, 300]
+    floor_z: -30.0
+    top_z: -6.0
+    corridor_width_m: 3.6
+    monsters: ["失控吊籠監工（精英）"]
+    note: "概念圖 3 甲板下方點燈的桁架層；沿南環下緣東行，再由桁架天橋接到配重井井底"
+    landmarks:
+      - id: "f84-trapped-cage"
+        name: "受困吊籠與工人"
+        pos: { x: 173.0, y: -668.0, floor_z: -30.0 }
+        provisional: true
+      - id: "f84-truss-catwalk"
+        name: "雲淵下桁架天橋"
+        points:
+          - { x: 345.0, y: -598.0, floor_z: -30.0 }
+          - { x: 300.0, y: 60.0, floor_z: -25.0 }
+      - id: "f84-return-ladder"
+        name: "回程梯（修復後形成捷徑）"
+        pos: { x: 300.0, y: 60.0, floor_z: -25.0 }
+        provisional: true
+
+  - id: "steel-crown-hall"
+    recommended_level: "108"
+    name_zh: "鋼冠殿（守層 Boss 房）"
+    name_en: "Steel Crown Hall (Floor Boss Room)"
+    type: "boss_arena"
+    zone_tag: "boss_room"
+    safe_zone: false
+    center: { x: 488.0, y: 488.0 }    # ring_angle 45°
+    floor_z: 42.0
+    top_z: 98.0                       # 尖塔群頂
+    diameter_m: 78.0
+    radius_m: 39.0
+    boss: "星穹鋼鐵帝王"
+    note: "概念圖中的尖塔要塞；西側大階梯面向配重井，正門懸星紋紅旗"
+    mechanics_geometry:
+      load_pillars: 4
+      load_pillar_angles_deg: [45, 135, 225, 315]
+      outer_ring_platforms: 2
+      inner_ring_radius_m: 14.0       # 固定內環，保留撤退路線
+      rally_points: ["北側齒紋地面", "南側齒紋地面"]
+      brake_handle: { x: 488.0, y: 520.0, floor_z: 42.0 }
+      grand_stair: { x: 440.0, y: 455.0, floor_z: 20.0 }
+    landmarks:
+      - id: "f84-cold-gear-ring"
+        name: "冷色齒環（終點視覺地標）"
+        pos: { x: 488.0, y: 488.0, floor_z: 42.0 }
+
+  - id: "east-sky-stairs"
+    recommended_level: "108"
+    name_zh: "東側天梯（往第 085 層）"
+    name_en: "East Sky Stairs (to Floor 85)"
+    type: "exit"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: 706.0, y: 408.0 }    # ring_angle 30°，外緣拱門陽台
+    floor_z: 45.0
+    top_z: 380.0
+    unlock: "擊敗星穹鋼鐵帝王後解除封鎖"
+    landmarks:
+      - id: "f84-sky-arch"
+        name: "外緣拱門"
+        pos: { x: 706.0, y: 408.0, floor_z: 45.0 }
+
+  - id: "north-ring-sealed"
+    recommended_level: "108"
+    name_zh: "北環封鎖段"
+    name_en: "North Ring (Sealed)"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 0.0, y: 690.0 }      # ring_angle 90°
+    ring_arc_deg: [45, 120]
+    floor_z: 10.0
+    top_z: 24.0
+    unlock: "守層機械以橋鎖封住此段；擊敗星穹鋼鐵帝王後開放，成為王城與鋼冠殿之間的回程環路"
+
+routes:
+  # distance_m 依 path 折線與環弧計算（環甲板中心線半徑 690 m）；walk 1.4 m/s、run 3.8 m/s，迷宮另加攀爬時間
+  - { from: "astral-royal-city", to: "rivetfire-workshop", distance_m: 602, walk_s: 430, run_s: 160, path: "ring 150°→200°", note: "沿西環甲板南行，外側為王宮與街屋" }
+  - { from: "rivetfire-workshop", to: "three-balance-wind-bridge", distance_m: 819, walk_s: 585, run_s: 215, path: "ring 200°→268°（南環步道）", note: "到橋頭機械鐘為止" }
+  - { from: "three-balance-wind-bridge", to: "meridian-observatory", distance_m: 541, walk_s: 390, run_s: 145, note: "3.6 m 鋼格柵橋面跨越雲淵，逆西北陣風須在遮蔽位等停風；橋尾登階上台" }
+  - { from: "meridian-observatory", to: "counterweight-shaft-labyrinth", distance_m: 355, walk_s: 255, run_s: 95, note: "東北連橋；釋放停車銷後迷宮外門才開啟" }
+  - { from: "counterweight-shaft-labyrinth", to: "steel-crown-hall", distance_m: 380, walk_s: 430, run_s: 195, note: "含 L1–L3 下探、L4 東側登坡與殿前大階梯；煞車燈號限制通行時機" }
+  - { from: "steel-crown-hall", to: "east-sky-stairs", distance_m: 235, walk_s: 170, run_s: 62, path: "ring 45°→30°（外緣陽台）", note: "通關後開放" }
+  - { from: "rivetfire-workshop", to: "hull-maintenance-deck", distance_m: 937, walk_s: 670, run_s: 247, optional: true, path: "垂降 34 m 後沿南環下緣 200°→275°", note: "工棚下行口進入甲板下桁架層" }
+  - { from: "hull-maintenance-deck", to: "counterweight-shaft-labyrinth", distance_m: 960, walk_s: 690, run_s: 255, optional: true, shortcut: true, path: "南環下緣 275°→300° 接雲淵下桁架天橋", note: "修好回程梯後，井底與工棚之間形成捷徑" }
+  - { from: "meridian-observatory", to: "astral-royal-city", distance_m: 760, walk_s: 545, run_s: 200, optional: true, return_route: true, note: "星軌回橋：西北向弧形橋，完成巨鏡校準後放下，作為回城捷徑" }
+  - { from: "steel-crown-hall", to: "astral-royal-city", distance_m: 1265, walk_s: 905, run_s: 335, optional: true, return_route: true, path: "ring 45°→150°（北環封鎖段）", note: "通關後開放的回程環路" }
+
+side_quest_points:
+  # 支線〈星圖借據〉的三個觀測點；座標 provisional
+  - { id: "f84-record-forge-outlook", name: "工棚外緣瞭望台", pos: { x: -705.0, y: -300.0, floor_z: 12.0 } }
+  - { id: "f84-record-bridge-tower", name: "風橋中段旗塔", pos: { x: -4.0, y: -385.0, floor_z: 22.0 } }
+  - { id: "f84-record-observatory-deck", name: "觀星台東甲板", pos: { x: 80.0, y: -60.0, floor_z: 33.0 } }
+
+demo_mapping:
+  # docs/demos/floor-084 v1 把主路壓縮成約 248 m 的直線主環（8 m 格），高度也同步壓縮
+  source: "docs/demos/floor-084/src/floor.config.ts（ZONES、SPOTS）"
+  demo_axis: "demo x = 沿主路前進距離；demo z = 主路左右偏移"
+  scale_note: "主路全長約 2,930 m 壓縮為 248 m；環形佈局在 v1 中拉直，南環步道併入工棚段；外殼檢修層併入配重井前的側路（SPOTS.shortcut）"
+  zones:
+    - { map_zone: "astral-royal-city", demo_x_m: [8, 40] }
+    - { map_zone: "rivetfire-workshop", demo_x_m: [40, 72] }
+    - { map_zone: "three-balance-wind-bridge", demo_x_m: [72, 104] }
+    - { map_zone: "meridian-observatory", demo_x_m: [104, 136] }
+    - { map_zone: "counterweight-shaft-labyrinth", demo_x_m: [136, 184] }
+    - { map_zone: "steel-crown-hall", demo_x_m: [184, 232] }
+    - { map_zone: "east-sky-stairs", demo_x_m: [232, 248] }

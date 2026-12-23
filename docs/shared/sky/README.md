@@ -24,8 +24,9 @@
 | `API.md` | 所有公開函式的參考、10 行快速上手、**從 v0.2 升級的注意事項** |
 | `sky-core.js` | 純邏輯（不依賴 three.js）：塔鐘（現實時間、JST）、真實太陽和月亮（真實月相、月球視差）、日月蝕（NASA 表）、真實星表載入與「旋轉＋鏡像」、用 HR 編號定義星座、流星雨、層高與外緣模型、預設合併與驗證、大氣散射的 CPU 版 |
 | `sky-render.js` | three.js（WebGLRenderer、WebGL2 GLSL）：天空 shader、sky-view LUT、星點、月亮、太陽、日月蝕、雲、極光、流星、雨雪、星座線、畫質分級、給樓層的燈光與霧、天空的環境光照（PMREM）、遮擋區的占位網格 |
+| `sky-sleigh.js` | 聖誕雪橇的剪影，只有 12/24～12/26 才會載入，見「節日小彩蛋：聖誕雪橇」 |
 | `sky-preset.schema.json` | 樓層預設的 JSON Schema（draft 2020-12） |
-| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例；第 68 層草案沿用中，最後由層主決定）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
+| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例，示範長夜與紅月，非第 68 層定案）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生。網站部署時會自動重產，樓層改了天幕高度不用自己重跑 |
@@ -166,6 +167,25 @@ sky.showConstellations('f080', true);                             // 星圖打�
 
 示範頁的星座線與名稱是對照用的輔助線，預設關閉，面板上可以打開（或網址加 `?lines=1`）。
 
+### 節日小彩蛋：聖誕雪橇（12/24～12/26）
+
+每年 12/24 00:00 到 12/26 24:00（UTC+9），天邊每隔幾分鐘有一架聖誕雪橇剪影慢慢飛過，寬約 10°，高度角約 10～20°，一次約 26～38 秒。用這套天空的樓層預設就有，不用改程式；不想要的樓層這樣關掉：
+
+```js
+new AincradSky({ renderer, scene, camera, preset, sleigh: false });   // 或之後呼叫 sky.setSleigh(false)
+```
+
+- **看現實時間**，不看樓層傳給 `update()` 的塔鐘：把時間固定或加速的樓層，活動日期一樣準，飛行也不會變快。同一刻每一層看到的是同一趟、同一個方向。
+- 剪影畫在最遠處，地形、建築和樓層自己的不透明天幕都會擋住它。單色、不發光，白天是比天空暗很多的灰，晚上是比天空亮的淺灰。
+- 「減少閃爍」（`reduceFlicker`）開著時不出現；`freezeAnimation()` 固定動畫時也不出現，所以回歸截圖不受日期影響。
+- 平常日子不下載、不建立、不繪製，每幀只看一次時間。載入或執行出錯時在 console 留一則警告，天空照常。
+- 測試時可以指定時刻。例如在 sky-lab 的 console 從 12/24 20:00 開始跑：
+
+```js
+const t0 = __skyLab.jst(2026, 12, 24, 20), s = Date.now();
+__skyLab.sky.setSleigh(true, () => t0 + Date.now() - s);
+```
+
 ### 示範頁的網址
 
 sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（「複製連結」按鈕）；「截圖」下載目前畫面的 PNG。只記跟預設不同的地方：
@@ -248,6 +268,14 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
   - v0.2 每幀累加，速度約 720 m/s，太快了，而且每個頁面從開啟那一刻起算，彼此不同步。
   - 雲的雜訊改成有週期的 value noise。風造成的位移在 CPU 端用雙精度算，每個 octave 分別對週期取模，所以多年後也沒有浮點誤差。
   - `sky.wind` 提供各層此刻的風向和風速；API：`windAt()`、`windDisplacementM()`、`WIND_LAYERS`。
+- **雲的畫法（`clouds.style`）**：雲有撕碎的邊緣，也分得出受光面和背光面。畫法參考第 43 層的天空（`docs/demos/floor-043/sky.js`，@waterdolphinkiller，MIT，見 `CREDITS.md`）：粗的雜訊決定雲在哪裡，細的雜訊沿著它撕開邊緣，再看粗雜訊往光源方向是升還是降，決定亮面和暗面。
+  - **想換回原本柔和的雲**：樓層的 preset 寫 `"clouds": { "style": "soft" }`，每一種畫質都會用原本的畫法。沒寫就是 `"sculpted"`（新的畫法）。執行中會用 `setPreset()` 換 preset 的樓層，每一份都要寫，漏寫的那一份會切回新的畫法。
+  - 影響兩個地方：天幕上樓層自己的雲（每一種畫質）、從第 1～50 層外緣往上看的主雲層雲底（只有 high、medium）。從上面看的雲頂、雲海、雲層中的霧都沒有改。
+  - `coverage`、`density`、`color`、`speed`、`windDeg`、`altitudeM` 的意思不變。`high`、`medium` 的雲量大致相同；手機畫質以前偏少，現在和電腦一致（`mobile`、`coverage` 0.45 時，平均從約 14% 變成約 22%）。雲一樣跟著塔鐘和風走。
+  - 星星、太陽、月亮被雲遮住的地方，跟著新的形狀。
+  - 只寫 `style` 不算改了天幕的外觀：天幕仍然是真實天空（見下方「天幕預設就是真實天空」）。
+  - 執行中用 `setPreset()` 換 `style` 會重編 shader，跟換畫質等級一樣會頓一下。樓層自己呼叫 `renderer.compileAsync()` 預熱時，等它結束再換：換 `style` 會丟掉舊的星空材質，three.js 還在等它編譯的話會丟出錯誤。`setQuality()` 也會換掉同一批材質，一樣等預熱結束再呼叫。
+  - 截圖：`screenshots/clouds-soft-vs-sculpted.webp`（左邊 `soft`，右邊 `sculpted`；上面兩組是天幕的雲，下面兩組是主雲層的雲底）。這份說明的其他截圖拍的是原本柔和的雲。
 - **外緣的兩層雲（v0.3）**：塔外的雲有兩層，來源不同，分開說明。
   - **雲海（第 1 層下方）：依原作第 1 集結局的描寫（二手資料，未核對原文）和世界觀憲章 §1。** 艾恩葛朗特浮在一片雲海之上，第 1 集結局，城崩落時沉進下方的雲海。憲章的說法是「走到每層外緣時，能看到雲海」（`lore/world-charter.md` §1）；另參考首頁全塔圖。
     - 雲海是一整片被陽光照亮的白色雲海，在第 1 層地面下方約 1.6 km。
@@ -266,7 +294,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
     - **剛出雲頂（第 76～80 層左右）**：雲頂就在外緣下方，像一片很近的雲海（第 76 層在下方 160 m），頭頂非常清澈。雲海會把陽光往上反射，照亮樓層的底面。
     - **更高（第 81 層以上）**：雲頂越來越遠（第 90 層在下方約 4 km）。雲頂以上的空氣乾淨，因為氣膠被壓在雲頂以下，所以天空更深藍、星星的消光更小：Mie 濁度從 1 漸降到 0.3，星的消光降到約 0.65 倍。
   - 天幕（投影）不受影響，仍然照各層 preset 顯示；外緣看到的才是真實的雲。
-  - 畫質分級：主雲層雲底的細節在 high／medium 多兩個 octave；low／mobile 只用 3 個 octave。
+  - 畫質分級：主雲層雲底撕碎的邊緣只有 high／medium 有；low／mobile／minimal 只用 3 個 octave 的柔和畫法。
   - 截圖：`screenshots/cloud-layer-rim-f22-f60-f77-f90.webp`，含第 22 層往上看和往下看。
 - **日月蝕（v0.3）**：
   - 依 NASA 公開的 2001～2100 年日月蝕表（`data/eclipses.json`，見 `CREDITS.md`），到時刻全塔一起看到。
@@ -408,13 +436,13 @@ const visible = pole.el > edgeEl;                              // false：從懸
 
 | 區塊 | 作用 |
 |---|---|
-| `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
+| `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。以樓層中心為原點，`center` 的 `x`、`z` 各在 ±10,000 km（±1e7 m）內，長、寬及各半徑最多 10,000 km（1e7 m）。超過任一上限的區域會回報並略過（顯示卡用 32 位元浮點數，太大的值到了著色器會變成無限大）；`rotationDeg` 可以寫任何角度。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
 | `dome.edgeFeatherM` | 天幕的邊在天幕平面上淡出到外緣天空的寬度（公尺，預設 250） |
 | `dome.edgeFadeDeg` | 天幕跟外緣是同一時刻時，再從邊往內依「看過去的角度」淡入（預設 8°，0 是關掉）。低天幕的邊靠近地平線，固定公尺數在畫面上只剩一條線，所以加上角度。最寬只到該區寬度的 1/4（圓盤是半徑的一半），窄環和天窗中間仍是完整的天幕；`blocked` 區和鎖時間的樓層不套用 |
 | `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤）。每一種畫質都會畫（`mobile`、`minimal` 也是）；只有漸進載入一開始那 1～3 秒的簡化版天空沒有，完整版淡入後就有。畫面上一格太小時（遠處、低解析度）接縫自己淡掉 |
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
-| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層（`atmosphere.gradient` 至少要有 `day`、`dusk`、`night` 其中一組色，每組至少寫 `zenith`、`horizon` 其中一個（只寫一個時天頂和地平線都用它）；缺的那組借用有寫的：dusk 用 day、night 用 dusk，沒寫 day 時用第一組有寫的；null 是不用漸層）、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風） |
+| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層（`atmosphere.gradient` 至少要有 `day`、`dusk`、`night` 其中一組色，每組至少寫 `zenith`、`horizon` 其中一個（只寫一個時天頂和地平線都用它）；缺的那組借用有寫的：dusk 用 day、night 用 dusk，沒寫 day 時用第一組有寫的；null 是不用漸層）、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風）；`clouds.style` 是雲的畫法，`"soft"` 換回原本柔和的雲（見「雲的畫法」） |
 | `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
@@ -423,6 +451,8 @@ const visible = pole.el > edgeEl;                              // false：從懸
 - 天幕的大氣（`atmosphere.turbidity`）沒寫時跟外緣一樣（主雲層以上的空氣比較乾淨）；寫了就照寫的值。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
 
 **沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
+
+`clouds.style` 是例外：沒有投影區也有作用，因為它也決定外緣主雲層雲底的畫法。
 
 ### 霧隨時刻變化（`fog.densityCurve`）
 
@@ -466,6 +496,8 @@ const visible = pole.el > edgeEl;                              // false：從懸
 **minimal（最低）**：給低階手機的最後一級。天空的 shader 每個像素都要跑（漸層、雲、極光、日月），低階手機的 GPU 卡在填充率（像素數），所以減步數幫助不大，減像素才有用。minimal 把天空畫在一半寬高的小圖（half-float）上再放大，色調映射、樓層的霧和抖色（dither）還是每個像素做；星星、行星、流星、雨雪是點和線，照原本的解析度畫，一樣清楚。代價是雲的邊緣、日月的圓盤比較柔。手機的 GPU 不能畫 half-float 圖時，minimal 會退回全解析度（等同 mobile）。低階手機（見下面「慢的裝置：自動降級」）`detectQuality` 會直接選 minimal；其他裝置要自動降級或玩家自己選才會用到。
 
 **極光（`aurora`）**：極光是一層一層往上疊的切片（`auroraSteps`），每片算 2～3 次雜訊，是天空裡最貴的部分。tier 的 `aurora`：2 = 完整（預設），1 = 便宜版（每片少算光芒閃動那一次雜訊），0 = 不畫。minimal 是 1，而且只疊 5 片。切片少於 16 片的等級（low、mobile、minimal），每個像素的切片位置會隨機錯開一點，原本一條一條的帶狀紋路變成細小的顆粒。極光不是重點的樓層，可以在建立天空前設 `SKY_QUALITY.minimal.aurora = 0`。
+
+**雲的畫法（`clouds`）**：tier 的 `clouds`：2 = 撕碎的細邊緣（粗的雜訊 3 層、細的 5 層），天幕的雲和主雲層雲底都有（high、medium）；1 = 只有較粗的邊緣（細的 2 層），而且只用在天幕的雲（low、mobile、minimal）；0 = 原本柔和的雲。樓層的 preset 寫 `clouds.style: "soft"` 時，每一級都是 0。
 
 每個效果都可以在 tier 裡設成 0 關掉（`twinkle`、`optics`、`nightGlow`），在建立天空之前修改 `SKY_QUALITY`，或之後呼叫 `setQuality()` 重建。
 

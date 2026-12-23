@@ -7,7 +7,7 @@ strata_act: 9
 steel_visibility_percent: 90
 human_curator: "@tommykm"
 ai_assisted: true
-ai_role: "依層主 @tommykm 封板之 v3.0 規格更新感官對比（遮天不規則冷白鋼巨鐘壓迫 × 重慶 8D 無高樓活城 12 地標煙火 × 250° 城外懸崖物資站與方案 B 西荒原極致留白）"
+ai_role: "依層主 @tommykm 實機上線之 DEVLOG v5.8 同步更新（Y=322m 渾天星殿巨鐘 v2.0、深炭板岩×胡桃木×3D 花窗與 12 盞真物理暖光池、v3.1 實心 89 層 30,000 燈海深淵、Lyria 3 三首 D 小調組曲與 224 檔本地空間音場）"
 
 physics:
   gravity_m_s2: 9.81
@@ -36,11 +36,11 @@ climate:
       probability: 0.10
 
 lighting:
-  sky_dome_ceiling_height_m: 220
+  sky_dome_ceiling_height_m: 322
   sunlight_kelvin_noon: 7400
   sunset_kelvin: 3200
   night_ambient_source: "外環 25 m 無遮蔽平流層深藍星海與青白極光、守燈廊 188 棟矮屋暖窗與 14 條提燈空中天橋（2400K–2700K `#F0A854`）、星火大酒館玻璃穹頂暖光、250° 石拱運輸道連排提燈與下方雲隙映出之向外凸 89 層萬家燈火"
-  steel_castle_visibility: "90% 外露——頭頂 204 m 懸掛遮蔽 65%+ 天空的不規則多軸鏤空冷白鋼／暗黑鍛鐵巨型天文鐘齒輪陣與低垂黑鋼巨擺（純冷鋼零土黃色），與城內低矮石屋及純白大理石柱廊形成窒息尺規反差"
+  steel_castle_visibility: "90% 外露——頭頂 314–322 m（r=626 m 偏南圓盤）懸掛遮蔽 65%+ 天空的 v2.0《蒼穹古紀・渾天星殿巨構》（22 顆哥德開叉 Y 輻條蝕刻巨輪、125 m 長 Ø37 m 星盤八芒巨擺底點 Y=80.5 m、4 座雙排齒輪絞盤＋60 m 鍛鐵巨鏈與螺旋鋼纜），與城內深炭冷青灰板岩胡桃木 3D 花窗矮屋形成極致冷暖尺規反差"
   celestial_light_cycle:
     - phase: "morning"
       name_zh: "晨曦穿齒期"
@@ -122,7 +122,7 @@ sensory_details:
       temperature_feel: "冰冷帶防凍潤滑脂膜，每 12 秒巨擺低點經過時鋼纜出現微幅律動"
       footstep_feedback: "厚重鐵板空響與絞盤棘輪拉弦聲交織"
   soundscape_layers:
-    ambient_bed: "每 12.0 秒自頭頂遮天冷白鋼巨鐘傳來的極低沉 38 Hz 結構心跳「咚——」，疊加平流層清冷長風與 Valheim 風格般孤寂溫暖的極簡遠景氛圍"
+    ambient_bed: "Google Lyria 3 三首 D 小調原木室內樂無縫組曲（Hearthside Vigil / Before the First Snow / Before the Deep Snow，2.5s Crossfade），疊加退居背景 0.40x 之四時段高空寒風、極光底吟與每 12.0 秒由 triggerPendulumBeat() 驅動的 38 Hz 實體巨擺心跳"
     midground_events:
       - "B 區結霜鐵欄上數百枚出征立約青銅名牌隨風碰撞的清脆鈴聲（陣風前 1.2 秒驟密）"
       - "星火大酒館玻璃門與窄巷市集傳出的低沉木質撥弦、麵包坊叫賣、暖湯水汽與黃銅高壓湯爐排氣「嘶——」"

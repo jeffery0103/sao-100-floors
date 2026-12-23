@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "id": "winter-night",
+  "title": "帕納雷澤・冬夜燈會",
+  "scene": "活動限定・主城冬夜灯会",
+  "description": "温暖而缓慢的湖都冬夜三拍；以原创钟铃点缀，不引用现成圣诸运律。",
+  "original": true,
+  "bpm": 72,
+  "timeSignature": [6, 8],
+  "key": { "tonic": "D", "scale": "Dorian" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 48 },
+  "mix": { "lowpassHz": 6400, "echo": { "delayMs": 180, "feedback": 0.15, "mix": 0.11, "stereo": 0.16 }, "targetLoudnessDb": -20 },
+  "instruments": {
+    "lanternBell": {
+      "waveform": "sine",
+      "range": [60, 88],
+      "pan": -0.18,
+      "gain": 0.10,
+      "envelope": { "attack": 0.012, "decay": 0.28, "sustain": 0.18, "release": 0.82 },
+      "filterHz": 7400
+    },
+    "warmPad": {
+      "waveform": "triangle",
+      "range": [45, 76],
+      "pan": 0.08,
+      "gain": 0.095,
+      "envelope": { "attack": 0.65, "decay": 0.45, "sustain": 0.52, "release": 1.15 },
+      "filterHz": 2200
+    },
+    "woodBell": {
+      "waveform": "triangle",
+      "range": [36, 64],
+      "pan": 0.24,
+      "gain": 0.085,
+      "envelope": { "attack": 0.008, "decay": 0.12, "sustain": 0.12, "release": 0.38 },
+      "filterHz": 4100
+    }
+  },
+  "patterns": {
+    "bellA": [[0.25, 74, 0.5, 0.42], [1.5, 77, 0.75, 0.46]],
+    "bellB": [[0, 69, 0.75, 0.40], [1.25, 72, 0.5, 0.44], [2, 76, 0.5, 0.38]],
+    "bellC": [[0.5, 81, 0.5, 0.44], [1.75, 77, 0.75, 0.40]],
+    "bellRest": [],
+    "padA": [[0, 57, 3, 0.28], [0, 62, 3, 0.22]],
+    "padB": [[0, 55, 3, 0.27], [0, 60, 3, 0.21]],
+    "padC": [[0, 53, 3, 0.26], [0, 57, 3, 0.20]],
+    "woodA": [[0, 43, 0.18, 0.34], [1.5, 38, 0.18, 0.28]],
+    "woodB": [[0.75, 45, 0.16, 0.30], [2, 40, 0.18, 0.26]],
+    "woodRest": []
+  },
+  "voices": [
+    {
+      "instrument": "lanternBell",
+      "sequence": ["bellA", "bellRest", "bellB", "bellRest", "bellC", "bellRest", "bellA", "bellRest", "bellB", "bellRest", "bellC", "bellRest", "bellA", "bellRest", "bellB", "bellC"]
+    },
+    {
+      "instrument": "warmPad",
+      "sequence": ["padA", "padA", "padB", "padA", "padC", "padC", "padB", "padA", "padA", "padB", "padC", "padA", "padB", "padC", "padB", "padA"]
+    },
+    {
+      "instrument": "woodBell",
+      "sequence": ["woodA", "woodRest", "woodB", "woodRest", "woodA", "woodB", "woodRest", "woodA", "woodB", "woodRest", "woodA", "woodRest", "woodB", "woodA", "woodRest", "woodA"]
+    }
+  ]
+}

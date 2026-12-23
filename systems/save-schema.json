@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://waterdolphinkiller.github.io/sao-100-floors/schemas/save-schema.json",
-  "title": "SAO 100 Floors Player Save Schema v1.0",
-  "description": "Unified client-side (IndexedDB / portable JSON) and future multiplayer save schema for Aincrad 100-Floor playable prototypes.",
+  "title": "SAO 100 Floors Player Save Schema v1.0 (optional additions, RFC #386)",
+  "description": "Unified client-side (IndexedDB / portable JSON) and future multiplayer save schema for Aincrad 100-Floor playable prototypes. Optional additions to v1.0 (RFC #386): the required v1.0 structure is unchanged; a save that already carries a field with one of the newly defined names must also meet that field's constraints. Writers keep schema_version \"1.0\". The bump to \"1.1\" waits until the #315 fields are ready; \"1.1\" is already accepted for reading. Shared module: docs/shared/aincrad-save/save.js.",
   "type": "object",
   "required": ["schema_version", "player", "progression", "inventory", "world_flags"],
   "properties": {
-    "schema_version": { "type": "string", "const": "1.0" },
+    "schema_version": { "type": "string", "enum": ["1.0", "1.1"], "description": "Keep writing \"1.0\" until the site owner announces 1.1. Never downgrade a newer string." },
     "saved_at_iso": { "type": "string", "format": "date-time" },
     "player": {
       "type": "object",
@@ -76,7 +76,14 @@
               "qty": { "type": "integer", "minimum": 1 },
               "durability": { "type": "integer", "minimum": 0 },
               "enhance_level": { "type": "integer", "minimum": 0, "maximum": 15, "description": "一般裝備上限 +10；+11～+15 只保留給極少數傳說／特殊成品（WEAPONS_AND_GEAR_SPEC、#315 定案）。" },
-              "crafted_by": { "type": ["string", "null"] }
+              "crafted_by": { "type": ["string", "null"] },
+              "category": { "type": "string", "enum": ["equipment", "consumable", "material"], "description": "Inventory tab. Missing = shown under Uncategorized (under Key if key_item is true); never guessed." },
+              "name_zh": { "type": "string" },
+              "name_en": { "type": "string" },
+              "indestructible": { "type": "boolean", "description": "true = has no durability and never breaks. Does not by itself stop the item from being used up, sold, dropped or crafted." },
+              "key_item": { "type": "boolean", "description": "true = quest keepsake that cannot be sold, dropped or consumed by crafting: either an equippable story item created by the shared module (with a category), or older data. Older entries marked true without a category are shown in the Key tab. Keepsakes that cannot be equipped live in top-level key_items[]. false = explicitly an ordinary item." },
+              "from_floor": { "description": "Floor that gave the item; written by the shared module on equippable story items. Not validated for now, so older saves that already use this name still open." },
+              "obtained_at_iso": { "description": "ISO 8601 time the item was obtained; written by the shared module on equippable story items. Not validated for now, so older saves that already use this name still open." }
             }
           }
         },
@@ -93,8 +100,52 @@
     },
     "world_flags": {
       "type": "object",
-      "description": "Persistent cross-floor story and environment flags (e.g., flag_f003_mist_bells_hung).",
+      "description": "Persistent cross-floor story and environment flags (e.g., flag_f003_mist_bells_hung). Naming convention flag_fNNN_snake_case (^flag_f[0-9]{3}_[a-z0-9_]+$): checked by the shared module when a floor writes a flag, not enforced here, so existing v1.0 saves with other key names stay valid.",
       "additionalProperties": { "type": ["boolean", "string", "number"] }
+    },
+    "key_items": {
+      "type": "array",
+      "description": "Quest keepsakes. Cannot be sold, dropped, traded, destroyed, consumed by crafting or lost on death; only a story script may remove one, with a reason (logged in save_meta.key_item_log). Top level, so code that rebuilds inventory cannot erase them.",
+      "items": {
+        "type": "object",
+        "required": ["item_id", "qty"],
+        "properties": {
+          "item_id": { "type": "string" },
+          "qty": { "type": "integer", "const": 1 },
+          "from_floor": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "obtained_at_iso": { "type": "string", "format": "date-time" },
+          "name_zh": { "type": "string" },
+          "name_en": { "type": "string" }
+        }
+      }
+    },
+    "save_meta": {
+      "type": "object",
+      "description": "Bookkeeping written by the shared module.",
+      "properties": {
+        "rev": { "type": "integer", "minimum": 0 },
+        "created_by": { "type": "string", "pattern": "^f[0-9]{3}$" },
+        "written_by": { "type": "string", "pattern": "^f[0-9]{3}$" },
+        "placeholder_player": { "type": "boolean", "description": "true = the player block still holds defaults from a floor without a level system; a floor with one may overwrite it." },
+        "migrated_from": { "type": "string" },
+        "key_item_log": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["item_id", "by", "reason", "at"],
+            "properties": {
+              "item_id": { "type": "string" },
+              "by": { "type": "string", "pattern": "^f[0-9]{3}$" },
+              "reason": { "type": "string" },
+              "at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
     }
+  },
+  "patternProperties": {
+    "^floor[0-9]{3}_world$": { "type": "object", "description": "Floor-private state (e.g. floor015_world). Only that floor reads or writes it." }
   }
 }

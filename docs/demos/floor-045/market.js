@@ -11,7 +11,7 @@ export function buildMarket(scene){
  const cream=0xebdebb,limestone=0xd6bd94,ink=0x203d4a,bronze=0xac7736,gold=0xebb952;
  const pine=0x145966,sea=0x259598,brick=0xb5573f,glass=0x387e90;
  const cube=new T.BoxGeometry(),column=new T.CylinderGeometry(.5,.5,1,12);
- const ball=new T.IcosahedronGeometry(.5,1),arch=new T.TorusGeometry(1,.065,6,20,PI);
+ const ball=new T.IcosahedronGeometry(.5,0),arch=new T.TorusGeometry(1,.065,6,20,PI);
  const objects=new Map();
  let owner=null;
  const batches=new Map(),stamp=new T.Object3D();
@@ -178,7 +178,7 @@ export function buildMarket(scene){
     obj.parts.push({m,i,local:new T.Matrix4().makeTranslation(550-obj.x,0,-1250-obj.z).multiply(matrix)});
    }
   });
-  m.castShadow=g!==cube||parent!==detail;m.receiveShadow=true;m.computeBoundingSphere();m.matrixAutoUpdate=false;parent.add(m);
+  m.castShadow=parent!==detail&&g!==crown;m.receiveShadow=true;m.computeBoundingSphere();m.matrixAutoUpdate=false;parent.add(m);
  }
  function apply(obj,p){
   if(!allowed(obj,p,obj.solid))return false;

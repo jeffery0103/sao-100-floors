@@ -5,16 +5,18 @@ composer_or_curator: "@roblox01011"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
 ai_role: "AI 協助編寫原創編曲規格與生成 Prompt；不使用官方 OST，原作未描寫第 16 層音樂"
-human_curator: "@roblox01011"
+human_curator: "@isc777"
+pioneer_draft: "@roblox01011"
+human_reviewed: true
 ---
 
 # 🎵 第 16 層音樂與聲景規格（Floor 16 Audio Spec）
 
 > 本檔案定義第 16 層配樂藍圖。嚴禁官方商業原聲帶（OST）或無授權音檔；僅提交原創編曲規格與可復現的 AI 作曲 Prompt，歡迎以 CC BY-SA 4.0 提交原創 MIDI / OGG 實現。
 >
-> 整層聲音設計的底層是**水被製造出來的過程**：鹽殼脆裂、蒸餾水滴、濕木凝露、水閘齒輪。玩家不用看水位線，聽滴水密度與鹽塵高頻就知道自己在熱原、城鎮還是濕木林。
+> 野外以鳥叫的多寡提示危險，見第 2 節。城鎮聲音的底層是**水被製造出來的過程**：鹽殼脆裂、蒸餾水滴、濕木凝露、水閘齒輪。玩家不用看水位線，聽滴水密度與鹽塵高頻就知道自己在熱原、城鎮還是濕木林。
 >
-> **水脈動機（全層統一，原創）**：三個音——低敲擊、中水滴、高凝露，間隔為四度與五度，象徵測脈錘、蒸餾槽與葉面凝露。主城是它被市集人聲包住的樣子，濕木林是它被根蛙叫聲接走的樣子，Boss 戰是它被巨鋏脆響敲成警報的樣子。
+> **水脈動機（全層統一，原創）**：三個音——低敲擊、中水滴、高凝露，間隔為四度與五度，象徵測脈錘、蒸餾槽與葉面凝露。主城是它被市集人聲包住的樣子，濕木林是它被根蛙叫聲接走的樣子，換殼隱者的戰鬥則是它被巨鋏脆響敲成警報的樣子。
 
 ## 1. 主城主題曲《配水廣場的清晨》（Veinwell Town）
 
@@ -28,11 +30,11 @@ human_curator: "@roblox01011"
 - **結構與循環點（Loop）**：每時段一個 1:24 無縫循環，三段共用和聲，銅鑼聲作銜接
 - **AI / 編曲參考 Prompt**：`Original medieval fantasy water-ration town theme on a salt flat, lute droplets, recorder three-note motif, viola da gamba pad, soft frame drum, canvas awnings, copper measuring tags, distillation drips, bright heat with cool shade, seamless loop, 96 BPM, 4/4 time, G major`
 
-## 2. 野外氛圍《鹽殼與濕木》（Field — Salt Vein / Wetwood）
+## 2. 野外氛圍《濕木與鹽脈》（Field — Wetwood / Salt Vein）
 
+- **濕木雨林（全層主體，層主 @isc777，Issue #112）**：鳥叫就是危險指標。林緣鳥聲密集；越往北、鱷魚越近，鳥聲一層層抽掉；完全安靜時代表鱷群就在附近。危險最高時加入心跳聲。陽光露臉時有蟲鳴，轉陰時換成雨點打葉。遭遇戰不另起音樂。
 - **鹽原／水脈**：82 BPM · 3/4 拍 · A 大調轉 A 小調色彩。獨奏大提琴長音、稀疏魯特琴、熱風與鹽殼脆響作持續層；水脈動機以地下水聲遠距離出現，離裂縫越近滴水越密，像訊號增強。
 - **濕木林**：72 BPM · 4/4 拍 · D 大調。木笛與弦樂泛音模仿凝露，根蛙叫聲作不規則節奏，樹冠吸收高頻；Dozuchi 接近時加入低頻根道震動，但不直接轉戰鬥音樂——牠還在掘道。
-- **雨林沼澤（社群貢獻：@isc777，Issue #112）**：環境聲隨危險度變化——外圍鳥鳴與凝露滴聲密集，深入沼澤後鳥鳴逐層抽掉，只剩水面倒木吱嘎與鱷群划水聲；鳥鳴驟停即是遭遇前搖，音樂不另起戰鬥層，讓寂靜本身報警。
 - **鹽鏡熱原正午**：旋律被熱浪曬乾，大提琴長音微分音下墜，高頻鹽塵聲接管；踏入濕木林陰影瞬間，鹽塵高頻切斷，只剩凝露與涼風。
 - **結構與循環點（Loop）**：每區 2:00 無縫循環，跨區以風聲與滴水交叉淡化，不設硬切點
 - **AI / 編曲參考 Prompt**：`Sparse salt-flat and wetwood field ambience, solo cello heat haze, salt crust crackling under boots, underground water drips, wetwood condensation and root frogs, a three-note water motif growing clearer near hidden veins, no percussion, seamless loop, 82 BPM, 3/4 time`
@@ -49,12 +51,13 @@ human_curator: "@roblox01011"
 - **結構與循環點（Loop）**：1:04 無縫循環，水位事件音效為獨立觸發層
 - **AI / 編曲參考 Prompt**：`Dark labyrinth ambience inside a salt-gate aqueduct, slow pulse, deep cello tremolo, counterweight chains, sluice gears, salt crust peeling, underground water, a three-note motif stretched across bars and completed only when water level changes, no melody, seamless loop, 62 BPM, E minor`
 
-## 4. 守層 Boss 戰《換殼隱者》（The Strike Hermit — Original Mechanics）
+## 4. 守層 Boss 戰《沒有鳥叫的地方》（鱷魚王琦利克）
 
-> Boss 名稱為 Integral Factor 遊戲版錨點；本層機制與音樂全為。
+> AI 依層主「越危險越安靜」的構想擴寫，已由層主審閱。試玩版目前只有合成音效，沒有這首曲子。
 
-- **Phase 1（鹽殼隱者）**：128 BPM · E 小調。弦樂切分與戰鼓打底，水脈動機改由銅管短促齊奏，每次巨鋏張開時鹽殼脆響作聽覺前搖；斬擊打在鹽殼上的滑開聲被混入打擊組，提醒玩家改打殼縫。
-- **Phase 2（濕木換殼）**：升至 138 BPM，加入根索摩擦與濕木敲擊作節拍；高水位時低頻水流層增厚，降下水位後根索聲變乾脆，玩家用耳朵就能確認水閘是否到位。其中一條根索的摩擦音高異常，正是情報差殺機的聽覺伏筆。
-- **Phase 3（裸核狂奔）**：144 BPM 轉 F# 小調，水脈動機順序倒置（高、中、低），巨鋏脆響與鑿肢敲擊成為主節拍；最後配水的水位驟升驟降期間全曲抽空，只剩水聲與鹽泥吸吮聲，陷鹽泥 5 秒以完整動機銅管齊奏宣告總輸出窗口。
-- **結尾**：Boss 倒下後不接勝利號角，只回到主城主題的魯特琴單音與一聲蒸餾滴水——水照常流，鹽照常結晶，配水廣場明天還要排隊。
-- **AI / 編曲參考 Prompt**：`Epic boss battle against a giant shell-changing hermit crab in a salt aqueduct hall, driving string ostinato, war drums locked to claw cracks and sluice gears, brass stabbing a three-note water motif, salt dust highs and wetwood root friction alternating, sudden silence before shell change, no choir, no magic sparkle, 128 BPM, E minor`
+- **進場前**：鳥叫已經全停，只剩自己的腳步、水聲和心跳。琦利克浮出水面時才響起第一聲低吼。
+- **Phase 1**：92 BPM · D 小調。低音鼓模仿尾巴拍水，大提琴拉長音。咬撕前有水花倒吸聲，尾掃前有一下拍水，音樂在這兩個瞬間讓開。
+- **Phase 2**：琦利克潛水時抽掉所有旋律，只留氣泡聲。玩家靠聲音判斷牠從哪裡出來。
+- **Phase 3**：雨聲蓋過低頻，鼓點加密到 116 BPM，仍不使用合唱或電子音色。
+- **結尾**：不接號角。雨停之後先安靜三秒，再傳回第一聲鳥叫。
+- **AI / 編曲參考 Prompt**：`Tense swamp boss battle, sparse low drums like a tail slapping water, solo cello drones, bubbles and rain, long silences, no choir, no synth, ends with a single returning bird call, 92 BPM, D minor`

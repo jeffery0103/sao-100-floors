@@ -1,7 +1,9 @@
+import {workshop} from './assets/materials/workshop.js'
+import { lampGlass, isLamp } from './assets/materials/palette.js'
 import { valleyRail } from './valley-rail.js'
 import { marketX } from './plaza.js'
 // Metal sections and masonry are baked by span, leaving only the tram in motion.
-export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField, exhibit, form }) {
+export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noiseField, exhibit, form, cityLight }) {
   const { sin, cos, PI: pi } = Math,
     V = T.Vector3
   const blue = 0x243949,
@@ -20,13 +22,18 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
     side: T.DoubleSide,
   })
   metal.onBeforeCompile = (sh) => {
+    workshop(sh,'craft=position;',`
+      float grain=sampleCraft((craft.zy+craft.x*vec2(.57,.86))*1.5,vColor.r>vColor.b*1.5?1.:0.);
+      diffuseColor.rgb*=1.+strength*.54*grain*(1.-lampLit);
+      bump=grain*.0009;
+    `,true)
     sh.uniforms.patinaMap = { value: noiseField }
     sh.uniforms.evening = twilight
     sh.vertexShader =
-      'varying vec3 metalPoint;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n metalPoint=position;')
+      'attribute float lit;varying float lampLit;varying vec3 metalPoint,metalSite;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n metalPoint=position;lampLit=lit;metalSite=(modelMatrix*vec4(position,1.)).xyz;')
     sh.fragmentShader =
-      'varying vec3 metalPoint;uniform sampler2D patinaMap;uniform float evening;\n' +
+      'varying float lampLit;varying vec3 metalPoint,metalSite;uniform sampler2D patinaMap;uniform float evening;\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -40,19 +47,23 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
         .replace(
           '#include <opaque_fragment>',
           `
- if(vColor.r>.95 && vColor.g>.59 && vColor.b<.5)
+ if(lampLit>.5)
  outgoingLight+=vec3(1.,.57,.18)*(.48+1.58*evening);
  #include <opaque_fragment>`,
         )
+    // Stations, tracks and trams take the same street light as the houses.
+    cityLight?.apply(sh, 'metalSite', twilight, true)
   }
   let positions = [],
     colors = [],
+    lit = [],
     indices = []
   const rgb = new T.Color()
   function vertex(v, tint, f) {
     positions.push(v.x, v.y, v.z)
     rgb.set(tint)
     colors.push(rgb.r * f, rgb.g * f, rgb.b * f)
+    lit.push(isLamp(tint) ? 1 : 0)
   }
   function panel(a, b, c, d, tint, shade = 1) {
     const n = positions.length / 3
@@ -66,13 +77,16 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('lit', new T.Float32BufferAttribute(lit, 1))
     geometry.setIndex(indices)
+    geometry.userData.structure='rail'
     geometry.computeVertexNormals()
     const mesh = new T.Mesh(geometry, metal)
     mesh.receiveShadow = true
     parent.add(mesh)
     positions = []
     colors = []
+    lit = []
     indices = []
     return mesh
   }
@@ -126,7 +140,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
     const z = exhibit ? 3.98 * k : 0
     block(0, 0.45, z, 1.57, 0.34, 3.81, shadow)
     block(0, 1.46, z, 1.91, 1.81, 3.74, 0xa63823)
-    block(0, 1.82, z, 1.958, 1.14, 3.78, 0xffde9f)
+    block(0, 1.82, z, 1.958, 1.14, 3.78, lampGlass(0xffde9f))
     block(0, 2.424, z, 2.11, 0.082, 3.91, brass)
     block(0, 2.521, z, 2.19, 0.137, 3.95, blue)
     block(0, 2.653, z, 1.63, 0.147, 3.68, oxide)
@@ -145,7 +159,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
         block(s * 1.013, 1.79, u, 0.044, 0.731, 0.531, 0x18354a)
         block(s * 1.028, 2.03, u, 0.023, 0.149, 0.519, 0x366476)
         block(s * 1.032, 1.927, u, 0.031, 0.042, 0.575, brass)
-        block(s * 1.031, 2.21, u, 0.037, 0.096, 0.521, 0xffd685)
+        block(s * 1.031, 2.21, u, 0.037, 0.096, 0.521, lampGlass(0xffd685))
         block(s * 1.019, 1.345, u, 0.057, 0.066, 0.628, 0x844827)
         if (!door) {
           block(s * 0.97, 0.945, u, 0.045, 0.406, 0.603, 0x6b251e)
@@ -163,7 +177,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
         block(0.61 * s, 1.814, tip, 0.51, 0.91, 0.064, blue)
         block(0.61 * s, 1.994, tip + end * 0.043, 0.499, 0.048, 0.042, brass)
         block(0.621 * s, 0.926, tip, 0.41, 0.337, 0.062, 0x77281b)
-        block(0.621 * s, 0.973, tip + 0.034 * end, 0.194, 0.194, 0.051, 0xffe290)
+        block(0.621 * s, 0.973, tip + 0.034 * end, 0.194, 0.194, 0.051, lampGlass(0xffe290))
         block(0.927 * s, 1.484, tip, 0.047, 1.823, 0.071, brass)
         disc(0.814 * s, 0.402, z + end * 1.24, 0.191, 0.131, shadow)
         disc(0.893 * s, 0.402, z + end * 1.24, 0.102, 0.052, edge)
@@ -176,7 +190,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
       block(0, 1.781, tip + end * 0.041, 0.514, 0.842, 0.053, shadow)
       block(0, 1.006, tip + end * 0.049, 0.479, 0.46, 0.061, 0xba562b)
       block(0, 2.33, tip + end * 0.052, 0.73, 0.213, 0.048, blue)
-      block(0, 2.337, tip + end * 0.083, 0.39, 0.081, 0.031, 0xffd685)
+      block(0, 2.337, tip + end * 0.083, 0.39, 0.081, 0.031, lampGlass(0xffd685))
       block(0, 0.566, tip, 1.93, 0.152, 0.092, steel)
       block(0, 0.41, tip, 0.263, 0.21, 0.202, blue)
     }

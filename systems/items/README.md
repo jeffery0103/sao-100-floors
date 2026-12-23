@@ -31,3 +31,15 @@
    - **迴廊結晶 / 錄影結晶**：本專案設計的稀有結晶。
 
 新增道具或裝備請使用模板 [`../../templates/item-template.md`](../../templates/item-template.md)！
+
+## 🔎 物品索引（唯讀檢查）
+
+全塔通用品放在本目錄，樓層特產留在各層 `floors/floor-NNN/`。要看全塔有哪些 `item_id`、有沒有撞 ID 或缺定義，執行：
+
+```
+python scripts/item_index.py           # 列出索引與警告，不會失敗
+python scripts/item_index.py --json    # 輸出完整索引
+python scripts/item_index.py --check   # 同一 ID 指向兩種不同物品時回傳 1
+```
+
+腳本只讀不寫，不會搬動或改名任何檔案。同一物品在兩處寫成相同名稱不算撞 ID。

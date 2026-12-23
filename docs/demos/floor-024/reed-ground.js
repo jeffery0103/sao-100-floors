@@ -190,14 +190,20 @@ const around = ([x,y],r) => [...Array(16).keys()].map(i => [x+r*Math.cos(i*Math.
   });
 export const middle = [-27.6,1460];
 const way = ({center:[x,y]},r) => { const l = Math.hypot(middle[0]-x,middle[1]-y); return [x+(middle[0]-x)/l*r,y+(middle[1]-y)/l*r]; };
+const wolfRoam = [[-19.8,1463.6],[-19.8,1456.4],[-22.2,1449.8],[-25.9,1451.8],[-29.2,1448.6],[-35.4,1447.4],[-38.4,1449.6],[-40.4,1453.4],[-36.0,1455.0],[-35.8,1459.6],[-40.6,1461.2],[-40.8,1464.2],[-34.6,1465.4],[-34.0,1469.0],[-38.6,1471.6],[-34.4,1473.2],[-29,1470],[-24,1468.2]];
 export const wilds = {
   id:'reed-shore',
   refuge:[[[-19,1457.2],[-14,1457.2],[-14,1458.6],[-2.2,1458.6],[-2.2,1449],[2.2,1449],[2.2,1458.6],[14,1458.6],[14,1463],[2.2,1463],[2.2,1474],[-2.2,1474],[-2.2,1463],[-14,1463],[-14,1464.4],[-19,1464.4]]],
   open:{center:middle,radius:8},
   areas:[
     ...nests.map(n => { const p = way(n,1.7); return {id:'nest-'+n.id,kind:'crab',home:n.center,roam:around(n.center,8),stroll:2.6,spawns:[[...p,facing(p,middle),terrain(...p)]]}; }),
-    {id:'pack',kind:'wolf',home:[-36.5,1453.5],stroll:5,patrol:[[-30,1453],[-26,1458],[-25,1464],[-29.5,1467.5]],roam:[[-19.8,1463.6],[-19.8,1456.4],[-22.2,1449.8],[-25.9,1451.8],[-29.2,1448.6],[-35.4,1447.4],[-38.4,1449.6],[-40.4,1453.4],[-36.0,1455.0],[-35.8,1459.6],[-40.6,1461.2],[-40.8,1464.2],[-34.6,1465.4],[-34.0,1469.0],[-38.6,1471.6],[-34.4,1473.2],[-29,1470],[-24,1468.2]],
+    {id:'pack',kind:'wolf',home:[-36.5,1453.5],stroll:5,patrol:[[-30,1453],[-26,1458],[-25,1464],[-29.5,1467.5]],roam:wolfRoam,
       spawns:[[-36.8,1454.6],[-34.4,1450.6],[-38.2,1452.2]].map(p => [...p,facing(p,middle),terrain(...p)])}
+  ],
+  // Only for the hours of ecology.js: the moths over the wolf ground, and the rare fish out in the open water south of the shore.
+  extras:[
+    {id:'moths',kind:'moth',stroll:4,roam:wolfRoam,spawns:[[-31,1460],[-28,1451],[-33,1462],[-30.5,1456],[-27,1456],[-34,1457]].map(p => [...p,facing(p,middle),terrain(...p)])},
+    {id:'gold',kind:'goldperch',stroll:3,shallow:true,swim:(x, y) => shore(x,y) < -1.2 && y < 1440 ? 0 : null,roam:[[-38,1428],[-22,1428],[-22,1440],[-38,1440]],spawns:[[-30,1434,0,0]]}
   ]
 };
 

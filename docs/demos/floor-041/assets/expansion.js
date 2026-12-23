@@ -1,3 +1,4 @@
+import {attachFinish} from './materials/pbr.js'
 import {streetFurniture} from './street/courts.js'
 import {gateBase, gateDetails} from './architecture/gate.js'
 import {streetLamp} from './street/lamp.js'
@@ -34,6 +35,7 @@ export function modelTools(T,texture) {
     waves ??= waveMosaic(texture,colors=>colors[Math.floor(kit.rand()*colors.length)])
     const coast=buildCoast({...options(context),modelsOnly:true,plant,waves,
       texture:(n,paint)=> n===2048 ? (atlas ??= texture(n,paint)) : texture(n,paint)})
+    attachFinish(coast.paint,'./assets/materials/facade-nr.webp')
     return {...coast,rand:kit.rand}
   }
   return {options,model,twilight}
@@ -60,22 +62,23 @@ export const expansionExhibits=[
     },
   })),
   {category:'九區地標',id:'gate',name:'廣場傳送門',en:'Transfer gate',forms:['標準'],
-    draw({kit,town}) {
+    draw({kit,town,group,tools}) {
       const colors={cream:0xffefcf,stone:0xd9af82,gold:0xd09039,blue:0x225497,iron:0x243d53,brass:0xf4b958}
-      gateBase({...kit,...colors,pot:town.pot,clock:{value:0}})
-      gateDetails({...kit,...colors})
+      const clock={value:0}
+      gateBase({...kit,...colors,pot:town.pot,clock})
+      gateDetails({...kit,scene:group,clock,twilight:tools.twilight})
     }},
   {category:'九區地標',id:'spring',name:'霧泉湯池',en:'Thermal bath',forms:['標準'],
     draw(context) {
       springBasins({...context.tools.options(context),clock:{value:0},lamp:streetLamp(context.kit),
-        level:()=>0,pools:[[0,0,4]]})
+        level:()=>0,pools:[[0,0,4]],live:true})
     }},
   coast('trade-sign','商店吊牌','Trade signs',(m,k,f)=>streetFurniture(m,k).sign(0,0,0,-1.13,f),
     ['鮮魚','陶壺','葡萄']),
   coast('courtyard','街角庭院','Courtyard seating and fountain',(m,k,f)=>streetFurniture(m,k).court(0,0,0,0,f),
     ['花蔭涼棚','雙泉水缽','陶甕長椅']),
   coast('falls','翡翠瀑布','Emerald falls',m=>m.emeraldFalls()),
-  coast('house','山城街屋','Hilltown houses',(m,k,f)=>{
+  coast('house','住宅・山城街屋','Hilltown houses',(m,k,f)=>{
     const [width,depth,floors,x]=[[4.4,4,1,0],[6,4.8,2,3],[7.7,5.6,3,1]][f]
     m.house(x,0,0,width,depth,floors,0,true)
   },['單層小屋','雙層街屋','屋頂露台']),

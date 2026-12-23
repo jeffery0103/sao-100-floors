@@ -1,12 +1,12 @@
 {
   "schema_version": "1.1",
-  "updated_at": "2026-12-18",
+  "updated_at": "2026-12-22",
   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
-    "model_count": 45,
-    "total_glb_mb": 82.29,
-    "total_preview_webp_mb": 4.85,
+    "model_count": 48,
+    "total_glb_mb": 88.96,
+    "total_preview_webp_mb": 4.24,
     "all_models_include_full_pbr_color_textures": false
   },
   "usage_from_floor_demo": {
@@ -14,12 +14,12 @@
     "loader_tip": "Use getSmartGltfLoader() from ../floor-001/glb-rig-loader.js (MeshoptDecoder pre-wired) so every .glb loads with full sRGB BaseColor, Normal, and MetallicRoughness PBR maps."
   },
   "categories": {
-    "npcs": 7,
+    "npcs": 9,
     "monsters": 15,
     "weapons": 8,
     "landmarks": 8,
     "props": 4,
-    "players": 3
+    "players": 4
   },
   "models": [
     {
@@ -246,6 +246,92 @@
         "001-075"
       ],
       "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "npc_blacksmith_marla",
+      "category": "npcs",
+      "name_zh": "鐵匠 Marla（動漫風格）",
+      "name_en": "Marla, Blacksmith (Anime Style)",
+      "path": "docs/shared/models/npcs/npc_blacksmith_marla.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_blacksmith_marla.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_blacksmith_marla.glb",
+      "preview_path": "docs/shared/models/previews/npc_blacksmith_marla.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_blacksmith_marla.webp",
+      "size_kb": 2446,
+      "triangles": 55385,
+      "target_height_m": 1.59,
+      "art_style": "anime-stylized",
+      "joints": 18,
+      "animations": [
+        "Idle",
+        "Talk",
+        "Walk",
+        "Wave"
+      ],
+      "pbr_maps": [
+        "BaseColor (Albedo)"
+      ],
+      "texture_format": "WebP",
+      "compression": "none",
+      "colors_description": "粉紅短髮、米白蓬袖上衣、紅色束腰裙與金邊、深棕圍裙、單手皮手套與長靴",
+      "dominant_palette_hex": [
+        "#BD1532",
+        "#573329",
+        "#F3CEBC",
+        "#67151D"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0",
+      "notes": "原創角色。搭配 docs/shared/anime/anime-material.js 與 docs/shared/outline/outline.js 顯示動漫光影和描線。臉與頭髮改自 VRoid 範例，來源與授權見 scripts/data/README.md。",
+      "look": {
+        "material": "docs/shared/anime/anime-material.js",
+        "hair_outline_hex": "#B8486A"
+      }
+    },
+    {
+      "id": "npc_swordsman_corin",
+      "category": "npcs",
+      "name_zh": "劍士 Corin（動漫風格）",
+      "name_en": "Corin, Swordsman (Anime Style)",
+      "path": "docs/shared/models/npcs/npc_swordsman_corin.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_swordsman_corin.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_swordsman_corin.glb",
+      "preview_path": "docs/shared/models/previews/npc_swordsman_corin.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_swordsman_corin.webp",
+      "size_kb": 1884,
+      "triangles": 40464,
+      "target_height_m": 1.68,
+      "art_style": "anime-stylized",
+      "joints": 18,
+      "animations": [
+        "Idle",
+        "Talk",
+        "Walk",
+        "Wave"
+      ],
+      "pbr_maps": [
+        "BaseColor (Albedo)"
+      ],
+      "texture_format": "WebP",
+      "compression": "none",
+      "colors_description": "薄荷綠頭髮、深藍披肩、青綠開衩外衣與橙邊、深棕手套與長靴、腰間彎刀",
+      "dominant_palette_hex": [
+        "#11334C",
+        "#218486",
+        "#694B3F",
+        "#502D22"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0",
+      "notes": "原創角色。搭配 docs/shared/anime/anime-material.js 與 docs/shared/outline/outline.js 顯示動漫光影和描線。臉與頭髮改自 VRoid 範例，來源與授權見 scripts/data/README.md。",
+      "look": {
+        "material": "docs/shared/anime/anime-material.js",
+        "hair_outline_hex": "#3F8A86"
+      }
     },
     {
       "id": "monster_frenzied_boar",
@@ -1323,6 +1409,58 @@
       "compression": "none",
       "floors_usable": [
         "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_kirito_floor001",
+      "category": "players",
+      "name_zh": "桐人（第 1 層進入狀態・初期冒險者）",
+      "name_en": "Kirito (Floor 001 Entry State — Starter Outfit)",
+      "path": "docs/shared/models/players/hero_kirito_floor001.glb",
+      "relative_from_demo": "../../shared/models/players/hero_kirito_floor001.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_kirito_floor001.glb",
+      "low_detail_path": "docs/shared/models/players/hero_kirito_floor001_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_kirito_floor001.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_kirito_floor001_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_kirito_floor001.webp",
+      "size_kb": 1423,
+      "triangles": 32500,
+      "joints": 0,
+      "animations": [],
+      "low_detail_triangles": 12000,
+      "target_height_m": 1.7,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "ORM (AO + Roughness + Metallic)",
+        "Normal"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, ORM 1024px, Normal 1024px; low detail all 1024px)",
+      "compression": "EXT_meshopt_compression + EXT_texture_webp",
+      "art_style": "anime-stylized",
+      "outfit_state": "floor-001-entry-starter",
+      "colors_description": "第 1 層剛進入起始之鎮的初期輕裝狀態：深炭黑碎髮、桃膚色、深灰藍長袖圓領上衣、銀白半身輕胸甲與灰銀窄滾邊、棕色斜跨胸帶（含圓角銀扣與縫線）、棕色皮革腰帶與銀色方扣、背部對稱雙皮革腰包（各附居中銀色暗扣）、深棕露指手套、深炭灰長褲、灰褐翻口長靴與深褐鞋底。",
+      "dominant_palette_hex": [
+        "#3E3B39",
+        "#516E8A",
+        "#D2D7DC",
+        "#745542",
+        "#37383B",
+        "#5E554D"
+      ],
+      "features": [
+        "第 1 層進入狀態（起始之鎮初期冒險者造型，無黑風衣／無披風，還原初期輕裝）",
+        "4K 烘焙來源降採樣之完整三通道 PBR（BaseColor + ORM[AO/Roughness/Metallic] + Normal，法線強度 0.85）",
+        "分區材質質感：啞光布料(0.86-0.88)、緞面銀白胸甲(rough 0.50/metal 0.16)、半光皮革(0.56-0.62)、高亮金屬扣具與腰包暗扣(0.24-0.25/0.92)",
+        "對稱雙背部腰包（各配居中銀色暗扣）、胸帶縫線與圓角扣環、露指手套指節分層、靴口翻折陰影與深褐鞋底",
+        "精修動漫臉部與頭部：深灰藍虹膜雙高光眼眸、眉型與微笑唇線、C 型立體耳朵、V 型鬢角與後頸鋸齒髮梢、耳後頸側無破面",
+        "單網格單材質純標準 glTF 2.0，身高 1.70 m、居中貼地(minY=0)，含 POSITION/NORMAL/TEXCOORD_0/TANGENT",
+        "雙精度版本：近距版 32,500 面(1.39 MB) + 遠距 LOD 版 12,000 面(0.72 MB)，靜態未綁骨可接 shared/models/rig-loader.js GPU 11 骨自動綁骨"
+      ],
+      "notes": "本版本為桐人「第 1 層進入狀態」初期造型（靜態未綁骨，joints=0）；若需已綁 46 骨的黑衣劍士造型請改用 hero_kirito.glb 或 docs/demos/floor-001/models/player_swordsman.glb。",
+      "floors_usable": [
+        "001",
+        "001-010"
       ],
       "license": "CC BY-SA 4.0"
     },

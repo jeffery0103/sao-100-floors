@@ -41,14 +41,21 @@ persona:
   home_floor: 31
   is_ai_npc: false
   speech_style: "溫和精明、語帶笑意；開價前先分清免費傳聞與 300 Col 座標情報，對老主顧會壓低聲音點撥關鍵"
-  knowledge_scope: ["灰石鎮住客與夜間出入紀錄", "三大陣營交涉門道與第二幕談判內幕", "古森琥珀商路與雙秤雜貨鋪庫存", "偽造雙徽火漆的貨箱來源"]
+  knowledge_scope:
+    knows:
+      - "灰石鎮住客與夜間出入紀錄"
+      - "三大陣營交涉門道與第二幕談判內幕"
+      - "古森琥珀商路與雙秤雜貨鋪庫存"
+      - "偽造雙徽火漆的貨箱來源"
+    does_not_know:
+      - "雙徽殿堂 Boss 內部階段機制與 LA 掉落物雙徽平衡之戒的屬性"
   values: ["帳本分生熟、買賣講規矩", "不賣普通住客的隱私", "絕不讓黑市徹底壟斷城鎮救命結晶"]
   daily_routine:
     morning: "櫃檯結算房費、向剛比完試劍會的玩家兜售早間情報"
     afternoon: "核對雙秤雜貨鋪與商會車隊帳目、處理後巷貨箱事宜"
     evening: "點亮旅宿防風油燈、主持中立商會招攬會談"
   morality_and_affinity_thresholds:
-    - {condition: "morality_f031 <= -50 (橘名犯罪代碼)", reaction: "禮貌但堅決拒絕提供正規住宿，僅允許在門廊支付 300 Col 購買基礎傳聞"}
+    - {condition: "morality_f031 ≤ -50 (橘名犯罪代碼)", reaction: "禮貌但堅決拒絕提供正規住宿，僅允許在門廊支付 300 Col 購買基礎傳聞"}
     - {condition: "morality_f031 in [-19, 100] & trial_honorable_or_tactical", reaction: "主動發出中立商會招攬邀請，並開放專屬支線《古森琥珀的商路博弈》"}
     - {condition: "affinity_merchant >= 25", reaction: "解鎖第二幕高階談判暗語，雙秤雜貨鋪與一般補給品享 -15% 折扣"}
   dialogue_hooks:

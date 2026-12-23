@@ -56,8 +56,9 @@ human_curator: "@SYZBZ"
 | 🔶 配樂四階段動態層（設計已完成，stem 音檔待拆） | 四階段動態 stem 切換設計已補入 `audio.md` 第 5 節；現有四首原創配樂是單一循環，仍需依設計拆成晨影／正午／昏影／夜幕四層可疊加的 stem，讓 Demo 隨循環混音 | `audio/`，附 MIDI＋OGG | 動機 D4→G4→D5 不變；四層同 BPM／調性可無縫疊加；原創並揭露製作方式 |
 | sao-vfx 接入 | 查證 `docs/sao-vfx.js` 全站碎裂／游標特效 API，接入 3D Demo 的 Boss 碎裂與系統公告，失敗 fallback 現有粒子 | `docs/demos/floor-020/3d.html`（相對路徑 import，不複製檔案） | API 以實際檔案為準不猜測；載入失敗不白屏；CI 紅線全過 |
 | ✅ 共用 BGM 接入（已完成，2026-12-16） | 依 Discussion #340 以 `BgmCrossfader`（`../../shared/audio/bgm-player.js` 相對路徑 import、不複製 ogg）掛本層四首專屬配樂 town/plains/combat/boss，2D/3D 皆已接入，失敗 fallback 自製切歌/程序合成 | `docs/demos/floor-020/3d.html`＋`index.html` | unlock 綁開始鈕；M 靜音一併控制；本地預覽 fallback 不白屏 |
-| 🔶 共用天空 v0.2 接入（夜幕已接，preset 待上游登記） | 依 Discussion #340 動態 import `AincradClock`＋`AincradSky`，夜幕時段接真實星表/月相/IMO 流星雨（全塔同步），白天維持人工日晷光循環權威；preset 草稿 `demo/sky-preset-floor-020.json`，上游應放 `docs/shared/sky/presets/floor-020.json` 並於 index.json 登記 | `docs/demos/floor-020/3d.html`＋preset JSON | applyLighting 夜幕混合權重不改影子判定；失敗 fallback 程序星空；**v0.3 意見徵求至 2026/12/19**，歡迎到 Discussion #340 提本層需求（如 dome 遮擋欄位） |
-| ✅ Cardinal The Seed NPC 接入（已完成，Issue #514） | 四張 NPC 卡 persona.knowledge_scope 改 knows/does_not_know、daily_routine 改 Seed 四時段 morning/afternoon/evening/night（對應晨影/正午/昏影/夜幕），不改劇情；schedules.md 轉換器端待辦不在本層範圍 | `npcs/npc-*.md` | YAML 可解析；knows 為原卡既有已知、does_not_know 為卡面明示盲區；與 schedules.md 對齊 |
+| ✅ 共用天空 v0.2 接入（夜幕已接，preset 已上游登記 PR #349） | 依 Discussion #340 動態 import `AincradClock`＋`AincradSky`，夜幕時段接真實星表/月相/IMO 流星雨（全塔同步），白天維持人工日晷光循環權威；preset 已依 schema 上游 `docs/shared/sky/presets/floor-020.json` 並於 index.json 尾端登記（PR #349 合併）；夜幕進出以本地 weight 平滑混合 hemi/fog（weight 不傳共用 API） | `docs/demos/floor-020/3d.html`＋preset JSON | applyLighting 夜幕混合權重不改影子判定；失敗 fallback 程序星空；runtime 時間/天氣覆寫需求見下方 S04 列 |
+| 🔶 S04 runtime 時間/天氣覆寫 API（上游提案支援，待共用模組實作） | yuna1212-a 於共用天空討論提案 runtime 覆寫（第 6 層 preset lock dusk、天氣按鈕與共用穹頂不一致）；第 20 層同為需求方：白天人工日晷光循環權威（影子即地圖與時鐘，不可被真實太陽覆寫）、僅夜幕接共用天空星空/月相/流星雨，目前以本地 weight 混合 hemi/fog 權宜。S04 作者已提出 `setEnvironmentOverride` 回傳 handle、`release()` 平滑交還與 `maxS` 保險的設計方向；第 20 層支援留言已貼出於 Discussion #340，scope 立場選 `dome`（覆寫只影響本層穹頂顯示，不動全塔同步的真實時刻/天氣，流星雨與月相跨層同步保持權威），並願當第二驗證樓層 | 上游 `docs/shared/sky/`（本層僅提需求與驗收情境，不自行改共用模組） | API 上線後本層改用正式覆寫、移除本地混合權宜；白天影子判定不受影響；夜幕進出平滑；舊呼叫 `sky.update(ms,dt)`／`applyLighting({hemi,fog})` 不變 |
+| ✅ Cardinal The Seed NPC 接入（已完成，PR #519 合併、Issue #514 關閉） | 四張 NPC 卡 persona.knowledge_scope 改 knows/does_not_know、daily_routine 改 Seed 四時段 morning/afternoon/evening/night（對應晨影/正午/昏影/夜幕），不改劇情；schedules.md 轉換器端待辦不在本層範圍 | `npcs/npc-*.md` | YAML 可解析；knows 為原卡既有已知、does_not_know 為卡面明示盲區；與 schedules.md 對齊 |
 | ✅ NPC 排程實機（已完成） | 讓 3D Demo 的三位 NPC 依日程在影鐘鎮移動、換位、依時段換對話（搬攤鈴聲報時可一併做） | `docs/demos/floor-020/3d.html` | 移動不穿牆不擋主路線；對話泡泡與時段一致；FPS 不明顯下降 |
 | ✅ 空間音訊（已完成） | Web Audio HRTF／混響：石磬報時的方向感、工坊敲擊聲的距離衰減、石門開啟的低頻共鳴 | `docs/demos/floor-020/3d.html` | 戴耳機可分辨方位；M 靜音一併控制；效能可降級關閉 |
 | 🔶 系統選單接入（漸進載入＋fallback 已完成，正式 API 待公布） | 接入全站共用系統選單（`../../shared/aincrad-ui/menu.css`／`menu.js`）：浮動導覽、設定面板、畫質與音量，綁本層遊戲狀態 | `docs/demos/floor-020/3d.html`（相對路徑引用，不複製） | API 以實際檔案為準；載入失敗不影響遊戲；與現有 HUD 不重疊 |
@@ -102,7 +103,7 @@ human_curator: "@SYZBZ"
 
 情報傳聞 `rumors/rumors.md`（8 則、標真偽）、lore 四條（`lore/sundial-history.md`、`lore/surveyors-guild.md`、`lore/thermal-slab.md`、`lore/cross-floor.md` 草稿）、NPC 日程表 `npcs/schedules.md`、怪物圖鑑 `bestiary.md`、地圖 `assets/map.svg`、成就／稱號 `achievements.md`、英／日摘要 `README.en.md`／`README.ja.md`、`audio.md` 四階段動態 stem 設計（第 5 節）、README 檔案索引與授權／AI 揭露段。跨檔一致性已審查（12 旗標、數值、石磬報時 1/2/3/4 聲、動機 D4→G4→D5 與移調規則）。
 
-**仍需社群**：真人一鏡到底通關簽核、英／日翻譯母語校對、真人試玩回報、46 骨動畫升級、手機效能測試、共用天空 v0.3 意見（至 2026/12/19，Discussion #340），以及上表未勾選的實作任務（stem 音檔拆分、sao-vfx/aincrad-ui 正式 API 接入、鐵律攻堅）。NPC 排程實機、空間音訊、存檔、共用 BGM 已完成；共用天空夜幕已接、preset 待上游登記。
+**仍需社群**：真人一鏡到底通關簽核、英／日翻譯母語校對、真人試玩回報、46 骨動畫升級、手機效能測試、S04 runtime 時間/天氣覆寫 API（上游提案，見任務清單），以及上表未勾選的實作任務（stem 音檔拆分、sao-vfx/aincrad-ui 正式 API 接入、鐵律攻堅）。NPC 排程實機、空間音訊、存檔、共用 BGM 已完成；共用天空夜幕已接、preset 已上游登記（PR #349）；Seed NPC 接入已完成（PR #519）。
 
 ## 📜 規則速覽
 

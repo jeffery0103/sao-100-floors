@@ -55,3 +55,10 @@ export function ferryAt(ms, trip, {ferry:{interval_game_minutes,crossing_game_mi
   if (back < crossing_game_minutes) return at(1-distance(back/crossing_game_minutes),Math.PI,'回程');
   return at(0,Math.PI+turned(back-crossing_game_minutes),'返港');
 }
+
+// The boat of the player's own crossing: `u` of the line from the harbour (0 to 1), or the same line back. The yaw turns half a circle on the way back, as the scheduled boat does.
+export function sailPose(u, back, {ferry:{path}}) {
+  const total = path.reduce((sum,p,i) => i ? sum+Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]) : 0,0);
+  const spot = along(path,total*(back ? 1-u : u));
+  return {...spot,yaw:spot.yaw+(back ? Math.PI : 0)};
+}

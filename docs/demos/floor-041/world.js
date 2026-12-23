@@ -1,40 +1,33 @@
-import { addDistricts } from './extension.js'
-import { waveMosaic } from './assets/mosaic.js'
-import { cafeX, marketX, plazaHalfWidth, groveX, onQuay } from './plaza.js'
-import { gateBase, gateDetails } from './assets/architecture/gate.js'
-import { sceneProfiles } from './assets/profiles.js'
-import { plantSprays } from './assets/vegetation/sprays.js'
-import { surfaceAtlas } from './assets/materials/surfaces.js'
-import { townKit } from './assets/town.js'
-import { forest } from './assets/vegetation/forest.js'
-import { springView } from './valley.js'
+import {frameMeter} from './frame-meter.js'
 import { setupPlan } from './plan.js'
-import { railPins, railPath, stations } from './rail.js'
-import { harbourLine } from './harbour.js'
-import { coastalCats, catActions } from './cats.js'
+import { coastalCats } from './cats.js'
 import * as T from './three.module.min.js'
 import { fleet } from './fleet.js'
-import { coastLight } from './lighting.js'
+import { coastLight, createCityLight, setupLighting, loadEnvironment } from './lighting.js'
 import { buildAir } from './air.js'
 import { keeper } from './mio.js'
-import { buildCoast, lighthouseGround, causeway, northGround, southGround } from './scenery.js'
-import { buildDistricts, districtGround, districtBlocked, districtClearing, gradeHill, clearRock } from './districts.js'
+import {stage, milestone, paint, pause, progressive, prebuilt, districtData} from './startup.js'
+import {debug, englishUI, requestedHour, requestedView, requestedCat, destination, statsRequested, settingsRequested} from './options.js'
+import {lightingPanel} from './lighting-panel.js'
+import {paintLamplight} from './lamplight.js'
+import {windClock} from './assets/wind.js'
+import {chimneySmoke} from './assets/smoke.js'
+import {createTown} from './town-scene.js'
+import {bakeDistrict,loadLimewash} from './assets/materials/building.js'
+import {prepareMaterials} from './materials.js'
+import {linkPrograms} from './programs.js'
+import {createGround} from './ground.js'
+import {surveys} from './places.js'
+import {cameraModes} from './camera.js'
+import {setupTravel, transport} from './travel.js'
+import {bindControls, WALK_SPEED} from './controls.js'
+import {materialPreview} from './material-preview.js'
+
+stage('navigation and modules')
 const $ = (s) => document.querySelector(s),
-  pi = Math.PI,
-  sin = Math.sin,
-  cos = Math.cos,
   V = T.Vector3
-let seed = 41
-const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
-  pick = (a) => a[Math.floor(rnd() * a.length)]
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(63, 1, 0.065, 1200)
-const englishUI = new URLSearchParams(location.search).get('lang') === 'en'
-const preview = new URLSearchParams(location.search).get('p0') === '1'
-const bounce = { value: 1 }
-const roughStone = { value: 1 }
-// Three r170 normalizes the screen derivatives. This is slope gain, not metres.
-const reliefScale = 3.2
 let r
 try {
   r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -54,2204 +47,62 @@ const resize = () => {
 }
 resize()
 window.onresize = resize
-scene.fog = new T.FogExp2(0x9bc0e7, 0.0071)
-const hemi = new T.HemisphereLight(0xd2eaff, 0xffe1cc, 1.34),
-  sun = new T.DirectionalLight(0xfff3de, 3.19)
-scene.add(hemi, sun)
-sun.position.set(-44, 41, 28)
-r.shadowMap.enabled = true
-r.shadowMap.type = T.PCFSoftShadowMap
-r.shadowMap.autoUpdate = false
-r.shadowMap.needsUpdate = true
-sun.castShadow = true
-// The shadow frustum reaches west over Sunset Lane and the Net Wharf and east over the springs.
-sun.shadow.mapSize.set(3072, 3072)
-sun.target.position.set(-15, 0, 0)
-scene.add(sun.target)
-Object.assign(sun.shadow.camera, { left: -60, right: 66, top: 31, bottom: -31, near: 0.5, far: 140 })
-sun.shadow.normalBias = 0.029
-sun.shadow.bias = -0.00023
-const cream = 0xffefcf,
-  white = 0xfff8ec,
-  blue = 0x225497,
-  iron = 0x243d53,
-  gold = 0xd09039,
-  stone = 0xd9af82,
-  wood = 0x945230,
-  roof = 0xc05a32,
-  green = 0x52833b
-const cube = new T.BoxGeometry(),
-  sphere = new T.SphereGeometry(1, 12, 9),
-  ico = new T.DodecahedronGeometry(1),
-  cylinder = new T.CylinderGeometry(1, 1, 1, 16),
-  cone = new T.ConeGeometry(1, 1, 16),
-  batches = new Map(),
-  m = new T.Object3D()
-function obj(g, c, x, y, z, a, b, d, rx = 0, ry = 0, rz = 0) {
-  m.position.set(x, y, z)
-  m.scale.set(a, b, d)
-  m.rotation.set(rx, ry, rz)
-  m.updateMatrix()
-  if (!batches.has(g)) batches.set(g, [])
-  batches.get(g).push([m.matrix.clone(), new T.Color(c)])
-}
-const box = (...a) => obj(cube, ...a),
-  ball = (...a) => obj(sphere, ...a),
-  leaf = (...a) => obj(ico, ...a),
-  cyl = (x, y, z, rad, h, c) => obj(cylinder, c, x, y, z, rad, h, rad)
-function rod(a, b, w, c) {
-  let u = new V(...a),
-    v = new V(...b),
-    q = new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), v.clone().sub(u).normalize()),
-    e = new T.Euler().setFromQuaternion(q)
-  obj(cylinder, c, ...u.clone().lerp(v, 0.5).toArray(), w, u.distanceTo(v), w, e.x, e.y, e.z)
-}
-function mesh(g, mat, x, y, z) {
-  let o = new T.Mesh(g, mat)
-  scene.add(o)
-  o.position.set(x, y, z)
-  return o
-}
-function texture(n, fn) {
-  let c = document.createElement('canvas')
-  c.width = c.height = n
-  fn(c.getContext('2d'), n)
-  let t = new T.CanvasTexture(c)
-  t.colorSpace = T.SRGBColorSpace
-  t.wrapS = t.wrapT = T.RepeatWrapping
-  t.anisotropy = 4
-  return t
-}
-function flat(t, x, y, z, w, h, alpha = false) {
-  let o = mesh(new T.PlaneGeometry(w, h), new T.MeshLambertMaterial({ map: t, transparent: alpha }), x, y, z)
-  o.rotation.x = -pi / 2
-  o.receiveShadow = true
-  return o
-}
-// Sky, cumulus and moving water
-// The same noise field is reused for stone, grain, clouds and ripples.
-const noiseField = texture(512, (c, n) => {
-  c.fillStyle = 'white'
-  c.fillRect(0, 0, n, n)
-  for (let k = 4; k <= 512; k *= 2) {
-    const l = document.createElement('canvas')
-    l.width = l.height = k
-    const a = l.getContext('2d'),
-      d = a.createImageData(k, k)
-    for (let j = 0; j < d.data.length; j += 4) {
-      d.data[j] = rnd() * 255
-      d.data[j + 1] = rnd() * 255
-      d.data[j + 2] = rnd() * 255
-      d.data[j + 3] = 255
-    }
-    a.putImageData(d, 0, 0)
-    c.globalAlpha = k === 4 ? 1 : 0.3
-    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) c.drawImage(l, i * n, j * n, n, n)
-  }
-})
-// The banks of cumulus clouds are painted once onto a cylindrical sky strip.
-// A second noise layer breaks up the edges as the sea breeze moves the strip.
-function summerClouds() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 4096
-  canvas.height = 768
-  const c = canvas.getContext('2d')
-  let seed = 3781
-  const R = () => (seed = (seed * 48271) % 2147483647) / 2147483647
-  function puff(x, y, r, lift) {
-    const gradient = c.createRadialGradient(x - r * 0.28, y - r * 0.64, r * 0.14, x, y, r)
-    gradient.addColorStop(0, lift ? '#fffdf2' : '#d9e7fa')
-    gradient.addColorStop(0.42, lift ? '#fff6e8' : '#bbd2f1')
-    gradient.addColorStop(0.89, lift ? '#adbedd' : '#7f9fcf')
-    gradient.addColorStop(1, lift ? '#f8fcff08' : '#b6d3f510')
-    c.fillStyle = gradient
-    c.beginPath()
-    c.arc(x, y, r, 0, 2 * pi)
-    c.fill()
-  }
-  for (let i = 0; i < 23; i++) {
-    const x = ((i + 0.18 * R()) * 4096) / 23,
-      h = 53 + 169 * Math.pow(R(), 1.45),
-      y = 610 + R() * 65,
-      w = 80 + R() * 98
-    for (let k = 0; k < 39; k++) {
-      const f = (k / 44) ** 0.8,
-        px = x + w * (R() - 0.5) * (1.61 - 0.87 * f) + f * 34,
-        py = y - h * f
-      const r = (0.48 + R() * 0.55) * Math.min(w * 0.65, h * 0.54)
-      for (let dx of [0, -4096, 4096]) {
-        if (px + dx < -r * 2 || px + dx > 4096 + 2 * r) continue
-        puff(px + dx, py, r, f > 0.72)
-        for (let j = 0; j < 8; j++) {
-          let a = R() * 2 * pi
-          puff(
-            px + dx + r * cos(a) * 0.7,
-            py + r * sin(a) * 0.68,
-            r * (0.1 + 0.25 * R()),
-            sin(a) < -0.12 || f > 0.6,
-          )
-        }
-      }
-    }
-    for (let k = 0; k < 49; k++) {
-      let r = 4 + R() * 24
-      c.fillStyle = '#d4e5ff21'
-      c.beginPath()
-      c.ellipse(x + w * (R() - 0.5) * 2, y + r * R(), r * 4, r, 0.02, 0, pi * 2)
-      c.fill()
-    }
-  }
-  const strip = new T.CanvasTexture(canvas)
-  strip.wrapS = T.RepeatWrapping
-  return strip
-}
-
-noiseField.colorSpace = T.NoColorSpace
-const sky = mesh(
-  new T.SphereGeometry(356, 36, 20),
-  new T.ShaderMaterial({
-    uniforms: { cumulus: { value: summerClouds() }, n: { value: noiseField }, t: { value: 0 } },
-    side: T.BackSide,
-    depthWrite: false,
-    vertexShader:
-      'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 v;uniform sampler2D n,cumulus;uniform float t;
- float noise(vec2 p){return dot(texture2D(n,p).rgb,vec3(1.25,.88,.56))-1.344;}
- float cloud(vec2 p){return noise(p)*.28+noise(p*.244)*.8+noise(p*.060)*1.6;}
- void main(){
- vec3 d=normalize(v);float h=max(.0,d.y);
- vec3 color=mix(vec3(.89,.94,1.),vec3(.19,.58,.952),smoothstep(-.08,.36,h));
- color=mix(color,vec3(.084,.29,.684),smoothstep(.3,.98,h));
- vec2 p=d.xz/(.24+h)*.134+vec2(t*.001,0.);
- float c=cloud(p)+.43-h*.71+sin(p.x*17.+p.y*12.)*.22;
- float f=cloud(p+vec2(.007,-.004));
- vec3 cc=mix(vec3(.72,.83,.98),vec3(1.,.992,.945),smoothstep(-.12,.28,c-f*.74));
- color=mix(color,cc,smoothstep(.18,.39,c)*smoothstep(.21,.44,h)*.52);
- vec2 st=vec2(atan(d.x,d.z)*.1591549+.5+t*.00023,h*1.35+.061);
- vec3 detail=texture2D(n,st*vec2(6.,1.)+vec2(.0,t*.0032)).rgb-.5;
- vec2 rolling=textureLod(n,st*vec2(5.,1.2)+vec2(.0,t*.0018),3.7).rg-.5;
- vec2 billow=rolling*.89+.31*(textureLod(n,st*vec2(11.,2.2)+rolling*.068,3.5).rb-.5);
- vec2 cloudUV=st+billow*vec2(.019,.113);
- vec4 cloudBank=textureLod(cumulus,cloudUV,1.75);
- vec4 litEdge=textureLod(cumulus,cloudUV+vec2(-.002,.017),1.8);
- cloudBank.rgb=mix(cloudBank.rgb*vec3(.95,.982,1.),vec3(1.,.99,.945),smoothstep(.08,.71,cloudBank.a-litEdge.a));
- cloudBank.rgb+=vec3(.12,.105,.087)*(billow.x+billow.y);
- float cover=cloudBank.a*smoothstep(.0,.085,h)*(1.-smoothstep(.5,.71,h));
- color=mix(color,cloudBank.rgb+detail.b*.036,cover);
- c=mix(c,cloudBank.g*.75,cover);
-
- float sun=max(0.,dot(d,normalize(vec3(-.64,.55,.53))));
- color+=vec3(.88,.66,.38)*(pow(sun,37.)*.43+pow(sun,900.));
- gl_FragColor=vec4(color,1.);}`,
-  }),
-  0,
-  0,
-  0,
-)
-sky.renderOrder = -5
-// Mirror the visible skyline into a reduced-resolution target and perturb its projection.
-// Fine fasteners and fine plant meshes are smaller than one texel in the
-// blurred reflection. The main camera retains them, including in free flight.
-const reflectedDetails = []
-const mirrorRT = new T.WebGLRenderTarget(640, 360, { depthBuffer: true }),
-  mirrorCam = cam.clone(),
-  vp = new T.Matrix4()
-// Low-frequency refracted seabed. The brush marks represent stones and the
-// light sand seen between them, in a 164 m square centred on the harbour.
-function coralShelf() {
-  let seed = 81
-  const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  return texture(1536, (c, n) => {
-    c.fillStyle = '#679991'
-    c.fillRect(0, 0, n, n)
-    c.translate(n / 2, 1120)
-    c.scale(n / 164, -n / 164)
-    for (let j = 0; j < 830; j++) {
-      let x = (R() - 0.5) * 164,
-        z = R() * 90
-      let col = ['#2e726d', '#c0cf98', '#768456', '#93a479'][j % 4]
-      for (let k = 0; k < 14; k++) {
-        const s = 0.21 + R() * 0.79,
-          a = R() * pi * 2,
-          d = R() * 3.44
-        const u = x + cos(a) * d,
-          v = z + sin(a) * d
-        const g = c.createRadialGradient(u - 0.24 * s, v + 0.31 * s, 0.03 * s, u, v, s)
-        g.addColorStop(0, '#ded996')
-        g.addColorStop(0.37, col)
-        g.addColorStop(0.76, '#294845')
-        g.addColorStop(1, '#30535300')
-        c.fillStyle = g
-        c.beginPath()
-        c.ellipse(u, v, s, s * (0.53 + R() * 0.48), R() * pi, 0, pi * 2)
-        c.fill()
-      }
-    }
-  })
-}
-
-const seaTime = { value: 0 }
-let water = mesh(
-  new T.PlaneGeometry(1100, 1100),
-  new T.ShaderMaterial({
-    uniforms: {
-      shelf: { value: coralShelf() },
-      islands: { value: null },
-      t: seaTime,
-      n: { value: noiseField },
-      mirror: { value: mirrorRT.texture },
-      vp: { value: vp },
-    },
-    vertexShader:
-      'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform float t;uniform sampler2D n,mirror,shelf,islands;uniform mat4 vp;varying vec3 p;
- void main(){
- vec2 a=p.xz;float d=length(cameraPosition-p);vec3 V=normalize(cameraPosition-p);
- vec2 uv=a*vec2(.013,.035);
- vec2 q=texture2D(n,uv+vec2(t*.018,t*.011)).rg+texture2D(n,-uv*1.74+vec2(-.012*t,.023*t)).gb-1.;
- // Slowly varying currents bend the crests independently of the fine ripples.
- vec3 current=textureLod(n,a*.022+vec2(-.003,.002)*t,3.).rgb-.5;
- vec2 phase=vec2(dot(a,vec2(1.45,8.)),dot(a,vec2(-1.2,5.)))+vec2(1.23,.85)*t;
- phase+=current.rg*64.+q*4.;
- float ripple=sin(phase.x)+sin(phase.y);
- vec4 ref=vp*vec4(p,1.);vec2 m=ref.xy/ref.w*.5+.5;
- vec3 mir=texture2D(mirror,clamp(m+vec2(q.x*.024,.054*q.y+.005*ripple),.002,.998)).rgb;
- mir=pow(max(mir,vec3(.001)),vec3(.455));
- vec2 st=(a+vec2(.43,-.27)+q*.69-V.xz*1.02)/164.+vec2(.5,.270833);
- vec3 bed=texture2D(shelf,st).rgb;
- float harbor=max(abs(a.x)-40.,a.y-10.);
- // Continue the shallow shelf around the west bend to Net Wharf.
- float bank=-44.7+6.85*smoothstep(13.,26.8,a.y);
- float coveEdge=max(abs(a.x-bank)-1.8,abs(a.y-18.)-9.);
- harbor=min(harbor,min(coveEdge,max(abs(a.x+39.9)-4.1,abs(a.y-29.05)-2.25)));
- float headland=length(a-vec2(64.,30.))-10.85;
- headland=min(headland,length(a-vec2(116.,218.))-10.85);
- float edge=min(harbor,headland);
- vec2 av=a-vec2(27.,6.4);
- float along=dot(av,vec2(.843,.538));
- float offset=dot(av,vec2(.538,-.843));
- float shoal=min(edge,abs(offset)+max(-along,max(0.,along-34.)));
- vec2 coastUV = (vec2(a.x,-a.y)+vec2(240.,260.)+q*.68)/480.;
- float coastline = textureLod(islands, coastUV, 5.).a;
- float beach = textureLod(islands, coastUV, 6.8).a;
- shoal=min(shoal,15.*(1.-smoothstep(.025,.46,beach)) + 1.3 - coastline*2.5);
- float seaDepth=smoothstep(.4,15.,shoal+sin(a.y*1.43)*.59+q.y*4.+bed.g*1.24);
- float f=seaDepth*smoothstep(7.,40.,a.y+sin(a.x*.47)*3.+q.x*3.);
- vec3 ocean=mix(vec3(.022,.63,.692),vec3(.013,.287,.521),f);
- ocean+=vec3(.073,.182,.203)*(q.x+q.y);
- float clear=(1.-smoothstep(3.,22.,shoal))*min(1.,abs(V.y)*1.42+.19);
- ocean=mix(ocean,vec3(.04,.38,.45)+sqrt(bed.rgb)*vec3(.4,.672,.543),clear*.75);
- vec2 refr=a*.64+q*.39;
- vec3 w=vec3(refr,t*.21);
- mat3 roll=mat3(-2.,-1.,2.,3.,-2.,1.,1.,2.,2.);
- float caustic=1.;
- for(int k=0;k<3;k++){
-  w=roll*w*(k==0?.71:1.13);
-  caustic=min(caustic,length(.5-fract(w)));
- }
- ocean+=vec3(.37,.59,.47)*pow(max(0.,1.-caustic),5.)*clear;
- // Short capillary waves break up the image of the tall buildings at low angles.
- vec3 detailWave=texture2D(n,a*vec2(.076,.224)+vec2(.025*t,-.014*t)+q*.056).rgb-.5;
- float distFade=1.-smoothstep(14.,63.,d);
- vec2 shift=vec2(.009,.041)*detailWave.rg*(.45+distFade);
- vec3 fineMirror=texture2D(mirror,clamp(m+shift+vec2(.011*q.x,.024*q.y),.002,.998)).rgb;
- mir=mix(mir,pow(max(fineMirror,vec3(.001)),vec3(.455)),.54);
- float fres=pow(1.-abs(V.y),3.);
- vec3 col=mix(ocean,mir*vec3(.88,.962,1.),.156+fres*.63);
- // Project the wooden deck, its T-shaped landing and the bridge onto the shallows.
- float jetty=max(abs(a.x-.62)-1.97,abs(a.y-15.31)-6.5);
- float landing=max(abs(a.x-.64)-6.85,abs(a.y-23.78)-2.44);
- float netPier=max(abs(a.x+37.5)-1.5,abs(a.y-36.1)-4.8);
- float netFinger=max(abs(a.x+31.6)-4.2,abs(a.y-28.75)-1.35);
- landing=min(landing,min(netPier,netFinger));
- float causeway=max(abs(offset-1.65)-2.,abs(along-17.)-17.);
- float shade=smoothstep(-1.22,.95,min(min(jetty,landing),causeway)+q.x*.58);
- col*=mix(vec3(.46,.62,.71),vec3(1.),shade);
- float piers=max(abs(offset)-2.,abs(mod(along+2.482,4.964)-2.482)-.43);
- edge=min(edge,max(piers,abs(along-17.38)-17.89));
- float breaker=.39+.16*sin(a.x*1.3+t*.86+q.y*3.28)+q.x*.36;
- float seam=1.-smoothstep(.014,.081,abs(edge-breaker));
- col+=vec3(.64,.79,.84)*(seam*.49+smoothstep(.3,.68,q.x+.27)*.47)*(1.-smoothstep(.15,.92,edge));
- // A crossing swell lights only fragments of the crests, with quieter water between gusts.
- float swell=sin(dot(a,vec2(6.37,3.63))-1.07*t+current.b*43.+q.x*3.);
- float gust=smoothstep(-.066,.075,current.b+q.x*.39);
- float star=smoothstep(2.14,2.69,ripple+.8*swell+q.y*1.23)*gust;
- col+=star*vec3(1.,.98,.8)*exp(-d*.017)*mix(.17,1.,shade)*(.35+.65*distFade);
- float glitter=smoothstep(.156,.28,detailWave.g+detailWave.b*.49+.025*ripple);
- col+=vec3(.91,.952,.971)*glitter*(.16+.55*distFade);
- col=mix(col,vec3(.72,.875,1.),smoothstep(48.,210.,d));
- gl_FragColor=vec4(col,1.);}`,
-  }),
-  0,
-  -1.12,
-  0,
-)
-water.rotation.x = -pi / 2
-// Capture a lightly blurred reflection of the lamps and façades on the glazed tiles.
-// Keep this pass small. The texture is reused while the camera is stationary.
-const prior = new T.Matrix4(),
-  clip = new T.Plane(new V(0, 1, 0), 1.12)
-const wetRT = new T.WebGLRenderTarget(512, 288, { depthBuffer: true }),
-  wetVP = new T.Matrix4(),
-  wetPlane = new T.Plane(new V(0, 1, 0), -0.06)
-let reflectionStamp = -1000,
-  reflectionState = -1
-function captureSurface(target, matrix, plane, y) {
-  mirrorCam.position.copy(cam.position)
-  mirrorCam.position.y = 2 * y - cam.position.y
-  let f = cam.getWorldDirection(new V())
-  f.y *= -1
-  mirrorCam.up.set(0, -1, 0)
-  mirrorCam.lookAt(f.add(mirrorCam.position))
-  mirrorCam.aspect = cam.aspect
-  mirrorCam.projectionMatrix.copy(cam.projectionMatrix)
-  mirrorCam.updateMatrixWorld()
-  matrix.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse)
-  // Three only clips built-in materials when rendering the reflection.
-  r.setRenderTarget(target)
-  r.clippingPlanes = [plane]
-  r.render(scene, mirrorCam)
-  r.clippingPlanes = []
-  r.setRenderTarget(null)
-}
-function reflect() {
-  cam.updateMatrixWorld()
-  const time = performance.now(),
-    isDusk = twilight.value
-  if (
-    prior.equals(cam.matrixWorld) &&
-    mirrorCam.aspect === cam.aspect &&
-    reflectionState === isDusk &&
-    time - reflectionStamp < 900
-  )
-    return
-  if (isDusk === reflectionState && time - reflectionStamp < 48) return
-  reflectionStamp = time
-  reflectionState = isDusk
-  prior.copy(cam.matrixWorld)
-  let v = cam.getWorldDirection(new V())
-  water.visible = false
-  for (const part of reflectedDetails) part.visible = false
-  if (air || v.z > -0.58 || cam.position.z > 10 || flying) captureSurface(mirrorRT, vp, clip, -1.12)
-  if (
-    !air &&
-    Math.abs(cam.position.x) < 35 &&
-    cam.position.z < 11 &&
-    cam.position.y < 3 &&
-    v.y < 0.6 &&
-    !(cam.position.z > 7 && v.z > 0.62)
-  ) {
-    ground.visible = disk.visible = false
-    captureSurface(wetRT, wetVP, wetPlane, 0)
-    ground.visible = disk.visible = true
-  }
-  for (const part of reflectedDetails) part.visible = true
-  water.visible = true
-}
-// Stone paving. Slightly different corners and bevels for each limestone block.
-// Use a separate stream for wear so it never moves a building, tree or cat.
-let weatherSeed = 7331
-const wear = () => (weatherSeed = (weatherSeed * 48271) % 2147483647) / 2147483647
-const paving = texture(1536, (c, n) => {
-  c.fillStyle = '#87796b'
-  c.fillRect(0, 0, n, n)
-  for (let j = 0; j < 24; j++)
-    for (let i = -1; i < 16; i++) {
-      let x = i * 96 + 48 * (j % 2),
-        y = j * 64,
-        g = c.createLinearGradient(x, y, x + 11, y + 62)
-      g.addColorStop(0, '#fff6dc')
-      g.addColorStop(0.08, pick(['#e2c9a9', '#fff1da', '#ebddc1', '#dbcbc0', '#dac0ab', '#fff7e2']))
-      g.addColorStop(0.94, pick(['#ddc4a4', '#cfae93', '#f7e0c4', '#cbb5a9', '#ecd3b8']))
-      g.addColorStop(1, '#ad9381')
-      c.fillStyle = g
-      c.beginPath()
-      const corner = 1 + rnd() * 4
-      // Broken arrises catch a thin strip of sun. Vary each slab individually.
-      c.moveTo(x + corner + 1, y + 1)
-      c.lineTo(x + 93 - wear() * 4, y + 1 + wear())
-      c.lineTo(x + 95, y + corner)
-      c.lineTo(x + 95 - wear() * 1.7, y + 60)
-      c.lineTo(x + 91, y + 63)
-      c.lineTo(x + 2 + wear() * 6, y + 63 - wear())
-      c.lineTo(x + 1, y + 59)
-      c.lineTo(x + 1 + wear(), y + corner)
-      c.closePath()
-      c.fill()
-      c.save()
-      c.clip()
-      for (let k = 0; k < 16; k++) {
-        const px = x + wear() * 96,
-          py = y + wear() * 64,
-          w = 1 + wear() ** 3 * 27
-        c.fillStyle = k % 3 === 0 ? '#91593718' : '#fffaeb22'
-        c.beginPath()
-        c.ellipse(px, py, w, w * (0.1 + wear() * 0.45), wear() - 0.5, 0, pi * 2)
-        c.fill()
-      }
-      if (wear() < 0.21) {
-        let px = x + wear() * 92,
-          py = y
-        c.beginPath()
-        c.moveTo(px, py)
-        for (let k = 0; k < 9; k++) c.lineTo((px += wear() * 7 - 3), (py += wear() * 4))
-        c.strokeStyle = '#7c594d69'
-        c.lineWidth = 0.86
-        c.stroke()
-      }
-      c.restore()
-    }
-  for (let i = 0; i < 78000; i++) {
-    c.fillStyle = i % 2 ? '#957d6126' : '#ffffff54'
-    c.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 3, 1.5)
-  }
-})
-paving.repeat.set(10, 4)
-const ground = flat(paving, 0, 0, -6, 80, 32)
-if (preview) {
-  const stoneMap = new T.TextureLoader().load('./assets/limestone.webp', () => {
-    relief.needsUpdate = true
-  })
-  stoneMap.colorSpace = T.SRGBColorSpace
-  stoneMap.wrapS = stoneMap.wrapT = T.MirroredRepeatWrapping
-  stoneMap.repeat.set(25, 10)
-  stoneMap.anisotropy = 4
-  const relief = stoneMap.clone()
-  relief.colorSpace = T.NoColorSpace
-  // Both textures share the asynchronously loaded source.
-  ground.material = new T.MeshStandardMaterial({
-    map: stoneMap, bumpMap: relief, bumpScale: reliefScale, roughness: .88, roughnessMap: relief,
-  })
-}
-box(stone, 0, -1.51, -6, 80, 3, 32)
-const waves = waveMosaic(texture,pick)
-let disk = mesh(new T.CircleGeometry(6.55, 96), new T.MeshLambertMaterial({ map: waves }), 0, 0.016, 0.4)
-disk.rotation.x = -pi / 2
-disk.receiveShadow = true
-for (let i = -40; i < 40; i++) {
-  if ((i < -2 || i >= 2) && (i < 28 || i > 35)) box(cream, i + 0.5, 0.08, 9.8, 0.99, 0.2, 0.4)
-  box(blue, i + 0.5, 0.01, 8.9, 0.98, 0.025, 0.19)
-  box(blue, i + 0.5, 0.01, 8.5, 0.98, 0.025, 0.06)
-}
-// Break the rope at the lamps, citrus pots and planters. Each span has two anchors.
-const quayBeds = [-28, -16, -8, 8, 16]
-const quayLamps = [-21, -13, -6, 3, 12, 21]
-for (let x = -38; x < 40; x += 4) {
-  if (x === 30 || x === 34) continue
-  if (!quayLamps.includes(x)) {
-    cyl(x, 0.4, 9.74, 0.1, 0.8, iron)
-    ball(gold, x, 0.86, 9.74, 0.14, 0.14, 0.14)
-  }
-  if (x !== -2 && x !== 26 && x < 38 && !quayBeds.includes(x + 2) &&
-      !quayLamps.some(u => u >= x && u <= x + 4) && ![-6, 2, 18].includes(x))
-    for (let i = 0; i < 6; i++)
-      rod(
-        [x + (i * 2) / 3, 0.67 - 0.24 * sin((i * pi) / 6), 9.74],
-        [x + ((i + 1) * 2) / 3, 0.67 - 0.24 * sin(((i + 1) * pi) / 6), 9.74],
-        0.022,
-        iron,
-      )
-}
-// Reusable cutout bouquets: lit foliage, blossoms and sun-facing tips
-const garden = new Map()
-function cluster(c, x, y, z, w, h, ry = 0, rz = 0, rx = 0) {
-  if (!garden.has(c)) garden.set(c, [])
-  if (z < -9.55 && x > cafeX(-22.85) && x < cafeX(-7.8) && y - h / 2 < 4.21 && z + w / 2 > -9.72) z = -9.73 - w / 2
-  if (z < -9.17 && x > marketX(8.2) && x < marketX(26.1) && y - h / 2 < 4.21 && z + w / 2 > -9.51) z = -9.51 - w / 2
-  m.position.set(x, y, z)
-  m.rotation.set(rx, ry, rz)
-  m.scale.set(w, h, 1)
-  m.updateMatrix()
-  garden.get(c).push(m.matrix.clone())
-}
-function foliage() {
-  const {bouquet,canopy,sprayGeometry} = plantSprays(T,texture,rnd)
-  const plume = sprayGeometry()
-  for (let [kind, matrices] of garden) {
-    const ornamental = ['grove', 'rose'].includes(kind)
-    const mat = new T.MeshLambertMaterial({
-      map: ornamental ? canopy(kind) : bouquet(kind),
-      alphaTest: 0.31,
-      side: T.DoubleSide,
-      emissive: ornamental ? 0x231724 : 0x251814,
-    })
-    // A curved canopy scatters light evenly when viewed from the reverse side.
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.season = twilight
-      sh.uniforms.clock = seaTime
-      sh.vertexShader =
-        'uniform float clock;\n' +
-        sh.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-    transformed.x+=sin(clock*1.38+instanceMatrix[3].x+position.y*4.)*.009*(.63+position.y);
-   `,
-        )
-      sh.fragmentShader =
-        'uniform float season;\n' +
-        sh.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          `
-    outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(1.15,1.04,1.04),vec3(.54,.32,.52),season),.51);
-    #include <opaque_fragment>`,
-        )
-    }
-    let cells = new Map()
-    for (const mt of matrices) {
-      const e = mt.elements
-      const w = Math.min(6, Math.hypot(e[0], e[1], e[2])) * 0.87
-      for (let j = 8; j < 11; j++) e[j] *= w
-      const key = Math.floor((e[12] + 22) / 46) + Math.floor((e[14] + 22) / 46) * 16
-      if (!cells.has(key)) cells.set(key, [])
-      cells.get(key).push(mt)
-    }
-    for (let arr of cells.values()) {
-      let cl = new T.InstancedMesh(plume, mat, arr.length)
-      arr.forEach((tr, i) => cl.setMatrixAt(i, tr))
-      cl.castShadow = true
-      cl.receiveShadow = true
-      cl.computeBoundingSphere()
-      scene.add(cl)
-    }
-  }
-}
-
-const ringCache = new Map()
-const town = townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, cluster, texture, mesh, rnd})
-const {windowAt, flowers, pot, swags, plaque, wallLamp, railing, gardenWall, produce, bottle, pastry, mug} = town
-// Offset the café at the geometry sinks so instancing, signs, lights and
-// baked shadows share a transform without changing the gallery model.
-const pointWest = ([x, y, z]) => [cafeX(x), y, z]
-const cafe = townKit({
-  T, sphere, cone, texture, rnd,
-  box: (c, x, ...args) => box(c, cafeX(x), ...args),
-  ball: (c, x, ...args) => ball(c, cafeX(x), ...args),
-  leaf: (c, x, ...args) => leaf(c, cafeX(x), ...args),
-  cluster: (c, x, ...args) => cluster(c, cafeX(x), ...args),
-  obj: (g, c, x, ...args) => obj(g, c, cafeX(x), ...args),
-  mesh: (g, mat, x, ...args) => mesh(g, mat, cafeX(x), ...args),
-  cyl: (x, ...args) => cyl(cafeX(x), ...args),
-  rim: (x, ...args) => rim(cafeX(x), ...args),
-  rod: (a, b, ...args) => rod(pointWest(a), pointWest(b), ...args),
-})
-const trees = forest(scene)
-function tree(x,y,z,s) {
-  trees.plant('lemon',x,y,z,s)
-  // Preserve the layout seed consumed by the former seven boughs and eleven fruits.
-  for (let i=0; i<7*8+11; i++) rnd()
-}
-gateBase({T,box,mesh,cream,stone,gold,pot,clock:seaTime,plantSide:s=>tree(s*groveX,0,-6.64,1.25)})
-// Café
-cafe.cafeShell()
-for (const x of [-19, -13]) cafe.terrace(x)
-for (let x of [-22, -8.3].map(cafeX)) {
-  pot(x, 2.32)
-  tree(x, 0, 4.6, 1.06)
-}
-tree(marketX(26.65), 0, 2.2, 1.06)
-// Open a through aisle on both sides of the bottle displays.
-const hallCenter = marketX(17)
-const hallPosts = [9, 13, 17, 21, 25].map(marketX)
-const hallBays = [11, 15, 19, 23].map(marketX)
-const hallRows = [-1.14, -4.77]
-const stallRows = [1.85, -6.04]
-// Glazed market
-const glass = new T.MeshPhongMaterial({
-  color: 0x81cdd9,
-  transparent: true,
-  opacity: 0.28,
-  side: T.DoubleSide,
-  depthWrite: false,
-  shininess: 70,
-})
-let vault = mesh(new T.CylinderGeometry(4.5, 4.5, 16, 36, 1, true, 0, pi), glass, hallCenter, 3.54, -3)
-vault.rotation.set(0, 0, pi / 2)
-for (let x = marketX(9); x <= marketX(25); x += 2) {
-  if (hallPosts.includes(x)) for (let s of [-1, 1]) {
-    box(iron, x, 1.8, -3 + s * 4.5, 0.16, 3.6, 0.16)
-    cyl(x, 0.27, -3 + s * 4.5, 0.18, 0.54, gold)
-  }
-  for (let j = 0; j < 18; j++) {
-    let a = (j * pi) / 18,
-      b = ((j + 1) * pi) / 18
-    rod([x, 3.54 + 4.5 * sin(a), -3 + 4.5 * cos(a)], [x, 3.54 + 4.5 * sin(b), -3 + 4.5 * cos(b)], 0.087, iron)
-  }
-}
-for (let i = 0; i <= 12; i++) {
-  let a = (pi * i) / 12
-  box(iron, hallCenter, 3.54 + 4.51 * sin(a), -3 + 4.51 * cos(a), 16.22, 0.09, 0.09)
-}
-cyl(hallCenter, 8, -3, 1.74, 0.5, iron)
-ball(0x648da2, hallCenter, 8.28, -3, 1.68, 1.16, 1.68)
-cyl(hallCenter, 9.5, -3, 0.09, 1, gold)
-for (let j = 0; j < 4; j++) {
-  let x = hallBays[j]
-  for (let z of stallRows) {
-    box(wood, x, 0.58, z, 3.58, 1.16, 1.32)
-    for (let i = 0; i < 4; i++) {
-      box(0xc4884a, x, 0.22 + i * 0.27, z + 0.66, 3.58, 0.21, 0.05)
-      produce(j, i, x - 1.33 + i * 0.9, z)
-    }
-  }
-  ball(0xffca67, x, 4.29, -3, 0.36, 0.46, 0.36)
-  cyl(x, 6.12, -3, 0.04, 3.58, iron)
-}
-for (let j = 0; j < 4; j++) {
-  windowAt(hallBays[j], 2.4, -8.85, 1.6)
-  flowers(hallBays[j], 1.31, -8.4, 1)
-}
-for (let j = 0; j < 3; j++) {
-  let x = cafeX(-19.1) + 4.1 * j
-  box(0x593429, x, 2.13, -9.41, 3.58, 2.98, 0.18)
-  for (let y of [1.54, 2.22, 2.9]) {
-    box(wood, x, y, -9.23, 3.62, 0.11, 0.32)
-  }
-}
-for (let i = 0; i < 14; i++) {
-  let x = cafeX(-21.35) + i * 0.97
-  box(wood, x, 7.58, -2.75, 0.13, 0.21, 0.95)
-}
-for (let x of [-22, -17, -11, -8].map(cafeX)) {
-  flowers(x, 5.78, -2.78, 0.62)
-  pot(x, -2)
-}
-for (let x of [cafeX(-24.5), 36]) tree(x, 0, 7.9, 1.3)
-for (let x of quayLamps) {
-  cyl(x, 1.68, 9.64, 0.07, 3.36, iron)
-  cyl(x, 0.3, 9.64, 0.2, 0.6, iron)
-  cyl(x, 3.36, 9.64, 0.19, 0.5, 0xffdc8e)
-  obj(cone, iron, x, 3.77, 9.64, 0.31, 0.39, 0.31)
-}
-// Local architectural details
-const cut = new T.PlaneGeometry(1, 1),
-  brass = 0xf4b958,
-  ink = 0x12344d
-function rim(x, y, z, r, w, col, rx = 0, ry = 0) {
-  const ratio = Math.max(0.01, Math.round((w / r) * 100) / 100)
-  if (!ringCache.has(ratio)) ringCache.set(ratio, new T.TorusGeometry(1, ratio, 5, 24))
-  obj(ringCache.get(ratio), col, x, y, z, r, r, r, rx, ry)
-}
-// The arch, metalwork and lights share a small set of near-field geometries.
-gateDetails({T, obj, box, cream, blue, iron, gold, brass})
-for (let s of [-1, 1]) {
-  let x = s * 2.46
-  for (let j = 0; j < 7; j++) box(j % 2 ? cream : 0xffe2b2, x, 1.44 + 0.397 * j, -7.125, 0.54, 0.382, 0.085)
-  for (let y of [1.06, 4.29, 4.46]) box(cream, x, y, -7.72, 1.13, 0.066, 1.38)
-  for (let j = 0; j < 4; j++) flowers(s * (groveX - 0.73 + 0.42 * j), 0.48, -6.63, 0.53)
-  for (let j = 4; j < 9; j++) {
-    let xx = s * (groveX + (j - 6) * 0.4)
-    box(stone, xx, 0.25, -6.48, 0.38, 0.49, 0.69)
-    box(cream, xx, 0.54, -6.48, 0.4, 0.1, 0.72)
-  }
-}
-for (let i = 0; i < 16; i++) {
-  let a = (i * pi) / 8
-  box(brass, 0.89 * cos(a), 7 + 0.89 * sin(a), -7.04, 0.29, 0.09, 0.08, 0, 0, a)
-}
-for (let i = 0; i < 4; i++) box(0xc7893c, 0, 0.135 + i * 0.17, -5.49 - i * 0.33, 7.92 - i * 0.55, 0.025, 0.04)
-const petals = new T.InstancedMesh(
-  new T.TetrahedronGeometry(0.95),
-  new T.MeshLambertMaterial({ side: T.DoubleSide }),
-  115,
-)
-petals.frustumCulled = false
-const drift = Array.from({ length: 115 }, (_, i) => {
-  petals.setColorAt(i, new T.Color(pick([0xff97b4, 0xe42d7b, 0xffc8b6, 0xff6b8f])))
-  return [
-    i < 65 ? cafeX(-21) + rnd() * 13 : marketX(8) + 17 * rnd(),
-    i < 65 ? -2.45 : 2.68,
-    rnd() * 60,
-    0.25 + rnd() * 0.26,
-    0.017 + rnd() * 0.036,
-  ]
-})
-scene.add(petals)
-function seaBreeze(t) {
-  for (let i = 0; i < drift.length; i++) {
-    let [x, z, p, v, w] = drift[i],
-      a = t + p,
-      y = (a * v) % 4.4
-    m.position.set(x + 0.33 * sin(a * 1.82) + 0.57 * y, 4.61 - y, z + 0.47 * cos(a * 1.48) + 0.73 * y)
-    m.scale.set(w, w * 0.23, w * 0.68)
-    m.rotation.set(a * 1.3, p, a * 0.79)
-    m.updateMatrix()
-    petals.setMatrixAt(i, m.matrix)
-  }
-  petals.instanceMatrix.needsUpdate = true
-}
-const motes = new T.BufferGeometry(),
-  spark = []
-for (let i = 0; i < 140; i++) spark.push((rnd() - 0.5) * 4, rnd() * 4.75, -7.5 + rnd() * 1.28)
-motes.setAttribute('position', new T.Float32BufferAttribute(spark, 3))
-const dust = new T.Points(
-  motes,
-  new T.PointsMaterial({
-    color: 0xe3ffff,
-    size: 0.105,
-    depthWrite: false,
-    alphaMap: texture(64, (ctx, n) => {
-      const glow = ctx.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2)
-      glow.addColorStop(0,'white')
-      glow.addColorStop(.21,'#eee')
-      glow.addColorStop(.43,'#555')
-      glow.addColorStop(1,'black')
-      ctx.fillStyle = glow
-      ctx.fillRect(0,0,n,n)
-    }),
-    transparent: true,
-    opacity: 0.85,
-    blending: T.AdditiveBlending,
-  }),
-)
-scene.add(dust)
-// Upper windows, tiled eaves, balcony rails and dangling vines
-cafe.cafeDetails()
-cafe.catSign()
-cafe.menu()
-cafe.swags([-21, 6.6, -2.18], [-8.7, 6.45, -2.18], 1.77, 32, true)
-swags([cafeX(-8.7), 6.45, -2.18], [-4.45, 4.18, -6.75], 0.56, 12, true)
-// Produce awnings, joinery and ironwork
-for (let j = 0; j <= 8; j++) {
-  let x = marketX(9) + 2 * j
-  if (j % 2 === 0) for (let z of [1.5, -7.5]) {
-    for (let y of [0.16, 0.35, 0.68, 2.85, 3.22, 3.48]) cyl(x, y, z, y < 0.4 ? 0.19 : 0.15, 0.095, gold)
-    for (let s of [-1, 1]) rod([x, 2.55, z], [x + s * 0.86, 3.48, z], 0.048, iron)
-  }
-  for (let i = 0; i <= 12; i++) {
-    let a = (i * pi) / 12
-    ball(brass, x, 3.54 + 4.54 * sin(a), -3 + 4.54 * cos(a), 0.094, 0.094, 0.094)
-  }
-  if (j % 2 === 0) {
-    rod([x, 2.07, 1.5], [x, 2.78, 3.27], 0.047, iron)
-    cyl(x, 1.35, 3.26, 0.045, 2.72, iron)
-    cyl(x, 0.22, 3.26, 0.126, 0.44, iron)
-    wallLamp(x, 2.32, 3.19)
-    cluster('pink', x, 3.51, 1.96, 1.29, 1.4, 0, 0)
-  }
-  if (j < 8) {
-    let u = x + 1
-    rim(u, 3.98, 1.52, 0.34, 0.033, brass)
-    for (let s of [-1, 1]) {
-      rod([u + s * 0.23, 3.78, 1.53], [u + s, 4.34, 1.53], 0.024, brass)
-      rim(u + s * 0.67, 3.82, 1.56, 0.138, 0.02, iron)
-    }
-  }
-}
-for (let x of [marketX(9), marketX(25)]) {
-  for (let i = 1; i < 12; i++)
-    rod([x, 3.54, -3], [x, 3.54 + 4.46 * sin((i * pi) / 12), -3 + 4.46 * cos((i * pi) / 12)], 0.038, iron)
-  rim(x, 3.54, -3, 1.04, 0.098, brass, 0, pi / 2)
-  box(iron, x, 3.54, -3, 0.18, 0.21, 9.5)
-}
-for (let j = 0; j < 4; j++) {
-  let x = hallBays[j]
-  const names = ['Citron', 'Pomodoro', 'Fiorista', 'Panetteria']
-  const prices = ['Orchard   /   04', 'Riviera   /   06', 'Bouquets   /   09', 'Pane   /   05']
-  plaque(x, 2.119, 3.31, 1.38, 0.48, names[j], prices[j])
-  for (let s of [-1, 1]) cyl(x + 0.58 * s, 2.409, 3.29, 0.012, 0.34, gold)
-  for (let z of stallRows) {
-    for (let k = 0; k < 5; k++) {
-      let u = x - 1.78 + k * 0.889
-      box(0x713818, u, 0.84, z + 0.728, 0.084, 1.14, 0.09)
-      box(0xbd8049, u, 1.29, z, 0.058, 0.249, 1.42)
-      for (let y of [0.42, 0.91, 1.27]) ball(iron, u, y, z + 0.787, 0.022, 0.022, 0.022)
-    }
-    for (let y of [0.18, 1.17, 1.31]) box(0xe2ab66, x, y, z + 0.704, 3.67, 0.093, 0.082)
-    for (let k = 0; k < 4; k++) {
-      let u = x - 1.33 + k * 0.89
-      box(cream, u, 1.054, z + 0.798, 0.456, 0.225, 0.028)
-      if (j === 2) flowers(u, 1.289, z, 0.72)
-    }
-  }
-  swags([x - 2, 4.86, 1.62], [x + 2, 4.86, 1.62], 0.68, 12, true)
-}
-for (let i = 0; i < 24; i++) {
-  let a = (i * pi) / 12
-  rod([hallCenter + 1.67 * cos(a), 8.2, -3 + 1.67 * sin(a)], [hallCenter + 1.18 * cos(a), 9.13, -3 + 1.18 * sin(a)], 0.046, gold)
-}
-rim(hallCenter, 8.24, -3, 1.76, 0.086, gold, pi / 2)
-for (let i = 0; i < 5; i++) cyl(hallCenter, 9.42 + i * 0.105, -3, 0.61 - 0.092 * i, 0.115, iron)
-ball(brass, hallCenter, 10.11, -3, 0.19, 0.19, 0.19)
-for (let x of quayLamps) {
-  for (let j = 0; j < 4; j++)
-    cyl(x + 0.176 * sin((j * pi) / 2), 3.365, 9.64 + 0.176 * cos((j * pi) / 2), 0.019, 0.544, iron)
-  for (let h of [0.28, 0.61, 2.75, 3.08, 3.61, 3.94])
-    cyl(x, h, 9.64, h === 3.08 || h === 3.61 ? 0.235 : 0.115, 0.075, brass)
-  box(iron, x, 2.89, 9.64, 1.1, 0.06, 0.072)
-  box(blue, x + 0.34, 2.24, 9.64, 0.446, 1.19, 0.049)
-  box(brass, x + 0.34, 2.31, 9.6, 0.27, 0.27, 0.052, 0, 0, 0.785)
-  box(brass, x + 0.34, 1.78, 9.59, 0.44, 0.04, 0.035)
-}
-for (const x of [-23,-7,6,24]) town.bench(x)
-// The bay continues past the playable promenade.
-const twig = new T.TetrahedronGeometry(0.95)
-// The stone corner inlays sit flush with the paving. Keep both 4 m
-// meeting areas free of props and south of the lemon trees.
-for (const side of [-1, 1]) {
-  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-    const x = side * groveX + dx * 2, z = -2.7 + dz * 2
-    box(blue, x - dx * 0.49, 0.012, z, 0.78, 0.021, 0.08)
-    box(blue, x, 0.012, z - dz * 0.49, 0.08, 0.021, 0.78)
-    box(blue, x, 0.013, z, 0.28, 0.024, 0.28, 0, pi / 4)
-    box(gold, x, 0.026, z, 0.15, 0.01, 0.15, 0, pi / 4)
-  }
-}
-// Two blue tile trails lead around the portal to the hill stairs.
-for (const s of [-1, 1]) {
-  for (let j = 0; j < 10; j++) {
-    const x = s * (5.57 - Math.max(0, j - 7) * 0.48)
-    box(blue, x, 0.032, -4.72 - j * 0.75, 0.26, 0.018, 0.26, 0, pi / 4)
-  }
-}
-// Harbour banners, lantern chains and bougainvillea frame each approach.
-const flagGeo = new T.BufferGeometry()
-flagGeo.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, -1, 0.21], 3))
-flagGeo.computeVertexNormals()
-function fiesta(a, b, dip, count) {
-  swags(a, b, dip, count, false)
-  for (let i = 0; i < count; i++) {
-    let f = (i + 0.5) / count,
-      [x, y, z] = a.map((v, k) => v + (b[k] - v) * f)
-    y -= 4 * dip * f * (1 - f)
-    if (i % 3 === 1) {
-      cyl(x, y - 0.14, z, 0.019, 0.28, iron)
-      cyl(x, y - 0.28, z, 0.092, 0.09, brass)
-      ball(0xffde91, x, y - 0.48, z, 0.152, 0.195, 0.152)
-      cyl(x, y - 0.66, z, 0.051, 0.07, gold)
-    } else
-      obj(
-        flagGeo,
-        [0x287d99, cream, 0xdd643b, 0xe9ae32, 0x23578b, cream][i % 6],
-        x,
-        y,
-        z,
-        0.43,
-        0.54,
-        0.54,
-        0,
-        -Math.atan2(b[2] - a[2], b[0] - a[0]),
-        0.09 * sin(i),
-      )
-  }
-}
-fiesta([cafeX(-8.8), 7.78, -2.51], [marketX(9), 8.19, -2.96], 1.17, 54)
-fiesta([marketX(9), 6.78, 0.08], [marketX(24.7), 6.36, 5.4], 1.22, 26)
-fiesta([cafeX(-22.56), 6.31, 4.6], [cafeX(-7.74), 6.11, 4.6], 1.37, 24)
-for (let x of [cafeX(-22.56), cafeX(-7.74), marketX(24.7)]) {
-  let z = x > 0 ? 5.4 : 4.6
-  cyl(x, 3.2, z, 0.068, 6.4, iron)
-  ball(gold, x, 6.42, z, 0.138, 0.18, 0.138)
-  for (let k = 0; k < 7; k++) cluster('pink', x + 0.4 * sin(k), k * 0.32 + 4.2, z + 0.4, 1.77, 1.32, k, 0)
-}
-for (let s of [-1, 1]) {
-  let x = s * (groveX - 1.11)
-  for (let j = 0; j < 4; j++) {
-    let u = x + s * (0.36 - j * 0.41)
-    let h = 4.27 + j * 0.48
-    rod([x, 1.2, -7.1], [u, h, -6.54], 0.062, wood)
-    for (let k = 0; k < 4; k++)
-      cluster('pink', u + 0.31 * k - 0.45, h, -6.54 + 0.15 * k, 2.12, 1.88, k * 0.77, rnd())
-  }
-}
-for (let i = 0; i < 18; i++)
-  cluster('pink', cafeX(-21.21) + i * 0.716, 7.51 + sin(i) * 0.09, -2.74, 1.49, 1.13, 0.13, rnd() - 0.5)
-for (let j = 0; j < 5; j++) {
-  let x = hallPosts[j]
-  for (let i = 0; i < 6; i++)
-    cluster('pink', x + 0.27 * sin(i), 3.58 - 0.212 * i, 2.15, 0.8, 0.81, 0.36 * cos(i), 0.12)
-}
-for (let i = 0; i < 7; i++) {
-  let x = marketX(10.97) + 2 * i,
-    z = 1.55
-  for (let k = 0; k < 2; k++) {
-    let u = x + k * 1.06
-    rod([u, 3.4, z], [u + 0.5, 4.41, z], 0.024, gold)
-  }
-}
-for (let i = 0; i < 8; i++) {
-  let x = marketX(9) + 2 * i
-  // horizontal bands accent the market roof
-  for (let k = 0; k < 9; k++) {
-    let a = ((2 * k + 1) * pi) / 18
-    box(0x387184, x + 1, 3.54 + 4.54 * sin(a), -3 + 4.54 * cos(a), 2.05, 0.046, 0.046)
-  }
-}
-// Painted produce cards share one texture and one draw call on both counters.
-const cardAtlas = texture(1024, (c) => {
-  const cards = [
-    ['Limone', '4'],
-    ['Arancia', '6'],
-    ['Lime', '4'],
-    ['Cedro', '7'],
-    ['Pomodoro', '6'],
-    ['Peperone', '5'],
-    ['Oliva', '8'],
-    ['Ciliegia', '7'],
-    ['Rosa', '9'],
-    ['Verbena', '8'],
-    ['Viola', '9'],
-    ['Menta', '4'],
-    ['Brioche', '8'],
-    ['Pane', '5'],
-    ['Torta', '9'],
-    ['Focaccia', '6'],
-  ]
-  c.textAlign = 'center'
-  cards.forEach(([item, price], i) => {
-    c.save()
-    c.translate(256 * (i % 4), 256 * Math.floor(i / 4))
-    c.fillStyle = '#fff1cf'
-    c.fillRect(0, 0, 256, 256)
-    c.strokeStyle = '#b78041'
-    c.lineWidth = 5
-    c.strokeRect(9, 12, 238, 232)
-    c.scale(1, 1.91)
-    c.fillStyle = '#143757'
-    c.font = 'italic bold 41px Georgia'
-    c.fillText(item, 128, 57, 210)
-    c.fillStyle = '#913b23'
-    c.font = 'bold 34px Georgia'
-    c.fillText('–  ' + price + '  –', 128, 109)
-    c.restore()
-  })
-})
-const cards = [],
-  cardUV = []
-function priceCard(x, y, z, id) {
-  const u = (id % 4) * 0.25,
-    v = 1 - Math.floor(id / 4) * 0.25
-  for (let [i, j] of [
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [0, 0],
-    [1, 1],
-    [0, 1],
-  ]) {
-    cards.push(x + (i - 0.5) * 0.464, y + (j - 0.5) * 0.238, z)
-    cardUV.push(u + 0.002 + i * 0.246, v - 0.248 + j * 0.246)
-  }
-}
-for (let j = 0; j < 4; j++)
-  for (let i = 0; i < 4; i++) for (let z of [2.675, -5.075]) priceCard(marketX(9.67) + j * 4 + i * 0.89, 1.054, z, j * 4 + i)
-const labels = new T.BufferGeometry()
-labels.setAttribute('position', new T.Float32BufferAttribute(cards, 3))
-labels.setAttribute('uv', new T.Float32BufferAttribute(cardUV, 2))
-mesh(labels, new T.MeshBasicMaterial({ map: cardAtlas }), 0, 0, 0)
-// The rear shutters are recessed into a continuous wall, under the glass ribs.
-box(0xffedd0, hallCenter, 1.957, -9.24, 16.43, 3.92, 0.54)
-box(cream, hallCenter, 3.98, -9.24, 16.71, 0.219, 0.817)
-box(roof, hallCenter, 4.141, -9.21, 16.81, 0.177, 0.911)
-for (let x of hallPosts) {
-  box(stone, x, 1.931, -8.896, 0.272, 3.85, 0.227)
-  box(gold, x, 3.754, -8.895, 0.419, 0.114, 0.357)
-}
-for (let j = 0; j < 4; j++) {
-  const x = hallBays[j]
-  // Hang the two brass galleries from the roof ribs instead of planting posts in the aisles.
-  for (let z of hallRows) {
-    box(iron, x, 4.18, z, 4.01, 0.119, 0.139)
-    const ceiling = 3.54 + Math.sqrt(4.5 ** 2 - (z + 3) ** 2)
-    rod([x, 4.19, z], [x, ceiling, z], 0.033, iron)
-    for (let s of [-1, 1]) rod([x, 5.05, z], [x + s * 0.86, 4.18, z], 0.028, gold)
-  }
-}
-for (let x of [-19.1, -15, -10.9].map(cafeX)) {
-  box(0xf9d186, x, 1.731, -7.631, 3.392, 0.012, 0.026)
-  for (let k = 0; k < 6; k++) {
-    const u = x - 1.46 + 0.58 * k
-    box(0xf2dfab, u, 1.127, -7.364, 0.312, 0.137, 0.029)
-    box(0x9d744b, u, 1.132, -7.344, 0.199, 0.023, 0.009)
-  }
-}
-
-// Foreground seams, mooring rings and ropes
-for (let x = -36; x < 36; x += 4) {
-  if (x !== 28 && x !== 32) rim(x + 2, 0.53, 9.619, 0.097, 0.021, brass)
-  for (let z of [9.35, 9.52]) box(0x806043, x + 2, 0.028, z, 3.987, 0.015, 0.034)
-  for (let j = 0; j < 7; j++) box(0xfff0c8, x + j * 0.56, 0.005, 9.24, 0.546, 0.025, 0.16)
-}
-for (let j = 0; j < 8; j++) {
-  let x = -42 + j * 13,
-    z = 22 + sin(j * 2.8) * 3
-  cyl(x, -0.68, z, 0.211, 0.78, 0xd63f2a)
-  cyl(x, -0.612, z, 0.217, 0.14, white)
-  ball(0xdd4626, x, -0.29, z, 0.208, 0.189, 0.208)
-  rim(x, -1.064, z, 0.47, 0.028, white, pi / 2)
-}
-for (let x of [-34]) {
-  gardenWall(x, 8, 10, 1)
-  for (let j = 0; j < 6; j++) cluster('pink', x + 1.6 * j - 4, 1.3, 8, 1.92, 1.46, 0.3, 0.12)
-}
-// Shop fittings, enamel ware, hand-painted bottles and the café's working counter.
-const mahogany = 0x60331e,
-  biscuit = 0xcf8641,
-  mint = 0x218f85,
-  berry = 0xa52745
-cafe.coffeeMenu()
-cafe.cafeInterior()
-// Covered hall: spice jars, citrus, a florist, and a baker. The centre line stays open.
-for (let j = 0; j < 4; j++) {
-  let x = hallBays[j]
-  for (let side of [1, -1]) {
-    const z = hallRows[side === 1 ? 0 : 1]
-    box(wood, x, 0.065, z, 2.59, 0.13, 0.855)
-    box(0x613111, x, 0.562, z, 2.567, 0.94, 0.83)
-    box(stone, x, 1.068, z, 2.73, 0.086, 0.94)
-    for (let s of [-1, 1]) cyl(x + s * 1.272, 0.55, z - side * 0.426, 0.05, 0.93, wood)
-    for (let k = 0; k < 11; k++)
-      box(k % 3 ? wood : 0xab6031, x - 1.18 + k * 0.236, 0.562, z - side * 0.427, 0.224, 0.887, 0.042)
-    for (let y of [0.13, 0.94]) box(brass, x, y, z - side * 0.452, 2.63, 0.048, 0.048)
-    for (let k = 0; k < 3; k++) {
-      let a = x - 0.86 + 0.86 * k
-      if (side === 1) {
-        for (let m = 0; m < 6; m++)
-          bottle(
-            a - 0.246 + (m % 3) * 0.246,
-            1.111,
-            z + 0.15 - Math.floor(m / 3) * 0.31,
-            (j+k)%4,
-            0.8 + rnd() * 0.53,
-          )
-      } else if (j === 2) {
-        cyl(a, 1.281, z, 0.218, 0.385, 0x327b84)
-        cyl(a, 1.464, z, 0.232, 0.048, gold)
-        flowers(a, 1.527, z, 0.528)
-      } else if (j === 3) {
-        pastry(a, 1.114, z - 0.13, k)
-        mug(a, 1.114, z + 0.214, k)
-      } else {
-        box(0xcb884a, a, 1.171, z, 0.803, 0.134, 0.703)
-        for (let h=0;h<12;h++)
-          town.fruit([0,2,4][(j+k)%3], a-.269+(h%4)*.18,1.238,z-.192+Math.floor(h/4)*.19,h*2.4,.087)
-      }
-    }
-  }
-  for (let y of [3.984, 4.566]) cyl(x, y, -3, 0.296, 0.088, iron)
-  for (let k = 0; k < 6; k++)
-    cyl(x + 0.326 * cos((k * pi) / 3), 4.27, -3 + 0.326 * sin((k * pi) / 3), 0.021, 0.622, iron)
-  for (let z of hallRows) swags([x - 2, 4.18, z], [x + 2, 4.18, z], 0.72, 10, true)
-}
-for (let side of [-1, 1]) {
-  box(blue, marketX(16.9), 0.016, -3 + side * 0.723, 16.4, 0.025, 0.096)
-  box(gold, marketX(16.9), 0.018, -3 + side * 0.607, 16.4, 0.025, 0.045)
-}
-for (let x = marketX(9); x <= marketX(25); x += 2) {
-  box(blue, x, 0.013, -3, 0.454, 0.026, 0.454, 0, pi / 4)
-  box(cream, x, 0.031, -3, 0.282, 0.016, 0.282, 0, pi / 4)
-  box(brass, x, 0.044, -3, 0.144, 0.015, 0.144, 0, pi / 4)
-}
-// Opposite end of the market. Blue shutters and a port clock below the glass fan.
-const dial = texture(512, (c) => {
-  c.fillStyle = '#ffe7b5'
-  c.fillRect(0, 0, 512, 512)
-  c.translate(256, 256)
-  for (let i = 0; i < 60; i++) {
-    c.rotate(pi / 30)
-    c.fillStyle = '#3b423f'
-    c.fillRect(-2, -232, 4, i % 5 === 4 ? 24 : 10)
-  }
-  c.font = 'bold 52px Georgia'
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  for (let j = 1; j <= 12; j++) c.fillText(j + '', 183 * sin((j * pi) / 6), -183 * cos((j * pi) / 6))
-  c.lineCap = 'round'
-  c.strokeStyle = '#263e49'
-  c.lineWidth = 15
-  for (let [x, y] of [
-    [-90, -60],
-    [127, -89],
-  ]) {
-    c.beginPath()
-    c.moveTo(0, 0)
-    c.lineTo(x, y)
-    c.stroke()
-  }
-  c.fillStyle = '#aa6127'
-  c.beginPath()
-  c.arc(0, 0, 16, 0, 7)
-  c.fill()
-})
-for (let side of [-1, 1]) {
-  let x = marketX(side > 0 ? 25 : 9)
-  for (let k of [-1, 1]) {
-    let face = mesh(
-      new T.CircleGeometry(0.902, 48),
-      new T.MeshBasicMaterial({ map: dial }),
-      x + 0.117 * k,
-      3.54,
-      -3,
-    )
-    face.rotation.y = (k * pi) / 2
-    rim(x + 0.119 * k, 3.54, -3, 0.948, 0.058, iron, 0, pi / 2)
-  }
-}
-// Hand-painted motifs repeat at the base of the portal.
-for (let s of [-1, 1]) {
-  for (let x of [s * (groveX - 0.77), s * (groveX + 0.01)]) {
-    box(0x947546, x, 0.326, -6.035, 0.509, 0.27, 0.069)
-    box(blue, x, 0.326, -5.995, 0.455, 0.22, 0.043)
-    box(cream, x, 0.326, -5.965, 0.137, 0.137, 0.023, 0, 0, pi / 4)
-  }
-}
-for (let x of [-21.1, -17.1, -13, -8.84].map(cafeX)) {
-  for (let h of [0.51, 1.65, 2.24]) box(0xba854b, x, h, -2.551, 0.595, 0.06, 0.084)
-}
-for (let x of [-19, -13].map(cafeX)) {
-  for (let s of [-1, 1]) {
-    let u = x + s * 1.42
-    for (let k = 0; k < 4; k++)
-      box(k % 2 ? 0x3387a3 : cream, u + 0.085 * k - 0.131, 0.586, 0.35, 0.065, 0.027, 0.55)
-    for (let dx of [-1, 1]) cyl(u + dx * 0.298, 0.479, 0.35, 0.021, 0.119, brass)
-  }
-  for (let a = 0; a < 12; a++) {
-    let angle = (a * pi) / 6
-    rod([x, 2.369, 0.35], [x + 1.624 * sin(angle), 2.616, 0.35 + 1.624 * cos(angle)], 0.012, wood)
-  }
-}
-// Contact shading painted in a single map at the paving and mosaic scale.
-const ao = texture(2048, (ctx, n) => {
-  ctx.fillStyle = 'white'
-  ctx.fillRect(0, 0, n, n)
-  function spot(x, z, w, h, strength) {
-    ctx.save()
-    ctx.translate(((x + 40) / 80) * n, ((z + 22) / 32) * n)
-    ctx.scale((w * n) / 80, (h * n) / 32)
-    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    gr.addColorStop(0, 'rgba(59,37,38,' + strength + ')')
-    gr.addColorStop(0.49, 'rgba(72,53,64,' + strength * 0.37 + ')')
-    gr.addColorStop(1, 'rgba(84,52,38,0)')
-    ctx.fillStyle = gr
-    ctx.fillRect(-1, -1, 2, 2)
-    ctx.restore()
-  }
-  for (let [g, arr] of batches)
-    for (let [matrix] of arr) {
-      let e = matrix.elements,
-        h = Math.abs(e[5]),
-        x = e[12],
-        y = e[13],
-        z = e[14]
-      if ((g !== cube && g !== cylinder) || Math.abs(x) > 33 || z < -14 || y < 0.04 || y > 0.54 * h + 0.32) continue
-      let a = Math.abs(e[0]),
-        b = Math.abs(e[10])
-      if (a > 17 || b > 11) continue
-      spot(x, z, a * 0.88 + 0.48, b * 0.85 + 0.48, 0.54)
-      spot(x, z, a * 0.66 + 0.12, b * 0.59 + 0.12, 0.64)
-    }
-  spot(cafeX(-15), -5, 12, 6, 0.66)
-  spot(marketX(17), -2, 13, 7, 0.54)
-  for (let x of [-19, -13].map(cafeX)) spot(x, 0.35, 2.4, 2.4, 0.43)
-  for (let x of [-4.45, 4.45, -groveX, groveX]) spot(x, -6.7, 1.33, 1.41, 0.62)
-})
-ao.colorSpace = T.NoColorSpace
-for (let surface of [ground, disk]) {
-  surface.material.onBeforeCompile = (sh) => {
-    sh.uniforms.shadeMap = { value: ao }
-    sh.vertexShader =
-      'varying vec3 site;\n' +
-      sh.vertexShader.replace(
-        '#include <project_vertex>',
-        '#include <project_vertex>\n site=(modelMatrix*vec4(position,1.)).xyz;',
-      )
-    sh.fragmentShader =
-      'uniform sampler2D shadeMap;varying vec3 site;\n' +
-      sh.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
- diffuseColor.rgb*=texture2D(shadeMap,vec2(.5+site.x/80.,1.-(site.z+22.)/32.)).rgb;
- `,
-      )
-  }
-}
-// Fallen flower petals
-for (let i = 0; i < 420; i++) {
-  let x = rnd() > 0.4 ? cafeX(-21.6) + rnd() * 13 : marketX(9) + 16 * rnd(),
-    z = x > 0 ? 3.6 + rnd() * 1.34 : -2.16 + rnd() * 3
-  obj(twig, pick([0xfe7ca2, 0xc51552, 0xde4788]), x, 0.024, z, 0.047, 0.007, 0.028, 0, rnd() * pi)
-}
-const twilight = { value: 0 }
-const coast = buildCoast({
-  plant: trees.plant,
-  gradeHill,
-  waves,
-  quayBeds,
-  quayLamps,
-  T,
-  scene,
-  noiseField,
-  box,
-  cyl,
-  rod,
-  ball,
-  leaf,
-  cluster,
-  swags,
-  rim,
-  obj,
-  cone,
-  twilight,
-  texture,
-  clearRock,
-})
-const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField })
-// The west shore districts replace the thicket on their own ground, then build over it.
-for (const [kind, list] of garden) garden.set(kind, list.filter((m) => {
-  const e = m.elements
-  return !districtClearing(e[12], e[13], e[14], Math.max(0.6, Math.hypot(e[0], e[1], e[2]) * 0.51))
-}))
-for (const [g, list] of batches) batches.set(g, list.filter(([m]) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
-trees.clear(districtClearing)
-const animateDistricts = buildDistricts({
-  plant: trees.plant,
-  T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
-  clock: seaTime, noiseField, twilight,
-})
-// Emit the extra houses before batching their shutters, roofs and plantings.
-const extension = await addDistricts(T, scene, coast.kit, trees.plant, {
-  batch: { box, cyl, ball, rod, cluster, obj, cone, rim, leaf },
-  clock: seaTime, twilight, noise: noiseField,
-})
-water.material.uniforms.islands.value = extension.texture
+const limewash=loadLimewash()
+loadEnvironment(scene)
+await paint()
+const town = await createTown(scene, cam, name => (stage(name), paint()), createCityLight())
+const {populate, foliage, coast, trees, garden, batches, twilight, texture, rnd,
+  sky, water, dust, prior, mirrorCam, reflect,
+  animateDistricts, animateHarbour, seaBreeze} = town
+const lighting = setupLighting(scene, cam, r, twilight, sky, water)
+const {setHour, districtShadows} = lighting
+let extension = {free:()=>false, height:()=>0, animate:()=>{}}
+const loading = {pause, prebuilt, districtData}
+if (!progressive) extension = await populate(loading)
 foliage()
+stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
-// Grain and salt pitting, mapped in world space to preserve scale on instances
-const surfaces = preview ? surfaceAtlas() : null
-const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
-const smoothMaterial = material.clone()
-smoothMaterial.defines = {SMOOTH_FINISH: 1}
-smoothMaterial.onBeforeCompile = material.onBeforeCompile = function (sh) {
-  sh.uniforms.coastNoise = { value: noiseField }
-  sh.uniforms.dusk = twilight
-  sh.vertexShader =
-    'varying vec3 site;\n' +
-    sh.vertexShader.replace(
-      '#include <project_vertex>',
-      '#include <project_vertex>\n site=(instanceMatrix*vec4(position,1.)).xyz;',
-    )
-  sh.fragmentShader =
-    'uniform float dusk;uniform sampler2D coastNoise;varying vec3 site;\n' +
-    sh.fragmentShader
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
- vec3 p=site;
- vec2 uvS=vec2(p.x+.47*p.z,p.y+.37*p.z+.2*p.x);
- #ifndef SMOOTH_FINISH
- float grain=texture2D(coastNoise,uvS*.69).g-.5;
- vec3 fleck=texture2D(coastNoise,uvS*.085).rgb-.5;
- float patina=grain*.29+fleck.g*.37+fleck.r*.23;
- // Vary plaster, timber and painted iron by exposure and by individual piece.
- float fade=smoothstep(.015,.19,fleck.b+grain*.46);
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.76,.58),.043*fade);
- float stain=(1.-smoothstep(.02,1.21,p.y))*smoothstep(-.16,.16,fleck.r+grain*.42);
- diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.63,.61),stain*.65);
- if(diffuseColor.r>diffuseColor.g*1.65 && diffuseColor.g>diffuseColor.b*1.4){
-   patina+=.38*(texture2D(coastNoise,uvS*vec2(.03,1.15)).b-.5);
- }
- diffuseColor.rgb*=1.+patina;
- #endif
- diffuseColor.rgb*=.68+.32*smoothstep(-.1,.86,p.y);
- float shade=smoothstep(2.8,5.9,-p.z);
- if(p.x< ${cafeX(-8.5)}&&p.x> ${cafeX(-21.5)}&&p.y<4.)diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.55,.45),shade);
- `,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `
- vec3 base=vColor.rgb;
- // Sun-facing edges pick up warm skylight. Cool fill keeps shaded joinery legible.
- float edgeLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
- outgoingLight+=mix(vec3(.009,.017,.032),vec3(.075,.061,.037),edgeLight)*(1.-dusk);
- if(base.r>.97 && base.g>.60 && base.b>.13 && base.b<.46 && site.y>1.93)
-   outgoingLight+=vec3(.24,.18,.076)+dusk*vec3(1.,.66,.19);
- if(distance(base,vec3(.008,.055,.1384))<.007 && (site.z< -2.6 || site.z>60.))
-   outgoingLight+=dusk*vec3(1.,.475,.17)*(.45+.36*sin(floor(site.x*.5)*4.8)+.26*smoothstep(.0,1.,fract(site.y*.47)));
- float arcade=exp(-.84*abs(p.z+3.)-.15*pow(abs(p.y-2.),2.))*step(p.x,${cafeX(-8)}.)*step(${cafeX(-22)}.,p.x);
- float bazaar=exp(-.87*abs(p.z-2.)-.58*abs(p.y-2.))*step(${marketX(8)}.,p.x)*step(p.x,${marketX(26)}.);
- float portal=exp(-.37*length(p-vec3(0.,2.,-7.)));
- outgoingLight+=diffuseColor.rgb*(vec3(1.,.39,.091)*(.85*arcade+.98*bazaar)*dusk+vec3(.07,.42,1.)*portal*(.32+dusk));
- float boardwalk=exp(-.52*abs(abs(site.x)-1.7)-.25*abs(site.y-.86))*smoothstep(8.8,11.,site.z)*(1.-smoothstep(22.,28.,site.z));
- float displays=exp(-.49*abs(p.z+7.53)-.58*abs(p.y-1.7))*step(p.x,${cafeX(-8)}.)*step(${cafeX(-22)}.,p.x);
- outgoingLight+=diffuseColor.rgb*vec3(1.,.478,.192)*((.52+.62*dusk)*displays+.74*dusk*boardwalk);
-
- #include <opaque_fragment>`,
-      )
-  if (preview) {
-    if (this !== smoothMaterial) surfaces.apply(sh, this.color)
-    addDaylight(sh, true)
-  }
+const {emitOuter, bounce, roughStone} = prepareMaterials(scene, town, stage)
+await limewash
+bakeDistrict(scene)
+paintLamplight(scene, town.detail.groups)
+let smoke
+// Every third house keeps a stove. Light them again once the outer streets stand.
+function lightStoves() {
+  if (smoke) { scene.remove(smoke); smoke.dispose() }
+  smoke = chimneySmoke({scene, twilight, chimneys: coast.kit.chimneys.filter((_, i) => i % 3 === 0)})
 }
-// Shared static geometry. Bucket only the dense surfaces by district.
-// Small ornamentation uses cheaper profiles; each region can be culled independently.
-const pebble = new T.IcosahedronGeometry(1, 0),
-  bead = new T.SphereGeometry(1, 7, 5),
-  smallCap = new T.CylinderGeometry(1, 1, 1, 9)
-const dowel = new T.CylinderGeometry(1, 1, 1, 5, 1, true)
-const twigCap = new T.CylinderGeometry(1, 1, 1, 6)
-const districtKey = (value, width) => Math.floor(value / width + 0.5)
-
-// Remove hidden caps on fine joinery. Coarse profiles for small distant rings
-// leave the near rails, bells and wheels fully rounded.
-const slimDowel = new T.CylinderGeometry(1, 1, 1, 6, 1, true)
-const lowRings = new Map()
-// A single instanced bevel profile for short pieces of joinery and stonework.
-// Keep flat bearing surfaces and avoid rounding adjacent structural seams.
-const eased = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
-{
-  const { position, normal } = eased.attributes
-  const p = new T.Vector3(), n = new T.Vector3()
-  const inner = 0.46
-  for (let i = 0; i < position.count; i++) {
-    p.fromBufferAttribute(position, i)
-    n.set(Math.abs(p.x) > 0.4 ? Math.sign(p.x) : 0,
-      Math.abs(p.y) > 0.4 ? Math.sign(p.y) : 0,
-      Math.abs(p.z) > 0.4 ? Math.sign(p.z) : 0).normalize()
-    p.set(Math.sign(p.x) * inner, Math.sign(p.y) * inner, Math.sign(p.z) * inner)
-    p.addScaledVector(n, 0.5 - inner)
-    position.setXYZ(i, p.x, p.y, p.z)
-    normal.setXYZ(i, n.x, n.y, n.z)
-  }
-}
-const cells = new Map()
-for (let [g, arr] of batches) {
-  const profile = sceneProfiles.get(g)
-  for (let item of arr) {
-    const e = item[0].elements,
-      sz = Math.hypot(e[0], e[1], e[2]),
-      h = Math.hypot(e[4], e[5], e[6])
-    let geom = profile ?? g
-    const x = e[12],
-      z = e[14],
-      far = (Math.abs(x) > 38 && !(x < -34 && x > -76 && z > -14 && z < 16) && !(x > 33 && x < 50 && z > -4 && z < 14)) || z > 35 || z < -26
-    if (!profile && g.type === 'TorusGeometry' && (sz < 0.156 || (far && sz < 1.6))) {
-      const gauge = Math.max(0.025, Math.round(g.parameters.tube * 32) / 32)
-      if (!lowRings.has(gauge)) lowRings.set(gauge, new T.TorusGeometry(1, gauge, 4, 12))
-      geom = lowRings.get(gauge)
-    }
-    if (g === cube && !far && h >= 0.075 && h < 2 && sz >= 0.1 && sz < 4) {
-      const depth = Math.hypot(e[8], e[9], e[10])
-      if (depth >= 0.1 && depth < 3 && Math.max(sz, h, depth) < 7 * Math.min(sz, h, depth)) geom = eased
-    }
-    if (g === sphere && sz < 0.235) {
-      // Keep the lanterns and rail finials framing the gate round at eye level.
-      const gateFixture = sz >= 0.08 && Math.abs(x) < 6 && z > -19 && z < -2 && e[13] > 1
-      if (!gateFixture) geom = sz < 0.069 ? pebble : bead
-    }
-    if (g === cylinder) {
-      if (sz < 0.046 && h > 0.073) geom = dowel
-      else if (sz < 0.145 && h > sz * 5) geom = slimDowel
-      else if (sz < 0.076) geom = twigCap
-      else if (sz < 0.173) geom = smallCap
-      else if (far && sz < 1.1) geom = smallCap
-    }
-    if (g === ico && (sz < 0.186 || (far && sz < 0.86))) geom = pebble
-    const width =
-      geom === cube || geom === dowel || geom === smallCap || geom === pebble || geom === cylinder ? 32 : 56
-    const section = arr.length < 320 ? 0 : districtKey(x, width) + districtKey(z, width) * 32
-    const id = geom.id + ':' + section
-    if (!cells.has(id)) cells.set(id, [geom, []])
-    cells.get(id)[1].push(item)
-  }
-}
-for (let [geo, arr] of cells.values()) {
-  let o = new T.InstancedMesh(geo, geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
-  arr.forEach(([mt, c], i) => {
-    o.setMatrixAt(i, mt)
-    o.setColorAt(i, c)
-  })
-  o.computeBoundingSphere()
-  o.matrixAutoUpdate = false
-  if (
-    geo === pebble ||
-    geo === bead ||
-    geo === twigCap ||
-    geo === dowel ||
-    geo === slimDowel ||
-    geo.type === 'TorusGeometry'
-  )
-    reflectedDetails.push(o)
-  o.castShadow = geo !== pebble
-  o.receiveShadow = true
-  scene.add(o)
-}
-// Switch between the bright coast and the summer lantern festival.
-const lights = []
-const halo = texture(128, (c, n) => {
-  const f = c.createRadialGradient(64, 64, 0, 64, 64, 64)
-  f.addColorStop(0, '#ffeedfff')
-  f.addColorStop(0.12, '#ffcb86ae')
-  f.addColorStop(0.4, '#ff8e4830')
-  f.addColorStop(1, '#ff643000')
-  c.fillStyle = f
-  c.fillRect(0, 0, n, n)
-})
-function glow(x, y, z, w) {
-  lights.push([x, y, z, w])
-}
-// GPU-facing quads draw the lanterns in a single pass.
-for (let [geo, arr] of batches)
-  for (let [mt, col] of arr) {
-    const e = mt.elements
-    if ([0xffdf8a, 0xffde91, 0xffe6a2, 0xffd57b, 0xffca67, 0xffcd6b, 0xffdc8e].includes(col.getHex())) {
-      glow(e[12], e[13], e[14], Math.max(0.91, Math.abs(e[0]) * 9))
-    }
-  }
-const halos = new T.InstancedMesh(
-  cut,
-  new T.ShaderMaterial({
-    uniforms: { halo: { value: halo }, dusk: twilight },
-    vertexShader: `varying vec2 v;void main(){
- v=uv;vec4 p=viewMatrix*vec4(instanceMatrix[3].xyz,1.);
- float s=instanceMatrix[0][0];p.z+=min(.32,s*.12);p.xy+=position.xy*s;
- gl_Position=projectionMatrix*p;}`,
-    fragmentShader: `uniform sampler2D halo;uniform float dusk;varying vec2 v;void main(){gl_FragColor=texture2D(halo,v)*vec4(1.,.79,.6,.31+dusk*.56);}`,
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-  }),
-  lights.length,
-)
-lights.forEach(([x, y, z, size], i) =>
-  halos.setMatrixAt(i, new T.Matrix4().makeScale(size, size, size).setPosition(x, y, z)),
-)
-halos.frustumCulled = false
-halos.renderOrder = 6
-scene.add(halos)
-const lightPools = texture(2048, (c, n) => {
-  c.fillStyle = 'black'
-  c.fillRect(0, 0, n, n)
-  c.globalCompositeOperation = 'lighter'
-  function pool(x, z, w, h, f) {
-    c.save()
-    c.translate(((x + 40) / 80) * n, ((z + 22) / 32) * n)
-    c.scale((w * n) / 80, (h * n) / 32)
-    let g = c.createRadialGradient(0, 0, 0, 0, 0, 1)
-    g.addColorStop(0, 'rgba(255,220,166,' + f + ')')
-    g.addColorStop(0.31, 'rgba(255,170,87,' + f * 0.58 + ')')
-    g.addColorStop(1, 'rgba(222,81,50,0)')
-    c.fillStyle = g
-    c.fillRect(-1, -1, 2, 2)
-    c.restore()
-  }
-  for (let [x, y, z, w] of lights) {
-    if (w > 1) pool(x, z, 2.7, 3.15, 0.68)
-  }
-  for (let x of [-19, -15, -11].map(cafeX)) pool(x, -4.7, 4, 4.7, 0.69)
-  for (let x of hallBays) pool(x, 2.8, 3.2, 4, 0.61)
-})
-lightPools.colorSpace = T.NoColorSpace
-const quayGI = preview ? new T.TextureLoader().load('./assets/quay-gi.png') : null
-if (preview) {
-  quayGI.flipY = false
-  quayGI.generateMipmaps = false
-  quayGI.minFilter = T.LinearFilter
-}
-function addDaylight(sh, volume) {
-  sh.uniforms.quayGI = { value: quayGI }
-  sh.uniforms.bounce = bounce
-  const probes = `
-    vec4 probeLayer(vec2 point, float layer, vec3 n) {
-      vec3 w = n*n;
-      vec3 row = vec3(128.+layer*64.) + step(n,vec3(0.))*32.;
-      return w.x*texture2D(quayGI,(point+vec2(0.,row.x))/vec2(320.,768.))
-           + w.y*texture2D(quayGI,(point+vec2(80.,row.y))/vec2(320.,768.))
-           + w.z*texture2D(quayGI,(point+vec2(160.,row.z))/vec2(320.,768.));
-    }
-    vec4 sampleQuay(vec3 p, vec3 n) {
-      // Bias out of the wall. Solid cells are transparent in the atlas.
-      p += n*.52;
-      vec2 point = clamp(p.xz+vec2(40.,22.),vec2(.5),vec2(79.5,31.5));
-      float y = clamp(p.y-.5,0.,9.);
-      return mix(probeLayer(point,floor(y),n),probeLayer(point,ceil(y),n),fract(y));
-    }`
-  const sample = volume ? 'sampleQuay(site,inverseTransformDirection(normal,viewMatrix))' :
-    'texture2D(quayGI,clamp((site.xz+vec2(40.,22.))*4.,vec2(.5),vec2(319.5,127.5))/vec2(320.,768.))'
-  sh.fragmentShader = 'uniform sampler2D quayGI;uniform float bounce;\n' + (volume ? probes : '') +
-    sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      vec3 margin=vec3(40.-abs(site.x),10.-site.y,16.-abs(site.z+6.));
-      float coverage=(1.-dusk)*smoothstep(0.,2.,min(margin.x,min(margin.y,margin.z)))*smoothstep(-.6,0.,site.y);
-      if(coverage>0.){
-        vec4 field=${sample};
-        float sky=clamp((field.a*255.-64.)/191.,0.,1.);
-        // Keep skylight occlusion identical in both comparisons.
-        reflectedLight.indirectDiffuse*=mix(1.,.22+.78*sky,coverage*smoothstep(.03,.25,field.a));
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*field.rgb*bounce*coverage;
-      }`)
-}
-for (let surface of [ground, disk]) {
-  const base = surface.material.onBeforeCompile
-  surface.material.onBeforeCompile = (sh) => {
-    base(sh)
-    sh.uniforms.wetVP = { value: wetVP }
-    sh.uniforms.poolTex = { value: wetRT.texture }
-    sh.uniforms.noiseW = { value: noiseField }
-    sh.uniforms.dusk = twilight
-    sh.uniforms.lit = { value: lightPools }
-    if (preview) addDaylight(sh, false)
-    if (preview && surface === ground) {
-      sh.uniforms.roughStone = roughStone
-      sh.fragmentShader = 'uniform float roughStone;\n' + sh.fragmentShader.replace(
-        '#include <roughnessmap_fragment>',
-        `float finish = texture2D(roughnessMap,vRoughnessMapUv).g;
-         float roughnessFactor = mix(roughness, mix(.86,.24,smoothstep(.57,.92,finish)),roughStone);`,
-      )
-    }
-    sh.fragmentShader =
-      'uniform sampler2D lit,poolTex,noiseW;uniform mat4 wetVP;uniform float dusk;\n' +
-      sh.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
- // Damp seams and chalky inclusions follow the stone in world space.
- vec3 chalk=texture2D(noiseW,site.xz*.137).rgb-.5;
- float chips=texture2D(noiseW,site.xz*1.07).r-.5;
- outgoingLight*=clamp(1.+chalk.r*.56+chalk.b*.37+chips*.46,.61,1.37);
- outgoingLight+=vec3(.15,.11,.064)*smoothstep(.12,.28,chips)*(1.-dusk);
- vec3 coastIrradiance=texture2D(lit,vec2(.5+site.x/80.,1.-(site.z+22.)/32.)).rgb;
- outgoingLight+=dusk*(coastIrradiance*vec3(1.,.64,.275)*diffuseColor.rgb*.75+
- exp(-abs(site.x)*.55-abs(site.z+5.)*.34)*vec3(.03,.49,1.));
-// Smaller-scale highlights make the stone, wood and brass read differently.
-vec4 proj=wetVP*vec4(site,1.);
-vec2 coord=proj.xy/max(.01,proj.w)*.5+.5;
-float grain=texture2D(noiseW,site.xz*.169).r-.5;
-vec2 disturb=(texture2D(noiseW,site.xz*vec2(.38,.11)).gb-.5);
-float facing=1.-abs(normalize(cameraPosition-site).y);
-vec2 delta=vec2(.009,.045)*disturb;
-vec2 q=coord+delta;
-vec3 image=texture2D(poolTex,q).rgb*.32;
-for(int i=1;i<=3;i++){
- vec2 stepUV=vec2(.0011,.0043)*float(i);
- image+=(texture2D(poolTex,q+stepUV).rgb+texture2D(poolTex,q-stepUV).rgb)*.113;
-}
-float damp=smoothstep(-.12,.076,grain+disturb.y*.54);
-float edges=smoothstep(.0,.077,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));
-float wet=(1.-smoothstep(10.,11.,cameraPosition.z))*edges*(.032+.19*dusk)*(.28+.72*damp)*smoothstep(.08,.82,facing);
-outgoingLight=mix(outgoingLight,image,wet);
-outgoingLight+=image*image*wet*1.19;
- #include <opaque_fragment>`,
-      )
-  }
-}
-const skyDay = sky.material,
-  seaDay = water.material
-for (let mat of [skyDay, seaDay]) {
-  mat.uniforms.dusk = twilight
-  mat.fragmentShader = 'uniform float dusk;\n' + mat.fragmentShader
-}
-skyDay.fragmentShader = skyDay.fragmentShader.replace(
-  'gl_FragColor=vec4(color,1.);',
-  `
-vec3 night=mix(vec3(1.,.53,.34),vec3(.425,.327,.59),smoothstep(-.045,.214,h));
-night=mix(night,vec3(.043,.082,.26),smoothstep(.12,.49,h));
-night+=cover*vec3(.25,.128,.12)*(.76+detail.r)+smoothstep(.1,.3,c)*mix(vec3(.4,.24,.21),vec3(.07,.053,.139),smoothstep(.08,.35,h));
-vec2 cell=floor(d.xz/(.11+h)*215.);float star=fract(sin(dot(cell,vec2(11.15,54.17)))*47315.);
-night+=step(.9977,star)*smoothstep(.14,.65,h)*.6;
-gl_FragColor=vec4(pow(max(vec3(0.),mix(color,night,dusk)),vec3(2.2)),1.);`,
-)
-seaDay.fragmentShader = seaDay.fragmentShader.replace(
-  'gl_FragColor=vec4(col,1.);',
-  `
-vec3 night=mix(ocean*vec3(.15,.25,.42),mir*vec3(.76,.67,.86),.52);
-night+=vec3(1.,.54,.22)*smoothstep(.65,1.23,ripple+q.y)*exp(-abs(a.x-13.-(a.y-10.)*1.72+q.x*6.)*.55)*.85;
-gl_FragColor=vec4(pow(max(vec3(0.),mix(col,night,dusk)),vec3(2.2)),1.);`,
-)
-function changeLight() {
-  let on = twilight.value === 0
-  twilight.value = on ? 1 : 0
-  hemi.color.set(on ? 0x9cb6ff : 0xd2eaff)
-  hemi.groundColor.set(on ? 0xe3a293 : 0xffe1cc)
-  hemi.intensity = on ? 0.88 : 1.34
-  sun.position.set(...(on ? [-58, 12, 21] : [-44, 41, 28]))
-  sun.color.set(on ? 0xff8664 : 0xfff3de)
-  sun.intensity = on ? 0.99 : 3.19
-  scene.fog.color.set(on ? 0x855d89 : 0x9bc0e7)
-  r.shadowMap.needsUpdate = true
+lightStoves()
+let hour = 0
+// The button names the light it switches to.
+const lightLabel = () => (englishUI ? ['Dusk', 'Night', 'Day'] : ['黃昏', '夜晚', '白晝'])[hour]
+function changeLight(next = (hour + 1) % 3) {
+  hour = next
+  setHour(hour, state.air)
+  panel.setDusk(hour > 0)
   prior.makeScale(0, 0, 0)
-  $('#light').classList.toggle('on', on)
-  $('#light').textContent = document.documentElement.lang === 'en' ? (on ? 'Day' : 'Dusk') : on ? '白晝' : '黃昏'
+  $('#light').classList.toggle('on', hour > 0)
+  $('#light').textContent = lightLabel()
 }
-$('#light').onclick = changeLight
+$('#light').onclick = () => changeLight()
+const ground = createGround(town, () => extension)
 // Ground routes obey pedestrian clearance. Only authored jumps cross furniture.
 const { cats, animateCats, syncHerd, cueJump } = coastalCats({
   T, scene, cam, rnd,
-  walkable: (x, z) => free(x, z) && surfaceY(x, z) < 0.05,
+  walkable: (x, z) => ground.free(x, z) && ground.surfaceY(x, z) < 0.05,
 })
-
-// First person walkthrough and map view
-// One view per README location, 01 to 08.
-const views = [
-  [-0.3, 9, 0.004, 0.17],
-  [cafeX(-17.9), 8.45, -0.25, 0.148],
-  [marketX(7.91), 8.85, -1.006, 0.106],
-  [-58.4, -10, -1.53, 0.02],
-  springView,
-  [-42.4, 28.12, -2.14, 0.015],
-  [-46.2, 2.65, -0.064, 0.21],
-  [126.9, 213, 1.998, .34],
-]
-let yaw = 0,
-  pitch = 0,
-  pos = new V(),
-  air = false,
-  hidden = false,
-  keys = {},
-  joy = [0, 0],
-  drag = null,
-  stick = null,
-  active = 0
-const tabs = [...document.querySelectorAll('#places button')]
-let closeCat = -1,
-  orbit = 0.78,
-  elev = 0.154
-const catButton = document.createElement('button'),
-  catLabel = document.createElement('button'),
-  catJump = document.createElement('button'),
-  catTools = document.createElement('nav')
-catTools.id = 'catTools'
-catJump.id = 'catJump'
-catJump.title = 'J'
-catJump.onclick = () => cueJump(cats[closeCat])
-catLabel.setAttribute('aria-label', englishUI ? 'Next cat' : '下一隻貓')
-catButton.id = 'catButton'
-catButton.title = 'C'
-catLabel.id = 'catLabel'
-$('#air').after(catButton)
-catTools.append(catLabel, catJump)
-document.body.append(catTools)
-const hint = $('#hint')
-const standardHint = () =>
-  englishUI
-    ? 'WASD Move · Drag to look · Shift Run<br>1–8 Places · F Fly · V Views · M Aerial · L Dusk · H Hide UI'
-    : 'WASD 移動　拖曳環視　Shift 快走<br>1–8 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
-const galleryLink = $('header a + a')
-const gallery = new URL('./showcase.html', location.href)
-if (preview) gallery.searchParams.set('p0', '1')
-if (englishUI) {
-  gallery.searchParams.set('lang', 'en')
-  galleryLink.textContent = 'Asset gallery'
-}
-catButton.textContent = englishUI ? 'Cats' : '看貓'
-catTools.hidden = true
-function inspectCat(index = 0) {
-  mode(false)
-  closeCat = (index + cats.length) % cats.length
-  const cat = cats[closeCat]
-  cat.clearance = undefined
-  cat.follow = cat.root.position.clone()
-  // Watch from the open side of the bench or aisle. Keep this bearing when the cat turns.
-  orbit = cat.home.perch?.view ?? 0.65
-  elev = 0.24
-  const link = new URL(gallery)
-  link.searchParams.set('cat', closeCat)
-  galleryLink.href = link + '#cat'
-  $('#walk').classList.remove('on')
-  catButton.classList.add('on')
-  $('#stick').style.visibility = 'hidden'
-  catTools.hidden = hidden
-  catCamera(0)
-  hint.innerHTML = englishUI
-    ? 'Drag to orbit · ← → Switch cats · J Jump<br>C Walk · L Dusk · H Hide UI'
-    : '拖曳環視　← → 切換貓咪　J 跳躍<br>C 步行　L 黃昏　H 淨景'
-}
-const followTarget = new V()
-function catCamera(dt) {
-  const cat = cats[closeCat], { home, act, follow: p } = cat
-  const action = catActions[act][englishUI ? 1 : 0]
-  const caption = englishUI ? `${home.en} · ${home.areaEn} · ${action}  ›` : `${home.name} · ${home.area} · ${action}　›`
-  if (catLabel.textContent !== caption) catLabel.textContent = caption
-  const prompt = home.perch ? cat.perched ? ['跳下來','Jump down'] : ['跳上去','Jump up'] : ['撲蝶','Pounce']
-  const label = cat.requested ? (englishUI ? 'Ready…' : '準備中…') : prompt[englishUI ? 1 : 0]
-  if (catJump.textContent !== label) catJump.textContent = label
-  catJump.disabled = !!(cat.jump || cat.requested)
-  // Wide shots hold the arc in view. On phones follow the moving cat
-  // more closely so neither end of the leap leaves the narrow frame.
-  const portrait = cam.aspect < 0.85
-  const target = followTarget.copy(cat.root.position)
-  if (cat.jump) {
-    const { from, to } = cat.jump
-    target.set((from.x + to.x) / 2, (from.y + to.y) / 2 + 0.23, (from.z + to.z) / 2)
-    if (portrait) target.lerp(cat.root.position, 0.7)
-  }
-  p.lerp(target, 1 - Math.exp(-dt * (portrait ? 13 : 7)))
-  const gaze = orbit
-  const radius = cat.jump ? 2.15 : cat.perched ? 1.38 : 1.48 * cat.size
-  cat.radius = T.MathUtils.lerp(cat.radius ?? radius, radius, 1 - Math.exp(-dt * 6))
-  const R = cat.radius
-  let dx = R * sin(gaze),
-    dz = R * cos(gaze)
-  let limit = 1
-  for (let i = 1; i <= 15; i++)
-    if (!cat.jump && !cat.perched && !free(p.x + (dx * i) / 15, p.z + (dz * i) / 15)) {
-      limit = Math.max(0.39, (i - 1) / 15)
-      break
-    }
-  cat.clearance =
-    cat.clearance === undefined
-      ? limit
-      : Math.min(limit, cat.clearance + (limit - cat.clearance) * (1 - Math.exp(-dt * 5)))
-  const d = cat.clearance
-  const rise = portrait ? 0.32 : 0
-  cam.position.set(p.x + dx * d, p.y + 0.285 * cat.size + R * (elev + rise) + (1 - d) * 0.72, p.z + dz * d)
-  cam.lookAt(p.x, p.y + 0.249 * cat.size, p.z)
-}
-catLabel.onclick = () => inspectCat(closeCat + 1)
-catButton.onclick = () => (closeCat < 0 ? inspectCat() : mode(false))
-function select(i) {
-  active = i
-  tabs.forEach((b, k) => b.classList.toggle('on', i === k))
-}
-const WALK_SPEED = 10.2,
-  RUN_SPEED = 18
-let flying = false,
-  walkYaw = 0,
-  walkPitch = 0,
-  lift = 0
-const flyButton = $('#fly'),
-  vertical = $('#vertical')
-// Survey views set the starting pose of the existing free camera.
-// Walk mode always restores the last safe position on the paving or bridge.
-const surveys = [
-  [3.26, 2.34, 12, -1.36, 0.176, '檸檬港灣', 'Lemon quay'],
-  [-11.5, 7.42, 37, -0.284, -0.017, '港灣全景', 'Harbour'],
-  [143, 9, 210, 1.29, .23, '三環燈塔', 'Lighthouse', 'light'],
-  [139, 28, -72, 1.36, -0.27, '水車磨坊', 'Watermill', 'mill'],
-  [8, 13.51, 3.27, -0.17, 0.092, '屋頂花園', 'Roof gardens'],
-  [cafeX(-7.53), 2.95, 2.18, 1.001, 0.084, '三拱咖啡屋', 'Café terrace', 'cafe'],
-  [0.08, 1.68, 3.92, pi, 0.086, '望海棧橋', 'Fishing pier'],
-  [-18, 28, 48, 0.615, -0.558, '晚霞巷與晾網埠', 'Sunset lane', 'west'],
-  [-35, 20, 0, 0.82, -0.55, '檸檬梯田', 'Lemon terraces', 'orchard'],
-  [-26, 10, 44, 0.76, -0.47, '晾網埠', 'Net Wharf', 'wharf'],
-  [168, 36, -61, -0.4, -0.59, '霧泉里', 'Mist springs', 'springs'],
-  [0, 16.9, -46.6, pi, -0.28, '山城眺台', 'Hill lookout'],
-  [25, 26, 106, -0.29, -0.69, '南岸吊橋', 'South crossing'],
-  [33, 29, 47, 0.68, -0.39, '海岸鳥瞰', 'Bay aerial'],
-  [marketX(14), 4.55, 13.6, -0.245, -0.23, '市集外廊', 'Market frontage', 'market'],
-  [marketX(8), 1.75, -3, -pi / 2, -0.032, '玻璃市集', 'Market hall', 'hall'],
-  [137, 50, -162, -0.85, -0.25, '鏡湖觀瀑台', 'Mirror Lake lookout', 'falls'],
-  [150, 49, -154, -0.16, -0.15, '翡翠瀑布', 'Emerald Falls', 'streams'],
-  [109, 32, 218, -1.713, -.21, '燈塔公會旗', 'Guild pennant', 'flag'],
-  [-126,36,48,1.02,-.59,'漁人港','Fishermen’s harbour','port'],
-  [-169,59,-109,.48,-.49,'薰衣草與風車','Lavender fields','farm'],
-  [-20,53,-60,0,-.61,'千階山城','Hilltown','hill'],
-  [146,33,-69,.75,-.32,'霧溪拱橋','Mist brook viaduct','rail'],
-  [136,37,69,-.89,-.47,'白岩東岬','Marble cape','cape'],
-  [-175,13,98,2.52,-.36,'月牙海灣','Crescent beach','beach'],
-  [-37,17,144,-2.37,-.42,'水上別墅','Lagoon villas','lagoon'],
-  [135,40,185,-.55,-.55,'白貓島','Whitecat Island','island'],
-  [170,17,185,1.99,-.21,'引航燈橋','Lantern bridge','beacon'],
-  [-4.34, 5.64, -4.62, -.44, -.40, '傳送門近景', 'Gate detail', 'gate-detail'],
-  [0, 3.6, 1.3, 0, .06, '傳送門全景', 'Transfer gate', 'gate'],
-]
-if (preview) surveys.push([-9.9, .72, 1.3, 2.34, -.75, '石灰岩地磚', 'Limestone paving', 'stone'])
-let survey = -1
-const surveyButton = document.createElement('button')
-surveyButton.id = 'survey'
-surveyButton.title = 'V'
-surveyButton.textContent = englishUI ? 'Scenic view' : '取景'
-surveyButton.hidden = true
-vertical.before(surveyButton)
-const flightHints = () =>
-  englishUI
-    ? 'WASD Fly · Drag to look · Shift Boost<br>E Rise · Q Descend · V Scenic view · F Walk'
-    : 'WASD 飛行　拖曳環視　Shift 加速<br>E 上升　Q 下降　V 取景　F 返回步行'
-function nextSurvey() {
-  if (!flying) flyMode()
-  survey = (survey + 1) % surveys.length
-  const [x, y, z, a, p, name, label] = surveys[survey]
-  cam.position.set(x, y, z)
-  yaw = survey === 0 && cam.aspect < 1 ? -1.69 : a
-  pitch = p
-  surveyButton.textContent = (englishUI ? label : name) + '  ›'
-  prior.makeScale(0, 0, 0)
-}
-surveyButton.onclick = nextSurvey
-
-// Preview controls keep the same base colour and camera for each comparison.
-const comparisons = new Map()
-if (preview) {
-  const bar = document.createElement('nav')
-  bar.id = 'material-preview'
-  bar.setAttribute('aria-label', englishUI ? 'Material comparison' : '材質比較')
-  $('header').append(bar)
-  const closeup = document.createElement('button')
-  closeup.textContent = englishUI ? 'Paving' : '地磚近景'
-  closeup.onclick = () => {
-    survey = surveys.length - 2
-    nextSurvey()
-  }
-  bar.append(closeup)
-  function compare(key, label, apply) {
-    const button = document.createElement('button')
-    button.textContent = key + ' ' + label
-    button.setAttribute('aria-pressed', 'true')
-    button.classList.add('on')
-    button.onclick = () => {
-      const enabled = button.classList.toggle('on')
-      button.setAttribute('aria-pressed', String(enabled))
-      apply(enabled)
-    }
-    comparisons.set('Key' + key, button)
-    bar.append(button)
-  }
-  compare('B', englishUI ? 'Bump' : '凹凸', on => { ground.material.bumpScale = on ? reliefScale : 0 })
-  compare('T', englishUI ? 'Roughness' : '粗糙度', on => { roughStone.value = +on })
-  compare('G', englishUI ? 'Bounce' : '反彈光', on => { bounce.value = +on })
-}
-
-function flyMode() {
-  if (flying) {
-    mode(false)
-    return
-  }
-  const view = cam.getWorldDirection(new V())
-  mode(false)
-  walkYaw = yaw
-  walkPitch = pitch
-  yaw = Math.atan2(-view.x, -view.z)
-  pitch = Math.asin(T.MathUtils.clamp(view.y, -1, 1))
-  flying = true
-  $('#walk').classList.remove('on')
-  flyButton.classList.add('on')
-  vertical.hidden = hidden
-  surveyButton.hidden = hidden
-  hint.innerHTML = flightHints()
-}
-flyButton.onclick = flyMode
-for (const b of vertical.children) {
-  b.onpointerdown = (e) => {
-    b.setPointerCapture(e.pointerId)
-    lift = Number(b.value)
-  }
-  b.onlostpointercapture = b.onpointerup = b.onpointercancel = () => (lift = 0)
-}
-// Project the four stations and rail route onto the nine-district overview.
-const pins = document.createElement('div')
-pins.id = 'pins'
-document.body.append(pins)
-{
-  const route = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  route.setAttribute('aria-hidden', 'true')
-  for (const stroke of ['#513255','#ffebc8']) {
-    const line = document.createElementNS(route.namespaceURI, 'polyline')
-    line.setAttribute('stroke', stroke)
-    route.append(line)
-  }
-  pins.append(route)
-  for (const [name, x, z, angle] of stations) {
-    const pin = document.createElement('button')
-    pin.textContent = name
-    pin.onclick = () => visit(x, z, angle)
-    pins.append(pin)
-  }
-}
-function frameBay() {
-  cam.position.set(0, 70 + 405 / Math.max(0.4, Math.min(1, cam.aspect)), 20.01)
-  cam.lookAt(0, 0, 20)
-  cam.updateMatrixWorld()
-  const project = point => {
-    const v = new V(...point).project(cam)
-    return [(1 + v.x) * innerWidth / 2, (1 - v.y) * innerHeight / 2]
-  }
-  const points = railPath.map(point => project(point).join(',')).join(' ')
-  for (const line of pins.firstChild.children) line.setAttribute('points', points)
-  railPins.forEach((point, i) => {
-    const [x, y] = project(point)
-    const pin = pins.children[i + 1]
-    pin.style.left = x + 'px'
-    pin.style.top = y + 'px'
-    pin.textContent = innerWidth < 650 ? String(i + 1) : stations[i][0]
-    pin.title = stations[i][0]
-    pin.setAttribute('aria-label', pin.title)
-  })
-}
-window.addEventListener('resize', () => {
-  if (air) frameBay()
+const view = cameraModes({ scene, cam, twilight, prior, cats, cueJump, ground, outer: () => extension })
+const { state, tabs, warp, visit, resetControls } = view
+const panel = lightingPanel(englishUI, resetControls, values => {
+  lighting.updateSettings(values)
+  prior.makeScale(0,0,0)
 })
-function mode(a) {
-  if (flying) {
-    yaw = walkYaw
-    pitch = walkPitch
-  }
-  flying = false
-  lift = 0
-  vertical.hidden = true
-  surveyButton.hidden = true
-  flyButton.classList.remove('on')
-  hint.innerHTML = a ? (englishUI ? 'Click to travel · M Walk' : '九區全圖　點選地面移動　M 返回') : standardHint()
-  closeCat = -1
-  galleryLink.href = gallery
-  catTools.hidden = true
-  catButton.classList.remove('on')
-  air = a
-  $('#air').classList.toggle('on', air)
-  $('#walk').classList.toggle('on', !air)
-  $('#stick').style.visibility = a ? 'hidden' : ''
-  pins.hidden = !a || hidden
-  scene.fog.density = a ? 0.00062 : 0.0037
-  joy = [0, 0]
-  if (air) frameBay()
-}
-function warp(i) {
-  mode(false)
-  prior.makeScale(0, 0, 0)
-  let [x, z, y, p] = views[i]
-  pos.set(x, 1.62, z)
-  yaw = y
-  pitch = p
-  select(i)
-}
-function visit(x, z, angle = 0, tilt = -0.09) {
-  mode(false)
-  pos.set(x, 1.62, z)
-  yaw = angle
-  pitch = tilt
-  select(zoneAt(x, z))
-}
-const plan = setupPlan(() => flying ? cam.position : pos, resetControls, englishUI)
-{
-  const menu = $('#fastTravel')
-  menu.add(new Option(englishUI ? 'Fast travel' : '快速移動', ''))
-  menu.ariaLabel = menu.options[0].textContent
-  const groups = new Map([[0, englishUI ? 'Districts' : '各區入口'], [9, englishUI ? 'Railway' : '山谷鐵路'],
-    [13, englishUI ? 'Landmarks' : '自然與建築'], [22, englishUI ? 'Coast and bridges' : '海岸與橋梁']])
-  let group
-  extension.stops.forEach(([name], i) => {
-    if(groups.has(i)) {
-      group = document.createElement('optgroup')
-      group.label = groups.get(i)
-      menu.append(group)
-    }
-    group.append(new Option(name, i))
-  })
-  menu.onchange = () => {
-    if (menu.value !== '') visit(...extension.stops[Number(menu.value)].slice(1))
-    menu.value = ''
-    menu.blur()
-  }
-  menu.hidden = false
-}
-tabs.forEach((b, i) => (b.onclick = () => warp(i)))
-$('#air').onclick = () => mode(true)
-$('#walk').onclick = () => mode(false)
-function toggle() {
-  hidden = !hidden
-  pins.hidden = !air || hidden
-  vertical.hidden = hidden || !flying
-  surveyButton.hidden = hidden || !flying
-  catTools.hidden = hidden || closeCat < 0
-  for (let s of ['header', 'footer', '#stick']) $(s).hidden = hidden
-  document.querySelectorAll('header,footer,#stick').forEach((e) => (e.style.display = hidden ? 'none' : ''))
-}
-$('#hide').onclick = toggle
-onkeydown = (e) => {
-  if (plan.open || train.open || e.target.tagName === 'SELECT') return
-  if (!mio.panel.hidden) {
-    if (e.code === 'Escape') mio.leave.click()
-    return
-  }
-  keys[e.code] = true
-  if (e.repeat) return
-  if (/^Digit[1-8]$/.test(e.code)) warp(Number(e.code.slice(-1)) - 1)
-  if (
-    !['ArrowLeft', 'ArrowRight'].includes(e.code) &&
-    ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code) &&
-    (air || closeCat >= 0)
-  )
-    mode(false)
-  if (e.code === 'KeyL') changeLight()
-  comparisons.get(e.code)?.click()
-  if (e.code === 'KeyM') mode(!air)
-  if (e.code === 'KeyH' || (hidden && e.code === 'Escape')) toggle()
-  if (e.code === 'KeyF') flyMode()
-  if (e.code === 'KeyV') nextSurvey()
-  if (flying && e.code === 'Escape') mode(false)
-  if (e.code === 'KeyR') warp(0)
-  if (e.code === 'KeyC') closeCat < 0 ? inspectCat() : mode(false)
-  if (e.code === 'KeyJ' && closeCat >= 0) cueJump(cats[closeCat])
-  if (closeCat >= 0 && (e.code === 'ArrowRight' || e.code === 'ArrowLeft'))
-    inspectCat(closeCat + (e.code === 'ArrowRight' ? 1 : -1))
-  if (closeCat >= 0 && e.code === 'Escape') mode(false)
-}
-onkeyup = (e) => (keys[e.code] = false)
-function resetControls() {
-  keys = {}
-  drag = null
-  joy = [0, 0]
-  lift = 0
-}
-window.onblur = resetControls
-const canvas = r.domElement
-canvas.onpointerdown = (e) => {
-  if (hidden && !flying) {
-    toggle()
-    return
-  }
-  if (air) {
-    const ray = new T.Raycaster()
-    ray.setFromCamera({ x: 2 * e.clientX / innerWidth - 1, y: 1 - 2 * e.clientY / innerHeight }, cam)
-    const target = new V()
-    for (let i = 0; i < 6; i++) {
-      ray.ray.at((target.y - ray.ray.origin.y) / ray.ray.direction.y, target)
-      target.y = surfaceY(target.x, target.z)
-    }
-    if (free(target.x, target.z)) visit(target.x, target.z)
-  }
-  if (air) return
-  canvas.setPointerCapture(e.pointerId)
-  drag = [e.clientX, e.clientY, e.pointerId]
-  if (hidden) drag.tap = true
-}
-canvas.onpointermove = (e) => {
-  if (drag && e.pointerId === drag[2] && !air) {
-    if (closeCat >= 0) {
-      orbit -= (e.clientX - drag[0]) * 0.007
-      elev = T.MathUtils.clamp(elev + (e.clientY - drag[1]) * 0.004, -0.105, 1.44)
-    } else {
-      yaw -= (e.clientX - drag[0]) * 0.005
-      pitch = T.MathUtils.clamp(
-        pitch - (e.clientY - drag[1]) * 0.004,
-        flying ? -1.563 : -1.32,
-        flying ? 1.563 : 1.2,
-      )
-    }
-    drag = [e.clientX, e.clientY, e.pointerId]
-  }
-}
-canvas.onpointerup = () => {
-  if (drag?.tap) toggle()
-  drag = null
-}
-canvas.onpointercancel = () => (drag = null)
-let pad = $('#stick')
-pad.onpointerdown = (e) => {
-  pad.setPointerCapture(e.pointerId)
-  stick = e.pointerId
-  pad.onpointermove(e)
-}
-pad.onpointermove = (e) => {
-  if (e.pointerId !== stick) return
-  let b = pad.getBoundingClientRect(),
-    x = e.clientX - b.left - 51,
-    y = e.clientY - b.top - 51,
-    k = Math.max(32, Math.hypot(x, y))
-  joy = [x / k, -y / k]
-  $('#dot').style.transform = 'translate(' + joy[0] * 32 + 'px,' + -joy[1] * 32 + 'px)'
-}
-pad.onpointerup = pad.onpointercancel = () => {
-  joy = [0, 0]
-  stick = null
-  $('#dot').style.transform = ''
-}
-const blocks = [
-  [4.01, 4.85, 9, 9.95],
-  [-4.63, -3.67, 8.99, 9.98],
-  [19.12, 20.08, 8.95, 10],
-  [-39, -28.9, 7.42, 8.65],
-  [cafeX(-22), cafeX(-8), -11, -7.01],
-  [-4.5, 4.5, -10, -5.3],
-  [marketX(8.65), marketX(25.35), stallRows[0] - 0.97, stallRows[0] + 1.07],
-  [marketX(8.65), marketX(25.35), -9.7, stallRows[1] + 1.07],
-  [marketX(26.19), marketX(27.11), 1.74, 2.66],
-  [cafeX(-21), cafeX(-17), -0.91, 1.65],
-  [cafeX(-15), cafeX(-11), -0.91, 1.65],
-]
-for (let x of [-21.15, -17.05, -12.95, -8.85].map(cafeX)) blocks.push([x - 0.72, x + 0.72, -3.72, -2.28])
-for (let x of [-22, -8.3].map(cafeX)) {
-  // Leave a gap between the pots and trees, plus the main walk to the south.
-  blocks.push([x - 0.68, x + 0.68, 1.65, 2.99], [x - 0.68, x + 0.68, 3.92, 5.22])
-}
-for (let x of quayBeds) blocks.push([x - 1.3, x + 1.3, 9.25, 10])
-for (let x of [-23, -7, 6, 24]) blocks.push([x - 1.25, x + 1.25, 7.63, 8.93])
-for (let x of hallBays) for (let z of hallRows) blocks.push([x - 1.65, x + 1.65, z - 0.78, z + 0.78])
-for (let x of hallPosts) blocks.push([x - 0.29, x + 0.29, 2.85, 3.57])
-blocks.push([cafeX(-10.61), cafeX(-9.18), 0.35, 1.22])
-for (let s of [-1, 1]) {
-  const x = s * groveX
-  blocks.push([x - 1.15, x + 1.15, -7.48, -5.78], [s * 4.5 - 0.63, s * 4.5 + 0.63, -7.28, -5.22])
-}
-blocks.push([-1.6, 1.6, -48, -47.04])
-for (let x of [-21.3, -8.65].map(cafeX)) blocks.push([x - 0.4, x + 0.4, -8.98, -5.93])
-for (let x of [-22, -17, -11, -8].map(cafeX)) blocks.push([x - 0.61, x + 0.61, -2.59, -1.41])
-for (let x of quayLamps) blocks.push([x - 0.31, x + 0.31, 9.19, 10])
-blocks.push(
-  [4.65, 6.78, 21.94, 23.99],
-  [-5.88, -3.82, 24.886, 26.8],
-  [-1.94, -0.64, 18.04, 19.36],
-  [0.63, 1.94, 14.65, 15.94],
-  [-6.79, -3.17, 21.98, 23.86],
-  [-6.79, -5.4, 23.8, 24.8],
-  [4.42, 6.85, 24.84, 26.8],
-)
-function free(x, z) {
-  if (lighthouseGround(x,z) !== null) return true
-  if (extension.free(x, z)) return true
-  const deck = (Math.abs(x) < 1.52 && z >= 9.3 && z < 26.24) || (Math.abs(x) < 6.26 && z > 22.49 && z < 26.24)
-  return (
-    (onQuay(x, z) || deck || northGround(x, z) !== null || southGround(x, z) !== null ||
-      causeway(x, z).inside || districtGround(x, z) !== null) &&
-    !blocks.some(([a, b, c, d]) => x > a && x < b && z > c && z < d) &&
-    !districtBlocked(x, z)
-  )
-}
-// Walking height: the bridge deck, then the district paving, else the square at sea level.
-function surfaceY(x, z) {
-  const reef = lighthouseGround(x,z)
-  if (reef !== null) return reef
-  const bridge = causeway(x, z)
-  if (bridge.inside) return bridge.y
-  return northGround(x, z) ?? southGround(x, z) ?? districtGround(x, z)?.y ?? extension.height(x, z)
-}
-// Terrace edges and parapets: refuse a step that would climb or drop more than a stair riser.
-const passable = (x, z, y) => free(x, z) && Math.abs(surfaceY(x, z) - y) < 0.45
-function zoneAt(x, z) {
-  if (lighthouseGround(x,z) !== null) return 7
-  if (extension.free(x, z)) {
-    if (x > 164 && x < 191 && z > -96 && z < -64) return 4
-    return -1
-  }
-  const district = districtGround(x, z)
-  if (district && !onQuay(x, z)) return district.zone
-  if (causeway(x, z).inside && x > 27.2) return -1
-  if (z > 9.32) return 0
-  return x < -plazaHalfWidth ? 1 : x > plazaHalfWidth ? 2 : 0
-}
+const comparisons = debug
+  ? materialPreview({ ground: town.ground, roughStone, bounce, openSurvey: view.openSurvey })
+  : new Map()
+const plan = setupPlan(() => state.flying ? cam.position : state.pos, resetControls, englishUI)
 const mio = keeper(T, englishUI, twilight)
-// Short ferry transfer between the square's pier and the outer promenade.
-const ferry = $('#ferry')
-const train = $('#train')
-function currentStation() {
-  return stations.findIndex(([, x, z]) => Math.hypot(pos.x - x, pos.z - z) < 3.2)
-}
-function chooseStation(origin) {
-  resetControls()
-  $('#trainTitle').textContent = stations[origin][0] + (englishUI ? ' · Choose destination' : '　選擇目的地')
-  const route = $('#trainRoute')
-  route.replaceChildren()
-  stations.forEach(([name, ...point], i) => {
-    const b = document.createElement('button')
-    b.disabled = i === origin
-    b.textContent = name + (b.disabled ? (englishUI ? ' · Here' : '　本站') : '')
-    b.onclick = () => {
-      train.close()
-      visit(...point)
-    }
-    route.append(b)
-  })
-  $('#trainClose').textContent = englishUI ? 'Cancel' : '取消'
-  train.showModal()
-}
-ferry.onclick = () => {
-  const origin = currentStation()
-  if (origin >= 0) return chooseStation(origin)
-  const returning = pos.z > 60
-  warp(0)
-  if (returning) pos.set(0, 1.62, 23.7)
-  else {
-    pos.set(-14, 1.62, 69)
-    yaw = pi
-    pitch = 0.24
-  }
-}
+const offerTransport = transport(view)
 // A thin beam returns to the chair beside the square after the trial.
 const beacon = new T.Mesh(
   new T.CylinderGeometry(0.11, 0.04, 1, 12),
@@ -2262,155 +113,167 @@ beacon.position.lerpVectors(lantern, chair, 0.5)
 beacon.scale.y = lantern.distanceTo(chair)
 beacon.quaternion.setFromUnitVectors(new V(0, 1, 0), lantern.clone().sub(chair).normalize())
 scene.add(beacon)
+// While building districts, render on input instead of submitting an
+// identical camera view after every yield. Resume animation on publication.
+let assembling = false, firstFrame = true
+const loadingCamera = new T.Matrix4()
 let last = performance.now()
+const meter=frameMeter(r,englishUI,statsRequested,debug,lighting.cascades)
+const move = bindControls({
+  canvas: r.domElement, cam, view, ground, cats, cueJump, changeLight, comparisons, plan, meter, panel, mio,
+})
 function tick(now) {
   let t = now * 0.001,
     dt = Math.min(0.09, (now - last) * 0.001)
   last = now
   if (!mio.panel.hidden) {
+    meter.begin()
     mio.animate(t, dt, cam)
     illustrate(mio.room)
+    meter.end(mio.room)
     requestAnimationFrame(tick)
     return
   }
   beacon.visible = mio.cleared
-  if (!air && closeCat < 0) {
-    let dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0],
-      dz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy[1]
-    const fast = keys.ShiftLeft || keys.ShiftRight
-    cam.rotation.set(pitch, yaw, 0, 'YXZ')
-    if (flying) {
-      const up = (keys.KeyE || keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0) + lift
-      const delta = new V(dx, 0, -dz).applyQuaternion(cam.quaternion)
-      delta.y += up
-      const distance = (fast ? 36 : WALK_SPEED) * dt
-      cam.position.addScaledVector(delta, distance / Math.max(1, delta.length()))
-    } else {
-      const distance = ((fast ? RUN_SPEED : WALK_SPEED) * dt) / Math.max(1, Math.hypot(dx, dz))
-      // Keep thin railings solid even when running at low frame rates.
-      const steps = Math.max(1, Math.ceil(distance / 0.16))
-      const vx = (distance * (dx * cos(yaw) - dz * sin(yaw))) / steps
-      const vz = (-distance * (dx * sin(yaw) + dz * cos(yaw))) / steps
-      for (let step = 0; step < steps; step++) {
-        if (passable(pos.x + vx, pos.z, surfaceY(pos.x, pos.z))) pos.x += vx
-        if (passable(pos.x, pos.z + vz, surfaceY(pos.x, pos.z))) pos.z += vz
-      }
-      cam.position.copy(pos)
-      cam.position.y += surfaceY(pos.x, pos.z)
-      const zone = zoneAt(pos.x, pos.z)
-      if (active !== zone) select(zone)
+  if (!state.air && state.closeCat < 0) move(dt)
+  if (assembling && state.closeCat < 0 && !r.shadowMap.needsUpdate) {
+    cam.updateMatrix()
+    if (loadingCamera.equals(cam.matrix) && mirrorCam.aspect === cam.aspect) {
+      requestAnimationFrame(tick)
+      return
     }
+    loadingCamera.copy(cam.matrix)
   }
-  const walking = !hidden && !flying && !air && closeCat < 0
-  mio.enter.hidden = !walking || active !== 7 || Math.hypot(pos.x-116,pos.z-218) >= 13
-  const atPier = Math.abs(pos.x) < 6.3 && pos.z > 21 && pos.z < 27
-  const origin = currentStation()
-  const atFerry = atPier || (Math.abs(pos.x + 14) < 3 && pos.z >= 68 && pos.z < 73)
-  ferry.hidden = !walking || (!atFerry && origin < 0)
-  if (!ferry.hidden) {
-    const label = origin >= 0
-      ? (englishUI ? 'Board train' : stations[origin][0] + '　搭乘列車')
-      : atPier
-        ? (englishUI ? 'Ferry to South Shore' : '搭渡船往南岸吊橋')
-        : (englishUI ? 'Ferry to Square' : '搭渡船回白貓廣場')
-    if (ferry.textContent !== label) ferry.textContent = label
-  }
+  meter.begin()
+  const walking = !state.hidden && !state.flying && !state.air && state.closeCat < 0
+  mio.enter.hidden = !walking || state.active !== 7 || Math.hypot(state.pos.x-116,state.pos.z-218) >= 13
+  offerTransport(walking)
   animateCats(t)
-  if (closeCat >= 0) catCamera(dt)
+  if (state.closeCat >= 0) view.catCamera(dt)
   syncHerd()
   sky.position.copy(cam.position)
-  water.material.uniforms.t.value = t
+  water.material.uniforms.t.value = windClock.value = t
   sail(t)
   animateHarbour(t)
-  extension.animate(t)
+  extension.animate(t, cam)
   seaBreeze(t)
   animateAir(t)
   coast(t, cam)
   animateDistricts(t)
   sky.material.uniforms.t.value = t
-  dust.position.y = 0.53 + 0.23 * sin(t * 1.4)
+  dust.position.y = 0.53 + 0.23 * Math.sin(t * 1.4)
   trees.update(cam)
-  districtShadows()
-  reflect()
+  town.detail.update(cam)
+  if (firstFrame) stage('animation and trees')
+  districtShadows(state.air, state.flying, extension)
+  reflect(r, state.air, state.flying)
+  const reflectionTriangles=r.info.render.triangles
+  if (firstFrame) stage('reflections and shadows')
   illustrate(scene)
+  meter.end(scene,reflectionTriangles)
+  firstFrame = false
   requestAnimationFrame(tick)
 }
-// The central quay uses a fixed shadow camera. Carry the same sun vector
-// into outlying streets and refresh only after moving a block, not per frame.
-const focus = new V(), lightOffset = new V()
-function districtShadows() {
-  focus.set(-15,0,0)
-  if (!air && (Math.abs(cam.position.x)>48 || cam.position.z < -33 || cam.position.z>30)) {
-    cam.getWorldDirection(focus)
-    const reach = flying ? Math.min(42,Math.max(12,cam.position.y*.64)) : 12
-    focus.multiplyScalar(reach).add(cam.position)
-    focus.y = Math.max(0,Math.min(53,extension.height(focus.x,focus.z)))+2
-  }
-  if (sun.target.position.distanceToSquared(focus) < 16*16 && !r.shadowMap.needsUpdate) return
-  lightOffset.set(...(twilight.value ? [-43,12,21] : [-29,41,28]))
-  sun.position.copy(focus).add(lightOffset)
-  sun.target.position.copy(focus)
-  sun.target.updateMatrixWorld()
-  r.shadowMap.needsUpdate = true
-}
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
-const illustrate = coastLight(T, r, cam, twilight, preview)
+if (requestedHour > 0) changeLight(requestedHour)
+const illustrate = coastLight(r, cam, twilight, lighting.settings, town.noiseField, sky.material.uniforms.t)
 warp(0)
-if (new URLSearchParams(location.search).get('bake') === '1') {
-  import('./bake.js').then(({ bakeQuay }) => bakeQuay(T, cube, batches.get(cube), sun))
-} else tick(last)
+if (progressive) {
+  for (const tab of tabs.slice(1)) tab.disabled = true
+}
+stage('lighting and controls')
+await paint()
+trees.update(cam)
+town.detail.update(cam)
+await linkPrograms(r,scene,cam)
+stage('shader programs')
+last = performance.now()
+tick(last)
+assembling = progressive
+loadingCamera.copy(cam.matrix)
+stage('main render submission')
+$('#err').remove()
+// Let the first frame reach the compositor before starting outer districts.
+await new Promise(resolve=>requestAnimationFrame(resolve))
+milestone('playable')
+function openLinkedSettings() {
+  if (settingsRequested()) panel.show()
+}
+window.addEventListener('hashchange', openLinkedSettings)
+openLinkedSettings()
+if (progressive) {
+  batches.clear()
+  garden.clear()
+  try {
+    extension = await populate(loading)
+  } catch (error) {
+    assembling = false
+    throw error
+  }
+  foliage()
+  stage('outer foliage')
+  await pause()
+  emitOuter()
+  bakeDistrict(scene)
+  paintLamplight(scene, town.detail.groups)
+  lightStoves()
+  await linkPrograms(r,scene,cam)
+  stage('outer programs')
+  for (const tab of tabs) tab.disabled = false
+  assembling = false
+  stage('outer instances')
+  r.shadowMap.needsUpdate = true
+  prior.makeScale(0,0,0)
+  await new Promise(resolve=>requestAnimationFrame(resolve))
+}
+milestone('complete')
+setupTravel(extension.stops, visit)
 // ?debug exposes the camera for layout checks and screenshots.
-if (/[?&]debug\b/.test(location.search))
+if (debug)
   window.f041 = {
+    lighting,
+    renderStats:r.info.render,
+    detailStats:town.detail.stats,
     walkSpeed: WALK_SPEED,
     treeCounts: trees.counts,
     stops: extension.stops,
     districtStats: extension.stats,
 
     cam,
-    pos,
+    pos: state.pos,
     warp,
-    free,
-    passable,
-    surfaceY,
-    zoneAt,
+    ...ground,
     cats,
     animateCats,
     animateAir,
     hills: coast.kit.hills,
     solids: coast.kit.solids,
     look(x, y, z, a, p) {
-      if (!flying) flyMode()
+      if (!state.flying) view.flyMode()
       cam.position.set(x, y, z)
-      yaw = a
-      pitch = p
+      state.yaw = a
+      state.pitch = p
     },
   }
-$('#err').remove()
+$('#err')?.remove()
 const back = document.querySelector('header a')
 if (back) back.href = (englishUI ? '../../en/' : '../../') + '?floor=41#atlas'
 if (englishUI) {
   document.documentElement.lang = 'en'
   if (back) back.setAttribute('aria-label', 'Return to the atlas')
   if (back) back.firstElementChild.textContent = '‹ 041  /  Atlas'
-  ;['Walk', 'Fly', 'Aerial', 'Cats', 'Dusk', 'Hide UI'].forEach(
-    (label, i) => (document.querySelectorAll('header nav button')[i].textContent = label),
+  ;['Walk', 'Fly', 'Aerial', 'Cats', lightLabel(), 'Hide UI'].forEach(
+    (label, i) => (document.querySelectorAll('header nav:first-of-type button:not(#lighting-open)')[i].textContent = label),
   )
-  ;['Square', 'Café', 'Market', 'Terraces', 'Springs', 'Wharf', 'Lane', 'Lighthouse'].forEach(
+  ;['Gate', 'Sanctuary', 'Temple', 'Windmill', 'Springs', 'Observatory', 'Monastery', 'Lighthouse', 'Theatre'].forEach(
     (label, i) => (tabs[i].lastChild.textContent = label),
   )
-  $('#hint').innerHTML = standardHint()
+  $('#hint').innerHTML = view.standardHint()
 }
 // Stable links to inspection views also work without exposing the debug camera.
-const requestedView = new URLSearchParams(location.search).get('view')
 const viewIndex = surveys.findIndex(view => view[7] === requestedView)
-const requestedCat = new URLSearchParams(location.search).get('cat')
-const destination = new URLSearchParams(location.search).get('stop')
 const requestedStop = extension.stops.find(([name]) => name === destination)
-if (requestedCat !== null && cats[requestedCat]?.home) inspectCat(Number(requestedCat))
+if (requestedCat !== null && cats[requestedCat]?.home) view.inspectCat(Number(requestedCat))
 else if (requestedStop) visit(...requestedStop.slice(1))
-else if (requestedView === 'map') mode(true)
-else if (viewIndex >= 0) {
-  survey = viewIndex - 1
-  nextSurvey()
-}
+else if (requestedView === 'map') view.mode(true)
+else if (viewIndex >= 0) view.openSurvey(viewIndex)

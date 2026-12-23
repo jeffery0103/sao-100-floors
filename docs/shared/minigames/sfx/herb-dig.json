@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "id": "herb-dig",
+  "title": "撥土",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.3,
+  "gain": 0.350303,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.126,
+      "frequency": {
+        "from": 880,
+        "to": 2250,
+        "curve": "exponential"
+      },
+      "gain": 0.87,
+      "envelope": {
+        "attack": 0.0315,
+        "decay": 0.0525,
+        "sustain": 0.58,
+        "release": 0.045
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 880,
+        "to": 2250,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.1,
+      "duration": 0.143,
+      "frequency": {
+        "from": 1800,
+        "to": 590,
+        "curve": "exponential"
+      },
+      "gain": 0.83,
+      "envelope": {
+        "attack": 0.03575,
+        "decay": 0.059583,
+        "sustain": 0.58,
+        "release": 0.051071
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 1800,
+        "to": 590,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.203,
+      "duration": 0.039,
+      "frequency": {
+        "from": 3100,
+        "to": 1100,
+        "curve": "exponential"
+      },
+      "gain": 0.48,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.01625,
+        "sustain": 0.32,
+        "release": 0.013929
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3100,
+        "to": 1100,
+        "q": 1.35
+      }
+    }
+  ]
+}

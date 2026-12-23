@@ -1,12 +1,20 @@
 import { mkdir, readdir, readFile, writeFile, copyFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 
 const sampleRate = 22050;
 const sfxDir = dirname(fileURLToPath(import.meta.url));
+const musicDir = join(sfxDir, "..", "music");
 const repoDir = resolve(sfxDir, "..", "..", "..");
-const outputDir = join(repoDir, ".omc", "floor-024-work", "sfx-preview");
-const compareDir = join(repoDir, ".omc", "floor-024-work", "music-v2");
+// Preview output (WAV, loudness report) goes outside the repo; override with F024_WORK_DIR.
+const workDir = process.env.F024_WORK_DIR || join(tmpdir(), "floor-024-work");
+const outputDir = join(workDir, "sfx-preview");
+const compareDir = join(workDir, "music-v2");
+const winterPreview = join(workDir, "winter-preview");
+const loudnessReport = join(workDir, "loudness-report.md");
+const loudnessRows = [];
+const peakLimit = 10**(-1/20);
 const requested = process.argv.slice(2).map(name => name.replace(/\.json$/, ""));
 
 function glide(from, to, progress, curve) {
@@ -127,7 +135,7 @@ function render(effect) {
   const defaultTarget = effect.category === "footstep" ? -24 : -18;
   const target=10**((mix.targetLoudnessDb??defaultTarget)/20);
   const rmsGain=rms>1e-8?target/rms:1;
-  const master=peak*rmsGain>0.92?0.92/peak:rmsGain;
+  const master=peak*rmsGain>peakLimit?peakLimit/peak:rmsGain;
   for (let i=0;i<length;i++) { left[i]*=master; right[i]*=master; }
   return { left, right };
 }
@@ -157,10 +165,36 @@ function wav(left, right) {
   return buffer;
 }
 
+function measureLoudness(left, right) {
+  let sum=0, peak=0;
+  for (let i=0;i<left.length;i++) {
+    sum += left[i]*left[i]+right[i]*right[i];
+    peak = Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
+  }
+  const rms=Math.sqrt(sum/Math.max(1,left.length*2));
+  return {rmsDb:20*Math.log10(Math.max(rms,1e-12)),peakDb:20*Math.log10(Math.max(peak,1e-12))};
+}
+
+async function readWavLoudness(path) {
+  const buffer=await readFile(path);
+  const dataBytes=buffer.readUInt32LE(40);
+  const frames=Math.floor(dataBytes/4);
+  let sum=0,peak=0;
+  for(let i=0;i<frames;i++) {
+    const l=buffer.readInt16LE(44+i*4)/32768;
+    const r=buffer.readInt16LE(46+i*4)/32768;
+    sum+=l*l+r*r;
+    peak=Math.max(peak,Math.abs(l),Math.abs(r));
+  }
+  const rms=Math.sqrt(sum/Math.max(1,frames*2));
+  return {rmsDb:20*Math.log10(Math.max(rms,1e-12)),peakDb:20*Math.log10(Math.max(peak,1e-12))};
+}
+
 const available = (await readdir(sfxDir)).filter(name => name.endsWith(".json"))
   .map(name => name.slice(0, -5)).sort();
 const ids = requested.length ? requested : available;
 await mkdir(outputDir, { recursive: true });
+await mkdir(winterPreview, { recursive: true });
 await mkdir(join(compareDir,"sfx-before"), { recursive:true });
 await mkdir(join(compareDir,"sfx-after"), { recursive:true });
 for (const id of ids) {
@@ -172,8 +206,64 @@ for (const id of ids) {
   if (!available.includes(id)) throw new Error(`找不到音效：${id}`);
   const effect = JSON.parse(await readFile(join(sfxDir, `${id}.json`), "utf8"));
   const { left, right } = render(effect);
+  const loudness=measureLoudness(left,right);
+  const target=effect.mix?.targetLoudnessDb ?? (effect.category==="footstep"?-24:-18);
+  const deviation=loudness.rmsDb-target;
+  loudnessRows.push({id:effect.id,rmsDb:loudness.rmsDb,peakDb:loudness.peakDb,target,status:Math.abs(deviation)<=3?"正常":deviation>3?"過響":"過小",category:"sfx"});
   const bytes = wav(left, right);
   await writeFile(join(outputDir, `${effect.id}.wav`), bytes);
   await writeFile(join(compareDir,"sfx-after",`${effect.id}.wav`), bytes);
+  if (effect.event === "winter-lantern-festival") {
+    await writeFile(join(winterPreview, `${effect.id}.wav`), bytes);
+  }
   console.log(`${effect.id}.wav  ${effect.duration.toFixed(3)} 秒  ${(44 + left.length * 4).toLocaleString()} bytes`);
+}
+
+const musicPreviewDir = join(workDir, "music-preview");
+const musicNames=(await readdir(musicPreviewDir)).filter(name=>name.endsWith(".wav")).sort();
+const musicRows=[];
+for(const name of musicNames) {
+  const trackId=name.slice(0,-4);
+  let target=-18;
+  try {
+    const track=JSON.parse(await readFile(join(musicDir,`${trackId}.json`),"utf8"));
+    target=track.mix?.targetLoudnessDb ?? -18;
+  } catch {}
+  const loudness=await readWavLoudness(join(musicPreviewDir,name));
+  const deviation=loudness.rmsDb-target;
+  musicRows.push({id:trackId,rmsDb:loudness.rmsDb,peakDb:loudness.peakDb,target,status:Math.abs(deviation)<=3?"正常":deviation>3?"過響":"過小",category:"music"});
+}
+
+const formatRows=(rows)=>rows.map(row=>
+  `| ${row.id} | ${row.category==="music"?"樂曲":"音效"} | ${row.rmsDb.toFixed(1)} dBFS | ${row.peakDb.toFixed(1)} dBFS | ${row.target.toFixed(1)} dBFS RMS | ${row.status}${row.peakDb>-.999?"（觸發峰值限制）":""} |`
+).join("\n");
+const over=musicRows.filter(r=>r.status==="過響").length+sfxLoudnessCount(loudnessRows,"過響");
+const under=musicRows.filter(r=>r.status==="過小").length+sfxLoudnessCount(loudnessRows,"過小");
+const report=[
+  "# 第 24 層音樂與音效響度報告",
+  "",
+  "測量方式：立體聲幀能量 RMS（簡化 LUFS，未做 K-weighting），峰值取左右聲道最大絕對值；所有輸出峰值限制為 -1.0 dBFS。",
+  "",
+  "## 音樂",
+  "",
+  "| 名稱 | 類型 | RMS | 峰值 |目標 | 判定 |",
+  "| --- | --- | ---: | ---: | ---: | --- |",
+  formatRows(musicRows),
+  "",
+  "## 音效",
+  "",
+  "| 名稱 | 類型 | RMS | 峰值 |目標 | 判定 |",
+  "| --- | --- | ---: | ---: | ---: | --- |",
+  formatRows(loudnessRows),
+  "",
+  `## 調整摘要`,
+  "",
+  `- 標準：目標與實測 RMS 差在 ±3 dB 視為正常；峰值若超過 -1 dBFS，渲染器會自動等比例壓回。`,
+  `- 統計：樂曲 ${musicRows.length} 首，音效 ${loudnessRows.length} 個；明顯過響 ${over} 項，明顯過小 ${under} 項。`
+].join("\n");
+await mkdir(workDir,{recursive:true});
+await writeFile(loudnessReport,report,"utf8");
+
+function sfxLoudnessCount(rows,status) {
+  return rows.filter(row=>row.status===status).length;
 }

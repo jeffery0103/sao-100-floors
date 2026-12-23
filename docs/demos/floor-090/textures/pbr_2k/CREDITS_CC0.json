@@ -1,0 +1,52 @@
+{
+  "castle_stone": {
+    "source": "Poly Haven (CC0)",
+    "id": "castle_brick_01",
+    "resolution": "2048x2048",
+    "size_kb": {
+      "diff": 1003.2,
+      "nor": 1280.8,
+      "rough": 292.3
+    }
+  },
+  "oak_wood": {
+    "source": "Poly Haven (CC0)",
+    "id": "dark_wood",
+    "resolution": "2048x2048",
+    "size_kb": {
+      "diff": 496.3,
+      "nor": 64.3,
+      "rough": 462.6
+    }
+  },
+  "dark_iron": {
+    "source": "Poly Haven (CC0)",
+    "id": "metal_plate",
+    "resolution": "2048x2048",
+    "size_kb": {
+      "diff": 375.8,
+      "nor": 430.5,
+      "rough": 7.3
+    }
+  },
+  "plaster": {
+    "source": "Poly Haven (CC0)",
+    "id": "beige_wall_001",
+    "resolution": "2048x2048",
+    "size_kb": {
+      "diff": 26.6,
+      "nor": 783.8,
+      "rough": 408.4
+    }
+  },
+  "roof": {
+    "source": "Poly Haven (CC0)",
+    "id": "clay_roof_tiles",
+    "resolution": "2048x2048",
+    "size_kb": {
+      "diff": 617.6,
+      "nor": 1066.0,
+      "rough": 7.3
+    }
+  }
+}

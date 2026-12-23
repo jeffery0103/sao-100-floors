@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-strong",
+ "title": "破綻時斬中",
+ "purpose": "破綻時斬中",
+ "original": true,
+ "duration": 0.17,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.13,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.25,
+   "envelope": {
+    "attack": 0.033,
+    "decay": 0.039,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 2200,
+    "to": 600,
+    "q": 1
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.14,
+   "frequency": {
+    "from": 230,
+    "to": 110,
+    "curve": "exponential"
+   },
+   "gain": 0.15,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.049,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

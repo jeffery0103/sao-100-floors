@@ -24,6 +24,7 @@ physics:
   uphill_factor: 0.85
 climate:
   temperature_c: {day: 21, dusk: 17, night: 12}
+  base_temp_c: {day: 21, dusk: 17, night: 12}  # 由 temperature_c 同值轉換（相容欄位，舊欄位保留）
   humidity_pct: 55
   wind_m_s: 2.5
   weather_probability: {clear: 0.55, cloudy: 0.25, rain: 0.15, fog_morning: 0.05}
@@ -58,4 +59,19 @@ sensory_details:
   scents: [{source: 拱廊餐飲, intensity: 0.7}, {source: 草原與溪流, intensity: 0.4}, {source: 老橡樹丘泥土, intensity: 0.5}]
   surfaces: {city: 石板, outside_east_gate: 土路加石界標, plaza: 石板與草坪}
   soundscape: [{layer: 噴泉與市集人聲, radius_m: 120}, {layer: 教堂鐘聲, radius_m: 900}, {layer: 溪聲, radius_m: 60}, {layer: 瀑聲, radius_m: 250}]
+  # 以下三欄由上方既有 friction / scents / surfaces / soundscape 同值轉換，未新增設定；舊欄位保留相容。
+  olfactory_scents:
+    - {source: 拱廊餐飲, intensity: 0.7, note: "拱廊餐飲氣味，強度 0.7（沿用既有 scents）"}
+    - {source: 草原與溪流, intensity: 0.4, note: "草原與溪流氣味，強度 0.4（沿用既有 scents）"}
+    - {source: 老橡樹丘泥土, intensity: 0.5, note: "老橡樹丘泥土氣味，強度 0.5（沿用既有 scents）"}
+  tactile_surfaces:
+    - {material: "石板（city／plaza）", friction: 0.65}
+    - {material: "土路加石界標（outside_east_gate）", friction: 0.55}
+    - {material: "草坪（plaza）", friction: 0.45}
+    - {material: "濕石橋面", friction: 0.4}
+  soundscape_layers:
+    ambient_bed: "噴泉與市集人聲（radius_m: 120）；溪聲（radius_m: 60）；瀑聲（radius_m: 250）"
+    midground_events:
+      - "教堂鐘聲（radius_m: 900）"
+    spatial_acoustics: "各聲源半徑沿用既有 soundscape radius_m：噴泉與市集人聲 120 m、教堂鐘聲 900 m、溪聲 60 m、瀑聲 250 m；未新增衰減或遮蔽設定"
   accessibility: 聲音配方向性視覺提示；訊號形狀圖示文字三通道；閃爍設上限並提供輔助選項

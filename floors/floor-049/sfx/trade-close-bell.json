@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "trade-close-bell",
+  "title": "收秤鐘",
+  "category": "floor-049",
+  "zone": "穹頂市集",
+  "purpose": "正照結束，全層可聞，一聲",
+  "description": "E4 青銅鐘一聲，比開秤鐘低五度、較鈍較短，尾音末段下滑一點，像一天收尾。",
+  "original": true,
+  "duration": 5,
+  "gain": 0.8,
+  "stackable": false,
+  "layers": [
+    {"source":"oscillator","waveform":"sine","start":0,"duration":3.5,"frequency":{"from":164.8,"to":164.8,"curve":"exponential"},"gain":0.35,"envelope":{"attack":0.003,"decay":3.48,"sustain":0,"release":1.4},"filter":{"type":"lowpass","from":1200,"to":1200,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":3.5,"frequency":{"from":329.6,"to":329.6,"curve":"exponential"},"gain":0.5,"envelope":{"attack":0.003,"decay":2.4499999999999997,"sustain":0,"release":1.4},"filter":{"type":"lowpass","from":3000,"to":3000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":3.5,"frequency":{"from":392.224,"to":392.224,"curve":"exponential"},"gain":0.3,"envelope":{"attack":0.003,"decay":1.96,"sustain":0,"release":1.2},"filter":{"type":"lowpass","from":4000,"to":4000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":3.5,"frequency":{"from":494.40000000000003,"to":494.40000000000003,"curve":"exponential"},"gain":0.22,"envelope":{"attack":0.003,"decay":1.4699999999999998,"sustain":0,"release":1},"filter":{"type":"lowpass","from":5000,"to":5000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":3.5,"frequency":{"from":659.2,"to":659.2,"curve":"exponential"},"gain":0.2,"envelope":{"attack":0.003,"decay":1.2249999999999999,"sustain":0,"release":0.9},"filter":{"type":"lowpass","from":6000,"to":6000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":1,"frequency":{"from":909.696,"to":909.696,"curve":"exponential"},"gain":0.12,"envelope":{"attack":0.002,"decay":0.9,"sustain":0,"release":0.5},"filter":{"type":"lowpass","from":7000,"to":7000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":1.2,"duration":2,"frequency":{"from":329.6,"to":322,"curve":"exponential"},"gain":0.12,"envelope":{"attack":0.3,"decay":0.5,"sustain":0.2,"release":1.2},"filter":{"type":"lowpass","from":1500,"to":900,"q":0.7}}
+  ]
+}

@@ -1,18 +1,18 @@
-# 第 90 層「蒼穹迴廊」引擎可載入總規格（Floor 90 Engine Design Spec v3.0）
-# 出處分層：原作正典於第 75 層結束，76–100 層原作未描寫；本檔全部座標、數值、幀數據、經濟、狀態機與 NPC 行為樹均為【本計畫原創】，對齊 CORE_MECHANICS_SPEC.md、progression-curve.yaml 與 v3.0 空間與美術定案。
+# 第 90 層「蒼穹迴廊」引擎可載入總規格（Floor 90 Engine Design Spec）
+# 出處分層：原作正典於第 75 層結束，76–100 層原作未描寫；本檔全部座標、數值、幀數據、經濟、狀態機與 NPC 行為樹均為【本計畫原創】，對齊 CORE_MECHANICS_SPEC.md 與 progression-curve.yaml。
 floor: 90
 spec_id: "design-spec-floor-090"
 version: "3.0"
 human_curator: "@tommykm"
 ai_assisted: true
-ai_role: "依層主 @tommykm 封板之 v3.0 空間與美術規格同步更新壓頂冷白鋼巨鐘、重慶 8D 活城、250° 城外物資站、白鋼巡禮者幀數據、48人極難／0.01%單人奇蹟規則與 4 步實機主線"
+ai_role: "依層主 @tommykm 審定之空間與玩法規格編撰壓頂冷白鋼巨鐘、守燈廊層疊山城、西南 250° 城外物資站、白鋼巡禮者幀數據與 4 步實機主線"
 canon_status: "original_hero_floor"
 frame_rate_basis: 60
 units: { length: "m", time: "s", frame: "1/60s", currency: "Col", pressure: "kPa", frequency: "Hz" }
 
 timeline_integrity:
-  arrival_model: "option_a_vanguard_established"
-  system_native: ["守燈廊重慶 8D 無高樓山城建築群", "系統原住民 NPC（海倫、塞巴斯）", "頭頂遮天不規則冷白鋼壓頂巨鐘與低垂巨擺", "北面《無銘試劍原》上古試劍遺跡與西側《覆霜斷拱荒原》"]
+  arrival_model: "vanguard_established"
+  system_native: ["守燈廊層疊立體無高樓山城建築群", "系統原住民 NPC（海倫、塞巴斯）", "頭頂遮天不規則冷白鋼壓頂巨鐘與低垂巨擺", "北面《無銘試劍原》上古試劍遺跡與西側《覆霜斷拱荒原》"]
   pioneer_installed: ["轉移門啟動", "TOMMYKM 定居守燈與出征立約青銅牌傳統", "250° 城外懸崖《蒼穹外懸物資匯集站》與亮燈石拱高架運輸道", "星火大酒館營業、雲帆東谷單線礦車吊籃與 3 處城外孤寂微地標"]
   death_rules:
     lore_canon: "100% 永久死亡（無復活魔法、無常規人類復活道具）"

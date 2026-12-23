@@ -37,6 +37,9 @@ function rippleMaterial(uniforms) {
 }
 
 // Ripples on the ground around every open stone, and the black cover of a trip.
+// Test hook: the loaded glow material.
+export const stoneGlow = {of:() => null};
+
 export function createTravelView(scene, points) {
   const uniforms = {tTime:{value:0},tNight:{value:0}};
   const ids = points().filter(({place}) => place.open && !place.gate).map(({place}) => place.id);
@@ -47,6 +50,7 @@ export function createTravelView(scene, points) {
     if (ids.includes(id)) marks.setMatrixAt(ids.indexOf(id),new T.Matrix4().makeTranslation(x,level+.006,-y));
   }
   const dark = {value:0};
+  let want = false;
   const cover = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:{dark}, transparent:true, depthTest:false, depthWrite:false,
     vertexShader:'void main() { gl_Position=vec4(position.xy,0.,1.); }',
@@ -55,13 +59,32 @@ export function createTravelView(scene, points) {
   cover.frustumCulled = false;
   cover.renderOrder = 1000;
   scene.add(marks,cover);
+  // The causeway stone is a model of its own; its glow follows whether the stop is recorded.
+  let glow = null;
+  const causeway = points().find(({place}) => place.id === 'channel-causeway');
+  if (causeway) import('../floor-001/glb-rig-loader.js')
+    .then(({getSmartGltfLoader}) => getSmartGltfLoader().loadAsync('./causeway-stone.glb'))
+    .then(({scene:stone}) => {
+      const {place:{stone:[x,y],level}} = causeway;
+      stone.name = 'causeway-stone';
+      stone.position.set(x,level,-y);
+      stone.rotation.y = -Math.PI/2;
+      stone.traverse(o => {
+        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+        for (const m of [o.material].flat()) if (m?.name === 'CausewayStone_Glow') glow = m;
+      });
+      scene.add(stone);
+    }).catch(() => {});
+  stoneGlow.of = () => glow;
   return (time, night, shade) => {
     uniforms.tTime.value = time;
     uniforms.tNight.value = night;
+    if (glow) glow.emissiveIntensity = want ? 1.6 : 0;
     for (const {place,usable} of points()) {
       const i = ids.indexOf(place.id);
       if (i < 0 || lit.array[i] === Number(usable)) continue;
       lit.array[i] = Number(usable);
+      if (place.id === 'channel-causeway') want = usable;
       lit.needsUpdate = true;
     }
     dark.value = shade;

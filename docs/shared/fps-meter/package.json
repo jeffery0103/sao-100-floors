@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared on-screen FPS meter for phone testing (?fps=1). Tests (from the repository root): node --test \"docs/shared/fps-meter/tests/*.test.mjs\""
+}

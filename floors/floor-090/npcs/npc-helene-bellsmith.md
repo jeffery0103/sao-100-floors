@@ -7,7 +7,7 @@ home_floor: 90
 faction_or_guild: "守燈廊・白鋼鑄鐘坊主理人"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "依 CORE_MECHANICS_SPEC.md 商人／鐵匠規範與 v2.2 設計聖經升級系統原住民鍛造師人格卡"
+ai_role: "依 CORE_MECHANICS_SPEC.md 商人／鐵匠規範編寫系統原住民鍛造師人格卡"
 human_curator: "@tommykm"
 ---
 

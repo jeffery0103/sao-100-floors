@@ -7,6 +7,7 @@ import { createWolfBody } from './wolf-body.js';
 import { dressAlly, recolorAlly } from './ally-gear.js';
 import { HALL, PENS, ENTRY, THRONE, hallCollide, buildHall, polar } from './boss-hall.js';
 import { loadSmartGlb, getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+import { USE_TRIPO, wolfModelFactory } from './tripo-models.js';
 
 // 朔牙的 3D 模型：Tripo 產生的網格，在 Blender 用腳本綁上四足骨架（22 根骨頭、自動權重），壓成 1K WebP＋Meshopt 放在 ./models/。
 // 不帶動畫片段：wolf-body.js 每幀照程序化狼王的步態與招式姿勢算出骨頭變換（見 wolf-rig.js），所以每一招的時間點與預警都不變。
@@ -36,7 +37,7 @@ async function loadKingModel() {
   if (!material.emissive) material.emissive = new THREE.Color(0);
   return { root, material, restTips: KING_MODEL_TIPS, feet: KING_MODEL_FEET };
 }
-const USE_KING_MODEL = !['legacy', 'procedural'].includes(new URLSearchParams(location.search).get('bossmodel'));
+const USE_KING_MODEL = USE_TRIPO && !['legacy', 'procedural'].includes(new URLSearchParams(location.search).get('bossmodel'));   // ?models=legacy 也一起改回
 import { DESIGN, bleedScent } from './scent-rules.js';
 
 // ---------------- 數值：照 boss.md ----------------
@@ -236,9 +237,11 @@ export function createBossFight(scene, opts) {
     king = { mesh: body, x: THRONE.x, z: THRONE.z, heading: 0, speedNow: 0, gait: 0, lie: 1, sniff: 0, howl: 0, fall: 0, flash: 0,
       biteWind: 0, biteWindMax: 0.8, kbx: 0, kbz: 0, state: 'rest', leader: false, air: 0, pose: { crouch: 0, rear: 0, pitch: 0, roll: 0, neck: 0, head: 0, jaw: 0, lock: 0, tail: 0, tailSwing: 0 } };
     preySprite = clawSprite(); scene.add(preySprite);
-    // 欄中血狼（同一套模型，Lv.42）
+    // 欄中血狼（同一套模型，Lv.42）：Tripo 血狼模型（tripo-models.js），載入失敗就用程序化的狼
+    let bloodModel = null;
+    if (USE_TRIPO) bloodModel = await wolfModelFactory('blood').catch((e) => { console.warn('[f028] 血狼模型載入失敗，改用程序化的狼', e); return null; });
     for (let i = 0; i < 10; i++) {
-      const mesh = createWolfBody({ seed: 40 + i });
+      const mesh = createWolfBody({ seed: 40 + i, model: bloodModel ? bloodModel() : null });
       mesh.group.visible = false; scene.add(mesh.group);
       wolves.push({ mesh, name: '血狼', level: DESIGN.wolfLevel, leader: false, active: false, dead: true, hp: C.wolfHp, maxHp: C.wolfHp,
         x: 0, z: 0, heading: 0, speedNow: 0, gait: 0, lie: 0, sniff: 0, howl: 0, fall: 0, flash: 0, stagger: 0, biteWind: 0, biteWindMax: D.wolfBite.tele,

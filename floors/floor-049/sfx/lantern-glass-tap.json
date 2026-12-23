@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "lantern-glass-tap",
+  "title": "提燈擱上計程石柱",
+  "category": "floor-049",
+  "zone": "暗夜交易道",
+  "purpose": "報平安訊號的一下輕碰",
+  "description": "玻璃罩碰石柱凹槽：兩個玻璃分音加一下極短的石頭悶響。",
+  "original": true,
+  "duration": 0.6,
+  "gain": 0.6,
+  "stackable": true,
+  "layers": [
+    {"source":"oscillator","waveform":"sine","start":0,"duration":0.3,"frequency":{"from":2350,"to":2300,"curve":"exponential"},"gain":0.45,"envelope":{"attack":0.001,"decay":0.25,"sustain":0,"release":0.1},"filter":{"type":"lowpass","from":6000,"to":4000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":0.18,"frequency":{"from":3720,"to":3700,"curve":"exponential"},"gain":0.25,"envelope":{"attack":0.001,"decay":0.15,"sustain":0,"release":0.1},"filter":{"type":"lowpass","from":8000,"to":5000,"q":0.7}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":0.08,"frequency":{"from":140,"to":90,"curve":"exponential"},"gain":0.5,"envelope":{"attack":0.001,"decay":0.07,"sustain":0,"release":0.05},"filter":{"type":"lowpass","from":400,"to":200,"q":0.7}}
+  ]
+}

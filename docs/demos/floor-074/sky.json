@@ -1,0 +1,7 @@
+{
+  "id":"floor-074", "floor":74, "name":{"zh":"卡姆戴特","en":"Kamdet"},
+  "dome":{"heightM":310,"seams":0},
+  "atmosphere":{"turbidity":1.1,"rayleigh":1.1,"exposure":1.0},
+  "clouds":{"coverage":0.35,"density":0.9,"speed":0.75,"altitudeM":1500,"windDeg":80},
+  "weather":{"type":"clear","intensity":0}
+}

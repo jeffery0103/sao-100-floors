@@ -4,7 +4,7 @@
 # 本層是垂直樓層：平面座標只回答「在哪個坑」，z 才回答「在哪一層鷹架」。八大分區定義見 zones.md，
 # 怪物密度見 monsters.md §3，聲音傳播見 audio.md；本檔只定幾何、鄰接與通行規則，不重複玩法文案。
 floor: 51
-map_version: "V0.3.0.5"
+map_version: "V0.3.0.9"
 name_zh: "第 51 層：鐵幕鷹架"
 name_en: "Floor 51: The Iron Scaffold"
 strata_act: 6
@@ -145,6 +145,11 @@ zones:
       center: { x: -800.0, y: -1150.0 }
       floor_z: -145.0
       radius_m: 180.0
+      combat_ring_radius_m: 60.0   # V0.3.0.9：懸吊鋼板簾幕圈，Boss 脫戰線（boss.md §7/§9）
+      trigger_ring_radius_m: 40.0  # V0.3.0.9：校準鋼板圈，跨入即開戰（boss.md §9）
+      curtain_gaps: 3              # 北（樓梯預定）/東南/西南，各寬 4 m，增援入口＝撤退口
+      gap_width_m: 4.0
+      instance_lockout: false      # 不鎖門，晚到者可中途參戰（boss.md §9）
       ascent_stair: "Boss 擊破後於場北開啟通往上層的樓梯；上層內容只定接口、不預設 52 層設定"
     note: "裝甲核心產出點由校準監工把守；產出綁編制擊退、不綁菁英擊殺"
   - id: "zone-f-counterweight-bear-garden"
@@ -239,7 +244,16 @@ travel_model:
     A_to_E_cargo_walkway: 13
     H_to_E: 8         # E->H 下行 6；封印豎井上行較慢，儀式撤退 4 分鐘登錄（深坑任務）含此段
     C_to_A_or_B: 3    # 攀爬上行 5、受控下降 3（environment.yaml traversal 下降 0.9 m/s）
-  encumbered_factor: 1.15   # 背負補給箱等重物（>15 kg 個人負重門檻，與升降台單人上限 6 kg 是兩回事）時間 x1.15
+  encumbered_factor: 1.15   # 負重級（逾 15 至 24 kg）時間 x1.15；分級全規格見 interfaces.md §6.20
+  carry_model:              # 個人負重分級（V0.3.0.6 補，interfaces.md §6.20）
+    counts: "背包與手持未裝備物品（weight_kg 為準）；已裝備武器/盾/防具不計；隊伍不共享負重池"
+    standard_max_kg: 15     # 標準級：travel_model 基準
+    encumbered_max_kg: 24   # 負重級：通行 x1.15、C 區攀爬上行 x1.5；24 kg 與升降台單趟/託管整攤/檢查貨箱同尺
+    heavy_max_kg: 36        # 重負級：通行 x1.35、不可攀爬上行（受控下降照常）、不可蹲行
+    hard_cap_kg: 36         # 超過擋拾取/交易接收/託管領回，物品留原處，不強制丟棄不沒收
+    combat_effect: "none"   # 只改移動與攀爬，不改攻防/破甲/Switch（與耐久 §6.19 同線）
+    crystal_and_gate: "unaffected"  # 退路保證 §6.18 不打折
+    retreat_from_E_min: {cargo_encumbered: 18, cargo_heavy: 21, via_F_encumbered: 25, via_F_heavy: 30, via_D_encumbered: 47, via_D_heavy: 55}
   weather_factor: {clear_draft: 1.0, rust_fog: 1.0, rust_storm: 1.2}  # 鏽暴走道濕滑＋陣風停步；A/F 棚蓋區不適用
   retreat_totals_from_E_min:
     cargo_lift_direction: 18
@@ -261,6 +275,19 @@ boundary_rules:
   boundary_hold_s: 30       # 停在邊界盾牆朝外警戒 30 秒後返回巡邏；期間被遠程攻擊刷新警戒、增援計時照常走
   anti_cheese: "跨界射擊打的是盾衛正面裝甲（破甲須近戰敲接縫，遠程本就拆不了編制）；30 秒內重入分區接續同一支編制與裂縫進度，脫戰逾 120 秒才輪替遞補（monsters.md §2.2）——邊界跳進跳出買不到重置"
   z_band_precedence: "同一 (x, y) 先判 z 帶再判平面（vertical_strata）；C 區在 B 上空、H 在 E 正下方，邊界判定不跨 z 帶追擊（鉤索獵手除外，其領地本就是垂直面）"
+
+# 轉移門啟用與抵達動線（V0.3.0.6 補，interfaces.md §6.16）：門開在施工平台、
+# 本層無主街區，「未登錄」是 safe_zone: false 的根源；登錄前後落點與動線定版於此。
+gate_rules:
+  registration_flag: "flag_f051_gate_registered"   # 世界旗標，首次抵達觸碰門柱寫入、不可逆（五堂課旗標表登錄）
+  first_arrival: "50 層上升樓梯落 A 區東緣鷹架走道口（50 層端點 Tier 2 抽象），步行至門平台登錄；登錄不綁名冊、無費用、不給產出"
+  before_registration: "轉移門不可作傳送目的地；本層使用轉移結晶落點為 50 層已登錄門（最近的已登錄門）"
+  after_registration: "結晶落點永久改為 A 區門平台（crystal_rules.destination）；門永不關閉、無維護停機、不進公開帳本支出（interfaces.md §6.11）"
+  arrival_ring_radius_m: 12
+  arrival_sectors: 8            # 整隊同扇區、扇區輪替分散；拆隊抵達不成立、不同隊伍不疊落點
+  throughput_per_min: 60        # 36 人團整團抵達不超過 40 秒；四向走道寬各 4 m，堵門收費幾何上不成立（比照 §6.15 樓梯）
+  no_stall_radius_m: 30         # 平台 30 m 內不設託管攤位格位；落點正對情報板（40, -30），抵達第一眼是情報不是廣告
+  safety: "抵達不給無敵、不新增安全圈（safe_zone: false 不因登錄改變）；分散與資訊是全部保護，衝突邊界見 interfaces.md §6.14"
 
 crystal_rules:
   destination: "A 區轉移門平台（本層無城鎮，轉移結晶落點 = 最近的已登錄轉移門；回 50 層再走轉移門）"

@@ -5,7 +5,7 @@ import {survey} from './survey.js';
 import {furnish,crown as foliage} from './districts.js';
 import {leaves} from './understory.js';
 import {weather} from './craft.js';
-import {bents,freeboard,R,cell,roofY,ground,roads,streams,lakes,trunks,branches,waterColors,gorgeRows,gorgeEdges,hits,wet,block,canWalk,places,lots} from './map.mjs';
+import {gaugeY,channels,bents,freeboard,R,cell,roofY,ground,seedRoads as roads,streams,lakes,trunks,branches,waterColors,gorgeRows,gorgeEdges,hits,wet,block,canWalk,places,lots} from './map.mjs';
 export function build(scene){
  const {sin,cos,PI,abs,hypot}=Math, tau=2*PI;
  let seed=45;
@@ -19,7 +19,7 @@ export function build(scene){
  const batches=new Map(),stamp=new T.Object3D();
  function add(geo,c,x,y,z,w,h,d,ry=0,rx=0){
   stamp.position.set(x,y,z);stamp.rotation.set(rx,ry,0,'YXZ');stamp.scale.set(w,h,d);stamp.updateMatrix();
-  const key=geo.id+':'+(detail?'bay'+sector(x,z,40):sector(x,z,4));
+  const key=geo.id+':'+Number(detail);
   if(!batches.has(key))batches.set(key,{geo,detail,rows:[]});
   batches.get(key).rows.push([stamp.matrix.clone(),new T.Color(c)]);
  }
@@ -58,7 +58,8 @@ export function build(scene){
   if(!tiles.has(id))tiles.set(id,{vertices:[],colors:[],water:[]});
   const {vertices,colors,water}=tiles.get(id);
   vertices.push(...a,...b,...c);tint.set(color);
-  const type=meadow.has(color)?-3:color===blue?1:color===waterColors.branch?2:color===0xb59770?-2:
+  const retaining=color===0x95836b||color===0x887962||color===0x866e57;
+  const type=color===0x5fc7dc?-6:retaining?-5:meadow.has(color)?-3:color===blue?1:color===waterColors.branch?2:color===0xb59770?-2:color===0xbba285||color===0xa88f73?-4:
    [0xd6bf99,0xc2ab8c,0xb69d80,0xb5a683,0x9b8969,0xb39771].includes(color)?-1:0;
   water.push(type,type,type);
   for(let i=0;i<3;i++)colors.push(tint.r,tint.g,tint.b);
@@ -99,19 +100,26 @@ export function build(scene){
   }
   const drop=a[5][1]-b[5][1], plunge=drop>25;
   const point=(row,k,h)=>[row[5][0]+(row[6][0]-row[5][0])*k,row[5][1]+h,row[5][2]];
-  const strip=(left,right,h,c)=>quad(point(a,left,h),point(b,left,h),point(b,right,h),point(a,right,h),c);
-  for(const k of [0,1])quad(point(a,k,0),point(b,k,0),point(b,k,-freeboard),point(a,k,-freeboard),0x4d534d);
-  strip(0,1,-freeboard,plunge?0x5ebed9:blue);
-  // Irregular, tapered foam lines follow the surface, not the side walls.
-  const lerp=(t,k)=>{
-   const p=point(a,k,.12-freeboard),q=point(b,k,.12-freeboard);
-   return p.map((v,n)=>v+(q[n]-v)*t);
+  // A still reach then a vertical curtain; bank geometry follows the rock.
+  const t0=channels.get([...gorgeEdges][i-1]).cuts;
+  const at=(t,k,y)=>{
+   const p=point(a,k,0),q=point(b,k,0);
+   return [p[0]+t*(q[0]-p[0]),y,p[2]+t*(q[2]-p[2])];
   };
+  const length=hypot(a[5][2]-b[5][2],(a[5][0]+a[6][0]-b[5][0]-b[6][0])/2);
+  for(const [j,p] of t0.entries()){
+   const next=t0[j+1],l=p.s/length,r=next?next.s/length:1;
+   quad(at(l,0,p.y),at(r,0,p.y),at(r,1,p.y),at(l,1,p.y),blue);
+   if(next)quad(at(r,0,p.y),at(r,0,next.y),at(r,1,next.y),at(r,1,p.y),0x5ebed9);
+   const bank=t=>a[5][1]-drop*t;
+   for(const k of [0,1])quad(at(l,k,bank(l)),at(r,k,bank(r)),at(r,k,p.y),at(l,k,p.y),0x4d534d);
+  }
+  const lerp=(t,k)=>at(t,k,t0.findLast(p=>p.s<=t*length).y+.03);
   for(let k=0;k<(drop>9?24:5);k++){
    const seed=i*55+k*13;
    const u=.5+.46*sin(seed*7.5);
    const t=.27+.26*cos(seed*.27),w=.014+.009*sin(seed);
-   const v=.74+.24*sin(seed*.42);
+   const v=Math.min(t+.025,(t0.find(p=>p.s>t*length)?.s??length)/length-.0001);
    const c=plunge?0xd1fbf9:drop>9?0x65c6da:0x4199bd;
    quad(lerp(t,u),lerp(v,u-w),lerp(v,u+w),lerp(t,u+.004),c);
   }
@@ -184,16 +192,53 @@ export function build(scene){
  // Old adit. The feed lip and tail stand on the same profile as the stream.
  const chalk=0xe4d6b7,bronze=0xba8446;
  const lip=ground(140,-225);
- for(let j=-1;j<=4;j++){
-  const z=-225+j*2.65;
-  const toe=189+1.3*cos(j*3),tail=ground(toe,z)-2.12;
-  const side=(n,y)=>[140+(toe-140)*n,lip+.6+(tail-lip)*n,z+y];
-  for(let k=0;k<10;k++){
-   const a=k/10,b=(k+1)/10;
-   quad(side(a,-1.33),side(a,1.33),side(b,1.33),side(b,-1.33),
-    k===9?0xe1ffff:[0x7fe1df,0xabe8dd,0x49c1cb][(j+6+k%2)%3]);
+ // Interlocked spill sheets. Use the same seam on both sides of each
+ // strip, accelerating into the plunge pool and clearing the dry gallery.
+ for(let j=0;j<18;j++){
+  const side=(n,k)=>{
+   const z=-229.9+k*.96;
+   return [140+49*n+sin(k*1.71)*n,lip+.35-(lip-39)*n**1.48,z];
+  };
+  for(let k=0;k<16;k++){
+   const a=k/16,b=(k+1)/16;
+   quad(side(a,j),side(a,j+1),side(b,j+1),side(b,j),0x5fc7dc);
   }
-  add(hedge,0xd5f8ed,toe,tail+2.59,z,7.6,1.32,4.1);
+  add(hedge,0xd5f8ed,190+sin(j),41.25,-229+j*.93,6,1.36,2);
+ }
+ // Break up the lip with a scalloped spill and a turbulent apron. The
+ // still reaches on either side remain horizontal, even along a bend.
+ for(const [edge,a] of channels){
+  if(gorgeEdges.has(edge)||a.z>2600)continue;
+  const w=a.width;
+  for(let i=1;i<a.cuts.length;i++){
+   const {s,y}=a.cuts[i],h=a.cuts[i-1].y-y;
+   if(h<.4||h>28)continue;
+   const run=Math.min(h*1.16+1.2,((a.cuts[i+1]?.s??a.L)-s)*.65);
+   const at=(j,t)=>{
+    const k=j/16,bulge=sin(k*PI)**.42*(.82+.12*sin(j*2.4+s)+.06*cos(j+s));
+    const [x,z]=a.point(s+run*t*bulge,(k-.5)*w);
+    return [x,y+h*(1-t*t),z];
+   };
+   for(let j=0;j<16;j++){
+    for(let k=0;k<4;k++)quad(at(j,k/4),at(j+1,k/4),at(j+1,(k+1)/4),at(j,(k+1)/4),0x5fc7dc);
+    const p=at(j,1);
+    if(w>=18&&(j===1||j===15)&&!hits(p[0],p[2],roads,6)){
+     const r=at(j,.68);
+     add(hedge,0x5b6057,r[0],y+h*.32,r[2],w*.25,h*1.59,run*1.86,Math.atan2(a.dx,a.dz));
+    }
+    if(j&&!hits(p[0],p[2],roads,1))add(hedge,0xaccfc2,p[0],y+.03,p[2],w*.14,.28+.15*cos(j),w*.14);
+   }
+  }
+  // Inset gravel toes along open banks. No random draws from the town seed.
+  if(w<18||a.z< -550)continue;
+  for(const sign of [-1,1])for(let s=5;s<a.L-5;s+=3.7){
+   const [x,z]=a.point(s,sign*(w/2-.53)),y=a.level(s);
+   if(hits(x,z,roads,4)||wet(...a.point(s,sign*(w/2+2))))continue;
+   const r=3.6+1.52*sin(s*.127)+1.1*cos(s*.52+sign);
+   const [u,v]=a.point(s,sign*(w/2-r*.58));
+   if(r>4)add(hedge,0x64695c,u,y-.57,v,r*.86,1.8+.38*cos(s),r*.9,s);
+   add(hedge,s%5<2?0x64695c:0x797863,x,y-.27,z,r,1.5+.44*r,5.8,Math.atan2(a.dx,a.dz));
+  }
  }
  // Continuous folded rock faces on both sides of the bypass. Return the
  // top and outer edges into the hillside so there are no loose rock stacks.
@@ -205,11 +250,11 @@ export function build(scene){
    const ledge=Math.floor(t*11+sin(u*.166)*.34);
    const height=lip+ridge*1.8-u*.24;
    const y=24+(height-24)*t;
-   const flank=Math.min(1,(70-u)/12);
-   const x=189-44*t+flank*taper*(ridge*2.64+sin(ledge*5+u*.04)*.72+4.3)-38*(1-flank);
+   const flank=Math.min(1,(110-u)/28);
+   const x=197-41*t+flank*taper*(ridge*2.64+sin(ledge*5+u*.04)*.72+4.3)-38*(1-flank);
    return [x,y,z];
   };
-  for(let i=0;i<140;i++){
+  for(let i=0;i<220;i++){
    const u=i*.5;
    for(let j=0;j<58;j++){
     const t=j/58,s=(j+1)/58;
@@ -230,13 +275,13 @@ export function build(scene){
  // Quay foundations extend to the new low water line.
  // Marked masonry bridge, old reeds and twin water-level staffs.
  for(const s of [-1,1]){
-  const z=1260+3.18*s;
+  const z=1260+3.58*s;
   for(let i=-5;i<=5;i++){
    const x=-810+4*i;
    if(Math.abs(x+821)<2.6||s<0&&Math.abs(x+833)<2)continue;
-   box(iron,x,9.87,z,1.2,3.46,1.2);
-   box(chalk,x,11.62,z,1.55,.28,1.55);
-   if(i<5&&Math.abs(x+2+821)>3&&(s>0||Math.abs(x+2+833)>3))box(bronze,x+2,11.34,z,4,.19,.22);
+   box(iron,x,gaugeY-.72,z,1.2,3.46,1.2);
+   box(chalk,x,gaugeY+1.03,z,1.55,.28,1.55);
+   if(i<5&&Math.abs(x+2+821)>3&&(s>0||Math.abs(x+2+833)>3))box(bronze,x+2,gaugeY+.75,z,4,.19,.22);
   }
   for(const [x,b,h] of [[-817,1265,10],[398,-1214,215]]){
    const u=x+s*2.4;
@@ -448,15 +493,18 @@ export function build(scene){
   detail=false;
  }
  // Quay copings break at crossings. The path surface remains continuous across water.
- for(const [x,z,u,v,w] of streams){
+ for(const edge of streams){
+  const [x,z,u,v,w]=edge;
   if(x>=-605&&x<=-255&&z>=-820&&z< -600)continue;
   if(z< -1420||z> -550||x< -1220||x>1040)continue;
   const len=hypot(u-x,v-z),n=Math.ceil(len/9),dx=(u-x)/len,dz=(v-z)/len;
   for(let i=0;i<n;i++)for(const sign of [-1,1]){
    const a=x+dx*len*(i+.5)/n+sign*dz*(w/2+.64),b=z+dz*len*(i+.5)/n-sign*dx*(w/2+.64);
    if(hits(a,b,roads,5)||wet(a,b,.2)||b> -920&&b< -856&&abs(a+1000)<88)continue;
-   const slope=ground(a+dx*len/n/2,b+dz*len/n/2)-ground(a-dx*len/n/2,b-dz*len/n/2);
-   box(0xb69e7e,a,ground(a,b)-.28,b,1.55,1.44,hypot(len/n,slope)+.04,Math.atan2(dx,dz),-Math.atan2(slope,len/n));
+   if(x===-560&&z===-1110&&b> -1044&&b< -1004)continue;
+   const channel=channels.get(edge),y=channel.level(len*(i+.5)/n);
+   const base=Math.min(y-.4,ground(a,b)-.25);
+   box(0xb69e7e,a,(base+y+1.23)/2,b,1.55,y+1.23-base,len/n+.04,Math.atan2(dx,dz));
   }
  }
  for(let x=-1240;x<=-960;x+=28)for(let z=-1030;z<=-770;z+=30)
@@ -666,7 +714,24 @@ export function build(scene){
    float nearField=1.-smoothstep(64.,315.,distance(surfaceP,cameraPosition));
    float relief=0.;
    vec2 slope45=vec2(0.);
-   if(river< -2.5){
+   if(river< -5.5){
+    float h=surfaceP.y+flow*6.;
+    float foam=field45(st*1.75+vec2(.15*h,.11*h));
+    float strands=field45(st*4.+vec2(.06*h,-.12*h));
+    diffuseColor.rgb=mix(vec3(.029,.189,.21),vec3(.42,.68,.62),smoothstep(.12,.96,foam*.62+strands*.38));
+   }else if(river< -4.5){
+    // Running bond on the vertical faces only, with derivative-filtered joints.
+    vec3 wallNormal=abs(cross(dFdx(surfaceP),dFdy(surfaceP)));
+    vec2 stone=vec2(wallNormal.x>wallNormal.z?st.y:st.x,surfaceP.y)*vec2(.76,1.85);
+    vec2 pix=max(vec2(.001),fwidth(stone));
+    stone.x+=mod(floor(stone.y),2.)*.5;
+    vec2 joint=abs(fract(stone+.5)-.5);
+    vec2 line=1.-smoothstep(vec2(.009),vec2(.018)+pix,joint);
+    float fade=1.-smoothstep(.08,.38,max(pix.x,pix.y));
+    diffuseColor.rgb=vec3(.48,.395,.29)*(1.+fade*(.16*(seed45(floor(stone))-.5)-.34*max(line.x,line.y)));
+   }else if(river< -3.5){
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.34,.24),smoothstep(12.,45.,distance(surfaceP,cameraPosition)));
+   }else if(river< -2.5){
     float variation=.5+.23*sin(st.x*.014+sin(st.y*.029))+.17*cos(st.y*.022+st.x*.019)+.1*field45(st*.05);
     float slope=smoothstep(160.,390.,surfaceP.y);
     vec3 grass=mix(vec3(.11,.166,.065),vec3(.28,.284,.124),variation);
@@ -680,7 +745,7 @@ export function build(scene){
    if(nearField>0.){
     float fleck=fract(52.982*fract(dot(floor((st+surfaceP.y*.37)*39.),vec2(.06711,.00583))));
     vec3 col=diffuseColor.rgb;
-    if(st.x>139.&&st.x<190.&&st.y> -230.&&st.y< -212.&&col.b>col.r*1.09&&col.g>col.r*1.1&&surfaceP.y>41.){
+    if(river< -5.5){col+=.04*fleck;}else if(st.x>139.&&st.x<190.&&st.y> -230.&&st.y< -212.&&col.b>col.r*1.09&&col.g>col.r*1.1&&surfaceP.y>41.){
      float t=surfaceP.y*.32+flow*4.1;
      float thread=st.y*17.+sin(surfaceP.y*.15+st.y*7.)+.44*sin(t+st.y*3.);
      float froth=smoothstep(.32,1.,sin(thread)*.72+sin(thread*1.68)*.28);
@@ -726,6 +791,70 @@ export function build(scene){
    normal=normalize(normal+vec3(slope45-.41*vec2(dFdx(relief),dFdy(relief)),0.));
   `);
  };
+ // Each static batch retains its full bounds and original instances. Group
+ // by horizontal cell and size once; compact only on a visibility change.
+ const view=new T.Frustum(),vp=new T.Matrix4();
+ function partition(m,detail,tree){
+  const chunks=new Map(),sphere=new T.Sphere(),matrix=new T.Matrix4();
+  const g=m.geometry,inst=m.isInstancedMesh;
+  const pos=g.attributes.position,v=new T.Vector3();
+  const count=inst?m.count:pos.count/3;
+  const matrices=inst&&m.instanceMatrix.array.slice(),colors=inst&&m.instanceColor.array.slice();
+  if(!inst)g.setIndex(new T.BufferAttribute(Uint32Array.from({length:pos.count},(_,i)=>i),1).setUsage(T.DynamicDrawUsage));
+  for(let i=0;i<count;i++){
+   let range=Infinity;
+   if(inst){
+    m.getMatrixAt(i,matrix);
+    sphere.copy(g.boundingSphere).applyMatrix4(matrix);
+    const r=sphere.radius;
+    range=detail?135:r<.7?110:r<1.8?210:tree?510:r<4?450:r<9?1120:Infinity;
+   }else{
+    sphere.center.fromBufferAttribute(pos,3*i);
+    sphere.radius=0;
+    for(let k=1;k<3;k++)sphere.expandByPoint(v.fromBufferAttribute(pos,3*i+k));
+   }
+   const {x,z}=sphere.center,size=inst?36:52;
+   const key=Math.floor(x/size)+','+Math.floor(z/size)+','+range;
+   let c=chunks.get(key);
+   if(!c){
+    c={bounds:new T.Sphere(),ids:[],range,active:true};
+    chunks.set(key,c);
+   }
+   c.bounds.union(sphere);
+   c.ids.push(i);
+  }
+  const groups=Array.from(chunks.values());
+  local.push((p,camera,rangeScale)=>{
+   let changed=false;
+   for(const c of groups){
+    const show=(!detail||!!p)&&(!camera||
+      (c.bounds.distanceToPoint(p)<c.range*rangeScale&&(view.intersectsSphere(c.bounds)||m.castShadow&&c.bounds.distanceToPoint(p)<85)));
+    if(c.active!==show){changed=true;c.active=show}
+   }
+   if(!changed)return;
+   let n=0;
+   for(const c of groups)if(c.active)for(const i of c.ids){
+    if(inst){
+     for(let j=0;j<16;j++)m.instanceMatrix.array[n*16+j]=matrices[i*16+j];
+     for(let j=0;j<3;j++)m.instanceColor.array[n*3+j]=colors[i*3+j];
+    }else for(let j=0;j<3;j++)g.index.array[n*3+j]=i*3+j;
+    n++;
+   }
+   m.visible=n>0;
+   if(inst){
+    m.count=n;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;
+   }else{
+    g.setDrawRange(0,n*3);g.index.needsUpdate=true;
+   }
+  });
+ }
+ ceiling.userData.frontages=(p,camera,boost=false)=>{
+  if(camera){
+   camera.updateMatrixWorld();
+   view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  }
+  for(const update of local)update(p,camera,boost?1.65:1);
+ };
  for(const {vertices,colors,water} of tiles.values()){
  const shape=new T.BufferGeometry();
  shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -733,20 +862,14 @@ export function build(scene){
  shape.setAttribute('channel',new T.Float32BufferAttribute(water,1));
  shape.computeVertexNormals();
  shape.computeBoundingSphere();
- const terrain=new T.Mesh(shape,terrainMat);terrain.receiveShadow=true;scene.add(terrain);
+ const terrain=new T.Mesh(shape,terrainMat);terrain.receiveShadow=true;scene.add(terrain);partition(terrain,false,false);
  }
  const pineLeaves=leaves(true),oakLeaves=leaves(false);
  for(const {geo,detail,rows} of batches.values()){
   const m=new T.InstancedMesh(geo,geo===fir?pineLeaves:geo===oak?oakLeaves:matte,rows.length);
   rows.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)});
-  m.computeBoundingSphere();m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);
-  if(detail)local.push(m);
+  m.computeBoundingSphere();m.castShadow=!detail&&geo===boxGeo;m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);
+  partition(m,detail,geo===fir||geo===oak);
  }
- ceiling.userData.frontages=p=>{
-  for(const m of local){
-   const {center,radius}=m.boundingSphere;
-   m.visible=!!p&&hypot(center.x-p.x,center.z-p.z)<radius+175;
-  }
- };
  return ceiling;
 }

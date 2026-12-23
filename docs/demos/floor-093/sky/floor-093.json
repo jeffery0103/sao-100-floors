@@ -1,0 +1,73 @@
+{
+  "$schema": "../../../shared/sky/sky-preset.schema.json",
+  "id": "floor-093",
+  "floor": 93,
+  "name": {
+    "zh": "第 93 層・極夜與垂下的發光細線",
+    "en": "Floor 93 · Polar night and hanging threads of light"
+  },
+  "notes": "Floor 93 (floors/floor-093/environment.yaml). Polar night: the dome is locked late at night. The green-violet curtains are not a real aurora (that stopped the year of the change); they are glowing root threads of the cursed sakura that cover the dome and hang down. The threads near the court are drawn by the floor (fx/flash.mjs), not by the sky. The third health bar and the victory dawn are derived from this file at runtime (sky/variants.mjs). The projection is extended to the horizon (a 40 km disk): the root threads cover the dome out to the rim, so from the court even the edge shows the polar night, never the real daytime sky.",
+  "time": {
+    "lock": 23.5
+  },
+  "dome": {
+    "areas": [
+      {
+        "shape": "disk",
+        "show": "projection",
+        "center": [
+          0,
+          0
+        ],
+        "radiusM": 40000
+      }
+    ],
+    "seams": 0.15,
+    "edgeFeatherM": 400
+  },
+  "atmosphere": {
+    "turbidity": 1.2,
+    "exposure": 0.95,
+    "gradient": {
+      "mix": 0.5,
+      "day": {
+        "zenith": "#0b1a2e",
+        "horizon": "#1d3346"
+      },
+      "dusk": {
+        "zenith": "#09162a",
+        "horizon": "#1a2c40"
+      },
+      "night": {
+        "zenith": "#060d1c",
+        "horizon": "#13233a"
+      }
+    }
+  },
+  "fog": {
+    "color": "#0f1d2c",
+    "density": 0.0009,
+    "horizonHaze": 0.55
+  },
+  "clouds": {
+    "coverage": 0.12,
+    "density": 0.5,
+    "speed": 0.5,
+    "altitudeM": 1800,
+    "windDeg": 330,
+    "color": "#56708a"
+  },
+  "stars": {
+    "brightness": 1.1,
+    "milkyWay": 0.8
+  },
+  "specials": {
+    "aurora": {
+      "intensity": 1.1,
+      "colorA": "#3fe0b0",
+      "colorB": "#9a6bff",
+      "speed": 0.5,
+      "nightOnly": false
+    }
+  }
+}

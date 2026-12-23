@@ -99,14 +99,25 @@ export function startFloor058() {
   const audio = createFloor058Audio();
   const pipeline = createGlassTidePipeline(T, renderer, cam, twilight);
 
-  // Hero spawn: eye-height (1.58m) on the elevated causeway beside safe-zone braziers
-  const playerPos = new T.Vector3(0, 1.58, 18.0);
+  // Hero spawn: eye-height (1.58m above Y=1.2m terrace) in North Tide Temple safe-zone forecourt
+  const playerPos = new T.Vector3(0, 2.78, -10.5);
   const velocity = new T.Vector3();
   let yaw = 0;
-  let pitch = -0.04;
+  let pitch = -0.02;
   let tideMode = 'ebb';
+  let tokenObtained = false;
+  let beamLocked = false;
   let valveCalibrated = false;
-  let thirdPerson = false;
+
+  function updateUnlockHUD() {
+    const s1 = tokenObtained ? '✓' : '待';
+    const s2 = beamLocked ? '✓' : '待';
+    const s3 = valveCalibrated ? '✓' : '待';
+    const done = tokenObtained && beamLocked && valveCalibrated;
+    $('#status-unlock').textContent = done
+      ? '沉沒鏡廳已解鎖：南側水下石階顯露！'
+      : `解鎖進度：1.拍賣信物[${s1}] · 2.燈塔鎖心[${s2}] · 3.鐘樓退潮[${s3}]`;
+  }
 
   function toggleValveCalibration() {
     valveCalibrated = !valveCalibrated;
@@ -117,8 +128,10 @@ export function startFloor058() {
     if (tideMode === 'flood') {
       $('#status-tide').textContent = `漲潮濃霧 (${valveCalibrated ? '1.1' : '2.0'}m)`;
     }
+    updateUnlockHUD();
   }
 
+  let thirdPerson = false;
   // Input & camera drag
   const keys = new Set();
   window.addEventListener('keydown', (e) => {
@@ -128,7 +141,21 @@ export function startFloor058() {
       playerAvatar.setVisible(thirdPerson);
     }
     if (e.code === 'KeyE') {
+      const distToken = Math.hypot(playerPos.x - citadel.tokenPos.x, playerPos.z - citadel.tokenPos.z);
+      const distLight = Math.hypot(playerPos.x - citadel.lighthousePos.x, playerPos.z - citadel.lighthousePos.z);
       const distValve = Math.hypot(playerPos.x - citadel.valvePos.x, playerPos.z - citadel.valvePos.z);
+      if (distToken < 3.5 && !tokenObtained) {
+        tokenObtained = true;
+        audio.playCalibrateChime();
+        updateUnlockHUD();
+        return;
+      }
+      if (distLight < 3.5 && tokenObtained && !beamLocked) {
+        beamLocked = true;
+        audio.playCalibrateChime();
+        updateUnlockHUD();
+        return;
+      }
       if (distValve < 3.5) {
         toggleValveCalibration();
         return;
@@ -268,10 +295,20 @@ export function startFloor058() {
     const speedMag = velocity.length();
     playerAvatar.update(t, playerPos, yaw, speedMag);
 
+    const distToken = Math.hypot(playerPos.x - citadel.tokenPos.x, playerPos.z - citadel.tokenPos.z);
+    const distLight = Math.hypot(playerPos.x - citadel.lighthousePos.x, playerPos.z - citadel.lighthousePos.z);
     const distValve = Math.hypot(playerPos.x - citadel.valvePos.x, playerPos.z - citadel.valvePos.z);
     const nearNpc = npcs.findNearest(playerPos);
-    if (distValve < 3.5) {
-      $('#interact-prompt').textContent = '按 [E] 校準鐘樓排水閥門';
+    if (distToken < 3.5 && !tokenObtained) {
+      $('#interact-prompt').textContent = '按 [E] 取得《潮汐調律信物》（步驟 1）';
+      $('#interact-prompt').classList.add('show');
+    } else if (distLight < 3.5 && !beamLocked) {
+      $('#interact-prompt').textContent = tokenObtained
+        ? '按 [E] 轉動燈塔光束鎖定湖心（步驟 2）'
+        : '需先於拍賣行取得《潮汐調律信物》';
+      $('#interact-prompt').classList.add('show');
+    } else if (distValve < 3.5) {
+      $('#interact-prompt').textContent = '按 [E] 操作鐘樓排水閥門退潮降霧（步驟 3）';
       $('#interact-prompt').classList.add('show');
     } else if (nearNpc) {
       $('#interact-prompt').textContent = `按 [E] 與 ${nearNpc.name} 對話`;
@@ -280,11 +317,12 @@ export function startFloor058() {
       $('#interact-prompt').classList.remove('show');
     }
 
-    citadel.update(t, dt, { calibrated: valveCalibrated, dusk: twilight.value });
+    citadel.update(t, dt, { tokenObtained, beamLocked, calibrated: valveCalibrated, dusk: twilight.value });
     npcs.update(t, playerPos);
     audio.updateSpatial(dt, playerPos, speedMag);
 
-    const tideLevel = tideMode === 'flood' ? 1.55 : 0.2;
+    const unlocked = tokenObtained && beamLocked && valveCalibrated;
+    const tideLevel = unlocked ? -0.35 : (tideMode === 'flood' ? 1.55 : 0.25);
     const mistHeight = valveCalibrated ? 1.1 : 2.0;
     lake.update(dt, tideLevel, mistHeight, twilight.value);
     lake.renderReflections(scene, cam);

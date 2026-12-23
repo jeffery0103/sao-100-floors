@@ -5,5 +5,6 @@ import dialogue from './dialogue.js';
 import quest from './quest.js';
 import hollow from './hollow.js';
 import boss from './boss.js';
+import audio from './audio.js';
 
-export default [valley, dialogue, quest, hollow, boss];
+export default [valley, dialogue, quest, hollow, boss, audio];

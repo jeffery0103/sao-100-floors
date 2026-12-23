@@ -10,7 +10,6 @@ prerequisites:
 - "屬生活日常，不計入 02、03、04 三件登記所日常的每日最多 3 件上限"
 world_flags_set:
 - f057_daily_stream_fishing_done_today
-- f057_daily_inn_life_done_today
 ai_workflow: "多代理編劇室：原創發想、護欄考據、日常節奏與獎勵上限壓力測試、感官精修；三位審查者互審後送 human_curator 終審"
 ai_assisted: true
 ai_role: 發想與撰寫協助

@@ -1,10 +1,10 @@
 // MIT · F045. Partition each terrain triangle once. Every polygon is
 // [east,elevation,south]; clipping interpolates the survey plane in 3D.
-import {isRidge,cell,roads,trunks,branches,gorgeEdges,lakes,waterColors,freeboard,riser,steep} from './map.mjs';
+import {isRidge,cell,roads,trunks,branches,gorgeEdges,waterColors,channels,profiles,basins} from './map.mjs';
 import {paving} from './districts.js';
 const {sin,cos,PI,floor,abs,hypot}=Math;
 const eps=1e-7;
-const lift=(p,h)=>[p[0],p[1]+h,p[2]];
+
 function split(poly,f){
  const inside=[],outside=[];
  let a=poly.at(-1),u=f(a);
@@ -53,13 +53,13 @@ function cover(poly,masks,paint,dry){
  }
  for(const part of todo)dry(part);
 }
-function add(index,points,color){
+function add(index,points,color,axis,y){
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
  const planes=points.map(([x,z],i)=>{
   const [a,b]=points[(i+1)%points.length],L=hypot(a-x,b-z);
   return p=>((a-x)*(p[2]-z)-(b-z)*(p[0]-x))/L;
  });
- const item={planes,color};
+ const item={planes,color,axis,y};
  for(let i=floor(Math.min(...xs)/cell);i<=floor(Math.max(...xs)/cell);i++)
  for(let j=floor(Math.min(...zs)/cell);j<=floor(Math.max(...zs)/cell);j++){
   const k=i*1000+j;
@@ -67,7 +67,8 @@ function add(index,points,color){
   index.get(k).push(item);
  }
 }
-function path(index,[x,z,u,v,w],color){
+function path(index,e,color){
+ const [x,z,u,v,w]=e;
  const t=Math.atan2(v-z,u-x),pts=[];
  for(const [a,b,h] of [[x,z,PI/2],[u,v,-PI/2]]){
   for(let i=0;i<=10;i++){
@@ -75,7 +76,7 @@ function path(index,[x,z,u,v,w],color){
    pts.push([a+cos(r)*w/2,b+sin(r)*w/2]);
   }
  }
- add(index,pts,color);
+ add(index,pts,color,channels.get(e)||profiles.get(e));
 }
 export function survey(tri,quad){
  const rivers=new Map(),streets=new Map(),reserve=new Map();
@@ -85,7 +86,7 @@ export function survey(tri,quad){
   [-875,1546.1,-854,1553.9],[504,-1443,596,-1231]]){
   add(reserve,[[x,z],[u,z],[u,v],[x,v]],null);
  }
- for(const [x,z,w,d] of lakes)add(rivers,Array.from({length:192},(_,i)=>[x+w*cos(i*PI/96),z+d*sin(i*PI/96)]),waterColors.main);
+ for(const {x,z,w,d,y} of basins)add(rivers,Array.from({length:192},(_,i)=>[x+w*cos(i*PI/96),z+d*sin(i*PI/96)]),waterColors.main,null,y);
  for(const e of trunks)if(!gorgeEdges.has(e))path(rivers,e,waterColors.main);
  for(const e of branches)path(rivers,e,waterColors.branch);
  for(const e of [...roads].sort((a,b)=>b[4]-a[4]))if(!isRidge(e))path(streets,e,paving(e));
@@ -109,53 +110,101 @@ export function survey(tri,quad){
       if(v<=eps)r=Math.min(r,u/(u-v));
       if(r<=l)break;
      }
+     // Earlier masks own the shared surface. Close any exposed seam
+     // against a lower tributary, splitting exactly at its weirs.
+     if(r>l&&c===0x887962&&all.indexOf(m)>all.findIndex(q=>q.planes===planes)){
+      const at=t=>a.map((n,k)=>n+t*(b[k]-n)),axis=m.axis;
+      const s=t=>axis?.at(at(t)[0],at(t)[2]);
+      const ends=[l,r];
+      if(axis)for(const row of axis.cuts){
+       const t=(row.s-s(0))/(s(1)-s(0));
+       if(t>l&&t<r)ends.push(t);
+      }
+      ends.sort((a,b)=>a-b);
+      for(let i=1;i<ends.length;i++){
+       const p=at(ends[i-1]),q=at(ends[i]);
+       const h=axis?axis.level(s((ends[i-1]+ends[i])/2)):m.y,y=bottom(p)+.18;
+       if(abs(y-h)>.001)quad(level(p,h),level(q,h),level(q,y),level(p,y),0x5fc7dc);
+      }
+     }
      if(r>l)spans=spans.flatMap(([s,t])=>[[s,Math.min(l,t)],[Math.max(r,s),t]].filter(([i,j])=>j-i>eps));
     }
     const at=t=>a.map((n,k)=>n+t*(b[k]-n));
     for(const [l,r] of spans){
      const p=at(l),q=at(r);
-     quad(lift(p,bottom),lift(q,bottom),lift(q,top),lift(p,top),c);
+     quad(level(p,bottom(p)),level(q,bottom(q)),level(q,top(q)),level(p,top(p)),c);
     }
    }
    a=b;
   }
  }
- function steps(p){
-  const low=Math.min(...p.map(v=>v[1])),high=Math.max(...p.map(v=>v[1]));
-  for(let i=floor(low/riser);i<=floor(high/riser);i++){
-   const h=(i+1)*riser;
-   const [above,below]=split(p,v=>v[1]-h);
-   const top=h+.52-riser*.5;
-   if(below.length>=3){
-    face(below.map(([x,,z])=>[x,top,z]),0xb69d80);
-    const edge=below.filter(v=>abs(v[1]-h)<eps);
-    if(edge.length>=2){
-     const [a,b]=edge;
-     quad(lift(a,top-h),lift(b,top-h),lift(b,top-h+riser),lift(a,top-h+riser),0x84735f);
+ // Slice along a route's own axis. Clipping retains XZ and the original soil
+ // elevation for foundations; only the profile supplies finished elevations.
+ const level=(p,y)=>[p[0],y,p[2]];
+ function slices(poly,a,water,visit){
+  if(!a){visit(poly);return}
+  const station=p=>a.at(p[0],p[2]);
+  const lo=Math.min(...poly.map(station)),hi=Math.max(...poly.map(station));
+  const rows=water?a.cuts:a.sections;
+  let i=water?Math.max(0,rows.findLastIndex(p=>p.s<=lo+eps)):rows.indexOf(a.section(lo+eps));
+  while(poly.length>=3){
+   const row=rows[i],next=rows[++i],end=next&&(water?next.s:next.l);
+   const cut=next&&end<=hi+eps;
+   let part=poly;
+   if(cut&&end<hi-eps)[part,poly]=split(poly,p=>end-station(p));
+   if(row.kind==='step'&&a.width>8){
+    // The extra boulevard width becomes a solid sloping stone shoulder.
+    for(const sign of [-1,1]){
+     const [lane,side]=split(part,p=>4-sign*((p[2]-a.z)*a.dx-(p[0]-a.x)*a.dz));
+     if(side.length>=3)visit(side,{...row,kind:'cheek',end:row.y+row.rise});
+     part=lane;
+     if(!part.length)break;
     }
    }
-   if(above.length<3)break;
-   p=above;
+   if(part.length>=3){
+    visit(part,row);
+    if(cut&&abs(row.y-next.y)>eps&&(water||row.kind==='step')){
+     const edge=part.filter(v=>abs(station(v)-end)<eps);
+     if(edge.length>=2){
+      const p=edge[0],q=edge.at(-1);
+      quad(level(p,row.y),level(q,row.y),level(q,next.y),level(p,next.y),water?0x5fc7dc:0xa88f73);
+     }
+    }
+   }
+   if(!cut||end>=hi-eps)break;
   }
  }
  return (x,z,a,b,c,d,soil)=>{
   const id=x/cell*1000+z/cell,water=rivers.get(id)||[],routes=streets.get(id)||[];
   if(!water.length&&!routes.length){quad(a,b,c,d,soil);return}
   for(const poly of [[a,b,c],[a,c,d]]){
-   const stairs=routes.length&&steep(...poly);
    function groundPart(p,span){
-    if(!span)face(p,soil);
-    if(!routes.length)return;
+    const bare=q=>{if(!span)face(q,soil)};
+    if(!routes.length){bare(p);return}
     cover(p,reserve.get(id)||[],()=>{},unclaimed=>cover(unclaimed,routes,(part,m)=>{
-     if(stairs)steps(part);
-     else face(part.map(v=>lift(v,.52)),span?0xb59770:m.color);
-     walls(part,m.planes,span?-.15:-.12,stairs?.61:.52,span?0x79624c:0x887861,routes);
-     if(span)face(part.map(v=>lift(v,-.15)),0x756455);
-    },()=>{}));
+     const axis=m.axis;
+     slices(part,axis,false,(patch,row)=>{
+      const deck=v=>row.y+(row.end-row.y)*Math.max(0,Math.min(1,(axis.at(v[0],v[2])-row.l)/(row.r-row.l)));
+      const top=v=>level(v,deck(v));
+      const bridge=row.kind==='bridge'||span;
+      const step=row.kind==='step';
+      face(patch.map(top),bridge?0xb59770:row.kind==='landing'?0xd6bf99:step?0xbba285:row.kind==='cheek'?0x92806c:m.color);
+      walls(patch,m.planes,v=>span?deck(v)-.5:v[1]-.04,deck,bridge?0x866e57:0x95836b,routes);
+      if(span)face(patch.map(v=>level(v,deck(v)-.5)),0x756455);
+     });
+    },bare));
    }
    cover(poly,water,(p,m)=>{
-    face(p.map(v=>lift(v,-freeboard)),m.color);
-    walls(p,m.planes,-freeboard-.12,0,0x746e59,water);
+    slices(p,m.axis,true,(patch,row)=>{
+     const y=row?.y??m.y;
+     face(patch.map(v=>level(v,y)),m.color);
+     // End the quay at a bridge opening, not at the old terrain above
+     // the abutment. Never draw a transverse soil wall through a deck.
+     const bank=q=>walls(q,m.planes,()=>y-.18,v=>v[1],0x887962,water);
+     if(!routes.length)bank(patch);
+     else cover(patch,routes,(q,r)=>walls(q,m.planes,()=>y-.18,
+      v=>r.axis.level(r.axis.at(v[0],v[2]))-.5,0x887962,water),bank);
+    });
     groundPart(p,true);
    },p=>groundPart(p,false));
   }

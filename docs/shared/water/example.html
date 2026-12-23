@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>共用水面範例</title>
+<style>body{margin:0;background:#000}#log{position:fixed;left:8px;top:8px;color:#fff;font:14px sans-serif}</style>
+<div id="log"></div>
+<script type="module">
+// 範例：一塊淺灘到深水的湖面。?preset=grotto 換預設，?phone=1 看手機版。
+import * as T from '../../demos/floor-061/vendor/three.module.js';
+import { createWaterMaterial } from './water-material.js';
+import { fillDepth } from './water-core.js';
+const q = new URLSearchParams(location.search);
+const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+const scene = new T.Scene();
+scene.background = new T.Color(0.6, 0.75, 0.85);
+scene.fog = new T.Fog(scene.background, 20, 140);
+const camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 400);
+camera.position.set(0, 9, 26);
+camera.lookAt(0, 0, 0);
+const ground = (x, z) => -3 + Math.hypot(x, z) * 0.12;   // 碗狀湖底，中心最深
+const geo = new T.PlaneGeometry(60, 60, 60, 60).rotateX(-Math.PI / 2);
+geo.setAttribute('depth', new T.BufferAttribute(fillDepth(geo.attributes.position.array, 0, ground), 1));
+const water = createWaterMaterial(T, { preset: q.get('preset') || 'harbor', phone: q.get('phone') === '1' });
+scene.add(new T.Mesh(geo, water.material));
+const sun = new T.Vector3(-0.4, 0.6, -0.7).normalize();
+const clock = new T.Clock();
+renderer.setAnimationLoop(() => {
+  water.update(clock.getDelta(), { sun });
+  renderer.render(scene, camera);
+});
+renderer.compile(scene, camera);
+const bad = renderer.info.programs?.some(p => p.diagnostics && !p.diagnostics.runnable);
+document.getElementById('log').textContent = bad ? 'shader error' : 'ok';
+</script>

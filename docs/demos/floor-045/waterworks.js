@@ -2,7 +2,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import {canopy,cliffRock} from './craft.js';
 import {carvings} from './carvings.js';
-import {freeboard,villageFloor,block,ground,galleryY,marshY,pierY,hallY,hallX,axisZ} from './map.mjs';
+import {courtSteps,gaugeY,freeboard,villageFloor,block,ground,galleryY,marshY,pierY,hallY,hallX,axisZ} from './map.mjs';
 
 const {sin,cos,PI,hypot}=Math, tau=2*PI;
 const chalk=0xdac9a6,stone=0x968c78,basalt=0x49565b,slate=0x32444b,
@@ -89,8 +89,8 @@ export function buildWorks(scene){
  }
  const rockFace=cliffRock(42);
  const spoke=relief('spoke'),wedge=relief('wedge'),frond=relief('leaf');
- const materials=surfaces(),cube=new T.BoxGeometry(),drum=new T.CylinderGeometry(.5,.5,1,16),
-  ring=new T.TorusGeometry(1,.066,6,24),sphere=new T.SphereGeometry(.5,7,5);
+ const materials=surfaces(),cube=new T.BoxGeometry(),drum=new T.CylinderGeometry(.5,.5,1,10),
+  ring=new T.TorusGeometry(1,.066,6,24),sphere=new T.SphereGeometry(.5,6,4);
  const stamp=new T.Object3D(),zones=[];
  let zone;
  function district(name,x,z,range){
@@ -176,7 +176,7 @@ export function buildWorks(scene){
  // Turned sandstone shafts have recessed flutes and brass collars. Use the
  // same carved leaf at the plaza, the dry street and the rotunda.
  const shaft=new T.LatheGeometry([[.75,0],[.8,.055],[.78,.105],[.64,.15],[.63,.19],
-  [.54,.225],[.52,.29],[.47,.77],[.51,.794],[.58,.821],[.58,.87],[.72,.93],[.82,.96],[.82,1]].map(([x,y])=>new T.Vector2(x,y)),32);
+  [.54,.225],[.52,.29],[.47,.77],[.51,.794],[.58,.821],[.58,.87],[.72,.93],[.82,.96],[.82,1]].map(([x,y])=>new T.Vector2(x,y)),20);
  function capital(x,y,z,r,h){
   part(shaft,0xb5a88e,x,y,z,r,h,r);
   for(const [k,w,c] of [[.09,1.65,patina],[.19,1.35,brass],[.79,1.14,brass],[.84,1.21,patina],[.944,1.63,brass]]){
@@ -294,9 +294,11 @@ export function buildWorks(scene){
  // East court. Two independent handwheels, float linkage and a survey desk.
  district('分水庭・側渠',590,-560,390);
  const bed=131.8;
- for(let i=0;i<34;i++){
-  const z=-552.25-i*.5,top=127.16+.14*i;
-  box(i%2?stone:chalk,595,top-3,z,5,6,.5);
+ const stair=[{z:-552,y:127.16},...courtSteps,{z:-567,y:bed}];
+ for(const [i,{z,y}] of stair.entries()){
+  const next=stair[i+1]?.z??-569;
+  box(chalk,595,y-3,(z+next)/2,5,6,z-next);
+  for(const x of [592.6,597.4])box(stone,x,y+.06,(z+next)/2,.2,.25,z-next);
  }
  for(let i=0;i<9;i++){
   const x=581+i*2;
@@ -535,19 +537,20 @@ export function buildWorks(scene){
    for(const s of [-1,1])post(brass,x,y+.121,z+.71*s,.098,.038,.098);
   }
  }
+ const liftGauge=gaugeY-10.59;
  // Downstream inspection spur. The viewer stands clear of the staff.
  for(let i=0;i<20;i++){
-  box(i%3?oak:cedar,-821,10.48,1260.25+i*.5,3,.22,.483);
-  if(i>2)box(i%3?cedar:oak,-820.75+i*.45,10.47,1268.5,.436,.24,3);
+  box(i%3?oak:cedar,-821,10.48+liftGauge,1260.25+i*.5,3,.22,.483);
+  if(i>2)box(i%3?cedar:oak,-820.75+i*.45,10.47+liftGauge,1268.5,.436,.24,3);
  }
  for(const x of [-819,-815]){
-  box(cedar,x,11.34,1263.9,2,.19,.22);
+  box(cedar,x,11.34+liftGauge,1263.9,2,.19,.22);
  }
  for(const x of [-822.42,-819,-815.5,-812.1]){
-  post(basalt,x,10.1,1269.91,.36,3.14,.36);
-  post(brass,x,11.68,1269.91,.44,.13,.44);
+  post(basalt,x,10.1+liftGauge,1269.91,.36,3.14,.36);
+  post(brass,x,11.68+liftGauge,1269.91,.44,.13,.44);
  }
- box(cedar,-817.25,11.42,1269.91,10.47,.14,.17);
+ box(cedar,-817.25,11.42+liftGauge,1269.91,10.47+liftGauge,.14,.17);
  // Seven short readings and the long rub mark on the downstream face.
  box(basalt,-815,10.67,1263.87,2.8,2.66,.45);
  for(let i=0;i<7;i++)box(chalk,-815.91+i*.3,10.51+.04*sin(i),1264.11,.09,.38,.05);
@@ -600,9 +603,9 @@ export function buildWorks(scene){
  // Close the vertical cut above the lintel with the same layered rock
  // as the flanks. Do not extrude a staircase of masonry up the waterfall.
  for(let j=0;j<8;j++){
-  const x=178-j*4.42,y=60+j*11.33;
+  const x=173-j*4.65,y=58+j*6.15;
   for(let k=-1;k<=1;k++){
-   part(rockFace,j%2?0x646660:0x74716a,x+sin(j+k),y,Z+4*k,10,21,9,.17*k+j*.4);
+   part(rockFace,j%2?0x646660:0x74716a,x+sin(j+k),y,Z+4*k,12,11,9,.17*k+j*.4);
   }
  }
  for(let j=-4;j<=4;j++){
@@ -812,7 +815,7 @@ export function buildWorks(scene){
   for(const {shape,mat,rows} of batches.values()){
    const mesh=new T.InstancedMesh(shape,materials[mat],rows.length);
    rows.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
-   mesh.castShadow=(shape===cube||shape===wedge)&&mat!=='pane'&&mat!=='lamp';mesh.receiveShadow=true;
+   mesh.castShadow=shape===cube&&mat!=='pane'&&mat!=='lamp';mesh.receiveShadow=true;
    mesh.userData.fine=[frond,ring,sphere,spoke].includes(shape);
    mesh.computeBoundingSphere();group.add(mesh);
   }
@@ -839,7 +842,7 @@ export function buildWorks(scene){
    materials.clock.value=now*.001;
    const inside=walking&&p.x<185&&Math.abs(p.z-Z)<32&&p.y<55&&p.x>36;
    for(const {group,x,z,range} of zones){
-    group.visible=group===gallery||group===rotunda?inside||!!p&&p.x<360&&p.x>165&&p.y<118&&Math.abs(p.z-Z)<96:
+    group.visible=group===gallery||group===rotunda?inside||!!p&&p.x<320&&p.x>165&&p.y<83&&Math.abs(p.z-Z)<38:
      group===portal&&occluded?false:
      !!p&&hypot(p.x-x,p.z-z)<range;
    }

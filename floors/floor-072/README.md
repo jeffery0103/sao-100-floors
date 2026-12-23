@@ -15,7 +15,7 @@ human_curator: "@xela0227"
 
 # 第 072 層：歐茲摩特與密碼之城
 
-> [English](./README.en.md) | [守層 Boss](./boss.md) | [空間地圖](./map.yaml) | [道具](./items/README.md) | [情報經濟](./economy.md) | [五感環境](./environment.yaml) | [音樂規格](./audio.md)
+> [English](./README.en.md) | [守層 Boss](./boss.md) | [空間地圖](./map.yaml) | [道具](./items/README.md) | [情報經濟](./economy.md) | [符號系統](./symbols.md) | [五感環境](./environment.yaml) | [音樂規格](./audio.md)
 
 > 第一眼印象：轉移門的光還沒散盡，寒帶高空的風就先灌進領口——血色暮光下，腳下放射狀石板廣場的符號環緩慢轉動了一格，城市外緣的鋼鐵桁架在暮色裡若隱若現。這座城不問你劍有多快，只問你讀不讀得懂它。
 
@@ -104,6 +104,7 @@ human_curator: "@xela0227"
 | [`environment.yaml`](./environment.yaml) | 五感環境規格 |
 | [`audio.md`](./audio.md) | 音樂規格 |
 | [`economy.md`](./economy.md) | 情報經濟規格 |
+| [`symbols.md`](./symbols.md) | 符號系統：12 基礎符號、三圈文法、假符號規則 |
 | [`items/`](./items/README.md) | 道具目錄（35 件）與 LA 規格 |
 | [`npcs/`](./npcs/) | NPC 人物卡（賽勒斯、薇拉、托瑪） |
 | [`quests/`](./quests/) | 主線與三條支線任務 |

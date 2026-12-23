@@ -1,8 +1,9 @@
 // node docs/shared/audio/synth/cli.mjs check <檔案或目錄>...
-// node docs/shared/audio/synth/cli.mjs render --out <輸出目錄> <檔案或目錄>...
+// node docs/shared/audio/synth/cli.mjs render --out <輸出目錄> [--target-lufs <LUFS> [--tolerance <LU>]] <檔案或目錄>...
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, join, relative, resolve, isAbsolute } from "node:path";
 import { check, encodeWav, render, safeFileName } from "./synth.mjs";
+import { DEFAULT_TOLERANCE_LU, judgeLoudness, measureLoudness } from "./loudness.mjs";
 
 // 逐路徑收集；某個路徑讀不到只記錯，其餘路徑照常檢查。
 async function collect(paths) {
@@ -31,13 +32,18 @@ function outputPath(outDir, id) {
 
 const [command, ...rest] = process.argv.slice(2);
 let out = null;
+let targetLufs = null;
+let tolerance = DEFAULT_TOLERANCE_LU;
 const paths = [];
 for (let i = 0; i < rest.length; i++) {
   if (rest[i] === "--out") out = rest[++i];
+  else if (rest[i] === "--target-lufs") targetLufs = Number(rest[++i]);
+  else if (rest[i] === "--tolerance") tolerance = Number(rest[++i]);
   else paths.push(rest[i]);
 }
-if (!["check", "render"].includes(command) || paths.length === 0 || (command === "render" && !out)) {
-  console.error("用法：cli.mjs check <路徑>... ｜ cli.mjs render --out <目錄> <路徑>...");
+if (!["check", "render"].includes(command) || paths.length === 0 || (command === "render" && !out)
+  || (targetLufs !== null && !Number.isFinite(targetLufs)) || !(tolerance > 0)) {
+  console.error("用法：cli.mjs check <路徑>... ｜ cli.mjs render --out <目錄> [--target-lufs <LUFS> [--tolerance <LU>]] <路徑>...");
   process.exit(2);
 }
 
@@ -72,7 +78,14 @@ for (const file of files) {
     const { samples, duration, sampleRate } = render(data);
     const wav = encodeWav(samples, sampleRate);
     await writeFile(target, wav);
-    console.log(`${basename(target)}  ${duration.toFixed(3)} 秒  ${wav.length.toLocaleString()} bytes`);
+    const loud = measureLoudness(samples, sampleRate);
+    const lufsText = Number.isFinite(loud.lufs) ? loud.lufs.toFixed(1) : "-inf";
+    console.log(`${basename(target)}  ${duration.toFixed(3)} 秒  ${wav.length.toLocaleString()} bytes  ${lufsText} LUFS  ${loud.truePeakDbTp.toFixed(1)} dBTP`);
+    // 以積分響度（BS.1770 K 加權＋閘控）判定，不用簡單 RMS。
+    if (targetLufs !== null) {
+      const problems = judgeLoudness(loud, targetLufs, tolerance);
+      if (problems.length) report(file, problems);
+    }
   } catch (error) {
     report(file, [`處理失敗：${error.message}`]);
   }

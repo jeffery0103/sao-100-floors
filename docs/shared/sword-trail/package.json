@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared sword trail, cut mark and thrust light (three.js injected). Tests (from the repository root): node --test \"docs/shared/sword-trail/tests/*.test.mjs\""
+}

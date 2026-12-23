@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "id": "forge-hard",
+  "title": "重錘",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.34,
+  "gain": 0.500552,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.082,
+      "frequency": {
+        "from": 3700,
+        "to": 790,
+        "curve": "exponential"
+      },
+      "gain": 0.97,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.034167,
+        "sustain": 0.32,
+        "release": 0.029286
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3700,
+        "to": 790,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.001,
+      "duration": 0.11,
+      "frequency": {
+        "from": 400,
+        "to": 242,
+        "curve": "exponential"
+      },
+      "gain": 0.48,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.045833,
+        "sustain": 0.32,
+        "release": 0.039286
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.003,
+      "duration": 0.245,
+      "frequency": {
+        "from": 791,
+        "to": 780,
+        "curve": "exponential"
+      },
+      "gain": 0.4,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.102083,
+        "sustain": 0.32,
+        "release": 0.0875
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.007,
+      "duration": 0.176,
+      "frequency": {
+        "from": 1350,
+        "to": 1330,
+        "curve": "exponential"
+      },
+      "gain": 0.25,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.073333,
+        "sustain": 0.32,
+        "release": 0.062857
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.016,
+      "duration": 0.15,
+      "frequency": {
+        "from": 2120,
+        "to": 2100,
+        "curve": "exponential"
+      },
+      "gain": 0.1,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0625,
+        "sustain": 0.32,
+        "release": 0.053571
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

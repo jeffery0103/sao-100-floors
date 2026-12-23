@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "inventory-full",
+  "title": "背包滿／失敗提示",
+  "purpose": "背包容量不足或操作無法完成",
+  "description": "低沉兩斷並向下半音，清楚否定但不冒充戰鬥危險警報。",
+  "original": true,
+  "duration": 0.48,
+  "gain": 0.4,
+  "stackable": false,
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0, "duration": 0.13,
+      "frequency": { "from": 220, "to": 190, "curve": "linear" }, "gain": 0.4,
+      "envelope": { "attack": 0.006, "decay": 0.045, "sustain": 0.18, "release": 0.06 },
+      "filter": { "type": "lowpass", "from": 1400, "to": 850, "q": 0.8 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.17, "duration": 0.14,
+      "frequency": { "from": 180, "to": 135, "curve": "linear" }, "gain": 0.34,
+      "envelope": { "attack": 0.005, "decay": 0.05, "sustain": 0.16, "release": 0.08 },
+      "filter": { "type": "lowpass", "from": 1200, "to": 700, "q": 0.9 }
+    },
+    {
+      "source": "noise", "start": 0.01, "duration": 0.05,
+      "frequency": { "from": 600, "to": 300, "curve": "linear" }, "gain": 0.08,
+      "envelope": { "attack": 0.002, "decay": 0.025, "sustain": 0.04, "release": 0.025 },
+      "filter": { "type": "bandpass", "from": 900, "to": 450, "q": 1.5 }
+    }
+  ]
+}

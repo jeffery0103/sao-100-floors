@@ -1,10 +1,12 @@
-# 第 16 層「鹽脈濕木與換殼隱者」引擎可載入規格（Tier 2）
+# 第 16 層「濕木雨林與鱷魚王」引擎可載入規格（Tier 2）
 # 原作未描寫 16 層；IF Chapter 2 區名/Boss 名為非正典錨點；數值/座標/幀數據全為。
-# 雨林沼澤子區與鱷魚王琦利克為社群貢獻 @isc777（Issue #112）。
+# 濕木雨林與鱷魚王琦利克為層主 @isc777 構想（Issue #112）；初稿 @roblox01011。座標與數值已由層主審閱。
 floor: 16
 spec_id: "design-spec-floor-016"
 version: "1.1-engine"
-human_curator: "@roblox01011"
+human_curator: "@isc777"
+pioneer_draft: "@roblox01011"
+human_reviewed: true
 ai_assisted: true
 canon_status: "original_design_reference"
 frame_rate_basis: 60
@@ -28,21 +30,26 @@ nodes:
 - {id: teleport_gate, name_zh: "轉移門", pos: [0, 0, 0], zone_tag: safe_zone, spawn: true, radius_m: 20}
 - {id: veinwell_town, name_zh: "汲脈鎮", pos: [0, 0, 120], zone_tag: safe_zone, spawn: true, radius_m: 260}
 - {id: saltcrust_camp, name_zh: "鹽殼營地", pos: [-1700, 8, -1700], zone_tag: safe_zone, spawn: true, radius_m: 90}
-- {id: wetwood_watch, name_zh: "濕木哨站", pos: [1980, 4, 1980], zone_tag: safe_zone, spawn: true, radius_m: 90}
+- {id: wetwood_watch, name_zh: "濕木哨站", pos: [1100, 2, -1400], zone_tag: safe_zone, spawn: true, radius_m: 90}
 - {id: venasaxum_water_vein, name_zh: "維納薩克薩姆水脈", pos: [-2400, 0, 600], zone_tag: field, radius_m: 900}
 - {id: venasaltus_wetwood, name_zh: "維納薩爾圖斯濕木林", pos: [2200, 0, 2200], zone_tag: field, radius_m: 1000}
-- {id: wetwood_rainmarsh, name_zh: "雨林沼澤子區", pos: [2600, -2, 3000], zone_tag: field, radius_m: 650, contributor: "@isc777 #112"}
+- {id: wetwood_rainforest, name_zh: "濕木雨林", pos: [0, -2, -2000], zone_tag: field, radius_m: 3600, keeper: "@isc777 #112"}
+- {id: drowned_throne, name_zh: "沉木王沼", pos: [0, -1, -5200], zone_tag: boss_arena, radius_m: 34}
 - {id: salt_mirror_heatplain, name_zh: "鹽鏡熱原", pos: [-1800, 6, -1800], zone_tag: field, radius_m: 1100}
 - {id: saltgate_labyrinth, name_zh: "鹽閘迷宮塔", pos: [3200, 0, 0], zone_tag: labyrinth, radius_m: 420}
-- {id: hermit_arena, name_zh: "蓄水廳", pos: [3200, 60, 0], zone_tag: boss_arena, size_m: [52, 36], ceiling_m: 22}
+- {id: hermit_arena, name_zh: "蓄水廳", pos: [3200, 60, 0], zone_tag: field, size_m: [52, 36], ceiling_m: 22}
 boss:
-id: boss-f016-strike-hermit
-name_zh: "換殼隱者"
+id: boss-floor-016
+name_zh: "鱷魚王琦利克"
 hp_bars: 5
 phase_thresholds_pct: [100, 60, 25, 0]
-damage_pct_hp: {auto_attack: {tank: 0.08, non_tank: 0.22}, saltclaw_clamp_unmitigated_tank: 0.80, root_sweep_non_tank: 0.30, arena_raidwide: 0.32, mechanic_fail: 0.55}
-telegraph_s: {heavy_min: 1.2, arena: 2.5}
-enrage: {type: soft, per_hp_bar: "+10% atk_speed", canon_status: "original"}
+damage_pct_hp: {bite: {tank: 0.12, non_tank: 0.28}, tail_sweep: 0.18, charge: 0.23, burst: 0.26}
+telegraph_s: {bite: 1.2, tail_sweep: 1.0, charge: 1.05, burst: 0.95, phase3_min: 0.8}
+enrage: {type: soft, phase3_telegraph_scale: 0.8, canon_status: "original"}
+last_attack_bonus: {item: "琦利克王牙 Fang of Qilike"}
+field_elite:
+id: field-elite-f016-strike-hermit
+name_zh: "換殼隱者"
 last_attack_bonus: {item: "汲脈長槍 Veinwell Spear", skill_id: "skill-f016-vein-probe"}
 skills:
 - {skill_id: "skill-f016-vein-probe", name_zh: "測脈突刺", weapon: "雙手長槍", hits: 2, frame_data: "skills/frame-data.json"}

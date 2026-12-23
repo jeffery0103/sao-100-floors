@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "saved_at_iso": "2026-12-16T15:00:00.000Z",
+  "player": {
+    "handle": "PLAYER", "level": 108, "exp": 600, "hp": 100, "hp_max": 100, "col": 340, "cursor_color": "Green",
+    "skill_slots": [{ "skill_id": "f084-steel-strike", "proficiency": 40 }]
+  },
+  "progression": {
+    "current_floor": 84, "unlocked_floors": [84, 85], "cleared_bosses": [84],
+    "last_attack_bonuses": ["f084-zero-ratchet"]
+  },
+  "inventory": {
+    "equipped": { "main_hand": "f084-steel-sword" },
+    "items": [{ "item_id": "f084-steel-sword", "qty": 1, "enhance_level": 2 }],
+    "crystals": { "healing": 3 }
+  },
+  "world_flags": {
+    "f084_story": 4, "f084_records": 3, "f084_shortcut": true, "f084_forged": 2,
+    "f084_completed": true, "f084_lives": 1, "f084_permadeath": false
+  }
+}

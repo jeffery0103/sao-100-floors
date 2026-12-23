@@ -179,7 +179,7 @@ zones:
     name_en: "Cloudbreak Ascent Stair-Tower (F079 Exit)"
     type: "lore_landmark"
     safe_zone: false
-    center: { x: -760.0, y: -520.0 } # R = 920.9 m（距 F4 西界 36 m、距 F079 通風井 170.4 m）
+    center: { x: -750.0, y: -480.0 } # R = 890.4 m（距 F4 西界 26 m、距 F079 通風井 197.4 m）
     floor_z: 1.2
     top_z: 9.5
     radius_m: 14.0
@@ -238,6 +238,11 @@ zones:
     top_z: 28.0
     size_m: { x: 380.0, y: 320.0 }
     note: "4 座 28 m 鋼製配重吊臂架、貨物滑軌與防風貨櫃垛；雲帆商隊炭油轉運區"
+    anchors:                        # 場景錨點，3D 與文件共用
+      - { id: "rigging-crane-a", name_zh: "配重吊臂 A", pos: { x: 410.0, y: -520.0 }, height_m: 28.0 }
+      - { id: "rigging-crane-b", name_zh: "配重吊臂 B", pos: { x: 490.0, y: -430.0 }, height_m: 28.0 }
+      - { id: "rigging-crane-c", name_zh: "配重吊臂 C", pos: { x: 570.0, y: -520.0 }, height_m: 28.0 }
+      - { id: "rigging-crane-d", name_zh: "配重吊臂 D", pos: { x: 650.0, y: -430.0 }, height_m: 28.0 }
 
   - id: "ne-starsteel-quarry"
     recommended_level: "101-104"
@@ -251,6 +256,9 @@ zones:
     top_z: 8.0
     size_m: { x: 360.0, y: 340.0 }
     note: "三階露天切割鋼樑梯台（0 / +4 / +8 m），雲海高壓星鐵主力採集區"
+    anchors:                        # 場景錨點，3D 與文件共用
+      - { id: "quarry-terrace-mid", name_zh: "中階梯台", floor_z: 4.0, x_range: [480.0, 720.0], y_range: [400.0, 610.0] }
+      - { id: "quarry-terrace-deep", name_zh: "深階梯台", floor_z: 8.0, x_range: [600.0, 720.0], y_range: [500.0, 610.0] }
 
   - id: "nw-louver-forest"
     recommended_level: "101-102"
@@ -277,6 +285,8 @@ zones:
     top_z: 18.0
     size_m: { x: 340.0, y: 280.0 }
     note: "半傾斜退役鋼拱橋殘段與斷裂鉚釘柱陣，通往西南緣 F079 維修通風井"
+    anchors:                        # 場景錨點，3D 與文件共用
+      - { id: "broken-arch-bridge", name_zh: "退役鋼拱橋殘段（北端已斷）", start: { x: -600.0, y: -520.0 }, end: { x: -480.0, y: -400.0 }, max_height_m: 18.0 }
 
   - id: "north-central-spine-plaza"
     recommended_level: "100-101"
@@ -290,6 +300,8 @@ zones:
     top_z: 9.0
     size_m: { x: 260.0, y: 180.0 }
     note: "齒輪風道南入口前的 48 人攻略組戰前集合鋼台"
+    anchors:                        # 場景錨點，3D 與文件共用
+      - { id: "formation-grid", name_zh: "站位格（漆字 1～8）", center: { x: 0.0, y: 300.0 }, rows: 2, cols: 4, cell_size_m: { long: 6.0, short: 4.0 } }
 
   - id: "mid-east-caravan-deck"
     recommended_level: "96-98"
@@ -303,6 +315,10 @@ zones:
     top_z: 9.0
     size_m: { x: 360.0, y: 300.0 }
     note: "平坦鋼板分流坪與兩座弧形防風棚架，連接東側外殼棧道中段"
+    anchors:                        # 場景錨點，3D 與文件共用
+      - { id: "windbreak-shed-a", name_zh: "防風棚架 A", pos: { x: 520.0, y: -50.0 }, axis: "north-south", size_m: { length: 60.0, width: 24.0 } }
+      - { id: "windbreak-shed-b", name_zh: "防風棚架 B", pos: { x: 650.0, y: 50.0 }, axis: "east-west", size_m: { length: 60.0, width: 24.0 } }
+      - { id: "switch-levers", name_zh: "手動轉轍桿", pos: { x: 600.0, y: 0.0 }, count: 3 }
 
 routes:
   - id: "route-town-to-pillars"
@@ -321,7 +337,8 @@ routes:
     width_m: 8.0
     waypoints:
       - [0.0, 85.0, 0.0]
-      - [0.0, 520.0, 0.0]
+      - [0.0, 500.0, 0.0]
+      - [-12.6, 520.0, 0.0]
   - id: "route-pillars-to-cistern"
     from: "central-load-pillars"
     to: "froststeel-cistern"
@@ -348,7 +365,7 @@ routes:
     waypoints:
       - [0.0, -1040.0, 0.0]
       - [0.0, -1220.0, 0.0]
-  # v0.5（S-5）：區間聯絡路網
+  # v0.5：區間聯絡路網
   - id: "route-pillar-bypass-east"
     from: "central-load-pillars"
     to: "north-central-spine-plaza"
@@ -391,7 +408,7 @@ routes:
     waypoints:
       - [760.0, 0.0, 0.0]
       - [910.0, 40.0, 3.0]
-      - [1031.1, 89.9, 6.0]
+      - [1031.9, 80.0, 6.0]
   - id: "route-east-f6-to-f2"
     from: "mid-east-caravan-deck"
     to: "ne-starsteel-quarry"
@@ -457,7 +474,7 @@ routes:
     type: "retired_service_track"
     width_m: 4.0
     waypoints:
-      - [-630.0, -600.0, 0.0]
+      - [-630.0, -600.0, 0.17]
       - [-642.0, -634.0, 0.0]
   - id: "route-sw-stair-to-f4"
     from: "f079-arrival-stairwell"
@@ -465,9 +482,9 @@ routes:
     type: "retired_service_track"
     width_m: 4.0
     waypoints:
-      - [-760.0, -520.0, 1.2]
-      - [-725.0, -610.0, 0.0]
-      - [-630.0, -600.0, 0.0]
+      - [-747.1, -487.5, 1.2]
+      - [-718.5, -575.0, 0.17]
+      - [-630.0, -600.0, 0.17]
   - id: "route-sw-f4-to-cistern"
     from: "sw-retired-truss"
     to: "froststeel-cistern"

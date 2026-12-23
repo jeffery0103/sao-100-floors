@@ -1,4 +1,5 @@
 // ai_assisted: true · human_reviewed: false
+import { annotate, bandNames, bandLabel } from './cost.mjs'
 import { sections, fields, siteTitles, modelRows, matchFloors, articles, filter, shelves } from './data.mjs'
 import { escape, card, empty, detail, about } from './cards.mjs'
 import { icon, emblem } from './icons.mjs'
@@ -8,7 +9,7 @@ const $ = id => document.getElementById(id)
 const sheet = $('sheet'),
   picker = $('picker')
 const views = { ...sections, saved: '我的清單' }
-const sort = { id: '圖鑑編號', name: '名稱筆畫', small: '由小到大', large: '由大到小' }
+const sort = { id: '圖鑑編號', triangles: '主檔面數由少到多', name: '名稱筆畫', small: '由小到大', large: '由大到小' }
 const storage = 'acl:trial:list:v1'
 let rows, titles, state, choices, limit, timer
 let saved = new Set(),
@@ -94,7 +95,10 @@ function showOptions() {
     } else {
       choices[key] = [...new Set(rows.flatMap(r => r[key]).filter(Boolean))]
       select.add(new Option('全部', ''))
-      for (const value of choices[key]) select.add(new Option(value, value))
+      if (key === 'band') choices[key].sort((a, b) => bandNames.indexOf(a) - bandNames.indexOf(b))
+      for (const value of choices[key]) {
+        select.add(new Option(key === 'band' ? bandLabel(value) : value, value))
+      }
     }
     select.onchange = () => {
       if (key === 'sort') state.sort = select.value
@@ -151,7 +155,7 @@ function draw() {
   $('heading').textContent = views[view]
   document.title = views[view] + ' · ACL'
   $('title').textContent =
-    view === 'library' ? '可直接使用' : view === 'working' ? '開發中' : views[view]
+    view === 'library' ? '跨層正式驗收' : view === 'working' ? '開發中' : views[view]
   $('count').textContent = result.length + (view === 'working' || view === 'saved' ? ' 筆' : ' 種')
   $('total').textContent = saved.size
   $('chosen').textContent = floor ? floor + ' 層' : '全塔'
@@ -176,7 +180,7 @@ function draw() {
       <div class="actions"><button class="primary" data-switch="${all.guide.length ? 'guide' : 'working'}">${all.guide.length ? '查看設計圖鑑' : '查看開發中模型'}</button>${reset}</div></div>`
   } else {
     const featured = view === 'working'
-    html = featured ? '<p class="note">可按「素材來源」篩選 GLB 或樓層程式。程式卡連到造型與更新邏輯，進度依原始碼判讀。樓層標示不保證已採用，跨層使用仍須核對授權與相容性。</p>' : ''
+    html = featured ? '<p class="note">「GLB 特性」可選手機候選（主檔 ≤ 20,000 面）。面數只供初篩，請實測同屏效能。逐件核對授權及適用樓層，程式卡依原始碼判讀。</p>' : ''
     html += `<div class="cards">${result
       .slice(0, limit)
       .map(r => card(r, saved, featured))
@@ -271,6 +275,13 @@ async function start() {
   )
   titles = siteTitles(JSON.parse(levels))
   rows = [...articles(draft, JSON.parse(index)), ...modelRows(JSON.parse(models))]
+  try {
+    const response = await fetch('registry/registry.json')
+    if (!response.ok) throw Error()
+    annotate(rows, (await response.json()).assets)
+  } catch {
+    notice('清冊讀取失敗，暫無面數及驗收資訊。請查作品來源。')
+  }
   try {
     const local = JSON.parse(localStorage.getItem(storage))
     for (const { id } of rows) {

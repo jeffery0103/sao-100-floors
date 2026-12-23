@@ -129,6 +129,8 @@ All four are project-original, not original-work characters:
 
 The only known canon monster is the Drunk Ape (plus event boss Nicholas); this floor does not invent a whole set of "canon field monsters". Original completion only adjusts distribution and behavior: low-density patrols at the forest edge, danger coming from warping and getting lost; Drunk Apes move in groups deep inside, the clatter of their gourd flasks an audio warning of approach; around the giant fir it is abnormally quiet outside Christmas.
 
+Drunk Ape stats, switch rhythm, behaviour under forest rules and drops: see [`monsters.md`](./monsters.md) (canon vs. original marked per item; Chinese only for now).
+
 ### Floor boss & event boss
 
 - **Floor boss**: Baruga, Ancient Ape King of the Wandering Forest — unpublished in the original work; this project designs it from the Drunk Ape and one-minute warp motifs, see [`boss.md`](./boss.md).

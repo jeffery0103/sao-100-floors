@@ -4,10 +4,10 @@ strata_act: 9
 metal_tier: "蒼穹隕鐵 / 鍛金白鋼（Celestial Meteoric Steel）"
 human_curator: "@tommykm"
 ai_assisted: true
-ai_role: "依 systems/progression-curve.yaml Act IX 鍛造階梯與 v3.0 設計聖經全面更新本層專屬裝備、高壓湯爐料理、測繪情報與出征紀念小物"
+ai_role: "依 systems/progression-curve.yaml Act IX 鍛造階梯編寫本層專屬裝備、高壓湯爐料理、測繪情報與出征紀念小物"
 ---
 
-# 🗡️ 第 90 層限定裝備、鍛材與料理圖鑑（Floor 90 Items Catalog v3.0）
+# 🗡️ 第 90 層限定裝備、鍛材與料理圖鑑（Floor 90 Items Catalog）
 
 > 嚴格遵守 `progression-curve.yaml` 紅線：`max_weapon_tier_leap <= 1`、零魔法附魔、所有特性皆為可物理驗證的金屬配重、防滑係數、高壓烹飪或聲學機關回饋。
 
@@ -55,5 +55,5 @@ ai_role: "依 systems/progression-curve.yaml Act IX 鍛造階梯與 v3.0 設計�
 
 - **第 90 層戰爭迷霧測繪卷軸**（克洛伊販售，`2,400–4,800 Col`）：實體化羊皮測繪卷軸，使用後立刻揭開《覆霜斷拱荒原》、《冰霧配重裂谷》或《無銘試劍原》四道劍技共鳴門的小地圖戰爭迷霧。
 - **巡禮者前搖與耐久對照冊**（克洛伊販售，`2,200 Col`）：彙整前線偵察組以實戰換來的《白鋼巡禮者》Phase 1–3 拔劍前搖秒數、雙劍逆拍斷換刺警訊與盾耐久安全紅線。
-- **歸還的出征立約青銅牌（方案 1 凱旋紀念）**：踏出星樞北門前由 `TOMMYKM` 親手遞出、背面刻有 `F090 · T·KM` 編號的出征牌；擊破守層 Boss 生還歸來後親手自 B 區結霜鐵欄取回背包，可佩戴於腰帶或領口，無戰鬥數值加成。
+- **歸還的出征立約青銅牌（凱旋紀念）**：踏出星樞北門前由 `TOMMYKM` 親手遞出、背面刻有 `F090 · T·KM` 編號的出征牌；擊破守層 Boss 生還歸來後親手自觀景長廊結霜鐵欄取回背包，可佩戴於腰帶或領口，無戰鬥數值加成。
 - **青銅聽風扣（外觀紀念品）**：完成支線《風中未完名冊》由 `TOMMYKM` 親贈，隨平流層微風發出清脆銅音，象徵跨層未完名冊的守望接力。

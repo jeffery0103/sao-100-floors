@@ -1,0 +1,54 @@
+/* Shared status layer (S36). Only parts built by createStatusHud (.sh-*) are styled; a floor that hands over its own
+   nodes keeps its own CSS. z-index 30 is under the touch HUD (40). */
+.sh-root{position:fixed;inset:0;z-index:30;pointer-events:none;color:var(--sh-text);font:700 12px/1.3 "Segoe UI","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+.sh-root [hidden]{display:none!important}
+.sh-place{position:absolute;left:calc(16px + var(--sl));top:calc(14px + var(--st));margin:0;width:fit-content;padding:2px 10px;font-size:15px;
+  color:var(--sh-title);background:var(--sh-box);border:1px solid var(--sh-line)}
+.sh-hp,.sh-lv{position:absolute;left:calc(16px + var(--sl));display:flex;align-items:center;gap:7px;width:218px;box-sizing:border-box;padding:3px 9px;
+  background:var(--sh-panel);border:1px solid var(--sh-line)}
+.sh-lv{top:calc(44px + var(--st));font-size:11px;gap:6px}.sh-hp{top:calc(70px + var(--st))}
+.sh-hp i,.sh-lv i,.sh-foes i{display:block;background:#0009}.sh-hp i{flex:1;height:8px}.sh-hp b{min-width:34px;text-align:right}
+.sh-lv i{flex:1;height:4px}.sh-lv small{font-weight:400;opacity:.8}
+.sh-hp i:after,.sh-lv i:after,.sh-foes i:after{content:'';display:block;height:100%;transform-origin:left;transform:scaleX(var(--left,1))}
+.sh-hp i:after{background:var(--sh-hp)}.sh-hp.low i:after{background:var(--sh-hp-low)}.sh-lv i:after{background:var(--sh-exp);transform:scaleX(var(--left,0))}
+.sh-lv[data-up]{animation:sh-lvup 1.6s ease-out}@keyframes sh-lvup{0%,60%{background:var(--sh-accent);color:var(--sh-ink)}100%{background:var(--sh-panel)}}
+.sh-fx{position:absolute;left:calc(16px + var(--sl));top:calc(98px + var(--st));display:flex;gap:4px;max-width:218px}
+.sh-fx span{position:relative;width:26px;height:26px;display:grid;place-items:center;box-sizing:border-box;border:1px solid var(--sh-line);background:var(--sh-panel);font-size:13px}
+.sh-fx span:after{content:attr(data-left);position:absolute;right:1px;bottom:0;font-size:8px;font-weight:400}
+.sh-objective,.sh-message{position:absolute;left:calc(16px + var(--sl));max-width:min(390px,65vw);padding:6px 12px;font-size:14px;white-space:pre-line;
+  background:var(--sh-box);border:1px solid var(--sh-line);border-left:3px solid var(--sh-accent)}
+.sh-objective{bottom:calc(60px + var(--sb));color:var(--sh-accent)}.sh-message{bottom:calc(18px + var(--sb))}
+.sh-objective:empty,.sh-message:empty,.sh-hints:empty{display:none}
+.sh-hints{position:absolute;right:calc(16px + var(--sr));bottom:calc(18px + var(--sb));max-width:47vw;padding:3px 9px;font-weight:400;font-size:13px;white-space:pre-line;
+  background:var(--sh-box);border:1px solid var(--sh-line)}
+.sh-hints.folded{font-size:0}.sh-hints.folded:after{content:attr(data-fold);font-size:13px}
+.sh-quick{position:absolute;left:calc(6% + var(--sl));bottom:calc(6% + 132px);display:flex;flex-wrap:wrap;gap:4px;max-width:46vw;font-size:11px}
+/* The money has the box of the buttons below it, to read over a pale ground; the margin keeps it on a line of its own. */
+.sh-quick b{flex:none;margin-right:100%;padding:2px 8px;white-space:nowrap;color:var(--sh-accent);background:var(--sh-panel);border:1px solid var(--sh-line);border-radius:6px;text-shadow:0 1px 2px #000}.sh-quick b:empty{display:none}
+.sh-quick button{pointer-events:auto;min-height:36px;padding:2px 8px;color:var(--sh-text);background:var(--sh-panel);border:1px solid var(--sh-line);border-radius:6px;font:inherit}
+.sh-quick button.wait{opacity:.55}
+.sh-foes,.sh-hits{position:absolute;inset:0;overflow:hidden}
+.sh-foes div{position:absolute;transform:translate(-50%,-100%);width:104px;color:var(--sh-bright);text-align:center;white-space:nowrap;text-shadow:0 0 3px #10303f,0 1px 2px #000}
+.sh-foes span{display:none}.sh-foes .named{z-index:1}.sh-foes .named span{display:block}.sh-foes i{height:4px;outline:1px solid #10303fcc}
+.sh-foes i:after{background:var(--sh-foe)}.sh-foes .weak i:after{background:var(--sh-foe-weak)}
+.sh-hits span{position:absolute;transform:translate(-50%,-50%);font-size:24px;line-height:1;color:var(--sh-bright);text-shadow:0 0 4px #10303f,0 2px 3px #000}
+.sh-hits .heavy{font-size:36px;color:var(--sh-accent)}
+.sh-combo{position:absolute;left:calc(24px + var(--sl));top:42%;color:var(--sh-bright);font-size:18px;text-shadow:0 0 4px #10303f,0 2px 3px #000}
+.sh-combo b{font-size:44px;line-height:1;margin-right:6px}.sh-combo i{display:block;height:4px;margin-top:6px;background:var(--sh-accent);transform-origin:left}
+.sh-skill{position:absolute;transform:translateY(-50%);padding:2px 14px 2px 10px;font:700 22px/1.4 serif;letter-spacing:.12em;color:var(--sh-bright);white-space:nowrap;
+  background:linear-gradient(90deg,#0b2530d9,#0b253000);border-left:3px solid var(--sh-accent);text-shadow:0 1px 3px #000}
+@media(pointer:coarse),(max-width:640px){.sh-hp,.sh-lv{width:148px}.sh-foes div{width:78px;font-size:11px}.sh-hints{display:none}
+  .sh-objective,.sh-message{max-width:calc(100vw - 170px);font-size:12px}}
+@media(max-height:520px){.sh-combo{left:calc(200px + var(--sl));top:64px}}
+/* Beside the touch HUD: its minimap, menu button and HP bar take the top left, its buttons the right side and corners. */
+/* Above its touch zone, or the quick bar could not be pressed; only the quick bar takes touches. */
+[data-hud=shared] .sh-root{z-index:41}[data-hud=shared] .sh-hp{display:none}
+[data-hud=shared] .sh-place{top:calc(150px + var(--st))}[data-hud=shared] .sh-lv{top:calc(180px + var(--st))}[data-hud=shared] .sh-fx{top:calc(206px + var(--st))}
+[data-hud=shared] :is(.sh-objective,.sh-message){left:calc(318px + var(--sl));bottom:auto;max-width:min(300px,100vw - 520px)}
+[data-hud=shared] .sh-objective{top:calc(13px + var(--st))}[data-hud=shared] .sh-message{top:calc(64px + var(--st))}
+[data-hud=shared] .sh-hints{left:calc(150px + var(--sl));right:auto}
+@media(max-height:520px){[data-hud=shared] .sh-quick{left:calc(150px + var(--sl));bottom:24px;max-width:36vw}[data-hud=shared] .sh-combo{left:318px;top:165px}
+  [data-hud=shared] .sh-fx{left:calc(174px + var(--sl));top:calc(150px + var(--st))}}
+@media(max-width:640px) and (min-height:521px){[data-hud=shared] :is(.sh-objective,.sh-message){left:calc(14px + var(--sl));max-width:calc(100vw - 100px)}
+  [data-hud=shared] .sh-objective{top:calc(240px + var(--st))}[data-hud=shared] .sh-message{top:calc(290px + var(--st))}[data-hud=shared] .sh-quick{bottom:38%}[data-hud=shared] .sh-combo{left:200px;top:50%}}

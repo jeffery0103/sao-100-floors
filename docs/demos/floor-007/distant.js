@@ -12,7 +12,7 @@
 // 4. 邊界：道路往 POI 延伸但在霾中淡出、不畫硬終點；遠景只給方位感，
 //    與邊界提示「前面的區域，以後再來探索吧」同一敘事。
 // 5. POI 方位與 900m 地圖一致：哈林森林 NW、迷宮塔 W（既有）、
-//    特里布拉 NW（既有）、萊克西奧 NE（既有）、沃爾普塔 SW（本層補，暫定）。
+//    特里布拉 NW（既有）、山路驛站 NE（舊遠景聚落轉生活功能區，實體見 waystation.js；Lectio 主城實體在 255,-205）、沃爾普塔 SW（本層補，暫定）。
 // eco：整層不建（既有 backdrop 仍在，eco 已減量）。
 export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}) {
   // 同源：POI/樹點讀 blockout.json（由 floor-007-plan.svg 匯出），
@@ -100,8 +100,9 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
       let h = hBase + hAmp * Math.pow(massif, 1.7);
       h *= smooth01((0.82 - sa) / 0.5); // 南向海灣開口漸降
       for (const g of gapsAt) {
-        const d = Math.abs(((a - g + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-        h *= gapFloor + (1 - gapFloor) * smooth01((d - 0.04) / 0.30);
+        const [ga, gf, gw] = Array.isArray(g) ? g : [g, gapFloor, 0.30];
+        const d = Math.abs(((a - ga + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        h *= gf + (1 - gf) * smooth01((d - 0.04) / gw);
       }
       const rc = rCrest + 26 * Math.sin(a * 2 + seedPhase) + 12 * Math.sin(a * 3 + seedPhase * 1.9);
       for (const [dr, hf, mix] of rows) {
@@ -152,9 +153,10 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
     footHex: 0x3d5a6b, crestHex: 0x5f8296 }), null, M(0, 0, 0)]], 0.26);
 
   // 近山脊 r≈292（橄欖綠，POI 方位脊線漸降留視線缺口）
-  const CITY2 = poi('第二城預留區', 255, -205); // 東北沿岸，僅規劃預留
+  const CITY2 = poi('Lectio', 255, -205); // 萊克西奧主城（東北海岸山城）（實體見 second-city.js，遠景只留脊線缺口）
   const gaps = [poi('迷宮塔', -150, -30), poi('哈林樹宮', -60, -150),
-    poi('萊克西奧', 128, -118), VOLPUTA, CITY2].map(([x, z]) => Math.atan2(z, x));
+    poi('山路驛站', 128, -118), VOLPUTA].map(([x, z]) => Math.atan2(z, x));
+  gaps.push([Math.atan2(CITY2[1], CITY2[0]), 0.02, 0.55]); // Lectio 實體區：脊線深缺口，不穿城
   merged([[ridge({ rCrest: 295, hBase: 15, hAmp: 60, seedPhase: 4.2,
     footHex: 0x2f5238, crestHex: 0x4f7a52, gapsAt: gaps, gapFloor: 0.25 }), null, M(0, 0, 0)]], 0.16);
 
@@ -170,16 +172,16 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
       fieldCols[(rnd() * fieldCols.length) | 0], M(x, 0.2, z, rnd() * 3)]);
   }
   // 道路續段：既有 backdrop 道路終點往外淡出（不畫硬終點，霾化承接）
-  for (const [px, pz] of [poi('迷宮塔', -150, -30), poi('萊克西奧', 128, -118),
+  for (const [px, pz] of [poi('迷宮塔', -150, -30), poi('山路驛站', 128, -118),
                           poi('特里布拉', -107, -98), poi('哈林樹宮', -60, -150),
-                          poi('第二城預留區', 255, -205)]) {
+                          poi('沃爾普塔', -255, 205)]) {
     const [x1, z1, x2, z2] = [px * 0.92, pz * 0.92, px * 1.42, pz * 1.42];
     const len = Math.hypot(x2 - x1, z2 - z1);
     fields.push([new THREE.BoxGeometry(6, 0.7, len), 0xe8dcc0,
       M((x1 + x2) / 2, 0.35, (z1 + z2) / 2, Math.atan2(x2 - x1, z2 - z1))]);
   }
-  // 城鎮基座接地：沃爾普塔/第二城下墊低緩裙盤，建築不直接插在田野色塊上
-  for (const [tx, tz] of [VOLPUTA, CITY2])
+  // 城鎮基座接地：沃爾普塔下墊低緩裙盤（Lectio 實體山體自帶嵌坡台地，不再墊剪影裙盤）
+  for (const [tx, tz] of [VOLPUTA])
     fields.push([new THREE.CylinderGeometry(54, 62, 1.6, 28), 0xd8cdb0, M(tx, 0.1, tz, 0, 1, 1, 0.82)]);
   merged(fields, 0.22);
 
@@ -217,14 +219,7 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
     houses.push(M(x, 3 * s, z, rnd() * 3, s, s, s));
     domes.push(M(x, 6 * s, z, 0, s, s, s));
   }
-  // 第二城預留區剪影（東北沿岸，僅規劃預留、不可達）：同村鎮語彙、較疏
-  for (let i = 0; i < 34; i++) {
-    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 48;
-    const x = CITY2[0] + Math.cos(a) * r, z = CITY2[1] + Math.sin(a) * r * 0.78;
-    const s = 0.8 + rnd() * 0.85;
-    houses.push(M(x, 3 * s, z, rnd() * 3, s, s, s));
-    domes.push(M(x, 6 * s, z, 0, s, s, s));
-  }
+  // Lectio 已實體化（second-city.js 40 棟），遠景不再疊剪影房屋。
   // ---- 邊界過渡：山腳碎石/灌木帶＋擋土石牆＋林緣陰影帶 ----
   // 城市地面不硬切山體：近山脊內坡腳（r≈232–262）碎石與灌木漸密，
   // 北側坡腳加擋土石牆弧段（POI 道路方位留口），哈林林緣鋪陰影帶

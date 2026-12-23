@@ -179,4 +179,4 @@ safe_spawn: {id: "mishe_teleport_gate", zone_id: "floor-035-mishe", pos: [0, 0, 
 cycles:  # RFC-0002 選填統一索引
   - {id: forest_warp, period_s: 60, telegraph_s: 3, zones: ["floor-035-wandering-forest", "floor-035-labyrinth"]}
   - {id: day_night, period_s: 86400, zones: ["floor-035-mishe", "floor-035-wandering-forest"]}
-  - {id: christmas_event, period: "annual_12-24", zones: ["floor-035-giant-fir"]}
+  - {id: christmas_event, period: "annual_12-11_to_12-25", zones: ["floor-035-giant-fir"]}

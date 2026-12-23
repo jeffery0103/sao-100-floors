@@ -9,6 +9,7 @@
 // 全部程序化幾何，沿用 town.js 的小工具與材質（靜態零件照樣合併進同材質的網格）。AI-assisted（Claude），human_curator: @clktease。
 
 import { buildGuildHall } from './town-guild.js';
+import { USE_TRIPO, placeProp } from './tripo-models.js';
 import { buildShops } from './town-shops.js';
 
 export function buildDistricts(K) {
@@ -242,15 +243,19 @@ export function buildDistricts(K) {
     // 廣場中央的「狼牙碑」：八角石台上三根向內彎的黑岩獠牙，中間一圈鐵箍與聯隊垂旗
     const F = T(cx, Y, cz);
     [[2.0, 2.1, 0.4], [1.5, 1.6, 0.4]].reduce((y, [r1, r2, h]) => { put(M.quoin, new THREE.CylinderGeometry(r1, r2, h, 8), at(F, 0, y + h / 2, 0, PI / 8)); return y + h; }, 0);
-    for (let k = 0; k < 3; k++) {
-      const a = k / 3 * PI * 2 + PI / 2, r = 0.62;
-      const g = new THREE.ConeGeometry(0.42, 4.2, 9, 6); g.translate(0, 2.1, 0);
-      const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 4.2; p.setZ(i, p.getZ(i) + y * y * 0.5); }
-      g.computeVertexNormals();
-      put(M.wall, g, at(F, Math.cos(a) * r, 0.8, Math.sin(a) * r, -a + W));
+    // Tripo 狼牙碑（tripo-models.js）：刻著狼的石碑、頂上一圈獠牙，正面朝北對著本部後門；?models=legacy 改回三根獠牙
+    if (USE_TRIPO) placeProp(scene, 'fangMonument', [at(F, 0, 0.8, 0, PI)]);
+    else {
+      for (let k = 0; k < 3; k++) {
+        const a = k / 3 * PI * 2 + PI / 2, r = 0.62;
+        const g = new THREE.ConeGeometry(0.42, 4.2, 9, 6); g.translate(0, 2.1, 0);
+        const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 4.2; p.setZ(i, p.getZ(i) + y * y * 0.5); }
+        g.computeVertexNormals();
+        put(M.wall, g, at(F, Math.cos(a) * r, 0.8, Math.sin(a) * r, -a + W));
+      }
+      put(M.iron, new THREE.TorusGeometry(0.95, 0.08, 6, 24).rotateX(PI / 2), at(F, 0, 2.0, 0));
+      for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + PI / 6; hangBanner(at(F, Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05, -a + E), 0, 1.95, -0.1, 0.5, 0.95); }
     }
-    put(M.iron, new THREE.TorusGeometry(0.95, 0.08, 6, 24).rotateX(PI / 2), at(F, 0, 2.0, 0));
-    for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + PI / 6; hangBanner(at(F, Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05, -a + E), 0, 1.95, -0.1, 0.5, 0.95); }
     colliders.push({ x: cx, z: cz, r: 2.2 });
     for (const a of [0.5, 2.6, 3.7, 5.8]) picnic(T(cx + Math.cos(a) * 5.3, Y, cz + Math.sin(a) * 6.6, -a + E));
   }

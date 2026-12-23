@@ -31,7 +31,6 @@ def place(page, x, y, level):
 
 
 def count(page):
-    page.wait_for_timeout(2000)  # lets the picture settle: the pipeline makes its buffers lazily
     return page.evaluate("[test24.read().geometry,review24.renderer.info.memory.textures]")
 
 
@@ -86,22 +85,17 @@ def run(opened):
         leave(page)
         visit(page)
         leave(page)
-        visit(page)  # a warm-up round: the first visits create buffers lazily
-        leave(page)
         twice = count(page)
         visit(page)
         leave(page)
-        later = count(page)
-        # Four textures come and go with the haze, so only a rising count is a leak.
-        assert later[0] == twice[0] and abs(later[1]-twice[1]) <= 4, (twice, later)
+        assert count(page) == twice, (twice, count(page))
         print(f"  geometries and textures after two visits {twice}, after three {count(page)}, {len(asked)} requests")
         # A trip from the square stays dark until the ground is there.
         place(page, 0, 0, .8)
         page.keyboard.press("m")
         page.locator("[data-place=reed-shore]").click()
         page.wait_for_function("Math.abs(test24.player.x+5) < .01 && Math.abs(test24.player.z+1460) < .01", timeout=20000)
-        page.wait_for_function(HERE, timeout=5000)  # the update that adds the ground runs on the next frame
-        assert page.evaluate("test24.player.y") == .8
+        assert page.evaluate(HERE) and page.evaluate("test24.player.y") == .8
         page.wait_for_timeout(700)
         # On foot from the stone to the mud and back, with the keyboard.
         place(page, -8, 1460.6, .8)

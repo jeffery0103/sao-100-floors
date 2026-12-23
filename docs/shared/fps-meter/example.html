@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FPS 顯示範例</title>
+<p>網址加上 <code>?fps=1</code> 才會出現計數器。</p>
+<script type="module">
+import { createFpsMeter } from './fps-meter.js';
+const meter = createFpsMeter({ position: 'auto', getScale: () => 0.85 });
+requestAnimationFrame(function loop(now) { meter?.tick(now); requestAnimationFrame(loop); });
+</script>
+</html>

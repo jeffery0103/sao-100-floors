@@ -10,9 +10,13 @@ const gap = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 // `at` gives the player's map point, `busy` a code from the table above or ''.
 // `prepare` may return a promise that settles when the ground at a far place is ready.
-export function createTravel({map, at, move, busy = () => '', prepare = () => {}}) {
-  const stones = [...map.places.filter(p => p.stone),...map.yards];
-  const usable = p => map.review || p.always || p.open && map.level(p.id) === 'walked';
+// `stops` are stones outside the places (travel-stops.js), remembered in `store` under `key`; `all` opens every stone (?travel=all).
+export function createTravel({map, at, move, busy = () => '', prepare = () => {}, stops = [], store = null, key = 'floor-024:stops', all = false}) {
+  // A planned place may share its id with a stop (the lock chamber); the stop then stands for it.
+  const stones = [...map.places.filter(p => p.stone && !(p.open === false && stops.some(s => s.id === p.id))),...stops,...map.yards];
+  const visited = new Set();
+  try { const saved = JSON.parse(store?.getItem(key) ?? '[]'); if (Array.isArray(saved)) for (const id of saved) if (stops.some(s => s.id === id)) visited.add(id); } catch { /* starts empty */ }
+  const usable = p => all || map.review || p.always || (p.stop ? visited.has(p.id) : p.open && map.level(p.id) === 'walked');
   const known = new Set(stones.filter(usable));
   let phase = 'idle', t = 0, trip = null, notice = '', left = 0, last = stones.find(p => p.gate) ?? stones[0];
   function tell(text) { notice = text; left = reading; }
@@ -61,6 +65,13 @@ export function createTravel({map, at, move, busy = () => '', prepare = () => {}
       go(place);
       return '';
     },
+    // Whether the ferry may take the player to a stone now: '' or the reason. Nothing starts.
+    canBoard(id) {
+      if (!stones.some(p => p.id === id && p.open)) return '這條航線尚未開放';
+      if (phase !== 'idle') return '正在傳送';
+      return blocked() || '';
+    },
+    place:id => stones.find(p => p.id === id),
     // The ferry carries the player to a stone that is open, even one not walked to yet. Returns '' when it sails.
     board(id) {
       const place = stones.find(p => p.id === id && p.open);
@@ -88,6 +99,10 @@ export function createTravel({map, at, move, busy = () => '', prepare = () => {}
     step(dt) {
       left -= dt;
       if (left <= 0) notice = '';
+      for (const s of stops) if (!visited.has(s.id) && gap(at(),s.stone) <= 6) {
+        visited.add(s.id);
+        try { store?.setItem(key,JSON.stringify([...visited])); } catch { /* kept for this visit */ }
+      }
       last = stones.find(p => usable(p) && Math.min(gap(at(),p.stone),gap(at(),p.arrive)) <= reach) ?? last;
       for (const place of stones) {
         if (known.has(place) || !usable(place)) continue;

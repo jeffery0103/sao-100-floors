@@ -1,13 +1,80 @@
-<!doctype html>
-<html lang="zh-CN">
+<!DOCTYPE html>
+<html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>积分怎么算 · 攻略组贡献排行榜 | SAO 100 Floors</title>
-<meta name="description" content="按项目的实际配置查看交付、评审、维护与互助的基础分、分摊、去重、每日上限和复核流程。">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#091018">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E">
+<title>積分怎麼算 · 攻略組貢獻排行榜 | SAO 100 Floors</title>
+<meta name="description" content="依專案實際設定查看交付、評審、維護與互助的基礎分、共同作品分攤、去重、每日上限與覆核流程。">
+<link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/scoring.html">
+<link rel="describedby" href="https://waterdolphinkiller.github.io/sao-100-floors/llms.txt">
+<link rel="alternate" type="text/markdown" href="index.md" title="Markdown Companion">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SAO 100 Floors">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/scoring.html">
+<meta property="og:title" content="積分怎麼算 · 攻略組貢獻排行榜 | SAO 100 Floors">
+<meta property="og:description" content="了解 SAO 100 Floors 攻略組貢獻排行榜 v{{version}}（共同作品先計分）的權重表、同日遞減、每日上限、去重與人工覆核流程。">
+<meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="積分怎麼算 · 攻略組貢獻排行榜 | SAO 100 Floors">
+<meta name="twitter:description" content="公開透明的 v{{version}} 貢獻計分規則、共同交付比例、每日封頂與覆核方式。">
+<meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/scoring.html#article",
+      "headline": "一筆貢獻怎樣變成積分？攻略組貢獻排行榜 v{{version}} 計分說明",
+      "description": "按專案實際設定說明交付、評審、維護與互助的基礎分、分攤、去重、每日上限和人工覆核流程。",
+      "inLanguage": "zh-Hant",
+      "dateModified": "{{contentLastMod}}",
+      "mainEntityOfPage": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/scoring.html",
+      "isPartOf": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#website" },
+      "author": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org" },
+      "publisher": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/scoring.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "SAO 100 Floors", "item": "https://waterdolphinkiller.github.io/sao-100-floors/" },
+        { "@type": "ListItem", "position": 2, "name": "攻略組貢獻排行榜", "item": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/" },
+        { "@type": "ListItem", "position": 3, "name": "計分說明", "item": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/scoring.html" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/scoring.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "共同作品如何分配分數？",
+          "acceptedAnswer": { "@type": "Answer", "text": "兩人或以上共同交付時，v{{version}} 先按完整作者名單計算整筆作品得分與獨立的每日上限（{{交付}} 分），再依預設均分或經維護者覆核確認的 shares 比例，按最大餘數法分配至 0.01 分。" }
+        },
+        {
+          "@type": "Question",
+          "name": "排行榜積分會修改玩家卡或層主資格嗎？",
+          "acceptedAnswer": { "@type": "Answer", "text": "不會。這裡的分數只反映可查證的公開協作活動，不修改玩家卡、永久稱號、層主資格或 LA 獎勵。" }
+        },
+        {
+          "@type": "Question",
+          "name": "發現漏記或誤判時要怎麼申請覆核？",
+          "acceptedAnswer": { "@type": "Answer", "text": "在原 PR 或專案 Issues 提供事件編號、GitHub 使用者名稱、分工與公開驗收連結；維護者核對後會在 tools/ledger/rules.json 的 overrides 中補寫理由並修正。" }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <style>
 *{box-sizing:border-box}
-body{margin:auto;max-width:940px;padding:24px 5% 60px;background:#091018;color:#cedbe7;font:16px/1.85 system-ui,"Microsoft YaHei",sans-serif}
+body{margin:auto;max-width:940px;padding:24px 5% 60px;background:#091018;color:#cedbe7;font:16px/1.85 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif}
 nav,footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:.9rem}
 a{color:#75e5d8;text-underline-offset:4px}
 header{border-block:1px solid #304559;margin:26px 0;padding:28px 0 14px}
@@ -22,66 +89,66 @@ footer{border-top:1px solid #304559;margin-top:32px;padding-top:20px}
 </style>
 </head>
 <body>
-<nav><a href="./">← 攻略组贡献排行榜</a><a href="../#monument-panel">黑铁宫 · 生命之碑</a></nav>
+<nav><a href="./">← 攻略組貢獻排行榜</a><a href="weekly/">每週快照歸檔</a><a href="../#monument-panel">黑鐵宮 · 生命之碑</a></nav>
 <header>
-<div class="gold">SAO 100 FLOORS　/　积分规则 v{{version}}</div>
-<h1>一笔贡献怎样变成积分？</h1>
-<p>打开排行榜，搜索你的 GitHub 用户名，在明细里点标题就能核对原始记录。每笔记录都有事件编号。先看工作属于哪一类，再看是否多人合作、重复交付或达到当日上限。</p>
-<aside><strong>v1.1 先给作品计分，再分给作者。</strong><br>作品得分 ≈ 基础分 × 同日重复系数 × 当日折算比例<br>个人实得 ≈ 作品得分 × 个人份额。单人交付的份额为 100%。</aside>
-<p>四个分榜分别衡量作品、评审、维护和互助。综合分是四项之和。积分反映可查证的活动，无法衡量工时、作品质量或个人能力。这里的分数不修改玩家卡、永久称号、层主资格或 LA 奖励。</p>
+<div class="gold">SAO 100 FLOORS　/　積分規則 v{{version}}</div>
+<h1>一筆貢獻怎樣變成積分？</h1>
+<p>打開排行榜，搜尋你的 GitHub 使用者名稱，在明細裡點標題就能核對原始紀錄。每筆紀錄都有事件編號。先看工作屬於哪一類，再看是否多人合作、重複交付或達到當日上限。</p>
+<aside><strong>v{{version}} 先給作品計分，再分給作者。</strong><br>作品得分 ≈ 基礎分 × 同日重複係數 × 當日折算比例<br>個人實得 ≈ 作品得分 × 個人份額。單人交付的份額為 100%。</aside>
+<p>四個分榜分別衡量作品、評審、維護和互助。綜合分是四項之和。積分反映可查證的活動，無法衡量工時、作品品質或個人能力。這裡的分數不修改玩家卡、永久稱號、層主資格或 LA 獎勵。</p>
 </header>
 <main>
-<h2>01　哪些工作会留下记录</h2>
-<p>工具沿 main 的第一父链读取每次落地变更，用 GitHub 提供的合并 SHA 对上 PR。普通合并和压缩合并各记一份交付。PR 内部提交保留 SHA，不逐个加分。已匹配 PR 成员 SHA 的主线提交跳过，其他直接提交单独记录。无法匹配 PR 的合并节点留待核查。</p>
-<p>原始统计含机器人及重复记录。计分时筛除机器人类型、以 <code>[bot]</code> 结尾的账号以及配置内的自动账号。PR 作者、非合并提交中可关联的作者和联名者、合并结果中可识别的联名者，按账号忽略大小写去重。直接提交也按可识别署名计分。无法关联的署名列入提醒，不根据昵称猜测。</p>
+<h2>01　哪些工作會留下紀錄</h2>
+<p>工具沿 main 的第一父鏈讀取每次落地變更，用 GitHub 提供的合併 SHA 對上 PR。普通合併和壓縮合併各記一份交付。PR 內部提交保留 SHA，不逐個加分。已匹配 PR 成員 SHA 的主線提交跳過，其他直接提交單獨紀錄。無法匹配 PR 的合併節點留待核查。</p>
+<p>原始統計含機器人及重複紀錄。計分時篩除機器人類型、以 <code>[bot]</code> 結尾的帳號以及設定內的自動帳號。PR 作者、非合併提交中可關聯的作者和聯名者、合併結果中可識別的聯名者，按帳號忽略大小寫去重。直接提交也按可識別署名計分。無法關聯的署名列入提醒，不根據暱稱猜測。</p>
 <h2>共同作品如何分配</h2>
-<p>根据 <a href="https://github.com/waterdolphinkiller/sao-100-floors/issues/471">#471 的反馈</a>，两人或以上共同交付时，先按完整作者名单计算整笔分数。名单相同且顺序不同仍视为同一组。团队与个人的日限和递减互相独立。每组作者各有 {{交付}} 分交付日限，防止同组拆单反复获得全分。更换成员会形成新组合，挂名或人为轮换需要人工核查。</p>
-<p>默认均分。希望按实际分工分配时，请在 PR 中列出所有作者、比例和分工，由全体作者在公开记录中确认，维护者复核后在 <code>overrides</code> 填写 <code>shares</code> 及理由。系统不自动采信 PR 正文。分配到 0.01 分，先向下取整，再按余数从大到小补足，余数相同按账号排序。全部作者的份额合计等于该作品得分。</p>
-<p><strong>实例 · <a href="https://github.com/waterdolphinkiller/sao-100-floors/pull/424">#424</a>。</strong> 这份接入指引与验证工具计 8 分。假设当日该组没有其他交付，两位作者各得 4 分，即使其中一人已用完单人额度也不扣分。如果另一份 8 分作品经双方确认按 7∶3 分配，则分别得 5.60 和 2.40 分。</p>
-<h2>02　各类工作的权重与理由</h2>
-<p>权重是本项目的试行约定。共用代码可能服务多层，可玩世界需要把多种资源接到一起，因此两类采用最高档。叙事、美术和验证工具同档，让非代码创作有独立价值。文档与站点也记分。路径只能估计工作类型，分差刻意保持较小。</p>
+<p>根據 <a href="https://github.com/waterdolphinkiller/sao-100-floors/issues/471">#471 的回饋</a>，兩人或以上共同交付時，先按完整作者名單計算整筆分數。名單相同且順序不同仍視為同一組。團隊與個人的日限和遞減互相獨立。每組作者各有 {{交付}} 分交付日限，防止同組拆單反覆獲得全分。更換成員會形成新組合，掛名或人為輪換需要人工核查。</p>
+<p>預設均分。希望按實際分工分配時，請在 PR 中列出所有作者、比例和分工，由全體作者在公開紀錄中確認，維護者覆核後在 <code>overrides</code> 填寫 <code>shares</code> 及理由。系統不自動採信 PR 正文。分配到 0.01 分，先向下取整，再按餘數從大到小補足，餘數相同按帳號排序。全部作者的份額合計等於該作品得分。</p>
+<p><strong>實例 · <a href="https://github.com/waterdolphinkiller/sao-100-floors/pull/424">#424</a>。</strong> 這份接入指引與驗證工具計 8 分。假設當日該組沒有其他交付，兩位作者各得 4 分，即使其中一人已用完單人額度也不扣分。如果另一份 8 分作品經雙方確認按 7∶3 分配，則分別得 5.60 和 2.40 分。</p>
+<h2>02　各類工作的權重與理由</h2>
+<p>權重是本專案的試行約定。共用程式碼可能服務多層，可玩世界需要把多種資源接到一起，因此兩類採用最高檔。敘事、美術和驗證工具同檔，讓非程式創作有獨立價值。文件與站點也記分。路徑只能估計工作類型，分差刻意保持較小。</p>
 <table>
-<thead><tr><th>交付类别</th><th>基分</th><th>匹配依据</th></tr></thead>
+<thead><tr><th>交付類別</th><th>基分</th><th>匹配依據</th></tr></thead>
 <tbody>
-<tr><td>共用系统</td><td>{{共用系统}}</td><td>docs/shared 中的脚本与样式，systems 内的程序、配置和结构化数据。</td></tr>
-<tr><td>可玩楼层</td><td>{{可玩楼层}}</td><td>docs/demos、prototypes 的网页、游戏脚本、样式和着色器等。</td></tr>
-<tr><td>世界与叙事</td><td>{{世界与叙事}}</td><td>floors/floor-NNN、lore、rfcs、systems、docs/demos 中其余设定和内容。</td></tr>
-<tr><td>美术与音频</td><td>{{美术与音频}}</td><td>模型、图片、音频、音效、art.md、audio.md 及相关资产目录。</td></tr>
-<tr><td>测试与工具</td><td>{{测试与工具}}</td><td>测试、校验、scripts、tools、自动化工作流和系统接入指引。</td></tr>
-<tr><td>站点与文档</td><td>{{站点与文档}}</td><td>首页、指南以及未匹配其他类别的文件。</td></tr>
+<tr><td>共用系統</td><td>{{共用系统}}</td><td>docs/shared 中的腳本與樣式，systems 內的程式、設定和結構化資料。</td></tr>
+<tr><td>可玩樓層</td><td>{{可玩楼层}}</td><td>docs/demos、prototypes 的網頁、遊戲腳本、樣式和著色器等。</td></tr>
+<tr><td>世界與敘事</td><td>{{世界与叙事}}</td><td>floors/floor-NNN、lore、rfcs、systems、docs/demos 中其餘設定和內容。</td></tr>
+<tr><td>美術與音訊</td><td>{{美术与音频}}</td><td>模型、圖片、音訊、音效、art.md、audio.md 及相關資產目錄。</td></tr>
+<tr><td>測試與工具</td><td>{{测试与工具}}</td><td>測試、校驗、scripts、tools、自動化工作流和系統接入指引。</td></tr>
+<tr><td>站點與文件</td><td>{{站点与文档}}</td><td>首頁、指南以及未匹配其他類別的檔案。</td></tr>
 </tbody></table>
-<p>单文件先排除已识别的生成物，再依次检查工具、资源、共用代码、可玩代码、世界内容和其他文件。跨类别交付保留标签，<strong>只取最高基分</strong>。同步玩家卡、楼层数据、生命之碑等已识别的自动产物本身不加分。提交数量、增删行数、文件大小均不乘分。</p>
+<p>單一檔案先排除已識別的生成物，再依序檢查工具、資源、共用程式碼、可玩程式碼、世界內容和其他檔案。跨類別交付保留標籤，<strong>只取最高基分</strong>。同步玩家卡、樓層資料、生命之碑等已識別的自動產物本身不加分。提交數量、增刪行數、檔案大小均不乘分。</p>
 <table>
-<thead><tr><th>协作类别</th><th>基分</th><th>条件与理由</th></tr></thead>
+<thead><tr><th>協作類別</th><th>基分</th><th>條件與理由</th></tr></thead>
 <tbody>
-<tr><td>正式评审</td><td>{{正式评审}}</td><td>有效 Review 有行内意见或正文达到 {{commentMin}} 字符。逐行反馈可帮助定位问题，行内意见不逐条加分。</td></tr>
-<tr><td>简短评审</td><td>{{简短评审}}</td><td>简短批准或要求修改。只作简短评论且无行内意见计 0 分。</td></tr>
-<tr><td>合并维护</td><td>{{合并维护}}</td><td>合并他人已入主线的 PR。鼓励维护工作，交付分归作者团队。</td></tr>
-<tr><td>结案维护</td><td>{{结案维护}}</td><td>以完成状态关闭他人的非认领 Issue。排除 duplicate、invalid、wontfix。</td></tr>
-<tr><td>问题报告</td><td>{{问题报告}}</td><td>满足上述结案条件且标有 bug，报告人按关闭日得分，避免仅凭提问数量排名。</td></tr>
-<tr><td>采纳解答</td><td>{{采纳解答}}</td><td>他人的 Discussion 将回复选为答案。以回复发表日记账。</td></tr>
-<tr><td>协作留言</td><td>{{协作留言}}</td><td>他人的 PR、Issue 或讨论下达到 {{commentMin}} 字符的留言。只作低权重参与信号。</td></tr>
+<tr><td>正式評審</td><td>{{正式评审}}</td><td>有效 Review 有行內意見或正文達到 {{commentMin}} 字元。逐行回饋可幫助定位問題，行內意見不逐條加分。</td></tr>
+<tr><td>簡短評審</td><td>{{简短评审}}</td><td>簡短核准或要求修改。只作簡短評論且無行內意見計 0 分。</td></tr>
+<tr><td>合併維護</td><td>{{合并维护}}</td><td>合併他人已入主線的 PR。鼓勵維護工作，交付分歸作者團隊。</td></tr>
+<tr><td>結案維護</td><td>{{结案维护}}</td><td>以完成狀態關閉他人的非認領 Issue。排除 duplicate、invalid、wontfix。</td></tr>
+<tr><td>問題報告</td><td>{{问题报告}}</td><td>滿足上述結案條件且標有 bug，報告人按關閉日得分，避免僅憑提問數量排名。</td></tr>
+<tr><td>採納解答</td><td>{{采纳解答}}</td><td>他人的 Discussion 將回覆選為答案。以回覆發表日記帳。</td></tr>
+<tr><td>協作留言</td><td>{{协作留言}}</td><td>他人的 PR、Issue 或討論下達到 {{commentMin}} 字元的留言。只作低權重參與信號。</td></tr>
 </tbody></table>
-<p>有效评审包括批准、要求修改和评论。去除链接、可识别引用行和空白后计字符。自评、自己主题下的普通回复、折叠留言和已撤销评审不加分。PR 团队按作者及已归账成员判断。对同一人、同一主题，评审与留言合并取最高一次，同分优先较早记录。跨主题的相同非空文字也只取一次。去重在全历史上执行，之后才筛选时段。</p>
-<p>认领楼层、发起讨论、未确认提案、草稿及未合并 PR 默认不获得交付或提案分。保留零分明细便于复查。其他人的有效评审和协助仍可得分。</p>
+<p>有效評審包括核准、要求修改和評論。去除連結、可識別引用行和空白後計字元。自評、自己主題下的普通回覆、摺疊留言和已撤銷評審不加分。PR 團隊按作者及已歸帳成員判斷。對同一人、同一主題，評審與留言合併取最高一次，同分優先較早紀錄。跨主題的相同非空文字也只取一次。去重在全歷史上執行，之後才篩選時段。</p>
+<p>認領樓層、發起討論、未確認提案、草稿及未合併 PR 預設不獲得交付或提案分。保留零分明細便於複查。其他人的有效評審和協助仍可得分。</p>
 <h2>03　同一天做很多工作，如何折算</h2>
-<p>同一人单独完成或同一组作者共同完成的交付，在同一天、同一主类别、同一楼层内，先按整笔基分从高到低排序，同分按时间再按事件编号。依次乘 <strong>{{repeatFactors}}</strong>，之后沿用末档。跨多层和无明确楼层的交付共用一组。这样可以减少拆成多个小 PR 带来的额外收益。评审、维护及互助不套用这组递减。</p>
-<aside>按 UTC+{{utcOffset}} 的自然日，<strong>单人交付 {{交付}}、每个作者组合交付 {{交付}}、个人评审 {{评审}}、维护 {{维护}}、互助 {{互助}}</strong>。团队分配到个人的份额另计，个人单日合计可能超过 57 分。超限后，该项每笔同乘「上限 ÷ 当天该项折算前总分」。按累计值取整至 0.01，单笔可能有尾差。</aside>
-<p><strong>例一 · 单个作品。</strong> <a href="https://github.com/waterdolphinkiller/sao-100-floors/pull/458">第 10 层 #458</a> 包含可玩代码和音效，两次提交一起按最高档计一次。</p>
-<p><strong>例二 · 同层迭代。</strong> {{example}}</p>
-<p><strong>例三 · 协作去重。</strong> 同一人在同一个 PR 下先留言，再提交有行内意见的正式评审，只取评审的 {{正式评审}} 分。若当天评审合计为上限的两倍，每笔实得减半。维护分和交付分不受影响。</p>
-<h2>04　如何阅读排名</h2>
-<p>默认按 v1.1 重算全部可见历史。在看板切换“v1.0 · 旧规则对照”，可用同一份数据复算先均分、再按个人递减和封顶的旧方案。对照不使用自定义比例，也不还原过去某天的快照。个人明细会标出旧分，单人记录也可能因额度释放而改变。</p>
-<p>每 6 小时计划更新一次，马来西亚时间 02:23、08:23、14:23、20:23。GitHub 排队和构建需要时间，请以榜首快照时间为准。默认最近 {{windowDays}} 天，含快照当天。也可选 7 天、30 天或全部历史。窗口内不额外按天衰减，窗口外不计入本次排名。趋势图最多显示 90 天。</p>
-<p>分数相同并列，下一名顺延。零分显示横线。账号搜索保留原名次。“交付统一 8 分”仅供对比，把未人工复核的正分交付基分设为 8，再重算递减与日限。模拟不修改原始账本。</p>
-<h2>05　漏记或误判怎么办</h2>
+<p>同一人單獨完成或同一組作者共同完成的交付，在同一天、同一主類別、同一樓層內，先按整筆基分從高到低排序，同分按時間再按事件編號。依序乘 <strong>{{repeatFactors}}</strong>，之後沿用末檔。跨多層和無明確樓層的交付共用一組。這樣可以減少拆成多個小 PR 帶來的額外收益。評審、維護及互助不套用這組遞減。</p>
+<aside>按 UTC+{{utcOffset}} 的自然日，<strong>單人交付 {{交付}}、每個作者組合交付 {{交付}}、個人評審 {{评审}}、維護 {{维护}}、互助 {{互助}}</strong>。團隊分配到個人的份額另計，個人單日合計可能超過 57 分。超限後，該項每筆同乘「上限 ÷ 當天該項折算前總分」。按累計值取整至 0.01，單筆可能有尾差。</aside>
+<p><strong>例一 · 單個作品。</strong> <a href="https://github.com/waterdolphinkiller/sao-100-floors/pull/458">第 10 層 #458</a> 包含可玩程式碼和音效，兩次提交一起按最高檔計一次。</p>
+<p><strong>例二 · 同層迭代。</strong> {{example}}</p>
+<p><strong>例三 · 協作去重。</strong> 同一人在同一個 PR 下先留言，再提交有行內意見的正式評審，只取評審的 {{正式评审}} 分。若當天評審合計為上限的兩倍，每筆實得減半。維護分和交付分不受影響。</p>
+<h2>04　如何閱讀排名與每週快照</h2>
+<p>預設按 v{{version}} 重算全部可見歷史。在看板的「計分規則與進階稽核」展開區切換「v1.0 · 舊規則對照」，可用同一份資料按需懶載入複算先均分、再按個人遞減和封頂的舊方案。對照不使用自訂比例，也不還原過去某天的快照。個人明細會標出舊分。</p>
+<p>每 6 小時排程檢查一次，馬來西亞時間 02:23、08:23、14:23、20:23。若內容雜湊未變，<code>lastmod</code> 會維持穩定避免雜訊。預設最近 {{windowDays}} 天，含快照當天；也可選 7 天、30 天或全部歷史。趨勢圖最多顯示 90 天。</p>
+<p>分數相同並列，下一名順延。前 10 名榮譽席採用 <code>rank &lt;= 10</code> 規則，遇到第 10 名同分時所有並列者均會收錄並附上 GitHub 個人連結。每週結榜快照封存於 <code>snapshots/YYYY-Www.json</code>，用於顯示排名漲跌箭頭與週報歸檔。</p>
+<h2>05　漏記或誤判怎麼辦</h2>
 <ol>
-<li>搜索账号，勾选“含零分”，再用 PR 编号或标题查明细。检查署名、基础分、重复系数与日限。跨类别、撤回和纯格式改动尤其值得人工核对。</li>
-<li>在原 PR 或 <a href="https://github.com/waterdolphinkiller/sao-100-floors/issues">项目 Issues</a> 提供事件编号、GitHub 用户名、分工和公开验收链接。请勿公开私人邮箱。合作提交可按 Git 规范标注 Co-authored-by。</li>
-<li>维护者核对后可在 <a href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/tools/ledger/rules.json">rules.json</a> 通过 overrides 替换署名或修正分摊前基分，必须注明理由。复核仍受去重和日限约束。规则更新会重算目前可见的历史。</li>
+<li>搜尋帳號，勾選「顯示零分留檔」，再用 PR 編號或標題查明細。檢查署名、基礎分、重複係數與日限。跨類別、撤回和純格式改動尤其值得人工核對。</li>
+<li>在原 PR 或 <a href="https://github.com/waterdolphinkiller/sao-100-floors/issues">專案 Issues</a> 提供事件編號、GitHub 使用者名稱、分工和公開驗收連結。請勿公開私人信箱。合作提交可按 Git 規範標註 Co-authored-by。</li>
+<li>維護者核對後可在 <a href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/tools/ledger/rules.json">rules.json</a> 透過 overrides 替換署名或修正分攤前基分，必須註明理由。覆核仍受去重和日限約束。規則更新會重算目前可見的歷史。</li>
 </ol>
-<p>本页覆盖本仓库的公开可见记录。删除、编辑、改名或改写 Git 历史可能改变结果。私人分支、未提 PR 的其他仓库、线下实测与私聊无法自动恢复。零分也可能表示缺少可核对的证据。</p>
+<p>本頁覆蓋本倉庫的公開可見紀錄。刪除、編輯、改名或改寫 Git 歷史可能改變結果。私人分支、未提 PR 的其他倉庫、線下實測與私聊無法自動恢復。零分也可能表示缺少可核對的證據。</p>
 </main>
-<footer><a href="./">← 返回排行榜</a><a href="ledger.json" download>下载完整账本 JSON</a><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/tools/ledger">查看计算程序</a></footer>
+<footer><a href="./">← 返回排行榜</a><a href="index.md">Markdown 伴侶頁</a><a href="ledger.json" download>下載稽核帳本 JSON</a><a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/tools/ledger" target="_blank" rel="noopener">查看計算程式</a></footer>
 </body>
 </html>

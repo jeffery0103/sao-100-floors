@@ -63,14 +63,20 @@ export function createMirrorLake(T, scene, renderer, cam, noiseField) {
   lakeMesh.position.y = -0.18;
   scene.add(lakeMesh);
 
-  // Submerged Sunken Mirror Hall steps & broken columns faintly visible under the mirror lake
-  const subMat = new T.MeshStandardMaterial({ color: 0x6f7a84, roughness: 0.9 });
+  // Submerged Sunken Mirror Hall (48m x 22m boss hall entrance) steps at South (Z: 20 -> 38)
+  const subMat = new T.MeshStandardMaterial({ color: 0x8d99a4, roughness: 0.78 });
   const subGroup = new T.Group();
-  for (let i = 0; i < 6; i++) {
-    const step = new T.Mesh(new T.BoxGeometry(16 - i * 1.4, 0.35, 16 - i * 1.4), subMat);
-    step.position.set(16, -0.55 - i * 0.22, 24);
+  for (let i = 0; i < 8; i++) {
+    const step = new T.Mesh(new T.BoxGeometry(10.0, 0.32, 2.2), subMat);
+    step.position.set(0, -0.08 - i * 0.24, 21.0 + i * 2.0);
     subGroup.add(step);
   }
+  const bossDoor = new T.Mesh(
+    new T.BoxGeometry(8.2, 6.0, 0.8),
+    new T.MeshStandardMaterial({ color: 0x3b4d5e, metalness: 0.55, roughness: 0.35 })
+  );
+  bossDoor.position.set(0, 1.0, 38.0);
+  subGroup.add(bossDoor);
   scene.add(subGroup);
 
   // Multi-layer advection mist

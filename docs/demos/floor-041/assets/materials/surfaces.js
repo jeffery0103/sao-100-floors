@@ -1,3 +1,5 @@
+import {loadLimewash} from './building.js'
+import {enabled,loadWorkshop} from './workshop.js'
 import * as T from '../../three.module.min.js'
 
 // One atlas and shader for both instanced town geometry and individual exhibits.
@@ -8,7 +10,7 @@ export function surfaceAtlas() {
   const map = new T.TextureLoader().load(new URL('./coast.webp', import.meta.url).href, loaded, undefined, () => loaded(null))
   map.flipY = false
   map.anisotropy = 4
-  const enabled = { value: 1 }
+  const workshop=Promise.all([loadWorkshop(),loadLimewash()])
   function apply(sh, colour) {
     sh.uniforms.coastSurface = { value: map }
     sh.uniforms.surfaceEnabled = enabled
@@ -67,6 +69,8 @@ export function surfaceAtlas() {
       float value = dot(detail,vec3(.27,.59,.14));
       float average = mix(mix(.71,.62,finish.x),mix(.65,.79,finish.x),finish.y);
       float relief = (value-average)*finish.z*surfaceEnabled;
+      // Keep older timber and lime grain. The workshop supplies metal scuffs.
+      if(finish.x>.5 && finish.y<.5) relief*=.28;
       diffuseColor.rgb *= clamp(1.+relief*2.85,.29,1.44);
       diffuseColor.rgb *= 1.+(detail-vec3(value))*.34*finish.z*surfaceEnabled;
     `).replace('#include <normal_fragment_maps>', `
@@ -75,5 +79,5 @@ export function surfaceAtlas() {
       normal = normalize(normal - .86*(surfaceSlope-normal*dot(normal,surfaceSlope)));
     `)
   }
-  return { ready, enabled, apply }
+  return { ready:Promise.all([ready,workshop]).then(([atlas])=>atlas), enabled, apply }
 }

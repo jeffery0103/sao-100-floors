@@ -1,0 +1,51 @@
+{
+  "demo": "docs/demos/floor-074/index.html",
+  "ready_timeout_ms": 60000,
+  "settle_ms": 1500,
+  "sample_ms": 3000,
+  "budgets": {
+    "desktop": {
+      "draw_calls": 90,
+      "triangles": 600000,
+      "texture_mb": 256
+    },
+    "phone": {
+      "draw_calls": 90,
+      "triangles": 600000,
+      "texture_mb": 128
+    }
+  },
+  "devices": {
+    "desktop": {
+      "width": 1920,
+      "height": 1080
+    },
+    "phone": {
+      "width": 844,
+      "height": 390,
+      "scale": 2,
+      "touch": true
+    }
+  },
+  "views": [
+    {"name":"gate","query":"dev=1","camera":{"position":[0,1.64,10],"target":[0,2.7,0]}},
+    {"name":"avenue","query":"dev=1","camera":{"position":[1,1.64,-3],"target":[0,2,-28]}},
+    {"name":"return","query":"dev=1","camera":{"position":[-2,1.64,-12],"target":[0,2.8,0]}},
+    {"name":"street","query":"dev=1","camera":{"position":[0,1.64,-3],"target":[-1,1.78,-18]}},
+    {"name":"bread","query":"dev=1","camera":{"position":[2,1.64,-10.5],"target":[6.6,1.45,-8]}},
+    {"name":"square","query":"dev=1","camera":{"position":[-2,1.64,-21],"target":[3,2.5,-32]}},
+    {"name":"board","query":"dev=1","camera":{"position":[-6.6,1.64,-28.5],"target":[-6.6,1.51,-31]}},
+    {"name":"inn","query":"dev=1","camera":{"position":[6,1.64,-27.3],"target":[6,3.3,-37]}},
+    {"name":"hall","query":"dev=1","camera":{"position":[6,1.64,-37.94],"target":[5,1.43,-45]}},
+    {"name":"fire","query":"dev=1","camera":{"position":[4.14,1.64,-42],"target":[1.6,1.28,-47]}},
+    {"name":"room","query":"dev=1","camera":{"position":[10.6,1.64,-43],"target":[11.2,1,-47]}},
+    {"name":"door","query":"dev=1","camera":{"position":[6,1.64,-39],"target":[6,1.64,-33]}},
+    {"name":"wall","query":"dev=1","camera":{"position":[3.8,1.64,-35],"target":[3.8,1.64,-39]}},
+    {"name":"pier","query":"dev=1","camera":{"position":[2.65,1.64,2],"target":[2.65,1.64,0]}},
+    {"name":"meadow","query":"dev=1","camera":{"position":[4.3,1.64,10],"target":[8.75,0.46,6.6]}},
+    {"name":"grove","query":"dev=1","camera":{"position":[4.3,1.64,12],"target":[10,2.55,7]}},
+    {"name":"portrait","query":"dev=1","camera":{"position":[2.58,1.64,-9.32],"target":[2.58,1.46,-8.51]}},
+    {"name":"maren","query":"dev=1","camera":{"position":[6,1.64,-44.93],"target":[6,1.47,-47.15]}},
+    {"name":"bar","query":"dev=1","camera":{"position":[6,1.64,-43],"target":[6,1.64,-46]}}
+  ]
+}

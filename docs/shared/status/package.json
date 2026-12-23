@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared player status effects (pure ES module, no DOM, no three.js). Tests (from the repository root): node --test \"docs/shared/status/tests/*.test.mjs\""
+}

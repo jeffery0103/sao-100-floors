@@ -1,14 +1,24 @@
 # SAO 100 Floors — 2026 Open-Source SEO & AI Search Crawler Policy (saas-oss)
+# Machine-readable AI indexes & feeds:
+#   https://waterdolphinkiller.github.io/sao-100-floors/llms.txt
+#   https://waterdolphinkiller.github.io/sao-100-floors/llms-full.txt
+#   https://waterdolphinkiller.github.io/sao-100-floors/feed.xml
+#   https://waterdolphinkiller.github.io/sao-100-floors/world-state.json
+
 User-agent: *
 Allow: /
 
-# Explicitly welcome 2026 AI Search & Citation Crawlers
+# Classic Search Engines
 User-agent: Googlebot
 Allow: /
 
 User-agent: Bingbot
 Allow: /
 
+User-agent: Applebot
+Allow: /
+
+# AI Search & Citation Crawlers
 User-agent: OAI-SearchBot
 Allow: /
 
@@ -18,13 +28,48 @@ Allow: /
 User-agent: PerplexityBot
 Allow: /
 
+User-agent: Meta-WebIndexer
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+User-agent: Amzn-SearchBot
+Allow: /
+
+User-agent: MistralAI-Index
+Allow: /
+
+# User-Triggered Live Fetchers
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+# Model Training & Grounding Control Tokens (open-source saas-oss policy)
 User-agent: GPTBot
 Allow: /
 
 User-agent: ClaudeBot
 Allow: /
 
+User-agent: CCBot
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+User-agent: MistralAI-Training
+Allow: /
+
 User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
 Allow: /
 
 Content-Signal: ai-train=yes, search=yes, ai-input=yes

@@ -15,11 +15,17 @@
  *   saves progress matching systems/save-schema.json, awards LA Bonus "碎潮曲刃 (Tide-Cleaver Falchion)".
  */
 
+import { readProgress, writeProgress } from './progress.js';
+import { settleBossClear } from './boss-settlement.js';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { Floor015AudioEngine } from './audio-engine.js';
-import { loadSharedGlb } from './shared-rig-loader.js';
+import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
+import { loadFloor15Kirito } from './hero-kirito-loader.js';
+import { createFollowCamera } from '../../shared/camera/follow-camera.js';
+import { createFloor15Stats } from './floor-systems.js';
+import { loadFloor15Model } from './world-assets.js';
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
 
@@ -809,14 +815,39 @@ export class Floor015BossGame {
     this.pillarStuckCount = 0;
 
     this.keys = {};
+    this.bridgeMoves = { forward: false, back: false, left: false, right: false };
+    this.bridgeSprint = false;
     this.touchMove = { x: 0, z: 0 };
+    this.statsSys = null;
+    this.derivedStats = null;
+    this.staminaState = null;
+    this.playerAvatar = null;
+    this._bossCamBody = null;
+    this.followCam = createFollowCamera({
+      distance: 7.4,
+      height: 2.3,
+      minDistance: 1.8,
+      wallGap: 0.45,
+      bodyMargin: 0.45,
+      probeRadius: 0.22,
+      easeOut: 5.5,
+      follow: 12.0,
+      fadeStart: 1.4,
+      fadeEnd: 0.6,
+      cast: (origin, dir, far) => this._castArenaRay(origin, dir, far)
+    });
+    this._initSharedStats();
     this.inputBuffer = { type: null, expire: 0 };
 
     // Performance, Quality & Zero-GC Scratch Pool
-    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-    const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
-    this.qualityMode = (isCoarse || lowCores) ? 'balanced' : 'cinema';
+    // Default to 'balanced' for universal WebGL2 reliability (no MSAA DepthTexture FBO blank screen).
+    this.qualityMode = 'balanced';
     this._qualityPinned = false;
+    this._disposed = false;
+    this._rafId = 0;
+    this._contextLost = false;
+    this._onContextLost = null;
+    this._onContextRestored = null;
     this.currentFps = 60;
     this._fpsFrames = 0;
     this._fpsAccum = 0;
@@ -866,11 +897,19 @@ export class Floor015BossGame {
   }
 
   _initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance'
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: false,
+        powerPreference: 'default'
+      });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -878,6 +917,16 @@ export class Floor015BossGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    };
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      this.setQuality('balanced', true);
+    };
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
   }
 
   setQuality(mode = 'cinema', silent = false) {
@@ -1495,6 +1544,18 @@ export class Floor015BossGame {
     this.bossRig = buildCrassusBossRig(this._ironPbr, this._saltPbr);
     this.scene.add(this.bossRig.root);
 
+    // S21 Register Boss & Salt Pillars as camera collision capsules
+    this._bossCamBody = this.followCam.addBody({
+      capsules: [{ a: [0, 1.0, -8], b: [0, 5.2, -8], radius: 3.1 }]
+    });
+    for (const pil of this.pillars) {
+      this.followCam.addBlocker({
+        a: [pil.x, 0, pil.z],
+        b: [pil.x, 12.0, pil.z],
+        radius: 1.65
+      });
+    }
+
     // Boss under-glow & ground pressure ring
     this.bossAuraLight = new THREE.PointLight(0x52c8e8, 38, 16, 1.5);
     this.bossAuraLight.position.set(0, 3.2, 0);
@@ -1525,21 +1586,195 @@ export class Floor015BossGame {
     this.scene.add(this.healAura);
   }
 
+  async _initSharedStats() {
+    try {
+      const resp = await fetch('../../shared/stats/stats-rules.json');
+      if (!resp.ok) return;
+      const rules = await resp.json();
+      this.statsSys = createFloor15Stats(rules);
+      this.derivedStats = this.statsSys.derive({
+        level: 27,
+        weaponId: this.weaponKey,
+        hasBoots: true,
+        hasCoat: this.armorKey === 'coat',
+        durabilityPct: 100
+      });
+      this.staminaState = this.statsSys.createStamina(this.derivedStats);
+    } catch {}
+  }
+
+  _castArenaRay(origin, dir, far) {
+    const step = 0.65;
+    for (let d = step; d <= far; d += step) {
+      const sx = origin.x + dir.x * d;
+      const sy = origin.y + dir.y * d;
+      const sz = origin.z + dir.z * d;
+      if (Math.hypot(sx, sz) > 22.8) return d;
+      if (sy < 0.75) return d;
+    }
+    return Infinity;
+  }
+
+  async _loadCrassusBossGlb() {
+    const loader = getSharedGltfLoader();
+    const url = new URL('./models/boss_crassus.glb?v=2', import.meta.url).href;
+    return new Promise((resolve) => {
+      loader.load(
+        url,
+        (gltf) => {
+          const model = gltf.scene;
+          model.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          const horiz = Math.max(size.x, size.z, 0.001);
+          const scale = 8.6 / horiz;
+          model.scale.setScalar(scale);
+          model.position.set(
+            -center.x * scale,
+            -box.min.y * scale - 0.06,
+            -center.z * scale
+          );
+
+          const glbMats = [];
+          model.traverse((n) => {
+            if (!n.isMesh) return;
+            n.castShadow = true;
+            n.receiveShadow = true;
+            n.frustumCulled = false;
+            const mats = Array.isArray(n.material) ? n.material : [n.material];
+            for (const m of mats) {
+              if (!m) continue;
+              const maps = [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap];
+              for (const tex of maps) {
+                if (tex) {
+                  tex.anisotropy = 8;
+                  tex.needsUpdate = true;
+                }
+              }
+              if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+              if (typeof m.envMapIntensity === 'number') m.envMapIntensity = 1.28;
+              if (typeof m.roughness === 'number') m.roughness = Math.min(0.92, Math.max(0.24, m.roughness));
+              m.needsUpdate = true;
+              glbMats.push(m);
+            }
+          });
+
+          const wrapper = new THREE.Group();
+          wrapper.name = 'crassus_boss_glb';
+          wrapper.add(model);
+
+          // Add subtle crimson-amber weak-spot glow light under chest when salt armor shatters
+          const weakLight = new THREE.PointLight(0xff425c, 0, 12, 1.5);
+          weakLight.position.set(0, 2.2, 2.6);
+          wrapper.add(weakLight);
+
+          this.bossGlbGroup = wrapper;
+          this.bossGlbMats = glbMats;
+          this.bossGlbWeakLight = weakLight;
+          this.bossRig.root.add(wrapper);
+          this.bossRig.body.visible = false;
+
+          // Wire skeletal AnimationMixer for all 10 Blender-authored clips
+          if (gltf.animations && gltf.animations.length > 0) {
+            this.bossMixer = new THREE.AnimationMixer(model);
+            this.bossActions = new Map();
+            for (const clip of gltf.animations) {
+              const act = this.bossMixer.clipAction(clip);
+              this.bossActions.set(clip.name, act);
+            }
+            this._activeBossAnim = null;
+            this._playBossAnim('idle', { loop: true, fade: 0.01 });
+          }
+
+          resolve(wrapper);
+        },
+        undefined,
+        (err) => {
+          console.warn('[Floor015 Boss] Using procedural Crassus fallback; failed to load ./models/boss_crassus.glb:', err);
+          resolve(null);
+        }
+      );
+    });
+  }
+
+  _playBossAnim(name, { loop = true, timeScale = 1.0, fade = 0.18, forceRestart = false } = {}) {
+    if (!this.bossActions || !this.bossActions.has(name)) return;
+    if (!forceRestart && this._activeBossAnim === name) {
+      const cur = this.bossActions.get(name);
+      if (cur) cur.timeScale = timeScale;
+      return;
+    }
+    const next = this.bossActions.get(name);
+    const prev = this._activeBossAnim ? this.bossActions.get(this._activeBossAnim) : null;
+    next.enabled = true;
+    next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+    next.clampWhenFinished = !loop;
+    next.timeScale = timeScale;
+    next.reset();
+    if (prev && prev !== next) {
+      prev.crossFadeTo(next, fade, false);
+    } else {
+      next.fadeIn(fade);
+    }
+    next.play();
+    this._activeBossAnim = name;
+  }
+
+  resetInput() {
+    this.keys = {};
+    this.bridgeMoves.forward = false;
+    this.bridgeMoves.back = false;
+    this.bridgeMoves.left = false;
+    this.bridgeMoves.right = false;
+    this.bridgeSprint = false;
+    this.touchMove.x = 0;
+    this.touchMove.z = 0;
+  }
+
+  triggerAttack() { if (this.state === 'playing') this._queueAction('attack'); }
+  triggerSkill() { if (this.state === 'playing') this._queueAction('skill'); }
+  triggerParry() { if (this.state === 'playing') this._queueAction('parry'); }
+  triggerSwitch() { if (this.state === 'playing') this._triggerSwitch(); }
+  triggerCrystal() { if (this.state === 'playing') this._useCrystal(); }
+  triggerJumpOrDodge() {
+    if (this.state !== 'playing') return;
+    if (!this._tryQuickClimb(false)) this._queueAction('dodge');
+  }
+
   async _loadSharedCharacterGlbs() {
-    const [playerGlb, allyGlb, swordGlb, rapierGlb] = await Promise.all([
-      loadSharedGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }),
+    const [avatar, allyGlb, swordGlb, rapierGlb, falchionGlb] = await Promise.all([
+      loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator' }).catch(() => null),
       loadSharedGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
       loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
-      loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' })
+      loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' }),
+      loadFloor15Model('tide_cleaver.glb', { targetHeight: 1.25, sinkY: 0, envMapIntensity: 1.38 }).catch(() => null),
+      this._loadCrassusBossGlb()
     ]);
 
-    this._weaponGlbs = { sword: swordGlb, rapier: rapierGlb };
+    this._weaponGlbs = {
+      sword: swordGlb,
+      rapier: rapierGlb,
+      falchion: falchionGlb?.group ? falchionGlb : null
+    };
 
-    if (playerGlb) {
+    if (avatar && avatar.group) {
       this.playerRig.body.visible = false;
-      this.playerGlbRig = playerGlb;
-      this.playerRig.root.add(playerGlb.group);
+      this.playerAvatar = avatar;
+      this.playerGlbRig = avatar;
+      this.playerRig.root.add(avatar.group);
       this._attachPlayerWeaponToGlb();
+    } else {
+      const playerGlb = await loadSharedGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+      if (playerGlb) {
+        this.playerRig.body.visible = false;
+        this.playerGlbRig = playerGlb;
+        this.playerRig.root.add(playerGlb.group);
+        this._attachPlayerWeaponToGlb();
+      }
     }
 
     if (allyGlb) {
@@ -1641,21 +1876,20 @@ export class Floor015BossGame {
 
   _bindInput() {
     window.addEventListener('keydown', (e) => {
-      this.keys[e.code] = true;
-      if (this.state !== 'playing') return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        if (!this._tryQuickClimb(false)) {
-          this._queueAction('dodge');
-        }
-      } else if (e.code === 'KeyC') {
+      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      if (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        this.keys[e.code] = true;
+      }
+      if (this.state !== 'playing' || e.repeat) return;
+      // WASD, Space, KeyF, Escape are owned by shared action-bridge (bindKeyboard) in boss.html
+      if (e.code === 'KeyC') {
         this._tryQuickClimb(true);
       } else if (e.code === 'KeyE') {
         this._queueAction('skill');
       } else if (e.code === 'KeyQ') {
         this._triggerSwitch();
-      } else if (e.code === 'KeyF') {
-        this._useCrystal();
       } else if (e.code === 'Tab') {
         e.preventDefault();
         this.lockOn = !this.lockOn;
@@ -1666,6 +1900,7 @@ export class Floor015BossGame {
     window.addEventListener('keyup', (e) => {
       this.keys[e.code] = false;
     });
+    window.addEventListener('blur', () => this.resetInput());
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.state !== 'playing') return;
@@ -1795,6 +2030,19 @@ export class Floor015BossGame {
     this.bossRig.root.visible = true;
     this.bossRig.body.rotation.set(0, 0, 0);
     this.bossRig.bellyWeakMat.emissiveIntensity = 0.18;
+    if (this.bossGlbGroup) {
+      this.bossRig.body.visible = false;
+      this.bossGlbGroup.visible = true;
+      this.bossGlbGroup.rotation.set(0, 0, 0);
+      if (this.bossGlbWeakLight) this.bossGlbWeakLight.intensity = 0;
+      if (this.bossGlbMats) {
+        for (const m of this.bossGlbMats) {
+          if (m.emissive) m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0;
+        }
+      }
+      this._playBossAnim('idle', { loop: true, fade: 0.12, forceRestart: true });
+    }
 
     this.sluiceLeftDoor.rotation.set(0, 0, 0);
     this.sluiceRightDoor.rotation.set(0, 0, 0);
@@ -2028,6 +2276,13 @@ export class Floor015BossGame {
     this.boss.saltBroken = true;
     this.boss.saltArmor = 0;
     this.bossRig.bellyWeakMat.emissiveIntensity = 1.65;
+    if (this.bossGlbWeakLight) this.bossGlbWeakLight.intensity = 52;
+    if (this.bossGlbMats) {
+      for (const m of this.bossGlbMats) {
+        if (m.emissive) m.emissive.setHex(0x5a101a);
+        m.emissiveIntensity = 0.32;
+      }
+    }
 
     for (const sp of this.bossRig.saltPlates) {
       if (!sp.visible) continue;
@@ -2195,41 +2450,14 @@ export class Floor015BossGame {
 
     // Write Floor 15 clear state strictly matching systems/save-schema.json v1.0
     try {
-      const raw = localStorage.getItem('sao_save_state');
-      const save = raw ? JSON.parse(raw) : {};
-      const handle = localStorage.getItem('sao_player_id') || save.player?.handle || 'KIRITO';
-      save.schema_version = '1.0';
-      save.saved_at_iso = new Date().toISOString();
-      save.player = {
-        ...(save.player || {}),
-        handle,
-        level: save.player?.level ?? 28,
-        exp: save.player?.exp ?? 0,
-        hp: Math.max(0, Math.round(this.player.hp)),
-        hp_max: Math.max(1, Math.round(this.player.hpMax)),
-        col: save.player?.col ?? 2800,
-        cursor_color: 'Green'
-      };
-      save.progression = save.progression || { current_floor: 15, unlocked_floors: [1, 15], cleared_bosses: [], last_attack_bonuses: [] };
-      save.progression.current_floor = 15;
-      save.progression.cleared_bosses = Array.isArray(save.progression.cleared_bosses) ? save.progression.cleared_bosses : [];
-      save.progression.unlocked_floors = Array.isArray(save.progression.unlocked_floors) ? save.progression.unlocked_floors : [1, 15];
-      save.progression.last_attack_bonuses = Array.isArray(save.progression.last_attack_bonuses) ? save.progression.last_attack_bonuses : [];
-      save.inventory = save.inventory || {
-        equipped: { main_hand: 'item-f015-tide-cleaver-falchion', off_hand: null, coat_armor: 'item-f015-brine-mist-coat', boots: null, accessory: null },
-        items: [],
-        crystals: { healing: this.player.crystals, antidote: 1, teleport: 1, corridor: 0 }
-      };
-      save.world_flags = save.world_flags || {};
-      if (!save.progression.cleared_bosses.includes(15)) save.progression.cleared_bosses.push(15);
-      if (!save.progression.unlocked_floors.includes(15)) save.progression.unlocked_floors.push(15);
-      if (!save.progression.unlocked_floors.includes(16)) save.progression.unlocked_floors.push(16);
-      if (!save.progression.last_attack_bonuses.includes('item-f015-tide-cleaver-falchion')) {
-        save.progression.last_attack_bonuses.push('item-f015-tide-cleaver-falchion');
-      }
-      save.world_flags.flag_f015_sluice_gate_balanced = true;
-      save.world_flags.flag_f015_boss_cleared = true;
-      localStorage.setItem('sao_save_state', JSON.stringify(save));
+      // An unreadable save throws here and is left untouched.
+      const raw = readProgress();
+      writeProgress(settleBossClear(raw ? JSON.parse(raw) : {}, {
+        handle: localStorage.getItem('sao_player_id'),
+        hp: this.player.hp,
+        hpMax: this.player.hpMax,
+        crystals: this.player.crystals
+      }));
     } catch {}
 
     const rank = (this.elapsedFight < 120 && (this.parryCount >= 2 || this.pillarStuckCount >= 1))
@@ -2354,10 +2582,10 @@ export class Floor015BossGame {
     this._consumeBuffer();
 
     let mx = this.touchMove.x, mz = -this.touchMove.z;
-    if (this.keys.KeyW || this.keys.ArrowUp) mz -= 1;
-    if (this.keys.KeyS || this.keys.ArrowDown) mz += 1;
-    if (this.keys.KeyA || this.keys.ArrowLeft) mx -= 1;
-    if (this.keys.KeyD || this.keys.ArrowRight) mx += 1;
+    if (this.bridgeMoves.forward || this.keys.ArrowUp) mz -= 1;
+    if (this.bridgeMoves.back || this.keys.ArrowDown) mz += 1;
+    if (this.bridgeMoves.left || this.keys.ArrowLeft) mx -= 1;
+    if (this.bridgeMoves.right || this.keys.ArrowRight) mx += 1;
     const mag = Math.hypot(mx, mz);
 
     const camFwd = this._tmpCamFwd;
@@ -2481,7 +2709,22 @@ export class Floor015BossGame {
     if (mag > 0.01 && p.action === 'idle') p.walkPhase += dt * (11.5 * speedMult);
     const targetSpd = (mag > 0.01 && p.action === 'idle') ? 0.85 * speedMult : (p.action === 'dodge' ? 1.0 : 0);
     this._pAnimSpeed = (this._pAnimSpeed || 0) + (targetSpd - (this._pAnimSpeed || 0)) * Math.min(1, dt * 12);
-    if (this.playerGlbRig && this.playerGlbRig.updatePose) {
+    if (this.playerAvatar?.update) {
+      if (p.action !== this._lastAvatarAction) {
+        this._lastAvatarAction = p.action;
+        if (p.action === 'attack') this.playerAvatar.playAction(['Slash1', 'Slash2', 'Slash3'][p.comboStep % 3], { fadeIn: 0.06, duration: 0.34 });
+        else if (p.action === 'skill') this.playerAvatar.playAction(this.weaponKey === 'hammer' ? 'AxeHeavyCleave' : (this.weaponKey === 'rapier' ? 'RapierFlurry' : 'SkillHorizontal'), { fadeIn: 0.06, duration: 0.52 });
+        else if (p.action === 'parry') this.playerAvatar.playAction('Parry', { fadeIn: 0.05, duration: 0.36, loop: false });
+        else if (p.action === 'dodge') this.playerAvatar.playAction('DodgeRoll', { fadeIn: 0.06, duration: 0.4 });
+      }
+      this.playerAvatar.update(dt, {
+        speed: this._pAnimSpeed,
+        walkPhase: p.walkPhase,
+        time: this.elapsedFight,
+        wade: inKneeWater ? 0.8 : 0,
+        grounded: p.y <= 0.1 || p.onPlatform
+      });
+    } else if (this.playerGlbRig && this.playerGlbRig.updatePose) {
       let atkType = 'none', atkProg = 0;
       if (p.action === 'attack') { atkType = 'attack'; atkProg = 1 - Math.max(0, p.timer / 0.34); }
       else if (p.action === 'skill') { atkType = 'skill'; atkProg = 1 - Math.max(0, p.timer / 0.48); }
@@ -2635,6 +2878,7 @@ export class Floor015BossGame {
       b.yaw = Math.atan2(-b.x, -22.5 - b.z);
       this.bossRig.rightClaw.rotation.set(-1.05, 0, -0.35);
       this.bossRig.leftClaw.rotation.set(-0.95, 0, 0.35);
+      this._playBossAnim('roar', { loop: false, timeScale: 0.92, fade: 0.16 });
       this.telegraphRing.material.opacity = 0;
       if (b.timer <= 0) {
         b.state = 'stalk';
@@ -2646,6 +2890,7 @@ export class Floor015BossGame {
       this.bossRig.body.rotation.z = -0.22;
       this.bossRig.rightClaw.rotation.set(0.65, 0.45, -0.3);
       this.bossRig.leftClaw.rotation.set(-0.35, -0.4, 0.6);
+      this._playBossAnim('stagger', { loop: true, timeScale: 1.05, fade: 0.14 });
       this.telegraphRing.material.opacity = 0;
       if (b.timer <= 0) {
         this.bossRig.body.rotation.set(0, 0, 0);
@@ -2656,6 +2901,7 @@ export class Floor015BossGame {
       this.bossRig.body.rotation.x = 0.24;
       this.bossRig.rightClaw.rotation.set(0.45, 0.6, 0.4);
       this.bossRig.leftClaw.rotation.set(0.45, -0.6, -0.4);
+      this._playBossAnim('stagger', { loop: true, timeScale: 1.25, fade: 0.12 });
       this.telegraphRing.material.opacity = 0;
       if (b.timer <= 0) {
         this.bossRig.body.rotation.set(0, 0, 0);
@@ -2671,6 +2917,9 @@ export class Floor015BossGame {
       if (dist > engageDist) {
         b.x += (dx / dist) * speed * dt;
         b.z += (dz / dist) * speed * dt;
+        this._playBossAnim('walk', { loop: true, timeScale: b.phase === 3 ? 1.35 : (b.phase === 2 ? 1.18 : 1.0), fade: 0.20 });
+      } else {
+        this._playBossAnim('idle', { loop: true, timeScale: 1.0, fade: 0.22 });
       }
       this.bossRig.rightClaw.rotation.set(Math.sin(this.elapsedFight * 3.5) * 0.14, 0, 0);
       this.bossRig.leftClaw.rotation.set(-Math.sin(this.elapsedFight * 3.5) * 0.14, 0, 0);
@@ -2784,29 +3033,35 @@ export class Floor015BossGame {
       if (r < 0.35) {
         b.attackType = 'slam';
         b.timer = 1.10;
+        this._playBossAnim('attack_slam', { loop: false, timeScale: 0.96, fade: 0.14, forceRestart: true });
         this.hud.showCallout('重螯砸灘 — 閃避後趁 1.8s 拔螯窗口反擊！', '#f8d288');
       } else if (r < 0.68) {
         b.attackType = 'saw_sweep';
         b.timer = 1.00;
+        this._playBossAnim('attack_saw_sweep', { loop: false, timeScale: 0.96, fade: 0.14, forceRestart: true });
         this.hud.showCallout('鋸螯橫削 — 右鍵 RMB 可觸發精準彈反！', '#fda4af');
       } else {
         b.attackType = 'slide_charge';
         b.timer = 1.25;
+        this._playBossAnim('attack_slide_charge', { loop: false, timeScale: 0.82, fade: 0.14, forceRestart: true });
         this.hud.showCallout('縮殼低阻滑衝 — 引誘撞上鹽柱觸發 2.5s 暈眩！', '#7de8ff');
       }
     } else if (b.phase === 2) {
       if (r < 0.42) {
         b.attackType = 'wave_wall';
         b.timer = 1.35;
+        this._playBossAnim('attack_wave_wall', { loop: false, timeScale: 0.90, fade: 0.14, forceRestart: true });
         this.audio.playWaterWave(true);
         this.hud.showCallout('雙螯拍水浪牆 — 倒吸前搖！向左右 45° 橫切閃避！', '#7de8ff');
       } else if (r < 0.74) {
         b.attackType = 'submerged_sweep';
         b.timer = 1.10;
+        this._playBossAnim('attack_saw_sweep', { loop: false, timeScale: 0.90, fade: 0.14, forceRestart: true });
         this.hud.showCallout('暗潮掃腿 — 觀察水面隆浪・翻滾或彈反！', '#93c5fd');
       } else {
         b.attackType = 'chain_spin';
         b.timer = 1.00;
+        this._playBossAnim('attack_chain_spin', { loop: false, timeScale: 1.00, fade: 0.14, forceRestart: true });
         this.hud.showCallout('甩鏈清場 — 急退至 9.5m 外避開青銅斷鏈！', '#f8d288');
       }
     } else {
@@ -2815,6 +3070,7 @@ export class Floor015BossGame {
         b.dyingSlamUsed = true;
         b.attackType = 'dying_tidal';
         b.timer = 1.50;
+        this._playBossAnim('attack_wave_wall', { loop: false, timeScale: 0.82, fade: 0.14, forceRestart: true });
         this.audio.playWaterWave(true);
         this.hud.showCallout('瀕死翻浪重壓 — 撐過巨浪即迎來 2.6s 終結窗口！', '#fb7185');
         return;
@@ -2828,15 +3084,18 @@ export class Floor015BossGame {
         b.attackType = 'pillar_smash';
         b.timer = 1.60;
         b.yaw = Math.atan2(b.targetPillar.x - b.x, b.targetPillar.z - b.z);
+        this._playBossAnim('attack_slam', { loop: false, timeScale: 0.74, fade: 0.14, forceRestart: true });
         this.audio.duckForTelegraph(1.60);
         this.hud.showCallout('⚠ 情報差殺機：斷柱撞擊 (1.6s) — 準備趁卡柱 3.2s 總攻！', '#fde68a');
       } else if (r < 0.78) {
         b.attackType = 'platform_sweep';
         b.timer = 1.10;
+        this._playBossAnim('attack_saw_sweep', { loop: false, timeScale: 0.92, fade: 0.14, forceRestart: true });
         this.hud.showCallout('高台橫斬 — 緊貼外牆內側或右鍵彈反！', '#fda4af');
       } else {
         b.attackType = 'cable_cut';
         b.timer = 1.40;
+        this._playBossAnim('attack_cable_cut', { loop: false, timeScale: 0.85, fade: 0.14, forceRestart: true });
         this.hud.showCallout('斷索剪擊 (1.4s) — 立刻揮刃攻擊打斷左螯！', '#fb7185');
       }
     }
@@ -3075,29 +3334,28 @@ export class Floor015BossGame {
     const desiredPos = this._tmpDesiredPos;
     const desiredLook = this._tmpDesiredLook;
     const py = this.playerRig.root.position.y;
+    if (this._bossCamBody?.capsules?.[0]) {
+      this._bossCamBody.capsules[0].a = [this.boss.x, this.boss.y + 1.0, this.boss.z];
+      this._bossCamBody.capsules[0].b = [this.boss.x, this.boss.y + 5.2, this.boss.z];
+    }
+
+    const yaw = (this.lockOn && this.boss.state !== 'dead')
+      ? Math.atan2(this.player.x - this.boss.x, this.player.z - this.boss.z)
+      : 0;
+    const pitch = this.lockOn ? 0.24 : 0.34;
+    this.followCam.setOptions({
+      distance: this.lockOn ? 7.6 : 8.4,
+      height: py + 2.0 - this.player.y
+    });
+    const fState = this.followCam.update({ x: this.player.x, y: this.player.y, z: this.player.z }, yaw, pitch, dt);
+    desiredPos.set(fState.position.x, fState.position.y, fState.position.z);
     if (this.lockOn && this.boss.state !== 'dead') {
-      const dx = this.boss.x - this.player.x;
-      const dz = this.boss.z - this.player.z;
-      const dist = Math.max(1.0, Math.hypot(dx, dz));
-      const nx = dx / dist, nz = dz / dist;
-      const camBack = 5.6 + Math.min(2.8, dist * 0.10);
-      desiredPos.set(
-        this.player.x - nx * camBack + nz * 1.25,
-        py + 2.45,
-        this.player.z - nz * camBack - nx * 1.25
-      );
-      const cr = Math.hypot(desiredPos.x, desiredPos.z);
-      if (cr > 22.8) {
-        desiredPos.x = (desiredPos.x / cr) * 22.8;
-        desiredPos.z = (desiredPos.z / cr) * 22.8;
-      }
       desiredLook.set(
         this.player.x * 0.24 + this.boss.x * 0.76,
         this.boss.y + 2.8,
         this.player.z * 0.24 + this.boss.z * 0.76
       );
     } else {
-      desiredPos.set(this.player.x, py + 3.4, this.player.z + 7.8);
       desiredLook.set(this.player.x, py + 2.2, this.player.z - 5);
     }
 
@@ -3113,8 +3371,9 @@ export class Floor015BossGame {
   }
 
   _loop() {
-    requestAnimationFrame(() => this._loop());
-    if (document.hidden) {
+    if (this._disposed) return;
+    this._rafId = requestAnimationFrame(() => this._loop());
+    if (document.hidden || this._contextLost) {
       this.clock.getDelta();
       return;
     }
@@ -3157,6 +3416,9 @@ export class Floor015BossGame {
       this._updateAlly(rawDt);
       this._updateBoss(rawDt);
     }
+    if (this.bossMixer && this.boss.state !== 'dead') {
+      this.bossMixer.update(rawDt);
+    }
 
     this._updateEnvironmentAndVfx(rawDt, t);
     this._updateCamera(rawDt, t);
@@ -3186,5 +3448,20 @@ export class Floor015BossGame {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    if (this._rafId) cancelAnimationFrame(this._rafId);
+    if (this._onContextLost) this.canvas?.removeEventListener?.('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas?.removeEventListener?.('webglcontextrestored', this._onContextRestored);
+    this.audio?.dispose?.();
+    this.bossMixer?.stopAllAction?.();
+    this.playerAvatar?.dispose?.();
+    this.cinemaPipeline?.dispose?.();
+    this.followCam?.clearBlockers?.();
+    this.renderer?.dispose?.();
+    try { this.renderer?.forceContextLoss?.(); } catch {}
   }
 }

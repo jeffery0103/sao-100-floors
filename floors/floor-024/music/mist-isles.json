@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "id": "mist-isles",
+  "title": "霧隱群島・鈴聲辨航",
+  "scene": "霧隱群島",
+  "description": "湖霧下的寧靜三拍探索曲，以遠距浮標鈴和低通正弦和弦保持神秘、可辨方向。",
+  "original": true,
+  "bpm": 72,
+  "timeSignature": [3, 4],
+  "key": { "tonic": "E", "scale": "Dorian" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 48 },
+  "mix": { "lowpassHz": 6200, "echo": { "delayMs": 220, "feedback": 0.17, "mix": 0.14, "stereo": 0.20 }, "targetLoudnessDb": -21 },
+  "instruments": {
+    "mistBell": {
+      "waveform": "sine",
+      "range": [60, 88],
+      "gain": 0.11,
+      "pan": -0.28,
+      "envelope": { "attack": 0.018, "decay": 0.32, "sustain": 0.16, "release": 0.72 },
+      "filterHz": 7200
+    },
+    "fogPad": {
+      "waveform": "triangle",
+      "range": [45, 76],
+      "gain": 0.09,
+      "pan": 0.12,
+      "envelope": { "attack": 0.7, "decay": 0.5, "sustain": 0.58, "release": 1.1 },
+      "filterHz": 1800
+    },
+    "water": {
+      "waveform": "noise",
+      "range": [32, 72],
+      "gain": 0.038,
+      "pan": 0.32,
+      "envelope": { "attack": 0.28, "decay": 0.32, "sustain": 0.12, "release": 0.55 },
+      "filterHz": 1400
+    }
+  },
+  "patterns": {
+    "bellA": [[0.25, 64, 0.5, 0.42], [1.5, 71, 0.75, 0.48]],
+    "bellB": [[0, 69, 0.75, 0.44], [2, 66, 0.5, 0.38]],
+    "bellC": [[0.5, 76, 0.5, 0.46], [1.75, 71, 0.75, 0.40]],
+    "bellD": [[0, 71, 0.5, 0.42], [1.25, 67, 0.75, 0.38], [2.25, 64, 0.5, 0.36]],
+    "bellRest": [],
+    "padA": [[0, 52, 3, 0.28], [0, 59, 3, 0.22]],
+    "padB": [[0, 50, 3, 0.26], [0, 57, 3, 0.20]],
+    "padC": [[0, 55, 3, 0.25], [0, 62, 3, 0.19]],
+    "waterA": [[0.25, 43, 0.75, 0.24], [2, 48, 0.5, 0.20]],
+    "waterB": [[1.25, 45, 0.75, 0.22]],
+    "waterRest": []
+  },
+  "voices": [
+    {
+      "instrument": "mistBell",
+      "sequence": ["bellA", "bellRest", "bellB", "bellRest", "bellC", "bellRest", "bellD", "bellRest", "bellB", "bellRest", "bellA", "bellRest", "bellC", "bellD", "bellRest", "bellA"]
+    },
+    {
+      "instrument": "fogPad",
+      "sequence": ["padA", "padA", "padB", "padC", "padA", "padB", "padC", "padB", "padA", "padC", "padB", "padA", "padC", "padB", "padA", "padA"]
+    },
+    {
+      "instrument": "water",
+      "sequence": ["waterA", "waterRest", "waterB", "waterRest", "waterA", "waterB", "waterRest", "waterA", "waterRest", "waterB", "waterA", "waterRest", "waterB", "waterRest", "waterA", "waterRest"]
+    }
+  ]
+}

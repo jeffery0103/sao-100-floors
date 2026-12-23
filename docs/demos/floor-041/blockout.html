@@ -2,11 +2,10 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <title>永夏海岸｜九區漫遊</title>
-<script>
+<script type="module">
+import {linkOptions} from './options.js'
 const url = new URL('./', location.href)
-for (const [key,value] of new URLSearchParams(location.search)) {
-  if (['lang','p0','cat','view','stop','debug'].includes(key)) url.searchParams.set(key,value)
-}
+url.search = linkOptions(true).toString()
 url.hash = location.hash
 location.replace(url)
 </script>

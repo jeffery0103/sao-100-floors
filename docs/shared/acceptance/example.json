@@ -1,0 +1,19 @@
+{
+  "demo": "docs/demos/floor-XXX/index.html",
+  "ready_timeout_ms": 60000,
+  "settle_ms": 1500,
+  "sample_ms": 2000,
+  "budgets": {
+    "desktop": { "draw_calls": 300, "triangles": 120000, "texture_mb": 256 },
+    "phone": { "draw_calls": 150, "triangles": 50000, "texture_mb": 128 }
+  },
+  "devices": {
+    "desktop": { "width": 1280, "height": 720 },
+    "phone": { "width": 844, "height": 390, "scale": 3, "touch": true }
+  },
+  "views": [
+    { "name": "entrance", "camera": { "position": [0, 2, 10], "target": [0, 1, 0] } },
+    { "name": "plaza-night", "query": "time=night", "camera": { "position": [20, 6, 20], "target": [0, 0, 0] },
+      "budgets": { "phone": { "triangles": 60000 } } }
+  ]
+}

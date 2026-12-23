@@ -1,0 +1,55 @@
+# 第 85 層感官規格。場景依 README，城鎮格局、湖岸地形、機關配置與數值皆為原創補完。
+floor: 85
+zone_id: floor-085-nidrat
+zone_name: 尼德拉特與清流石窟
+human_curator: "@YiShan8787"
+ai_assisted: true
+ai_role: Codex 協助整理環境初稿
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 98.0
+  air_density_kg_m3: 1.18
+climate:
+  base_temp_c: { day: 19, night: 12 }
+  humidity_percent: 86
+  wind:
+    dominant_direction: NW
+    speed_m_s_range: [1, 5]
+    gust_character: 林冠先響，湖岸草梢隨後往東南伏倒
+  weather_cycle:
+    - { state: clear, probability: 0.40 }
+    - { state: forest_fog, probability: 0.45 }
+    - { state: drizzle, probability: 0.15 }
+lighting:
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 3200
+  night_ambient_source: 林道藍花與洞壁淡綠水晶燈
+zones:
+  - { id: nidrat, name_zh: 尼德拉特, safe_zone: true, landmark: 白藍水晶柱與石碑 }
+  - { id: shroud, name_zh: 霧天之陰伏森道, landmark: 高直樹幹與藍花 }
+  - { id: bounty, name_zh: 喧響豐饒林道, landmark: 黃綠色林窗 }
+  - { id: maze, name_zh: 惑人彷徨迷樹, landmark: 三岔樹根 }
+  - { id: lake, name_zh: 幻燈搖曳湖畔, landmark: 青綠湖面與草坡 }
+  - { id: passage, name_zh: 盈滿流水迴廊, landmark: 分流石槽 }
+  - { id: grotto, name_zh: 清流石窟, landmark: 刻紋石壁與藍白通道 }
+  - { id: hall, name_zh: 圓形石廳, landmark: 地面紋陣與階狀環壁 }
+mist_system:
+  forest_visibility_m: { clear: 65, forest_fog: 18, drizzle: 32 }
+  trail_marker_max_gap_m: 12
+  indoor_weather: false
+lakeshore:
+  # 原創補完。沿岸淺灘後以岩坎截住深水區。
+  shape: 西岸內凹的長湖
+  shallows_max_depth_m: 0.35
+  wading_speed_factor: 0.85
+sensory_details:
+  olfactory_scents:
+    - { source: 林窗, note: 潮濕落葉與蕈柄的土味 }
+    - { source: 湖岸, note: 風吹過斷草的青味 }
+  tactile_surfaces:
+    - { material: 濕泥, friction: 0.62, footstep_feedback: 拔腳時泥水輕響 }
+    - { material: 石槽邊緣, friction: 0.55, footstep_feedback: 靴底推開薄水膜 }
+  soundscape_layers:
+    ambient_bed: 穿林風聲逐漸讓位給流水
+    midground_events: ["蟹鉗碰石", "翼膜拍風", "導板卡榫落下"]
+spatial_acoustics_rt60_s: { nidrat: 0.6, lake: 0.3, grotto: 1.6, hall: 2.2 }

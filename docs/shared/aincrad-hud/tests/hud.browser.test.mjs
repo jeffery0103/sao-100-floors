@@ -110,6 +110,251 @@ after(async () => {
   if (profile) try { rmSync(profile, { recursive:true, force:true }); } catch {}
 });
 
+test('觸控預設：橫直向左上顯示地圖、選單和 HP，五位隊友在右側一欄', { skip }, async () => {
+  for (const [w, h] of [[844, 390], [932, 430], [1280, 800], [390, 844]]) {
+    await freshPage(w, h);
+    const r = await run(`
+      const { hud } = mk();
+      const q = name => hud.el.querySelector(name);
+      const box = node => node.getBoundingClientRect().toJSON();
+      hud.setMinimap(document.createElement('div'));
+      hud.setParty(Array.from({ length:5 }, (_, i) => ({ slot:i + 1, id:String(i), label:['隊友', 'Party'] })));
+      const map = box(q('.th-minimap')), menu = box(q('.th-menu')), hp = box(q('.th-hp'));
+      const party = [...hud.el.querySelectorAll('.th-pm')].map(box);
+      const thumbs = [...hud.el.querySelectorAll('.th-attack,.th-skill,.th-jump,.th-dodge,.th-wheelbtn')].map(box);
+      hud.showMinimap(false);
+      const hidden = { map:q('.th-minimap').hidden, menu:box(q('.th-menu')), hp:box(q('.th-hp')) };
+      hud.setParty([]);
+      const noParty = hud.el.querySelectorAll('.th-pm').length;
+      hud.destroy();
+      return { map, menu, hp, party, thumbs, hidden, noParty };
+    `);
+    const label = `${w}×${h}`;
+    assert.ok(r.map.left < w / 2 && r.map.right < r.menu.left, label);
+    assert.ok(r.hp.top > r.map.bottom, label);
+    assert.equal(r.party.length, 5, label);
+    assert.ok(r.party.every((p, i) => p.left === r.party[0].left && p.left > w / 2
+      && p.right <= w && p.top >= 0 && p.bottom <= h && p.width >= 48
+      && (i === 0 || p.top >= r.party[i - 1].bottom)), label);
+    for (const p of r.party) for (const b of r.thumbs) {
+      assert.ok(p.right <= b.left || p.left >= b.right || p.bottom <= b.top || p.top >= b.bottom, label);
+    }
+    assert.equal(r.hidden.map, true, label);
+    assert.ok(r.hidden.menu.left < r.menu.left && r.hidden.hp.top < r.hp.top, label);
+    assert.equal(r.noParty, 0, label);
+  }
+});
+
+test('版面 v1：舊地圖與選單保留錨點，旋轉時使用對應方向並可單獨恢復預設', { skip }, async () => {
+  await freshPage(844, 390);
+  const start = await run(`
+    let saved = JSON.stringify({
+      v:1,
+      portrait:{ menu:{ dx:33, dy:9 } },
+      landscape:{ menu:{ dx:100, dy:9 }, minimap:{ dx:-10, dy:6, scale:1.25 } },
+    });
+    const original = saved;
+    const storage = { getItem:() => saved, setItem:(k, v) => { saved = v; }, removeItem:() => { saved = null; } };
+    const { hud } = mk(null, { storage });
+    hud.setMinimap(document.createElement('div'));
+    const geometry = () => ({
+      menu:mid(hud.el.querySelector('.th-menu')),
+      map:mid(hud.el.querySelector('.th-minimap')),
+      untouched:saved === original,
+    });
+    window.hudV1 = { hud, geometry };
+    return geometry();
+  `);
+  assert.deepEqual(start, { menu:[139, 44], map:[760, 76], untouched:true });
+  await cdp('Emulation.setDeviceMetricsOverride', { width:390, height:844, deviceScaleFactor:1, mobile:false });
+  const portrait = await run(`await frames(2); return window.hudV1.geometry();`);
+  assert.deepEqual(portrait.menu, [72, 44]);
+  assert.equal(portrait.untouched, true);
+  const reset = await run(`
+    const { hud, geometry } = window.hudV1;
+    hud.resetLayout('portrait');
+    const after = geometry(), prefs = hud.layoutPrefs;
+    hud.destroy();
+    return { after, prefs };
+  `);
+  assert.ok(reset.after.menu[0] > reset.after.map[0]);
+  assert.equal(reset.prefs.landscape.menu.dx, 100);
+  assert.deepEqual(reset.prefs.portrait, {});
+});
+
+test('HP 和讀數：無圖沿用原版面，切換已掛入的地圖會復位並保留文字', { skip }, async () => {
+  await freshPage(844, 390);
+  const r = await run(`
+    const { hud } = mk();
+    const q = selector => hud.el.querySelector(selector);
+    const position = el => { const r = el.getBoundingClientRect(); return [r.left, r.top]; };
+    const geometry = () => ({ hp:position(q('.th-hp')), stats:position(q('.th-stats')), hidden:q('.th-minimap').hidden });
+    hud.setHp(81, 100);
+    await frames(8);
+    const initial = geometry();
+    hud.showMinimap(false);
+    hud.setMinimap(document.createElement('div'));
+    const mountedHidden = geometry();
+    hud.showMinimap(true);
+    const shown = geometry(), mapBottom = q('.th-minimap').getBoundingClientRect().bottom;
+    hud.showMinimap(false);
+    const hidden = geometry();
+    hud.showMinimap(true);
+    const reshown = geometry();
+    hud.setMinimap(null);
+    const removed = geometry();
+    const text = { hp:q('.th-hp em').textContent, stats:q('.th-stats').textContent };
+    const safe = hud.safeArea;
+    hud.destroy();
+    return { initial, mountedHidden, shown, mapBottom, hidden, reshown, removed, safe, text };
+  `);
+  const original = { hp:[r.safe.left + 76, r.safe.top + 10],
+    stats:[r.safe.left + 76, r.safe.top + 44], hidden:true };
+  for (const geometry of [r.initial, r.mountedHidden, r.hidden, r.removed]) assert.deepEqual(geometry, original);
+  assert.deepEqual(r.shown, r.reshown);
+  assert.equal(r.shown.hidden, false);
+  assert.equal(r.shown.hp[0], r.safe.left + 14);
+  assert.ok(r.shown.hp[1] > r.mapBottom);
+  assert.equal(r.shown.stats[1], r.shown.hp[1] + 34);
+  assert.equal(r.text.hp, '81 / 100');
+  assert.match(r.text.stats, /FPS.*輸入/u);
+});
+
+test('HP 和讀數：有衝突時保留舊選單或舊小地圖的位置', { skip }, async () => {
+  await freshPage(844, 390);
+  const r = await run(`
+    function make(landscape) {
+      return mk(null, { storage:{ getItem:() => JSON.stringify({ v:1, landscape }) } }).hud;
+    }
+    const rect = (hud, selector) => hud.el.querySelector(selector).getBoundingClientRect().toJSON();
+    const menuHud = make({ menu:{ dx:64 } });
+    const menu = rect(menuHud, '.th-menu'), menuHp = rect(menuHud, '.th-hp');
+    const menuPrefs = menuHud.layoutPrefs;
+    menuHud.destroy();
+    const mapHud = make({ minimap:{ dx:-620, dy:100 } });
+    mapHud.setMinimap(document.createElement('div'));
+    const map = rect(mapHud, '.th-minimap'), mapHp = rect(mapHud, '.th-hp');
+    mapHud.showMinimap(false);
+    const hiddenHp = rect(mapHud, '.th-hp');
+    mapHud.destroy();
+    return { menu, menuHp, menuPrefs, map, mapHp, hiddenHp };
+  `);
+  assert.equal(r.menu.left, 78);
+  assert.equal(r.menuPrefs.landscape.menu.dx, 64);
+  assert.ok(r.menuHp.top > r.menu.bottom);
+  assert.equal(r.map.left, 114);
+  assert.equal(r.map.top, 110);
+  assert.ok(r.mapHp.top > r.map.bottom);
+  assert.deepEqual([r.hiddenHp.left, r.hiddenHp.top], [76, 10]);
+});
+
+test('五位隊友留在右邊，移除隊伍時跳躍回位，已保存的跳躍位置照舊', { skip }, async () => {
+  await freshPage(844, 390);
+  const r = await run(`
+    const members = Array.from({ length:5 }, (_, i) => ({ slot:i + 1, id:String(i), label:['隊友', 'Party'] }));
+    const { hud } = mk();
+    const jump = () => mid(hud.el.querySelector('.th-jump'));
+    const initial = jump();
+    hud.setParty(members);
+    const shifted = jump();
+    const party = [...hud.el.querySelectorAll('.th-pm')].map(node => node.getBoundingClientRect().toJSON());
+    hud.setParty([]);
+    const cleared = jump();
+    hud.destroy();
+    const legacy = mk(null, { storage:{ getItem:() => JSON.stringify({ v:1, landscape:{ jump:{ dx:4, dy:8 } } }) } }).hud;
+    const savedBefore = mid(legacy.el.querySelector('.th-jump'));
+    legacy.setParty(members);
+    const savedAfter = mid(legacy.el.querySelector('.th-jump'));
+    legacy.destroy();
+    return { initial, shifted, cleared, party, savedBefore, savedAfter };
+  `);
+  assert.deepEqual(r.initial, r.cleared);
+  assert.equal(r.initial[1], r.shifted[1]);
+  assert.ok(r.initial[0] - r.shifted[0] > 30 && r.initial[0] - r.shifted[0] <= 45);
+  assert.ok(r.party.every(rect => rect.left >= 844 - 90 && rect.width === 48));
+  assert.deepEqual(r.savedBefore, r.savedAfter);
+});
+
+test('只改透明度保留自動版面，重掛 HUD 後仍避讓並配合地圖收合', { skip }, async () => {
+  await freshPage(844, 390);
+  const r = await run(`
+    let saved = null;
+    const storage = { getItem:() => saved, setItem:(_key, value) => { saved = value; }, removeItem:() => { saved = null; } };
+    const members = Array.from({ length:5 }, (_, i) => ({ slot:i + 1, id:String(i), label:['隊友', 'Party'] }));
+    const positions = hud => ({
+      jump:mid(hud.el.querySelector('.th-jump')), menu:mid(hud.el.querySelector('.th-menu')),
+      party:[...hud.el.querySelectorAll('.th-pm')].map(mid),
+    });
+    const ready = hud => {
+      hud.setMinimap(document.createElement('div'));
+      hud.setParty(members);
+    };
+    const { hud } = mk(null, { storage });
+    const noParty = positions(hud);
+    ready(hud);
+    const defaults = positions(hud);
+    hud.editLayout(true);
+    const editor = hud.el.querySelector('.th-edit');
+    editor.setPointerCapture = () => {};
+    for (const control of ['.th-pm', '.th-jump', '.th-menu']) {
+      const node = hud.el.querySelector(control), [x, y] = mid(node);
+      ptr('pointerdown', x, y, 3, editor);
+      ptr('pointerup', x, y, 3, editor);
+      if (!node.classList.contains('th-sel')) throw Error('Cannot select ' + control);
+      const input = editor.querySelector('input[data-k="opacity"]');
+      input.value = '80';
+      input.dispatchEvent(new Event('input', { bubbles:true }));
+    }
+    hud.editLayout(false);
+    const styled = positions(hud), prefs = hud.layoutPrefs;
+    hud.destroy();
+    const restored = mk(null, { storage }).hud;
+    ready(restored);
+    const reloaded = positions(restored);
+    restored.setParty([]);
+    restored.showMinimap(false);
+    const cleared = positions(restored);
+    restored.showMinimap(true);
+    restored.setParty(members);
+    const rejoined = positions(restored);
+    restored.destroy();
+    return { noParty, defaults, styled, prefs, reloaded, cleared, rejoined };
+  `);
+  assert.deepEqual(r.styled, r.defaults);
+  assert.deepEqual(r.reloaded, r.defaults);
+  assert.deepEqual(r.cleared, r.noParty);
+  assert.deepEqual(r.rejoined, r.defaults);
+  for (const id of ['jump', 'menu', 'party']) {
+    assert.deepEqual(r.prefs.landscape[id], { dx:0, dy:0, scale:1, opacity:.8, anchor:'auto' });
+  }
+});
+
+test('橫向互動提示讓開技能鍵，按寶箱下緣只送互動', { skip }, async () => {
+  for (const [w, h] of [[844, 390], [932, 430]]) {
+    await freshPage(w, h);
+    const r = await run(`
+      const { hud, log } = mk();
+      const box = name => hud.el.querySelector(name).getBoundingClientRect().toJSON();
+      hud.setParty(Array.from({ length:3 }, (_, i) => ({ slot:i + 1, id:String(i), label:['隊友', 'Party'] })));
+      hud.registerInteract({ id:'ladder', label:['爬上梯子', 'Climb'] });
+      hud.registerInteract({ id:'chest', label:['打開寶箱', 'Open chest'] });
+      hud.setAnchor(innerWidth / 2, innerHeight * .47);
+      const chest = box('[data-target="chest"]');
+      const skill = [...hud.el.querySelectorAll('.th-skill')][1].getBoundingClientRect().toJSON();
+      const x = chest.right - 18, y = chest.bottom - 8;
+      const hitChest = document.elementFromPoint(x, y)?.closest('button')?.dataset.target;
+      ptr('pointerdown', x, y);
+      ptr('pointerup', x, y);
+      hud.destroy();
+      return { chest, skill, hitChest, log };
+    `);
+    assert.ok(r.chest.right <= r.skill.left || r.chest.bottom <= r.skill.top);
+    assert.equal(r.hitChest, 'chest');
+    assert.ok(r.log.includes('world.interact:fire'));
+    assert.ok(!r.log.includes('combat.burst:fire'));
+  }
+});
+
 // ---------- 2. 放開座標再核對一次 ----------
 test('互動鍵：按下後直接在 (1,1) 放開、中間沒有 pointermove，不送 world.interact', { skip }, async () => {
   await freshPage();

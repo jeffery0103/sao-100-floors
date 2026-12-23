@@ -10,6 +10,8 @@ human_reviewed: false
 
 [公開網站](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/) · [開發中](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/#v=working)
 
+**跨層正式驗收只統計完整核定的版本。** 即使為 0，仍可從「開發中」查找有明示條款的候選，逐件查看來源與限制。技術等級、授權與實機驗收分開判讀。主檔面數級別及手機候選只供初篩，詳見[成本說明](../../systems/creatures/SCAN.md)。
+
 ## 我要製作或登記生物
 
 從[製作指南草案](../../systems/creatures/guides/CREATURE_CREATION_GUIDE.md)選擇模型、骨架、動作或行為範本。已經有樓層作品時，查[全塔盤點](AUDIT.md)及[資產登記說明](../../systems/creatures/registry/README.md)，用[登記資料](registry/registry.json)的 `catalog_id` 對回本站卡片。公開站會隨主倉發布，可能落後於本機草案。

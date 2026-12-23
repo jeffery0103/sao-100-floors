@@ -1,0 +1,458 @@
+:root {
+  --f090-bg: #0a101d;
+  --f090-panel: rgba(12, 20, 35, 0.74);
+  --f090-border: rgba(200, 212, 224, 0.28);
+  --f090-ivory: #ece8df;
+  --f090-steel: #c8d4e0;
+  --f090-amber: #f0a854;
+  --f090-emerald: #34e0a1;
+  --f090-ruby: #e13d52;
+  --sao-green: #34e0a1;
+  --sao-amber: #f0a854;
+  --sao-amber-glow: rgba(240, 168, 84, 0.55);
+  --ruby-bright: #e13d52;
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-serif: 'Noto Serif TC', Georgia, serif;
+  --font-display: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--f090-bg);
+  color: var(--f090-ivory);
+  font-family: var(--font-serif);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#world-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+#world-canvas:active {
+  cursor: grabbing;
+}
+
+.f090-scrim {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 13, 24, 0.52) 0%,
+    rgba(8, 13, 24, 0) 15%,
+    rgba(8, 13, 24, 0) 84%,
+    rgba(8, 13, 24, 0.58) 100%
+  );
+}
+
+/* ============================================================================
+ * SAO 原著光學 HUD（45° 斜切血條 + 68.2 kPa 環境計 + 白模九景校準列）
+ * ============================================================================ */
+.f090-hud-top-left {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.f090-hp-frame {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 12px;
+  background: var(--f090-panel);
+  border: 1px solid var(--f090-border);
+  border-left: 3px solid var(--f090-emerald);
+  backdrop-filter: blur(10px);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+
+.f090-player-name {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--f090-ivory);
+}
+
+.f090-hp-track {
+  width: 168px;
+  height: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  transform: skewX(-38deg);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.f090-hp-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #27c98f, #6bf2be);
+}
+
+.f090-lv-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--f090-amber);
+  letter-spacing: 0.08em;
+}
+
+.f090-env-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px;
+  background: rgba(10, 17, 30, 0.68);
+  border: 1px solid rgba(200, 212, 224, 0.2);
+  backdrop-filter: blur(8px);
+  font-size: 11.5px;
+  color: var(--f090-steel);
+}
+
+.f090-beat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--f090-amber);
+  box-shadow: 0 0 10px var(--f090-amber);
+  flex: 0 0 auto;
+}
+
+.f090-zone-badge {
+  font-weight: 600;
+  color: var(--f090-ivory);
+}
+
+.f090-climate-mono {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #a8cce0;
+}
+
+/* 右上工具與時段控制列 */
+.f090-hud-top-right {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: calc(100vw - 380px);
+}
+
+/* 底部 00–08 九景概念圖對照機位快捷列 */
+.f090-hud-bottom {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(96vw, 1140px);
+}
+
+.f090-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  background: var(--f090-panel);
+  border: 1px solid var(--f090-border);
+  backdrop-filter: blur(12px);
+}
+
+.f090-controls-hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: rgba(236, 232, 223, 0.72);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.f090-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: rgba(18, 28, 46, 0.78);
+  border: 1px solid rgba(200, 212, 224, 0.25);
+  color: var(--f090-ivory);
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
+}
+
+.f090-chip:hover {
+  border-color: var(--f090-amber);
+  background: rgba(34, 48, 74, 0.9);
+}
+
+.f090-chip.active {
+  border-color: var(--f090-amber);
+  background: rgba(240, 168, 84, 0.2);
+  color: #ffdca8;
+}
+
+.f090-chip .k {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  background: rgba(200, 212, 224, 0.14);
+  color: var(--f090-amber);
+}
+
+/* F3 工程與座標診斷面板 */
+.f090-diag-panel {
+  position: fixed;
+  left: 18px;
+  bottom: 92px;
+  z-index: 20;
+  padding: 8px 12px;
+  background: rgba(8, 14, 26, 0.84);
+  border: 1px solid rgba(168, 204, 224, 0.35);
+  border-left: 3px solid #a8cce0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #dce8f5;
+  pointer-events: none;
+}
+#f090-diag-text {
+  white-space: pre;
+}
+
+/* 原稿概念圖半透明疊影比對器 (Reference Overlay Inspector) */
+.f090-ref-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.f090-ref-overlay img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+}
+
+.f090-ref-controls {
+  position: fixed;
+  top: 64px;
+  right: 18px;
+  z-index: 25;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 14px;
+  width: 310px;
+  background: rgba(10, 16, 29, 0.9);
+  border: 1px solid rgba(240, 168, 84, 0.55);
+  backdrop-filter: blur(12px);
+  font-size: 11.5px;
+}
+
+.f090-ref-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--f090-amber);
+  font-weight: 600;
+}
+
+.f090-ref-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--f090-steel);
+}
+
+.f090-ref-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--f090-amber);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 共用系統選單內部網格樣式 */
+.f090-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.f090-menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(20, 30, 48, 0.75);
+  border: 1px solid rgba(200, 212, 224, 0.25);
+  color: var(--f090-ivory);
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+}
+
+.f090-menu-btn:hover {
+  border-color: var(--f090-amber);
+  background: rgba(240, 168, 84, 0.16);
+}
+
+.f090-menu-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: rgba(240, 168, 84, 0.2);
+  color: var(--f090-amber);
+  flex: 0 0 auto;
+}
+
+.f090-spec-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--f090-ivory);
+}
+
+/* ============================================================================
+ * 補齊共用 ../../sao-vfx.js 動態注入之游標、碎裂畫布與光束提示樣式
+ * ============================================================================ */
+#sao-vfx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.sao-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: 11px;
+  margin-top: 11px;
+  z-index: 96;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.25s ease;
+}
+.sao-cursor.visible { opacity: 0.92; }
+.sao-cursor-outer {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--sao-green);
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(52, 224, 161, 0.45);
+  transition: transform 0.26s var(--ease-editorial), border-color 0.22s, box-shadow 0.22s;
+}
+.sao-cursor-inner {
+  position: absolute;
+  inset: 5px;
+  background: var(--sao-green);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px var(--sao-green);
+  transition: transform 0.26s var(--ease-editorial), background 0.22s, box-shadow 0.22s;
+}
+.sao-cursor.hovering .sao-cursor-outer {
+  border-color: var(--sao-amber);
+  transform: rotate(135deg) scale(1.22);
+  box-shadow: 0 0 16px var(--sao-amber-glow);
+}
+.sao-cursor.hovering .sao-cursor-inner {
+  background: var(--sao-amber);
+  transform: rotate(135deg) scale(0.82);
+  box-shadow: 0 0 12px var(--sao-amber);
+}
+.sao-cursor.ruby .sao-cursor-outer {
+  border-color: var(--ruby-bright);
+  box-shadow: 0 0 18px rgba(217, 75, 95, 0.72);
+}
+.sao-cursor.ruby .sao-cursor-inner {
+  background: var(--ruby-bright);
+  box-shadow: 0 0 12px var(--ruby-bright);
+}
+
+.sao-sys-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%) scaleX(0.35);
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 22px;
+  background: rgba(12, 20, 35, 0.88);
+  border-top: 1px solid rgba(240, 168, 84, 0.75);
+  border-bottom: 1px solid rgba(240, 168, 84, 0.75);
+  color: var(--f090-ivory);
+  font-size: 12.5px;
+  letter-spacing: 0.1em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.32s var(--ease-editorial);
+}
+.sao-sys-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1);
+}
+.sao-sys-toast.ruby {
+  border-color: var(--ruby-bright);
+}
+.sao-sys-toast .toast-gem {
+  width: 7px;
+  height: 7px;
+  background: var(--sao-amber);
+  transform: rotate(45deg);
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  .sao-cursor { display: none; }
+  .f090-hud-top-right { max-width: 48vw; }
+}

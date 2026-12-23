@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "id": "alchemy-success",
+  "title": "成功",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.55,
+  "gain": 0.886674,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0,
+      "duration": 0.162,
+      "frequency": {
+        "from": 659,
+        "to": 659,
+        "curve": "exponential"
+      },
+      "gain": 0.35,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0675,
+        "sustain": 0.32,
+        "release": 0.057857
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.094,
+      "duration": 0.183,
+      "frequency": {
+        "from": 988,
+        "to": 988,
+        "curve": "exponential"
+      },
+      "gain": 0.35,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.07625,
+        "sustain": 0.32,
+        "release": 0.065357
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.195,
+      "duration": 0.253,
+      "frequency": {
+        "from": 1318,
+        "to": 1318,
+        "curve": "exponential"
+      },
+      "gain": 0.33,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.105417,
+        "sustain": 0.32,
+        "release": 0.090357
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.198,
+      "duration": 0.185,
+      "frequency": {
+        "from": 1977,
+        "to": 1977,
+        "curve": "exponential"
+      },
+      "gain": 0.1,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.077083,
+        "sustain": 0.32,
+        "release": 0.066071
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "footstep-snow-3",
+  "title": "雪地腳步三",
+  "purpose": "活動限定・雪地步行",
+  "description": "活動限定：深雪吸壓後有細碎雪粒滑落。",
+  "original": true,
+  "event": "winter-lantern-festival",
+  "category": "footstep",
+  "duration": 0.30,
+  "gain": 0.31,
+  "stackable": true,
+  "mix": { "lowpassHz": 3400, "echo": { "delayMs": 60, "feedback": 0.08, "mix": 0.04 }, "targetLoudnessDb": -24 },
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0, "duration": 0.16,
+      "frequency": { "from": 120, "to": 52, "curve": "exponential" }, "gain": 0.26,
+      "envelope": { "attack": 0.008, "decay": 0.06, "sustain": 0.12, "release": 0.08 },
+      "filter": { "type": "lowpass", "from": 650, "to": 260, "q": 0.8 }
+    },
+    {
+      "source": "noise", "start": 0.05, "duration": 0.18,
+      "frequency": { "from": 2000, "to": 780, "curve": "linear" }, "gain": 0.22,
+      "envelope": { "attack": 0.008, "decay": 0.065, "sustain": 0.08, "release": 0.06 },
+      "filter": { "type": "bandpass", "from": 2600, "to": 1100, "q": 1.5 }
+    }
+  ]
+}

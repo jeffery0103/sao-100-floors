@@ -17,7 +17,7 @@
 
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getFloor15Height, extractGlbInstancedAsset } from './world-assets.js';
+import { getFloor15Height, extractGlbInstancedAsset, extractFloor15InstancedModel } from './world-assets.js';
 
 // Deterministic seeded PRNG (Mulberry32) so biome layouts are repeatable & stratified
 function createSeededRng(seed = 15015) {
@@ -78,17 +78,38 @@ const NICHE_COORDS = [
   [-44, -78], [-45, 6], [-44, 92], [45, -48]
 ];
 
+function isNearSteepDrop(x, z, r = 4.2, maxDiff = 2.2) {
+  const cy = getFloor15Height(x, z);
+  const h1 = getFloor15Height(x + r, z);
+  const h2 = getFloor15Height(x - r, z);
+  const h3 = getFloor15Height(x, z + r);
+  const h4 = getFloor15Height(x, z - r);
+  return (Math.max(cy, h1, h2, h3, h4) - Math.min(cy, h1, h2, h3, h4)) > maxDiff;
+}
+
 /** Semantic exclusion mask: keeps roads, ramps, bridges, cableway, safe-zone town decks & landmarks clear */
 function isExcludedPlacement(x, z, allowShore = false) {
   const rad = Math.hypot(x, z);
-  if (rad > 194) return true;
+  if (rad > 322) return true;
 
-  // 1. Brinehold Main Town Plaza & Buildings (+32m West Plateau)
-  if (x > -140 && x < -50 && z > -46 && z < 50) return true;
+  // 1. Brinehold Main Town Plaza & Buildings (+32m West Plateau, extended south to clear cliff rim)
+  if (x > -140 && x < -50 && z > -46 && z < 60) return true;
   // 2. East Saltledge Village, Caravan Hall, Smokehouse & Salt Pans (+28m East)
-  if (x > 50 && x < 96 && z > -24 && z < 26) return true;
-  // 3. North Anchorpost Vanguard Base (+22m)
-  if (Math.hypot(x - 44, z + 124) < 23) return true;
+  if (x > 50 && x < 96 && z > -24 && z < 36) return true;
+  // 2b. Outer Circular Disc Towns, Markets, Windmills, Ruins & Roads (R<=320m)
+  if (Math.hypot(x + 198, z) < 42) return true;
+  if (Math.hypot(x + 258, z + 36) < 22) return true;
+  if (Math.hypot(x + 285, z - 34) < 16) return true;
+  if (Math.hypot(x + 170, z + 135) < 30) return true;
+  if (Math.hypot(x + 115, z + 212) < 28) return true;
+  if (Math.hypot(x + 195, z - 165) < 34) return true;
+  if (Math.hypot(x - 216, z - 10) < 44) return true;
+  if (Math.hypot(x - 166, z + 144) < 30) return true;
+  if (Math.hypot(x - 166, z - 144) < 30) return true;
+  if (Math.hypot(x - 225, z - 212) < 20) return true;
+  if (Math.hypot(x, z - 212) < 20) return true;
+  // 3. North Anchorpost Vanguard Base (+22m shifted cleanly east of Ramp C)
+  if (Math.hypot(x - 48.5, z + 121.0) < 18) return true;
   // 4. East Cliffline Timber Catwalk, Spawn Platform (x=78, z=-64) & Suspension Bridge Corridor
   if (x >= 64 && x <= 86 && z <= -28 && z >= -122) return true;
   // 5. Main Triple Suspension Cableway Corridor & Stations
@@ -450,7 +471,7 @@ function buildSeabirdGeo() {
 /* ============================================================================
  * MAIN FLOOR 015 ECOLOGY SYSTEM BUILDER
  * ============================================================================ */
-export function buildFloor15Ecology(scene, mats) {
+export function buildFloor15Ecology(scene, mats, { addCircleCollider = null } = {}) {
   const rng = createSeededRng(15015);
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
@@ -511,8 +532,8 @@ export function buildFloor15Ecology(scene, mats) {
       const y = getFloor15Height(x, z);
       const slope = sampleSlope(x, z);
 
-      // Coastal pines on highland ridges, East Cliffline leeward slopes & outer canyon rim
-      if (y >= 19.5 && y <= 46.0 && slope < 0.36 && pineList.length < 115) {
+      // Coastal pines on flat highland ridges (never on steep cliff rims!)
+      if (y >= 19.5 && y <= 46.0 && slope < 0.14 && !isNearSteepDrop(x, z, 4.2, 2.2) && pineList.length < 115) {
         // Favor cliffline east slopes & rim ridges with natural clumping
         const cluster = Math.sin(x * 0.045) * Math.cos(z * 0.045);
         if (cluster > -0.25 && rng() < 0.56) {
@@ -526,7 +547,7 @@ export function buildFloor15Ecology(scene, mats) {
         }
       }
       // Coastal cliff shrubs on windward ridges & sloped terraces
-      if (y >= 14.0 && y <= 44.0 && slope < 0.48 && shrubList.length < 170) {
+      if (y >= 14.0 && y <= 44.0 && slope < 0.26 && shrubList.length < 170) {
         if (rng() < 0.42) {
           const sc = 0.68 + rng() * 0.85;
           shrubList.push({
@@ -580,14 +601,14 @@ export function buildFloor15Ecology(scene, mats) {
       const slope = sampleSlope(x, z);
       const absX = Math.abs(x);
 
-      // Columnar basalt reef clusters hugging canyon cliff bases & scattered tidal shoals
-      if (y >= -0.2 && y <= 7.5 && (absX > 22 || Math.hypot(x, z - 54) < 30) && reefList.length < 140) {
+      // Columnar basalt reef clusters grounded strictly on flat tidal shoals (never floating on vertical cliff slopes!)
+      if (y >= -0.2 && y <= 2.2 && slope < 0.28 && (absX > 22 || Math.hypot(x, z - 54) < 30) && reefList.length < 140) {
         if (rng() < 0.46) {
-          const sc = 0.65 + rng() * 1.05;
+          const sc = 0.65 + rng() * 0.95;
           reefList.push({
-            x, y: y - 0.22, z,
+            x, y: y - 0.30, z,
             ry: rng() * Math.PI * 2,
-            sx: sc, sy: sc * (0.75 + rng() * 0.65), sz: sc
+            sx: sc, sy: sc * (0.72 + rng() * 0.55), sz: sc
           });
         }
       }
@@ -603,6 +624,21 @@ export function buildFloor15Ecology(scene, mats) {
         }
       }
     }
+  }
+  // Natural basalt reef clusters ringing South Bell-Buoy Atoll [0, 212] (0 extra DC!)
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+    const rad = 14.0 + rng() * 8.0;
+    const rx = Math.cos(ang) * rad;
+    const rz = 212 + Math.sin(ang) * rad;
+    if (Math.abs(rx) < 5.0 && rz < 212) continue; // keep causeway clear
+    const ry = getFloor15Height(rx, rz);
+    const sc = 0.85 + rng() * 0.75;
+    reefList.push({
+      x: rx, y: ry - 0.32, z: rz,
+      ry: rng() * Math.PI * 2,
+      sx: sc, sy: sc * (0.78 + rng() * 0.48), sz: sc
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -743,6 +779,22 @@ export function buildFloor15Ecology(scene, mats) {
     }
   });
 
+  // Solid colliders for coastal pines, basalt reef clusters, and driftwood so player never clips through!
+  if (addCircleCollider) {
+    for (let i = 0; i < pineList.length; i++) {
+      const p = pineList[i];
+      addCircleCollider(p.x, p.z, 0.56 * p.sx, p.y - 1.0, p.y + 8.5 * p.sy);
+    }
+    for (let i = 0; i < reefList.length; i++) {
+      const r = reefList[i];
+      addCircleCollider(r.x, r.z, 1.18 * r.sx, r.y - 1.0, r.y + 3.4 * r.sy);
+    }
+    for (let i = 0; i < driftwoodList.length; i++) {
+      const d = driftwoodList[i];
+      addCircleCollider(d.x, d.z, 0.85 * d.sx, d.y - 1.0, d.y + 2.0);
+    }
+  }
+
   const pineTrunkIm = makeStaticInstanced(buildPineTrunkGeo(), pineTrunkMat, pineList, null, true, true, true);
   const pinePlumeIm = makeStaticInstanced(plumeGeo, pinePlumeMat, pineCardList, null, true, true, true);
   // Upgrade Coastal Pines from procedural fallback to Cycles-baked coastal_pine_baked.glb InstancedMesh (+ wind shader & uv1 aoMap)
@@ -771,7 +823,22 @@ export function buildFloor15Ecology(scene, mats) {
   const flowerIm = makeStaticInstanced(plumeGeo, flowerPlumeMat, flowerCardList, null, false, true, true);
   const reedIm = makeStaticInstanced(buildReedClumpGeo(), reedMat, reedList, [0x506844, 0x677346, 0x40593e, 0x7a784a], false, false, true);
   makeStaticInstanced(new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6), mats.wood, driftwoodList, null, false, true, true);
-  makeStaticInstanced(buildColumnarReefGeo(), reefMat, reefList, [0x78828e, 0x646e7a, 0x86909c, 0x56606b], false, true, true);
+  if (reefMat?.color) reefMat.color.setHex(0x46505c);
+  const reefFallbackIm = makeStaticInstanced(buildColumnarReefGeo(), reefMat, reefList, [0x78828e, 0x646e7a, 0x86909c, 0x56606b], false, true, true);
+  if (reefList.length > 0) {
+    extractFloor15InstancedModel('basalt_reef_cluster.glb', {
+      targetHeight: 2.0,
+      sinkY: 0.14,
+      envMapIntensity: 0.92,
+      roughnessScale: 1.05
+    }).then((asset) => {
+      if (!asset) return;
+      const reefIm = makeStaticInstanced(asset.geometry, asset.material, reefList, null, false, true, true);
+      if (reefIm && reefFallbackIm) {
+        reefFallbackIm.visible = false;
+      }
+    }).catch(() => {});
+  }
   const seaweedIm = makeStaticInstanced(buildSeaweedGeo(), seaweedMat, seaweedList, [0x204d39, 0x2b5d44, 0x1b4232, 0x346646], false, false, true);
   if (shrubIm) reflectedDetails.push(shrubIm);
   if (flowerIm) reflectedDetails.push(flowerIm);
@@ -983,7 +1050,7 @@ export function buildFloor15Ecology(scene, mats) {
   // --------------------------------------------------------------------------
   // 6. ZERO-ALLOCATION PER-FRAME UPDATE (CRABS, SEABIRDS, WIND & SALT SPRAY)
   // --------------------------------------------------------------------------
-  function update(dt, elapsed, waterY, windSpeed, playerPos, fenFactor = 0, surgeFactor = 0) {
+  function update(dt, elapsed, waterY, windSpeed, playerPos, fenFactor = 0, surgeFactor = 0, camY = 0) {
     windUniforms.uTime.value = elapsed;
     windUniforms.uWindMult.value = Math.max(0.45, windSpeed / 8.1);
 
@@ -991,33 +1058,37 @@ export function buildFloor15Ecology(scene, mats) {
     sprayUniforms.uCenter.value.copy(playerPos);
     sprayUniforms.uOpacity.value = Math.min(0.55, 0.22 + fenFactor * 0.22 + surgeFactor * 0.14 + Math.max(0, (windSpeed - 8) * 0.02));
 
-    // Update Intertidal Shore Crabs (sideways scuttling, gracefully submerged during High Tide!)
-    for (let i = 0; i < placedCrabs; i++) {
-      const cy = crabBaseY[i];
-      const submerged = waterY > cy + 0.55;
-      if (submerged) {
-        dummy.position.set(crabHomeX[i], cy - 2.0, crabHomeZ[i]);
-        dummy.scale.set(0.0001, 0.0001, 0.0001);
-        dummy.rotation.set(0, 0, 0);
-      } else {
-        const t = elapsed * crabSpeed[i] + crabPhase[i];
-        // Intermittent crab burst-and-pause scuttle motion
-        const scuttle = Math.sin(t) + 0.18 * Math.sin(t * 3.0);
-        const ang = crabAngle[i];
-        const dist = scuttle * crabRange[i];
-        const cx = crabHomeX[i] + Math.cos(ang) * dist;
-        const cz = crabHomeZ[i] + Math.sin(ang) * dist;
-        const gndY = getFloor15Height(cx, cz);
-        const bob = Math.abs(Math.sin(t * 8.0)) * 0.03;
-        dummy.position.set(cx, gndY + bob, cz);
-        // Carapace faces perpendicular to sideways travel axis!
-        dummy.rotation.set(0, -ang + Math.PI * 0.5, Math.sin(t * 9.0) * 0.06);
-        dummy.scale.setScalar(crabScale[i]);
+    // Hide 0.45m low-tide crabs while high up on town plateaus (saves ~108k tris & 1 DC!)
+    if (playerPos.y > 16 && camY > 20) {
+      crabIm.visible = false;
+    } else {
+      crabIm.visible = true;
+      // Update Intertidal Shore Crabs (sideways scuttling, gracefully submerged during High Tide!)
+      for (let i = 0; i < placedCrabs; i++) {
+        const cy = crabBaseY[i];
+        const submerged = waterY > cy + 0.55;
+        if (submerged) {
+          dummy.position.set(crabHomeX[i], cy - 2.0, crabHomeZ[i]);
+          dummy.scale.set(0.0001, 0.0001, 0.0001);
+          dummy.rotation.set(0, 0, 0);
+        } else {
+          const t = elapsed * crabSpeed[i] + crabPhase[i];
+          const scuttle = Math.sin(t) + 0.18 * Math.sin(t * 3.0);
+          const ang = crabAngle[i];
+          const dist = scuttle * crabRange[i];
+          const cx = crabHomeX[i] + Math.cos(ang) * dist;
+          const cz = crabHomeZ[i] + Math.sin(ang) * dist;
+          const gndY = getFloor15Height(cx, cz);
+          const bob = Math.abs(Math.sin(t * 8.0)) * 0.03;
+          dummy.position.set(cx, gndY + bob, cz);
+          dummy.rotation.set(0, -ang + Math.PI * 0.5, Math.sin(t * 9.0) * 0.06);
+          dummy.scale.setScalar(crabScale[i]);
+        }
+        dummy.updateMatrix();
+        crabIm.setMatrixAt(i, dummy.matrix);
       }
-      dummy.updateMatrix();
-      crabIm.setMatrixAt(i, dummy.matrix);
+      crabIm.instanceMatrix.needsUpdate = true;
     }
-    crabIm.instanceMatrix.needsUpdate = true;
 
     // Update Soaring Seabirds (smooth elliptical fjord thermal orbits + realistic banking!)
     for (let i = 0; i < BIRD_COUNT; i++) {

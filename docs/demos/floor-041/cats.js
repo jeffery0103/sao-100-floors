@@ -314,12 +314,34 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     scene.add(skin)
     return skin
   }
-  function deform(cat, mesh) {
-    const { body, legs, root } = cat,
-      geo = mesh.geometry
+  // Same area-weighted result as computeVertexNormals(), without a method call
+  // per component. Every visible cat needs this whenever its skin moves.
+  function relight(geo) {
+    const p = geo.attributes.position.array, n = geo.attributes.normal.array, ix = geo.index.array
+    n.fill(0)
+    for (let i = 0; i < ix.length; i += 3) {
+      const a = 3 * ix[i], b = 3 * ix[i + 1], c = 3 * ix[i + 2]
+      const ux = p[c] - p[b], uy = p[c + 1] - p[b + 1], uz = p[c + 2] - p[b + 2]
+      const vx = p[a] - p[b], vy = p[a + 1] - p[b + 1], vz = p[a + 2] - p[b + 2]
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
+      n[a] += x; n[a + 1] += y; n[a + 2] += z
+      n[b] += x; n[b + 1] += y; n[b + 2] += z
+      n[c] += x; n[c + 1] += y; n[c + 2] += z
+    }
+    for (let i = 0; i < n.length; i += 3) {
+      const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1
+      n[i] /= l; n[i + 1] /= l; n[i + 2] /= l
+    }
+    geo.attributes.normal.needsUpdate = true
+  }
+  function follow(mesh, root) {
     mesh.position.copy(root.position)
     mesh.rotation.copy(root.rotation)
     mesh.scale.copy(root.scale)
+  }
+  function deform(cat, mesh) {
+    const { body, legs } = cat,
+      geo = mesh.geometry
     const target = geo.attributes.position,
       bind = geo.attributes.rest
     const dy = body.position.y - 0.239,
@@ -354,7 +376,7 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
       )
     }
     target.needsUpdate = true
-    geo.computeVertexNormals()
+    relight(geo)
   }
 
   function earShell(side) {
@@ -396,7 +418,7 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
   })
   // Shape the bridge, whisker pads, cheekbones and chin directly in the facial
   // surface. All markings use the same coordinates, including the little mouth.
-  const skull = loft(108, 73, (t, a) => {
+  function headSurface(t, a) {
     const b = (t - 0.5) * pi * 0.99997,
       v = sin(b),
       r = cos(b)
@@ -412,7 +434,11 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     const forehead = 0.006 * bump(0.012, 0.042, 0.082, 0.06)
     const z = -0.118 * r * sin(a) + front * (bridge + muzzle + chin + sockets + forehead)
     return [x, y, z]
-  })
+  }
+  // The gallery and close-ups retain the full facial relief. Sample the same
+  // surface more sparsely beyond the existing whisker/eye detail cutoff.
+  const skull = loft(108, 73, headSurface)
+  const distantSkull = loft(28, 19, headSurface)
   const details = `
  vec2 cheekUV=vec2(abs(furPoint.x),furPoint.y);
  float mask=smoothstep(.032,.085,furPoint.z);
@@ -889,10 +915,7 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
   }
   const circle = Array.from({ length: sides }, (_, i) => [cos((i * 2 * pi) / sides), sin((i * 2 * pi) / sides)])
   function flex(cat, t) {
-    const { root, skin, phase, body, travel, stride } = cat
-    skin.position.copy(root.position)
-    skin.rotation.copy(root.rotation)
-    skin.scale.copy(root.scale)
+    const { skin, phase, body, travel, stride } = cat
     const geo = skin.geometry,
       attr = geo.attributes.position
     let n = 0
@@ -938,7 +961,7 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
       }
     }
     attr.needsUpdate = true
-    geo.computeVertexNormals()
+    relight(geo)
   }
   const shadeMap = new T.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false })
   const contact = new T.InstancedMesh(
@@ -1019,6 +1042,14 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     mesh.setColorAt(0, parts[0].c)
     scene.add(mesh)
     batch.mesh = mesh
+    if(g===skull){
+      const distant=new T.InstancedMesh(distantSkull,mat,parts.length)
+      distant.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      distant.frustumCulled=false
+      distant.setColorAt(0,parts[0].c)
+      scene.add(distant)
+      batch.distant=distant
+    }
   }
   let time = 0, then = 0
   function animateCats(t) {
@@ -1152,7 +1183,16 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     vp = new T.Matrix4(),
     bounds = new T.Sphere(new V(), 0.73)
   const pad = new T.Object3D()
+  function finishBatch(mesh){
+    mesh.visible=mesh.count>0
+    if(mesh.visible) mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
+  }
+  // Refresh a pose as often as its movement can be seen. The cat itself still
+  // travels every frame. At 30 m a whole cat is about 15 pixels tall.
+  let frame = 0
+  const poseInterval = metres => metres < 10 ? 1 : metres < 20 ? 2 : metres < 40 ? 4 : metres < 80 ? 10 : 30
   function syncHerd(only) {
+    frame++
     butterflies.count = 0
     if (only === undefined) {
       cam.updateMatrixWorld()
@@ -1169,11 +1209,23 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
       if (close && !cat.detailed) cat.detailed = bodyMesh(cat, detailed)
       if (cat.detailed) cat.detailed.visible = close
       cat.far.visible = cat.visible && !close
-      if (!cat.visible) continue
+      if (!cat.visible) { cat.posed = null; continue }
       if (cat.act === 'pounce') flutter(cat)
-      deform(cat, close ? cat.detailed : cat.far)
+      const mesh = close ? cat.detailed : cat.far
+      follow(mesh, root)
+      follow(skin, root)
       root.updateMatrixWorld()
-      flex(cat, time)
+      const interval = only === undefined ? poseInterval(cam.position.distanceTo(bounds.center)) : 1
+      // Stagger distant cats, but never show a stale skin on entry or a swap.
+      if (cat.posed !== mesh || frame - cat.posedAt >= interval) {
+        const late = cat.posed === mesh && interval > 1 && (frame + cat.i) % interval && frame - cat.posedAt < 2 * interval
+        if (!late) {
+          deform(cat, mesh)
+          flex(cat, time)
+          cat.posed = mesh
+          cat.posedAt = frame
+        }
+      }
       if (!cat.distant && !cat.jump)
         for (const leg of legs) {
           pad.position.setFromMatrixPosition(leg.paw.matrixWorld)
@@ -1187,16 +1239,17 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     butterflies.instanceMatrix.needsUpdate = butterflies.count > 0
     contact.count = pads
     contact.instanceMatrix.needsUpdate = true
-    for (const { mesh, parts } of batches.values()) {
-      let n = 0
+    for (const { mesh, parts, distant } of batches.values()) {
+      mesh.count=0
+      if(distant) distant.count=0
       for (const { o, c, id, near } of parts) {
         if (!cats[id].visible || (near && cats[id].distant)) continue
-        mesh.setMatrixAt(n, o.matrixWorld)
-        mesh.setColorAt(n++, c)
+        const target=distant && cats[id].distant ? distant : mesh
+        target.setMatrixAt(target.count, o.matrixWorld)
+        target.setColorAt(target.count++, c)
       }
-      mesh.visible = n > 0
-      mesh.count = n
-      if (n) mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = true
+      finishBatch(mesh)
+      if(distant) finishBatch(distant)
     }
   }
   return { cats, animateCats, syncHerd, previewCat, cueJump }

@@ -5,11 +5,20 @@ version: "v0.6"
 title_zh: "鹽蝕的銘文拓本與 11:58 的懷錶"
 title_en: "The Salt-Etched Rubbing & The 11:58 Pocket Watch"
 type: "side_quest_state_machine"
-recommended_level: "76-78"
+recommended_level: 77 # 原建議區間 76-78（見正文觸發說明與備註）
+recommended_level_range: "76-78"
 prerequisites:
 - "完成基礎線《霧角鐘聲下的護航委託》"
 - "潮汐時間窗口：T+38m 至 T+52m（漲潮濃霧期）"
 - "地點：西礁柱廊哨站"
+world_flags_set:
+- "flag_f058_kagami_mizu_rubbing"
+- "flag_f058_red_guild_hostile"
+- "flag_f058_auctioneer_trust"
+- "flag_f058_blade_status"
+- "flag_f058_kagami_mizu_loaned"
+- "flag_f058_kyle_pocket_watch_returned"
+- "cross_floor_hint_next"
 world_flags_affected:
 - "flag_f058_kagami_mizu_rubbing"
 - "flag_f058_red_guild_hostile"
@@ -32,6 +41,7 @@ ai_assisted: true
 - **【合】三方抉擇與鐘樓修復**：玩家於此時趕抵西礁柱廊哨站，在「灰隼」凱爾、拍賣官維克多與得標隊伍之間做出不可逆抉擇，並在事後尋回 `11:58` 懷錶與校準鐘樓排水閥門。
 
 ## 1. 觸發條件與感官現場（Trigger & Sensory Anchor）
+- **建議等級備註**：原建議等級區間 `76–78`（Frontmatter `recommended_level: 77` 為中位整數）。
 - **觸發條件**：完成《霧角鐘聲下的護航委託》後，於 90 分鐘潮汐週期的 `T+38m` 至 `T+52m`（漲潮濃霧期）抵達**西礁柱廊哨站**與情報販子「灰隼」凱爾對話。
 - **五感現場**：漲潮瞬間，刺鼻的海鹽鐵鏽腥味隨 `2.0 公尺` 高的平流低霧漫過腳踝，濕滑白石地磚產生約 `0.4 公尺` 側滑慣性；遠方中央神殿鐘樓傳來每 15 秒一次的失調減五度低頻共鳴，震得護手金屬微微發麻。
 

@@ -1,4 +1,10 @@
+import {bakeBuilding} from './materials/building.js'
+import { propFinish } from './materials/workshop.js'
+import { isLamp } from './materials/palette.js'
+import {harbour,market as paintMarket,tide,stalls} from './signage.js'
+import {createDetail,edges} from '../detail.js'
 import { vineyard } from './vegetation/vines.js'
+import { lavenderMaterial, lavenderShape } from './vegetation/lavender.js'
 import { cups, bottles } from './tableware.js'
 import { expansionExhibits, modelTools } from './expansion.js'
 import { fruits } from './fruit.js'
@@ -14,6 +20,7 @@ import { plantSprays } from './vegetation/sprays.js'
 import { townKit } from './town.js'
 import { quayKit } from './maritime/quay.js'
 import { boatKit } from '../fleet.js'
+import { rounder } from './rounds.js'
 
 function exhibit(category) {
   return (id,name,en,draw,forms=['標準']) => ({category,id,name,en,draw,forms})
@@ -35,13 +42,19 @@ export const catalogue = [
   architecture('rail','鑄鐵欄杆','Cast iron railing',({town})=>town.railing(0,0,0,2.84)),
   architecture('wall','花園矮牆','Garden wall',({town})=>town.gardenWall(0,0,4,1.05)),
   architecture('paving','石灰岩地磚','Limestone paving',({paving})=>paving()),
-  street('lamp','海港街燈','Harbour lamp',({kit})=>streetLamp(kit)(0,0,0)),
+  street('rock','海岸岩石','Coastal rock',({kit})=>kit.obj.detail.rock(0,0,0,1.6,.9,.32,0xbda796)),
+  street('lamp','海港路燈・街燈','Harbour lamp',({kit})=>streetLamp(kit)(0,0,0)),
   street('wall-lamp','黃銅壁燈','Wall lantern',({town})=>town.wallLamp(0,0,0)),
   street('chime','玻璃風鈴','Glass chime',({quay})=>quay.chime(0,0,0,1)),
   street('lights','港灣燈串','Festoon lights',({town})=>town.swags([-3,1,0],[3,1,0],.65,16,true)),
   street('bench','海濱長椅','Waterfront bench',({town})=>town.bench(0)),
+  street('port-sign','港口與潮汐牌','Port and tide signs',({town},f)=>{
+    if(f<2) town.plaque(0,0,0,2.38,.632,c=>harbour(c,f===1))
+    else town.plaque(0,0,0,1.59,.54,c=>tide(c,f===2?'WEST QUAY':'EAST CAPE'))
+  },['白貓港','永夏碼頭','西碼頭','東岬']),
+  street('stall-sign','市集招牌','Market signs',({town},f)=>town.plaque(0,0,0,1.38,.48,c=>paintMarket(c,f)),stalls.map(s=>s[0])),
   cafe('cat-sign','貓咪招牌','Cat sign',({town})=>town.catSign()),
-  cafe('plaque','店名牌','Café plaque',({town})=>town.plaque(0,0,0,2.75,.62,'Café des Chats','Pâtisserie  ·  041')),
+  cafe('plaque','店名牌','Café plaque',({town})=>town.plaque(0,0,0,2.75,.62)),
   cafe('menu','菜單牌','Menu board',({town},f)=>f?town.coffeeMenu():town.menu(),['立式','掛牆']),
   cafe('terrace','露天雅座','Terrace setting',({town})=>town.terrace(0)),
   cafe('parasol','條紋陽傘','Striped parasol',({town})=>town.parasol(0)),
@@ -71,11 +84,17 @@ export const catalogue = [
     kit.rod([0,1.03,-1.2],[0,1.03,1.2],.048,0x714433)
     for(let i=0;i<2;i++)row.vine(0,0,i*1.2-.6,0,i)
   }),
-  garden('lavender','薰衣草','Lavender',({kit})=>vineyard(kit).lavender(0,0,0,1,0)),
+  garden('lavender','薰衣草','Lavender',({kit})=>kit.mesh(lavenderShape(0),lavenderMaterial(),0,0,0)),
   ...expansionExhibits,
 ]
 
 // Links reference the same exhibits, so a component can be inspected in isolation.
+export function isBuilding(id){
+  const entry=catalogue.find(a=>a.id===id)
+  return ['建築','九區地標','海岸建築','山谷鐵路'].includes(entry?.category) && !['tram','falls'].includes(id)
+    || id==='parasol' || id==='terrace'
+}
+
 export const components = {
   cafe: ['arch','column','window','balcony','rail','flowers','pot','wall-lamp','lights',
     'cat-sign','plaque','menu','terrace','pendant','counter','table','parasol','chair','tart','mug','pastry','bottle'],
@@ -103,6 +122,7 @@ export function previewLibrary(surfaces, limestone) {
   const getTree = treeLibrary(), cache = new Map()
   const cube = new T.BoxGeometry(), sphere = new T.SphereGeometry(1,12,9)
   const cylinder = new T.CylinderGeometry(1,1,1,16), cone = new T.ConeGeometry(1,1,16)
+  const round = rounder([sphere,cylinder,cone])
   const materials = new Map()
   const texture = (n,paint) => {
     const c = document.createElement('canvas')
@@ -114,16 +134,21 @@ export function previewLibrary(surfaces, limestone) {
   }
   const tools = modelTools(T, texture)
   const stone = new T.MeshStandardMaterial({map:limestone,roughness:.68,bumpMap:limestone,bumpScale:1.6})
-  function finish(color, food=false) {
-    const key=food ? 'food-'+color : color
+  stone.onBeforeCompile=sh=>propFinish(sh,12,stone.color)
+  function finish(color, food=false, kind=0) {
+    const key=[color,food,kind].join('/')
     if (!materials.has(key)) {
-      const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039].includes(color)
-      const glass = [0xffde91,0xffdf8a,0xffe6a2].includes(color)
+      const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039,0xf0b858,0xac6a34].includes(color)
+      const glass = isLamp(color)
       const mat = new T.MeshStandardMaterial({
-        color, side:T.DoubleSide, roughness:metal ? .39 : .73, metalness:metal ? .37 : 0,
+        color, side:T.DoubleSide, roughness:metal ? .3 : .73, metalness:metal ? .8 : 0,
         emissive:glass?0xffab42:0, emissiveIntensity:.55,
       })
-      if (!food) mat.onBeforeCompile = sh => surfaces.apply(sh,mat.color)
+      mat.customProgramCacheKey=()=>food?'profile':'town'
+      mat.onBeforeCompile = sh => {
+        if (!food) surfaces.apply(sh,mat.color)
+        propFinish(sh,glass?4:kind,mat.color)
+      }
       materials.set(key,mat)
     }
     return materials.get(key)
@@ -137,13 +162,18 @@ export function previewLibrary(surfaces, limestone) {
       return new T.Mesh(geometry,material)
     }
     const group = new T.Group()
+    const detail=Object.hasOwn(edges,id) ? createDetail(group) : null
+    const parts=[]
+    const trim=new T.MeshStandardMaterial({roughness:.75})
+    obj.detail=detail
     const food=['fruit','produce','tart','pastry','bread','bottle','mug','trade-sign','vine','grapes','lavender'].includes(id)
     function obj(g,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
-      const mesh = new T.Mesh(g,finish(color,food || g.userData.smoothFinish))
+      const mesh = new T.Mesh(g,finish(color,food || g.userData.smoothFinish, g.userData.workshop))
       mesh.position.set(x,y,z)
       mesh.scale.set(w,h,d)
       mesh.rotation.set(rx,ry,rz)
-      group.add(mesh)
+      if(obj.house) parts.push([obj.house,mesh,g===cube])
+      else group.add(mesh)
       return mesh
     }
     const box = (...a) => obj(cube,...a), ball = (...a) => obj(sphere,...a)
@@ -172,6 +202,17 @@ export function previewLibrary(surfaces, limestone) {
       group.add(o)
       return o
     }
+    // Judge each piece against the exhibit: a bead on a cup fills the view, the
+    // same bead on the café does not. Houses keep their budgeted scene cuts.
+    function smooth() {
+      const size = new T.Box3().setFromObject(group).getSize(new T.Vector3())
+      const span = Math.max(size.x,size.y,size.z)
+      group.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh) return
+        const r = Math.max(o.scale.x,o.scale.z)
+        o.geometry = round(o.geometry,Math.max(r,4*r/span))
+      })
+    }
     // Ring and barrel builders normally append their faces to the coast mesh.
     const faces = new Map()
     function face(id,color,a,b,c,d) {
@@ -187,12 +228,42 @@ export function previewLibrary(surfaces, limestone) {
     const boats = ['skiff','sail'].includes(id) ? boatKit({T,scene:group,twilight:{value:0}}) : null
     const paving = () => mesh(new T.BoxGeometry(3.2,.1,3.2),stone,0,0,0)
     catalogue.find(entry=>entry.id===id).draw({kit,gear,town,quay,boats,group,paving,tools,trees:getTree},form)
+    smooth()
+    if(detail){
+      for(const [house,mesh,box] of parts){
+        mesh.updateMatrix()
+        detail.trim(house,mesh.geometry,box,trim,mesh.matrix,mesh.material.color)
+      }
+      detail.update({position:new T.Vector3()},lod)
+    }
     for (const [color,{positions,uv}] of faces) {
       const g = new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       g.computeVertexNormals()
       mesh(g,finish(color),0,0,0)
+    }
+    if(isBuilding(id)){
+      const surfaces=[]
+      group.traverse(o=>{
+        if(!o.isMesh || !o.material.isMeshStandardMaterial && !o.material.isMeshPhongMaterial) return
+        const g=o.geometry
+        if(g.type==='BoxGeometry' && o.isInstancedMesh){
+          o.geometry=g.clone()
+          o.geometry.userData={...g.userData,structure:'instances'}
+        }else if(['CylinderGeometry','ConeGeometry','SphereGeometry'].includes(g.type) &&
+                  !o.isInstancedMesh && Math.max(o.scale.x,o.scale.z)>.085 && o.scale.length()>.35){
+          o.geometry=g.clone()
+          o.geometry.userData={...g.userData,structure:'round'}
+        }else if(g.type==='BoxGeometry' && !o.isInstancedMesh && o.scale.length()>.33){
+          o.geometry=g.clone()
+          o.geometry.userData={...g.userData,structure:'box'}
+        }else if(g.userData.structure==='cloth' || g.userData.structure==='roof' || g.userData.structure==='arch'){
+          o.geometry=g.clone()
+        }
+        if(o.geometry.userData.structure) surfaces.push(o)
+      })
+      group.userData.albedo=bakeBuilding(surfaces,1024)
     }
     return group
   }
@@ -211,7 +282,7 @@ export function previewLibrary(surfaces, limestone) {
       if (o.isInstancedMesh) o.computeBoundingBox()
       else o.geometry.computeBoundingBox()
       bounds.expandByObject(o)
-      triangles += (o.geometry.index ?? o.geometry.attributes.position).count/3 * (o.isInstancedMesh ? o.count : 1)
+      triangles += Math.min(o.geometry.drawRange.count,(o.geometry.index ?? o.geometry.attributes.position).count)/3*(o.isInstancedMesh ? o.count : 1) * (o.isInstancedMesh ? o.count : 1)
     })
     return {model:catModel, size:bounds.getSize(new T.Vector3()), triangles, pose}
   }
@@ -221,12 +292,13 @@ export function previewLibrary(surfaces, limestone) {
     if (!cache.has(key)) {
       const model = new T.Group()
       model.add(build(id,form,lod))
+      model.userData.albedo=model.children[0].userData.albedo
       let triangles = 0
       model.traverse(o => {
         if (!o.isMesh) return
         o.castShadow = true
         o.receiveShadow = !species[id]
-        triangles += (o.geometry.index ?? o.geometry.attributes.position).count/3
+        triangles += Math.min(o.geometry.drawRange.count,(o.geometry.index ?? o.geometry.attributes.position).count)/3*(o.isInstancedMesh ? o.count : 1)
       })
       const bounds = new T.Box3().setFromObject(model)
       const size = bounds.getSize(new T.Vector3())

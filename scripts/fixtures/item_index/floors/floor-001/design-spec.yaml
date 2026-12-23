@@ -1,0 +1,7 @@
+boss:
+  la_item: {item_id: "item-f001-iron-sword", name_zh: "鐵劍", category: "weapon"}
+shop:
+  - item_id: "item-heal-crystal"
+    price_col: 100
+  - item_id: "item-f001-ghost-key"
+    price_col: 5

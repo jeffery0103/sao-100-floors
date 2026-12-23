@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "lantern-light",
+  "title": "燈籠點亮",
+  "purpose": "冬夜燈會活動限定・點亮燈籠",
+  "description": "活動限定：火芯啟動的柔和紙燈亮起，伴隨兩層暖鈴泛音。",
+  "original": true,
+  "event": "winter-lantern-festival",
+  "category": "story",
+  "duration": 0.62,
+  "gain": 0.38,
+  "stackable": false,
+  "mix": { "lowpassHz": 6200, "echo": { "delayMs": 95, "feedback": 0.12, "mix": 0.08 }, "targetLoudnessDb": -18 },
+  "layers": [
+    {
+      "source": "noise", "start": 0, "duration": 0.16,
+      "frequency": { "from": 650, "to": 1200, "curve": "linear" }, "gain": 0.12,
+      "envelope": { "attack": 0.015, "decay": 0.06, "sustain": 0.12, "release": 0.08 },
+      "filter": { "type": "bandpass", "from": 1800, "to": 2600, "q": 1.2 }
+    },
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0.08, "duration": 0.32,
+      "frequency": { "from": 440, "to": 660, "curve": "exponential" }, "gain": 0.28,
+      "envelope": { "attack": 0.008, "decay": 0.10, "sustain": 0.22, "release": 0.16 },
+      "filter": { "type": "lowpass", "from": 5600, "to": 3200, "q": 0.8 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.16, "duration": 0.24,
+      "frequency": { "from": 660, "to": 880, "curve": "linear" }, "gain": 0.18,
+      "envelope": { "attack": 0.008, "decay": 0.08, "sustain": 0.16, "release": 0.14 },
+      "filter": { "type": "lowpass", "from": 4800, "to": 2800, "q": 0.9 }
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-embrace",
+ "title": "花眠之擁前兆",
+ "purpose": "花眠之擁前兆",
+ "original": true,
+ "duration": 1.48,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 1.45,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.143,
+   "envelope": {
+    "attack": 0.363,
+    "decay": 0.435,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 180,
+    "to": 900,
+    "q": 1.4
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 1.4,
+   "frequency": {
+    "from": 262,
+    "to": 196.5,
+    "curve": "exponential"
+   },
+   "gain": 0.03,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.49,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0.3,
+   "duration": 1.1,
+   "frequency": {
+    "from": 311,
+    "to": 233.25,
+    "curve": "exponential"
+   },
+   "gain": 0.03,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.385,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0.6,
+   "duration": 0.8,
+   "frequency": {
+    "from": 392,
+    "to": 294,
+    "curve": "exponential"
+   },
+   "gain": 0.03,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.28,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

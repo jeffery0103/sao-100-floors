@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "cook-burn",
+  "title": "焦煳",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.41,
+  "gain": 0.437159,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.295,
+      "frequency": {
+        "from": 4600,
+        "to": 2200,
+        "curve": "exponential"
+      },
+      "gain": 0.75,
+      "envelope": {
+        "attack": 0.07375,
+        "decay": 0.122917,
+        "sustain": 0.58,
+        "release": 0.105357
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 4600,
+        "to": 2200,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.068,
+      "duration": 0.055,
+      "frequency": {
+        "from": 2600,
+        "to": 4700,
+        "curve": "exponential"
+      },
+      "gain": 0.95,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.022917,
+        "sustain": 0.32,
+        "release": 0.019643
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 2600,
+        "to": 4700,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.096,
+      "duration": 0.16,
+      "frequency": {
+        "from": 680,
+        "to": 425,
+        "curve": "exponential"
+      },
+      "gain": 0.27,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.066667,
+        "sustain": 0.32,
+        "release": 0.057143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.22,
+      "duration": 0.125,
+      "frequency": {
+        "from": 420,
+        "to": 310,
+        "curve": "exponential"
+      },
+      "gain": 0.23,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.052083,
+        "sustain": 0.32,
+        "release": 0.044643
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "cobble_2k": {
+    "source": "Poly Haven (CC0 1.0 Universal)",
+    "id": "cobblestone_floor_02",
+    "resolution": "2048x2048",
+    "maps": {
+      "diff": "cobble_2k_diff.webp",
+      "nor": "cobble_2k_nor.webp",
+      "hra": "cobble_2k_hra.webp (R=Displacement, G=Roughness, B=AO)"
+    },
+    "size_kb": {
+      "diff": 726.8,
+      "nor": 463.5,
+      "hra": 300.4
+    }
+  },
+  "snow_2k": {
+    "source": "Poly Haven (CC0 1.0 Universal)",
+    "id": "snow_02",
+    "resolution": "2048x2048",
+    "maps": {
+      "diff": "snow_2k_diff.webp",
+      "nor": "snow_2k_nor.webp",
+      "hra": "snow_2k_hra.webp (R=Displacement, G=Roughness, B=AO)"
+    },
+    "size_kb": {
+      "diff": 361.5,
+      "nor": 1519.7,
+      "hra": 120.9
+    }
+  },
+  "mud_2k": {
+    "source": "Poly Haven (CC0 1.0 Universal)",
+    "id": "brown_mud_02",
+    "resolution": "2048x2048",
+    "maps": {
+      "diff": "mud_2k_diff.webp",
+      "nor": "mud_2k_nor.webp",
+      "hra": "mud_2k_hra.webp (R=Displacement, G=Roughness, B=AO)"
+    },
+    "size_kb": {
+      "diff": 852.8,
+      "nor": 1435.1,
+      "hra": 740.9
+    }
+  },
+  "stone_detail_2k": {
+    "source": "Poly Haven (CC0 1.0 Universal)",
+    "id": "concrete_rock_path",
+    "resolution": "2048x2048",
+    "maps": {
+      "diff": "stone_detail_2k_diff.webp",
+      "nor": "stone_detail_2k_nor.webp",
+      "hra": "stone_detail_2k_hra.webp (R=Displacement, G=Roughness, B=AO)"
+    },
+    "size_kb": {
+      "diff": 565.3,
+      "nor": 1394.3,
+      "hra": 7.3
+    }
+  }
+}

@@ -49,6 +49,7 @@ dialog.ac-menu::backdrop{background:radial-gradient(ellipse at center,#0f172a1c 
 .mbag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px 12px}
 .mbag>[role=group]:first-child{grid-column:1/-1;display:flex;gap:6px}.mbag>[role=group]:first-child button{flex:1;text-align:center}
 .mbag>[role=group]:nth-child(2){grid-column:1/-1;display:flex;gap:6px;align-items:center}.mbag>[role=group]:nth-child(2) button{min-height:36px}
+#bagFilter{flex:1 1 7em;min-width:5em;min-height:32px;padding:2px 8px;border:1px solid #9aa9b4;border-radius:4px;background:rgba(255,255,255,.85);color:#222;font:inherit}
 .mlist{grid-column:1;grid-row:3;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
 .mitem{display:flex;gap:4px}.mpick{flex:1;display:flex;justify-content:space-between;gap:8px}.mpick i{font-style:normal;white-space:nowrap}
 .grip{display:grid;place-items:center;width:44px;flex:none;background:#ffffffd9;border:1px solid var(--line);border-radius:2px;color:var(--cy2);touch-action:none;cursor:grab;user-select:none}
@@ -131,3 +132,19 @@ dialog.ac-menu::backdrop{background:radial-gradient(ellipse at center,#0f172a1c 
   #mapCanvas{height:auto;width:100%}
   .mbag{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) minmax(0,1fr) auto}.mlist{grid-row:3}.mdetail{grid-column:1;grid-row:4}
 }
+/* Item pictures: the frame takes the colour of the rarity (icon-data.js). */
+.ico{width:32px;height:32px;flex:none;object-fit:contain;border:2px solid var(--rc,#9fb1b8);border-radius:5px;background:#0f1d24d9;box-sizing:content-box;padding:1px}
+.ico.r-common{--rc:#9fb1b8}.ico.r-uncommon{--rc:#5fd08f}.ico.r-rare{--rc:#52b0ff}.ico.r-epic{--rc:#c78cff;box-shadow:0 0 6px #c78cff88}
+.mpick{align-items:center}.mpick span{flex:1;text-align:left}
+.ac-menu #menuBody h3 .ico{vertical-align:middle;margin-right:8px}
+.mslot{display:flex;align-items:center;gap:6px}.mslot span{flex:1}
+#quick button{display:flex;align-items:center;gap:4px}#quick button .ico{width:24px;height:24px}
+#inspect .ico{width:24px;height:24px;vertical-align:middle;margin-right:6px}
+#clueChoices .ico{width:28px;height:28px;vertical-align:middle;margin-right:8px}
+@media(max-height:520px){.ico{width:26px;height:26px}.mpick{min-height:36px}#quick button .ico{width:20px;height:20px}}
+/* The cold fog at the screen edge in the year-end cold snap; the ginger soup lowers it for a while. */
+#cold{display:none}
+.mguide{display:grid;gap:6px}.mguide [role=group]{display:flex;flex-wrap:wrap;gap:6px}.mguide h3{margin:2px 0}.mguide p{margin:1px 0;line-height:1.45}.mguide button[aria-pressed=true]{outline:2px solid #4fb7d6}@media(max-height:420px){.mguide p{font-size:13px}.mguide button{padding:4px 8px}}
+.mgear{display:grid;gap:6px}.mgear h3{margin:2px 0}.mgear p{margin:1px 0}.mgear-heroes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mgear-hero{padding:4px 8px}.mgear-slot,.mgear-piece{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px}.mgear-piece{padding:3px 0}.mgear-piece button,.mgear-slot button{padding:3px 8px}@media(max-width:700px){.mgear-heroes{grid-template-columns:1fr}}@media(max-height:420px){.mgear-hero,.mgear-slot,.mgear-piece{font-size:12px}.mgear-piece button,.mgear-slot button{padding:2px 6px}.mgear .mlist{max-height:none}}
+#clueCards:empty{display:none}.ccard{display:flex;align-items:center;gap:10px;margin:4px 0}.ccard .cframe{position:relative;flex:none}.ccard .ico{width:40px;height:40px}.ccard.big .ico{width:96px;height:96px}.ccard .plus{position:absolute;right:-4px;top:-6px;background:#4fb7d6;color:#06202b;border-radius:10px;padding:0 6px;font-size:13px;line-height:18px}.ccard.big .plus{font-size:16px;line-height:22px}.ico.ph{display:inline-flex;align-items:center;justify-content:center;color:#9fb1b8}.mgear-slot .ico,.mgear-piece .ico{width:28px;height:28px}@media(max-height:420px){.ccard .ico{width:32px;height:32px}.ccard.big .ico{width:72px;height:72px}.ccard{font-size:13px;margin:2px 0}}
+@media(max-height:510px){dialog.ac-menu.ac-menu,#window.ac-menu.ac-menu{--orb:38px;--gap:3px}.ac-menu nav button{font-size:9px}.ac-menu nav button svg{width:15px;height:15px}}

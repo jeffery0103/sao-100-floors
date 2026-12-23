@@ -17,9 +17,12 @@ export const BLOOM_LAYER = 1;
 export function createFloor15PostPipeline(renderer, scene, camera) {
   if (!renderer.capabilities.isWebGL2) return null;
 
-  const samples = Math.min(renderer.capabilities.maxSamples || 0, 4);
-  const supportsFloatMsaa = !!renderer.extensions.has('EXT_color_buffer_float');
-  const rtType = supportsFloatMsaa ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const samples = 0; // Avoid MSAA + DepthTexture incomplete FBO issues on mobile/Safari/ANGLE WebGL2 drivers
+  const supportsFloatRt = !!(
+    renderer.extensions.has('EXT_color_buffer_float') ||
+    renderer.extensions.has('EXT_color_buffer_half_float')
+  );
+  const rtType = supportsFloatRt ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const surface = new THREE.WebGLRenderTarget(2, 2, {
     type: rtType,
     samples,
@@ -27,6 +30,9 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     magFilter: THREE.LinearFilter
   });
   surface.depthTexture = new THREE.DepthTexture(2, 2, THREE.UnsignedIntType);
+
+  let broken = false;
+  let needsFboCheck = true;
 
   const light = new THREE.WebGLRenderTarget(2, 2, {
     type: rtType,
@@ -206,6 +212,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       surface.setSize(w, h);
       light.setSize(Math.max(2, Math.ceil(w / 4)), Math.max(2, Math.ceil(h / 4)));
       texel.value.set(1 / w, 1 / h);
+      needsFboCheck = true;
     }
     const p0 = camera.projectionMatrix.elements[0] || 1;
     const p5 = camera.projectionMatrix.elements[5] || 1;
@@ -249,24 +256,53 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     setSize() {
       syncTargets();
     },
+    isBroken() {
+      return broken;
+    },
     render() {
-      syncTargets();
-      const prevTone = renderer.toneMapping;
-      renderer.toneMapping = THREE.NoToneMapping;
+      if (broken) {
+        const callsBefore = renderer.info.render.calls;
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+        return renderer.info.render.calls - callsBefore;
+      }
+      try {
+        syncTargets();
+        const prevTone = renderer.toneMapping;
+        renderer.toneMapping = THREE.NoToneMapping;
 
-      const callsBeforeMain = renderer.info.render.calls;
-      renderer.setRenderTarget(surface);
-      renderer.render(scene, camera);
-      const mainDrawCalls = renderer.info.render.calls - callsBeforeMain;
+        const callsBeforeMain = renderer.info.render.calls;
+        renderer.setRenderTarget(surface);
+        if (needsFboCheck) {
+          needsFboCheck = false;
+          const gl = renderer.getContext?.();
+          if (gl && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+            broken = true;
+            renderer.toneMapping = prevTone;
+            renderer.setRenderTarget(null);
+            renderer.render(scene, camera);
+            return renderer.info.render.calls - callsBeforeMain;
+          }
+        }
+        renderer.render(scene, camera);
+        const mainDrawCalls = renderer.info.render.calls - callsBeforeMain;
 
-      renderer.setRenderTarget(light);
-      renderer.render(bloomPassObj.passScene, orthoCam);
+        renderer.setRenderTarget(light);
+        renderer.render(bloomPassObj.passScene, orthoCam);
 
-      renderer.setRenderTarget(null);
-      renderer.render(compositePassObj.passScene, orthoCam);
+        renderer.setRenderTarget(null);
+        renderer.render(compositePassObj.passScene, orthoCam);
 
-      renderer.toneMapping = prevTone;
-      return mainDrawCalls;
+        renderer.toneMapping = prevTone;
+        return mainDrawCalls;
+      } catch {
+        broken = true;
+        try {
+          renderer.setRenderTarget(null);
+          renderer.render(scene, camera);
+        } catch {}
+        return 0;
+      }
     },
     dispose() {
       surface.depthTexture?.dispose();

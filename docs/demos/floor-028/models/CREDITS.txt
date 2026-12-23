@@ -4,4 +4,12 @@ boss-sakuga-rigged.glb — 第 28 層守層 Boss「黑岩狼王・朔牙」模�
 處理（腳本 rig-sakuga.py）：gltf-transform 4 weld → simplify（約 6 萬三角面）→ 貼圖縮到 1024 → WebP；Blender 5.3 以腳本建立四足骨架（22 根骨頭）並自動計算權重（bone heat，透過體素重建的代理網格轉移），再 Meshopt 壓縮，約 935 KB。原檔不進 Git。
 動作：沒有動畫片段；由 wolf-rig.js 每幀把 wolf-body.js 的程序化步態與招式姿勢換算成骨頭變換。
 
-授權：待確認。生成時使用 Tripo 免費方案；本專案素材以 CC BY-SA 4.0 釋出，送 PR 前需由提供者確認 Tripo 的服務條款允許以 CC BY-SA 4.0 公開散布此模型。
+授權：待確認。以 Tripo 付費方案生成；本專案素材以 CC BY-SA 4.0 釋出，送 PR 前需由提供者確認 Tripo 的服務條款允許以 CC BY-SA 4.0 公開散布此模型。
+
+blood-wolf-rigged.glb、alpha-wolf-rigged.glb、red-deer-rigged.glb、notice-board.glb、guild-counter.glb、fang-monument.glb — 血狼、頭狼、赤鹿、討伐公告板、公會櫃檯、狼牙紀念碑
+
+來源：James（@clktease）以 Tripo（https://www.tripo3d.ai/）AI 生成的 3D 模型（原檔各約 8–11 MB，無骨架、無動畫）。原檔不進 Git。
+處理：gltf-transform 4 weld → simplify（約 2–3 萬三角面）→ 貼圖縮到 1024 → WebP → 擺正（頭朝 +z、腳底 y=0）；三隻動物再用 Blender 5.3 以腳本 rig-quadruped.py 綁上與朔牙相同的 22 根四足骨架（關節位置各自的 JSON，bone heat 權重經體素代理網格轉移），最後 Meshopt 壓縮。每檔約 370–500 KB。沒有使用 Tripo 的付費綁骨。
+動作：沒有動畫片段；狼由 wolf-rig.js 套 wolf-body.js 的程序化步態與攻擊姿勢，鹿由 tripo-models.js 的 deerDriver 套 animals.js 的程序化步態、低頭吃草與甩尾。
+
+授權：待確認，同上（Tripo 付費方案生成；需由提供者確認可用 CC BY-SA 4.0 公開散布）。

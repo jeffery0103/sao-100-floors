@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "forge-quench",
+  "title": "淬火",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.68,
+  "gain": 0.311861,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.42,
+      "frequency": {
+        "from": 1700,
+        "to": 4900,
+        "curve": "exponential"
+      },
+      "gain": 0.9,
+      "envelope": {
+        "attack": 0.105,
+        "decay": 0.175,
+        "sustain": 0.58,
+        "release": 0.15
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 1700,
+        "to": 4900,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "noise",
+      "start": 0.064,
+      "duration": 0.45,
+      "frequency": {
+        "from": 3950,
+        "to": 1300,
+        "curve": "exponential"
+      },
+      "gain": 0.66,
+      "envelope": {
+        "attack": 0.1125,
+        "decay": 0.1875,
+        "sustain": 0.58,
+        "release": 0.160714
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3950,
+        "to": 1300,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.001,
+      "duration": 0.16,
+      "frequency": {
+        "from": 1280,
+        "to": 670,
+        "curve": "exponential"
+      },
+      "gain": 0.14,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.066667,
+        "sustain": 0.32,
+        "release": 0.057143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.21,
+      "duration": 0.048,
+      "frequency": {
+        "from": 630,
+        "to": 1080,
+        "curve": "exponential"
+      },
+      "gain": 0.09,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.02,
+        "sustain": 0.32,
+        "release": 0.017143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

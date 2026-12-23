@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "duel",
+  "title": "岳・槍尖一線",
+  "scene": "決鬥小島・岳的決鬥",
+  "description": "以 5/4 的乾木 pulse 與低音對答製造克制競技感，主奏始終留出槍刃碰撞和腳步空間。",
+  "original": true,
+  "bpm": 112,
+  "timeSignature": [5, 4],
+  "key": { "tonic": "B", "scale": "Dorian" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 80 },
+  "instruments": {
+    "counter": {
+      "waveform": "triangle",
+      "range": [55, 88],
+      "gain": 0.16,
+      "envelope": { "attack": 0.004, "decay": 0.1, "sustain": 0.24, "release": 0.18 },
+      "filterHz": 4800
+    },
+    "low": {
+      "waveform": "sine",
+      "range": [32, 60],
+      "gain": 0.14,
+      "envelope": { "attack": 0.008, "decay": 0.13, "sustain": 0.4, "release": 0.24 },
+      "filterHz": 1700
+    },
+    "wood": {
+      "waveform": "noise",
+      "range": [36, 68],
+      "gain": 0.09,
+      "envelope": { "attack": 0.002, "decay": 0.035, "sustain": 0.04, "release": 0.05 },
+      "filterHz": 6100
+    }
+  },
+  "patterns": {
+    "counterA": [[0, 71, 0.5, 0.68], [1, 74, 0.5, 0.58], [2, 78, 0.5, 0.72], [3.25, 76, 0.5, 0.56], [4, 71, 0.5, 0.62]],
+    "counterB": [[0.5, 73, 0.5, 0.58], [1.5, 76, 0.75, 0.7], [2.75, 74, 0.5, 0.58], [3.75, 69, 0.5, 0.6]],
+    "counterC": [[0, 78, 0.5, 0.74], [1.25, 76, 0.5, 0.6], [2, 73, 0.75, 0.68], [3.5, 71, 0.5, 0.56], [4.25, 73, 0.5, 0.62]],
+    "counterD": [[0, 76, 0.5, 0.66], [0.75, 74, 0.5, 0.58], [2, 71, 0.75, 0.68], [3.25, 69, 0.5, 0.56], [4, 71, 0.75, 0.62]],
+    "lowA": [[0, 35, 0.75, 0.62], [2, 35, 0.5, 0.5], [3.5, 42, 0.75, 0.58]],
+    "lowB": [[0, 40, 0.75, 0.58], [1.5, 42, 0.5, 0.5], [3, 38, 0.75, 0.6]],
+    "lowC": [[0, 42, 0.5, 0.58], [1.25, 40, 0.75, 0.52], [3, 35, 0.75, 0.62]],
+    "woodA": [[0, 48, 0.08, 0.56], [2.5, 56, 0.08, 0.5], [4, 52, 0.08, 0.46]],
+    "woodB": [[1, 48, 0.08, 0.48], [2, 54, 0.08, 0.52], [4.5, 56, 0.08, 0.46]]
+  },
+  "voices": [
+    {
+      "instrument": "counter",
+      "sequence": ["counterA", "counterB", "counterC", "counterD", "counterA", "counterC", "counterB", "counterD", "counterC", "counterA", "counterD", "counterB", "counterA", "counterC", "counterD", "counterA"]
+    },
+    {
+      "instrument": "low",
+      "sequence": ["lowA", "lowA", "lowB", "lowC", "lowA", "lowB", "lowC", "lowA", "lowC", "lowB", "lowA", "lowB", "lowA", "lowC", "lowB", "lowA"]
+    },
+    {
+      "instrument": "wood",
+      "sequence": ["woodA", "woodB", "woodA", "woodB", "woodA", "woodA", "woodB", "woodA", "woodB", "woodA", "woodB", "woodA", "woodB", "woodA", "woodB", "woodA"]
+    }
+  ]
+}

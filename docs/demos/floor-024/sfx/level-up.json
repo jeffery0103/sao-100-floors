@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "level-up",
+  "title": "升級",
+  "purpose": "角色升級",
+  "description": "三度上行的明亮鐘音加低頻支撐，先凝聚再展開。",
+  "original": true,
+  "duration": 1.4,
+  "gain": 0.42,
+  "stackable": false,
+  "mix": { "lowpassHz": 7000, "echo": { "delayMs": 140, "feedback": 0.16, "mix": 0.11 }, "targetLoudnessDb": -18 },
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0, "duration": 0.72,
+      "frequency": { "from": 392, "to": 784, "curve": "exponential" }, "gain": 0.34,
+      "envelope": { "attack": 0.012, "decay": 0.18, "sustain": 0.5, "release": 0.3 },
+      "filter": { "type": "lowpass", "from": 7000, "to": 3800, "q": 0.8 }
+    },
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0.08, "duration": 0.86,
+      "frequency": { "from": 494, "to": 988, "curve": "linear" }, "gain": 0.28,
+      "envelope": { "attack": 0.018, "decay": 0.22, "sustain": 0.42, "release": 0.36 },
+      "filter": { "type": "lowpass", "from": 8200, "to": 5200, "q": 0.7 }
+    },
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0.48, "duration": 0.58,
+      "frequency": { "from": 98, "to": 147, "curve": "linear" }, "gain": 0.42,
+      "envelope": { "attack": 0.05, "decay": 0.18, "sustain": 0.45, "release": 0.3 },
+      "filter": { "type": "lowpass", "from": 1200, "to": 800, "q": 0.8 }
+    }
+  ]
+}

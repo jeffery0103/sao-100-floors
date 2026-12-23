@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "harbor",
+  "title": "晨曦漁港・三拍未滿",
+  "scene": "晨曦漁港",
+  "description": "以三拍撥弦與木箱短句呈現船班、裝魚和等待；主句刻意預留空拍供任務完成後補上第三聲。",
+  "original": true,
+  "bpm": 72,
+  "timeSignature": [3, 4],
+  "key": { "tonic": "A", "scale": "Mixolydian pentatonic" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 48 },
+  "mix": { "lowpassHz": 7000, "echo": { "delayMs": 150, "feedback": 0.12, "mix": 0.09, "stereo": 0.16 }, "targetLoudnessDb": -20 },
+  "instruments": {
+    "harp": {
+      "waveform": "triangle",
+      "range": [55, 84],
+      "gain": 0.15,
+      "envelope": { "attack": 0.006, "decay": 0.18, "sustain": 0.3, "release": 0.32 },
+      "filterHz": 4200
+    },
+    "hull": {
+      "waveform": "sine",
+      "range": [32, 60],
+      "gain": 0.12,
+      "envelope": { "attack": 0.01, "decay": 0.14, "sustain": 0.46, "release": 0.34 },
+      "filterHz": 1800
+    },
+    "crate": {
+      "waveform": "triangle",
+      "range": [32, 64],
+      "gain": 0.1,
+      "envelope": { "attack": 0.002, "decay": 0.05, "sustain": 0.08, "release": 0.08 },
+      "filterHz": 5600
+    }
+  },
+  "patterns": {
+    "harpA": [[0, 69, 0.5, 0.58], [0.75, 73, 0.5, 0.62], [1.5, 76, 0.75, 0.68]],
+    "harpB": [[0, 73, 0.5, 0.56], [1, 76, 0.5, 0.66], [1.75, 74, 0.75, 0.62]],
+    "harpC": [[0.25, 71, 0.5, 0.56], [1, 74, 0.75, 0.64], [2, 69, 0.5, 0.52]],
+    "harpD": [[0, 76, 0.75, 0.66], [1.25, 74, 0.5, 0.58], [2, 71, 0.75, 0.54]],
+    "hullA": [[0, 45, 1.25, 0.52], [1.5, 40, 1.25, 0.48]],
+    "hullB": [[0, 38, 1.25, 0.5], [1.5, 43, 1.25, 0.46]],
+    "hullC": [[0, 40, 1.25, 0.48], [1.5, 45, 1.25, 0.52]],
+    "crateA": [[0, 48, 0.1, 0.52], [1.5, 52, 0.1, 0.42]],
+    "crateB": [[0.5, 48, 0.1, 0.46], [2, 55, 0.1, 0.5]],
+    "crateRest": []
+  },
+  "voices": [
+    {
+      "instrument": "harp",
+      "sequence": ["harpA", "harpB", "harpC", "harpD", "harpA", "harpC", "harpB", "harpD", "harpB", "harpC", "harpA", "harpD", "harpC", "harpB", "harpD", "harpA"]
+    },
+    {
+      "instrument": "hull",
+      "sequence": ["hullA", "hullA", "hullB", "hullC", "hullA", "hullB", "hullC", "hullA", "hullB", "hullC", "hullA", "hullB", "hullC", "hullB", "hullC", "hullA"]
+    },
+    {
+      "instrument": "crate",
+      "sequence": ["crateA", "crateB", "crateRest", "crateA", "crateB", "crateA", "crateRest", "crateB", "crateA", "crateRest", "crateB", "crateA", "crateRest", "crateB", "crateA", "crateB"]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "crystal-scree",
+  "title": "碎鏡坡碎晶摩擦",
+  "category": "floor-049",
+  "zone": "碎鏡坡",
+  "purpose": "高頻、傳 300 m、無法潛行",
+  "description": "多個低頻方波過高通成細碎的晶粒碰撞，加亮噪音；一次踩踏約 1.8 秒，可疊加。",
+  "original": true,
+  "duration": 2.2,
+  "gain": 0.55,
+  "stackable": true,
+  "layers": [
+    {"source":"oscillator","waveform":"square","start":0,"duration":1.8,"frequency":{"from":47,"to":33,"curve":"linear"},"gain":0.25,"envelope":{"attack":0.01,"decay":0.2,"sustain":0.5,"release":0.3},"filter":{"type":"highpass","from":5200,"to":4000,"q":1.2}},
+    {"source":"oscillator","waveform":"square","start":0,"duration":1.7,"frequency":{"from":71,"to":49,"curve":"linear"},"gain":0.2,"envelope":{"attack":0.01,"decay":0.2,"sustain":0.5,"release":0.3},"filter":{"type":"highpass","from":6000,"to":4800,"q":1.2}},
+    {"source":"oscillator","waveform":"square","start":0.05,"duration":1.6,"frequency":{"from":97,"to":61,"curve":"linear"},"gain":0.15,"envelope":{"attack":0.01,"decay":0.2,"sustain":0.4,"release":0.3},"filter":{"type":"highpass","from":6800,"to":5500,"q":1.2}},
+    {"source":"noise","start":0,"duration":1.8,"frequency":{"from":1000,"to":1000,"curve":"linear"},"gain":0.2,"envelope":{"attack":0.01,"decay":0.3,"sustain":0.4,"release":0.3},"filter":{"type":"bandpass","from":7500,"to":5000,"q":1.5}},
+    {"source":"oscillator","waveform":"sine","start":0,"duration":0.1,"frequency":{"from":160,"to":100,"curve":"exponential"},"gain":0.3,"envelope":{"attack":0.002,"decay":0.08,"sustain":0,"release":0.05},"filter":{"type":"lowpass","from":500,"to":300,"q":0.7}}
+  ]
+}

@@ -1,12 +1,18 @@
+import { lampGlass } from './assets/materials/palette.js'
+import { wallPaint } from './assets/materials/walls.js'
+import { facadeKit } from './assets/architecture/facade.js'
+import { houseKit } from './assets/architecture/house.js'
+import {harbour,tide} from './assets/signage.js'
 import { fallsSite, millSite, ridgeHeight } from './valley.js'
-import { beacon, keeperCrossing } from './lighthouse.js'
+import { atEntrance, aroundTower, keeperCrossing, keeperTower } from './lighthouse.js'
 export { lighthouseGround } from './lighthouse.js'
 import { cafeX, marketX } from './plaza.js'
 import { quayKit } from './assets/maritime/quay.js'
 import { fishingGear } from './assets/maritime/gear.js'
 import { stoneSteps } from './assets/architecture/stairs.js'
 import { cascades } from './cascades.js'
-import { guildPennant } from './pennant.js'
+import { streamer } from './assets/wind.js'
+import { clockHands } from './assets/architecture/clock.js'
 
 // One centreline drives the deck, piers and walking surface.
 const bridgeAngle = -Math.atan2(23.6, 37)
@@ -93,10 +99,11 @@ export function buildCoast({
   gradeHill,
   texture,
   clearRock,
+  cityLight,
   modelsOnly = false,
 }) {
   const pi = Math.PI,
-    { sin, cos, abs, hypot } = Math
+    { sin, cos, abs } = Math
   let seed = 1571
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const pick = (a) => a[Math.floor(rand() * a.length)],
@@ -110,434 +117,13 @@ export function buildCoast({
   // Trunks and boulders, recorded as [x, z, radius, top] so the outer paths can walk around them.
   const solids = [],
     hills = []
-  let surfaceSeed = 5021
-  const scar = () => (surfaceSeed = (surfaceSeed * 48271) % 2147483647) / 2147483647
-  const atlas = texture(2048, (c) => {
-    function rect(x, y, w, h, t) {
-      c.fillStyle = t
-      c.fillRect(x, y, w, h)
-    }
-    function path(x, y, w, h, t, b = 0) {
-      c.beginPath()
-      c.moveTo(x, y + h)
-      c.lineTo(x, y + b)
-      c.bezierCurveTo(x, y - b * 0.32, x + w, y - b * 0.32, x + w, y + b)
-      c.lineTo(x + w, y + h)
-      c.closePath()
-      c.fillStyle = t
-      c.fill()
-    }
-    function grad(y, h, a, b) {
-      let g = c.createLinearGradient(0, y, 0, y + h)
-      g.addColorStop(0, a)
-      g.addColorStop(1, b)
-      return g
-    }
-    for (let id = 0; id < 16; id++) {
-      c.save()
-      c.translate((id % 4) * 512, Math.floor(id / 4) * 512)
-      c.beginPath()
-      c.rect(0, 0, 512, 512)
-      c.clip()
-      rect(0, 0, 512, 512, '#fff')
-      if (id === 0) {
-        // stucco
-        for (let i = 0; i < 2800; i++) rect(rand() * 512, rand() * 512, rand() * 11, rand() * 17, '#60442107')
-        rect(0, 0, 512, 77, grad(0, 77, '#522e1f91', '#ac7b3b00'))
-        rect(0, 400, 512, 112, grad(400, 112, '#5b4d4c00', '#63505566'))
-        // Mortar shows through the limewash near the base and along corners.
-        for (let y = 0; y < 512; y += 19)
-          for (let x = -20; x < 512; x += 43) {
-            const u = x + (y % 2) * 21
-            if (scar() > 0.086 + 0.39 * (y / 512) ** 4 + 0.13 * (Math.abs(x - 256) / 256) ** 5) continue
-            c.fillStyle = scar() < 0.6 ? '#ae6b3840' : '#6b5b4b30'
-            c.beginPath()
-            c.roundRect(u + 1, y + 2, 39 + scar() * 3, 13 + scar() * 4, scar() * 5)
-            c.fill()
-            rect(u + 4, y + 2, 32, 1, '#fff9dfb0')
-          }
-        for (let j = 0; j < 50; j++) {
-          const x = scar() * 512,
-            h = 14 + scar() ** 3 * 214
-          rect(x, 0, 1 + scar() * 7, h, grad(0, h, '#60432a32', '#82583200'))
-        }
-      }
-      if (id === 1 || id === 2) {
-        rect(0, 0, 512, 512, '#806a65')
-        for (let y = 0; y < 512; y += 64)
-          for (let x = -64; x < 512; x += 128) {
-            let X = x + ((y / 64) % 2) * 64
-            rect(
-              X + 1,
-              y + 2,
-              125,
-              61,
-              grad(y, 63, pick(['#fff6e8', '#e6ceba', '#fffdfa', '#bfaea0', '#dfded9']), '#ccbbb0'),
-            )
-            rect(X + 2, y + 2, 122, 4, '#fffffa')
-            rect(X + 2, y + 7, 5, 52, '#fff7')
-            for (let k = 0; k < 9; k++)
-              rect(X + rand() * 120, y + rand() * 58, rand() * 18, rand() * 7, '#91715528')
-          }
-        if (id === 2) rect(0, 240, 512, 272, grad(240, 272, '#36433c00', '#214446dc'))
-      }
-      if (id === 3) {
-        for (let i = 0; i < 8; i++)
-          for (let k = 0; k < 16; k++) {
-            let x = 32 * k,
-              y = 64 * i,
-              g = c.createLinearGradient(x, y, x + 32, y)
-            for (let [u, t] of [
-              [0, '#884f40'],
-              [0.12, '#bf8e79'],
-              [0.3, '#fff7dc'],
-              [0.53, '#fffffe'],
-              [0.84, '#daa18d'],
-              [1, '#ad8072'],
-            ])
-              g.addColorStop(u, t)
-            rect(x, y, 32, 64, g)
-            rect(x, y, 32, 63, pick(['#ffb47351', '#66182157', '#fac18b22', '#90393264', '#ffe15941']))
-            rect(x, y, 32, 21, grad(y, 21, '#501a167f', '#6e402100'))
-            const lip = 57 + scar() * 4
-            rect(x, y + lip, 32, 64 - lip, '#552911a6')
-            rect(x, y + lip, 32, 2, '#ffdabe')
-            for (let j = 0; j < 5; j++)
-              rect(x + scar() * 28, y + lip - scar() * 9, 1 + scar() * 3, scar() * 7, '#64261448')
-            rect(x, y + 63, 32, 1, '#592520')
-          }
-      }
-      if (id >= 4 && id < 10) {
-        let ar = id % 2,
-          door = id >= 8,
-          shutter = ['#294d8d', '#156a76', '#708e84', '#336581', '#98432b', '#11526b'][id - 4]
-        rect(0, 0, 512, 512, grad(0, 512, '#cab196', '#fff9e7'))
-        for (let k = 0; k < 4; k++)
-          path(
-            12 + 17 * k,
-            7 + 17 * k,
-            488 - k * 34,
-            495 - k * 18,
-            ['#98755d', '#fff9e9', '#d3b287', '#fff5d5'][k],
-            ar * (242 - 17 * k),
-          )
-        path(77, 72, 358, 415, door ? shutter : grad(70, 420, '#102b54', '#387c96'), ar * 180)
-        c.save()
-        c.clip()
-        if (door) {
-          for (let x = 81; x < 435; x += 35) {
-            rect(x, 73, 4, 420, '#18171a74')
-            rect(x + 5, 73, 2, 420, '#fff7')
-          }
-          for (let x of [100, 268])
-            for (let y of [253, 375]) {
-              rect(x, y, 145, 98, '#132a4090')
-              rect(x + 9, y + 8, 128, 83, shutter)
-              rect(x, y + 92, 145, 5, '#ffc771')
-            }
-          rect(79, 76, 355, 149, '#174169')
-          rect(79, 222, 355, 12, '#efbc74')
-          for (let i = 0; i < 7; i++) {
-            c.beginPath()
-            c.moveTo(256, 224)
-            c.lineTo(256 + 230 * cos((i * pi) / 6), 224 - 156 * sin((i * pi) / 6))
-            c.strokeStyle = '#ffd790'
-            c.lineWidth = 6
-            c.stroke()
-          }
-          rect(380, 290, 21, 32, '#ffcf76')
-        } else {
-          for (let x of [82, 347])
-            for (let i = 0; i < 6; i++) rect(x + i * 15, 74, 14, 413, grad(79, 380, '#fbefcb56', '#ffce8822'))
-          for (let y of [220, 350]) rect(74, y, 366, 10, '#f6d6a5')
-          rect(250, 60, 12, 433, '#fef1cc')
-          if (ar)
-            for (let a of [-1, 1]) {
-              c.beginPath()
-              c.moveTo(256, 222)
-              c.lineTo(256 + 130 * a, 111)
-              c.strokeStyle = '#ffebb9'
-              c.lineWidth = 9
-              c.stroke()
-            }
-          c.transform(1, 0, -0.7, 1, 210, 0)
-          rect(175, 80, 42, 420, '#c4fcff23')
-          rect(226, 80, 19, 420, '#d6faff26')
-        }
-        c.restore()
-      }
-      if (id === 10) {
-        rect(0, 0, 512, 512, '#b09e84')
-        for (let y = 22; y < 490; y += 24) rect(39, y, 434, 23, grad(y, 23, '#796553', '#fff9ef'))
-        for (let x of [0, 467]) rect(x, 0, 45, 512, grad(0, 512, '#edddce', '#bcaf9a'))
-        for (let y of [0, 244, 486]) rect(0, y, 512, 25, '#fff8dd')
-        for (let y of [41, 451]) {
-          rect(0, y, 210, 14, '#2b2832')
-          rect(148, y + 3, 9, 8, '#ffe69c')
-        }
-      }
-      if (id === 11 || id === 15) {
-        rect(0, 0, 512, 512, grad(0, 512, id === 11 ? '#fff6e9' : '#f8ffce', id === 11 ? '#bea89c' : '#bbc5a9'))
-        for (let i = 0; i < 630; i++) {
-          const x = rand() * 512,
-            y = rand() * 512,
-            d = rand() * 51,
-            a = rand() * 0.71 - 0.32
-          c.save()
-          c.translate(x, y)
-          c.rotate(a)
-          rect(
-            0,
-            0,
-            d,
-            rand() * 20,
-            id === 11 ? pick(['#634d3c16', '#ffffff36']) : pick(['#48722725', '#cef46832']),
-          )
-          c.restore()
-        }
-        if (id === 11)
-          for (let i = 0; i < 14; i++) {
-            c.beginPath()
-            let x = rand() * 482,
-              y = rand() * 460
-            c.moveTo(x, y)
-            for (let j = 0; j < 8; j++) {
-              x += rand() * 34 - 9
-              y += rand() * 29 - 4
-              c.lineTo(x, y)
-            }
-            c.lineWidth = 1 + rand() * 4
-            c.strokeStyle = '#2f223325'
-            c.stroke()
-          }
-      }
-
-      if (id === 12 || id === 13) {
-        rect(0, 0, 512, 512, '#f6e3c6')
-        for (let i = 0; i < 145; i++) {
-          let y = rand() * 512,
-            x = rand() * 510,
-            w = rand() * 470
-          c.beginPath()
-          c.moveTo(x, y)
-          c.bezierCurveTo(x + w * 0.3, y - 18, x + w * 0.4, y + 13, x + w, y - 1)
-          c.strokeStyle = pick(['#58270f55', '#fff8dcc2', '#7535153e'])
-          c.lineWidth = 1.5 + rand() * 7
-          c.stroke()
-        }
-        for (let j = 0; j < (id === 12 ? 2 : 0); j++) {
-          let x = rand() * 512,
-            y = rand() * 512
-          for (let k = 0; k < 5; k++) {
-            c.beginPath()
-            c.ellipse(x, y, 4 + 2.8 * k, 7 + 8 * k, 0, 0, 2 * pi)
-            c.strokeStyle = '#5127184a'
-            c.stroke()
-          }
-        }
-        for (let y of [0, 490]) rect(0, y, 512, 22, y ? '#392515bc' : '#fff4da')
-      }
-      c.restore()
-    }
-    const data = c.getImageData(0, 0, 2048, 2048)
-    for (let i = 0; i < data.data.length; i += 4) {
-      const d = (rand() - 0.54) * 23
-      for (let j = 0; j < 3; j++) data.data[i + j] += d
-    }
-    c.putImageData(data, 0, 0)
-  })
-  const paint = new T.MeshLambertMaterial({ vertexColors: true, map: atlas, side: T.DoubleSide })
-  paint.onBeforeCompile = (sh) => {
-    sh.uniforms.evening = twilight
-    sh.uniforms.weatherMap = { value: noiseField }
-    sh.vertexShader =
-      'varying vec3 site;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n site=position;')
-    sh.fragmentShader =
-      'varying vec3 site;uniform sampler2D weatherMap;uniform float evening;\n' +
-      sh.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-   // Anchor weathering in metres to break up repeated panels of the atlas.
-   vec2 wall=vec2(site.x+.68*site.z,site.y+.34*site.z-.17*site.x);
-   vec3 patchNoise=texture2D(weatherMap,wall*.061).rgb-.5;
-   vec3 grit=texture2D(weatherMap,wall*.64).rgb-.5;
-   float streak=texture2D(weatherMap,wall*vec2(.28,.031)).r-.5;
-   float worn=smoothstep(-.12,.19,patchNoise.r+grit.g*.55+streak*.52);
-   float baseStain=(1.-smoothstep(-.24,1.6,site.y))*(1.-smoothstep(9.,10.,site.z));
-   outgoingLight*=clamp(1.+.36*grit.b+.46*patchNoise.g+.23*streak,.76,1.23);
-   outgoingLight*=mix(vec3(1.),vec3(.91,.84,.75),worn*.61);
-   outgoingLight*=mix(vec3(1.),vec3(.61,.67,.64),baseStain*worn);
-   vec3 tint=diffuseColor.rgb;
-   if(vMapUv.y<.75 && vMapUv.y>.493 && tint.b>tint.r*1.8 && tint.g>.012)
-    outgoingLight+=evening*vec3(1.,.52,.19)*(.22+vColor.r*.86);
-   if(evening>.1&&site.y<3.8&&site.z>9.82&&site.z<27.&&abs(site.x)<7.){
-    vec2 v=vec2(abs(site.x),site.z);
-    float light=exp(-.57*length(v-vec2(1.86,13.)))+
-     exp(-.51*length(v-vec2(1.86,22.)))+exp(-.56*length(v-vec2(6.64,22.)));
-    light+=.29*exp(-.51*abs(v.x-1.86))*smoothstep(10.,14.,v.y)*(1.-smoothstep(20.,24.,v.y));
-    outgoingLight+=diffuseColor.rgb*vec3(1.26,.71,.26)*light*(1.-smoothstep(1.34,3.7,site.y));
-   }
-   #include <opaque_fragment>`,
-      )
-  }
-  let pos = [],
-    uv = [],
-    rgb = [],
-    ix = []
-  function face(id, tint, a, b, c, d, shade = [1, 1, 1, 1]) {
-    const k = pos.length / 3,
-      col = new T.Color(tint),
-      x = id % 4,
-      y = Math.floor(id / 4)
-    let i = 0
-    for (let p of [a, b, c, d]) {
-      pos.push(...p)
-      uv.push((x + (i === 1 || i === 2 ? 0.993 : 0.007)) / 4, 1 - (y + (i < 2 ? 0.993 : 0.007)) / 4)
-      let l = shade[i++]
-      rgb.push(col.r * l, col.g * l, col.b * l)
-    }
-    ix.push(k, k + 1, k + 2, k, k + 2, k + 3)
-  }
-  function flush() {
-    if (!ix.length) return
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-    g.setIndex(ix)
-    g.computeVertexNormals()
-    g.computeBoundingSphere()
-    const group = new T.Mesh(g, paint)
-    group.receiveShadow = group.castShadow = true
-    scene.add(group)
-    pos = []
-    rgb = []
-    uv = []
-    ix = []
-  }
-  // The facade's positive local Z always points outside.
-  function frame(x, y, z, a = 0) {
-    const C = cos(a),
-      S = sin(a)
-    const p = (u, v, w = 0) => [x + C * u + S * w, y + v, z - S * u + C * w]
-    const block = (c, u, v, w, b, h, d, roll = 0) => box(c, ...p(u, v, w), b, h, d, 0, a, roll)
-    const panel = (id, c, u, v, w, b, h, s) =>
-      face(id, c, p(u - b / 2, v, w), p(u + b / 2, v, w), p(u + b / 2, v + h, w), p(u - b / 2, v + h, w), s)
-    return { p, block, panel }
-  }
-
+  const paint = wallPaint({ texture, rand, pick, twilight, noiseField, cityLight })
+  const { face, flush, frame, facades, houses } = facadeKit({ scene, paint, box, obj })
   const {crate, lobsterPot} = fishingGear({frame, obj, rod, rim, rand})
   const stair = stoneSteps({obj,box,cyl,ball,rod,cluster})
 
-  function house(x, y, z, w, d, floors, a = 0, near = false) {
-    const wall = pick([0xfff9ea, 0xffefcc, 0xffd5a0, 0xfffefa, 0xffb997, 0xfffaf3, 0xffdfb4, 0xf4f8eb])
-    const tint = pick([0x185a90, 0x17686c, 0x226a96, 0x638e7b, 0x22456e, 0x256877])
-    const roof = pick([0xe47849, 0xbb4e32, 0xcc5330, 0xe68b50, 0x368592, 0x326d86])
-    const step = 2.94 + rand() * 0.43,
-      h = step * floors,
-      peak = 1.22 + rand() * 0.85
-    const { block, p } = frame(x, y, z, a),
-      style = pick([4, 5, 6, 7])
-    const r = w / 2 + 0.32,
-      l = d / 2 + 0.33
-    block(0xbd9c7b, 0, -0.32, 0, w + 0.21, 0.66, d + 0.21)
-    block(chalk, 0, 0.2, 0, w + 0.13, 0.36, d + 0.13)
-    block(chalk, 0, h - 0.19, 0, w + 0.28, 0.21, d + 0.28)
-    block(0x644739, 0, h, 0, w + 0.61, 0.19, d + 0.62)
-    character(x, y, z, a, w, d, h)
-    if (Math.floor(abs(x + z)) % 6 === 1) {
-      loggia(x, y, z, a, w, d, h)
-    } else {
-      // Hipped terracotta roof with field tiles and rounded cap courses.
-      const ridge = r - Math.min(r * 0.82, l * (rand() > 0.5 ? 0.78 : 0.34))
-      for (let s of signs) {
-        const A = p(-s * r, h + 0.1, s * l),
-          B = p(s * r, h + 0.1, s * l),
-          C = p(s * ridge, h + peak, 0),
-          D = p(-s * ridge, h + peak, 0)
-        face(3, roof, A, B, C, D)
-        face(3, roof, B, p(s * r, h + 0.1, -s * l), C, C)
-        rod(B, C, 0.099, roof)
-        rod(B, p(s * r, h + 0.1, -s * l), 0.086, roof)
-        block(roof, 0, h + 0.1, s * l, 2 * r, 0.19, 0.19)
-      }
-      rod(p(-ridge, h + peak, 0), p(ridge, h + peak, 0), 0.147, roof)
-      if (rand() < 0.76) {
-        let u = pick(signs) * w * 0.285
-        block(wall, u, h + peak * 0.65, -0.42, 0.67, peak + 1.2, 0.62)
-        block(chalk, u, h + peak * 1.15 + 0.61, -0.42, 0.88, 0.17, 0.8)
-        for (let k of signs) cyl(...p(u + 0.162 * k, h + peak * 1.15 + 0.86, -0.42), 0.124, 0.38, clay)
-      }
-    }
-    for (let side = 0; side < 4; side++) {
-      const b = side % 2 ? d : w,
-        q = side % 2 ? w : d,
-        angle = a + (side * pi) / 2
-      const { panel, block: bar, p: pt } = frame(x + (sin(angle) * q) / 2, y, z + (cos(angle) * q) / 2, angle)
-      const bays = Math.max(2, Math.floor(b / 2.26)),
-        bw = b / bays
-      const balcony = (near || side === 0) && floors > 1 && rand() < 0.72
-      panel(0, wall, 0, 0, 0, b, h, [0.75, 0.79, 1, 0.98])
-      for (let f = 0; f < floors; f++) {
-        const level = f * step
-        if (near && f > 0) bar(chalk, 0, level, 0, b, 0.09, 0.19)
-        for (let k = 0; k < bays; k++) {
-          let u = bw * (k + 0.5) - b / 2,
-            door = !f && !side && k === Math.floor(bays / 2)
-          let tall = door || (balcony && f === 1),
-            v = level + (tall ? 0.1 : 0.74)
-          let height = tall ? 2.53 : 1.79,
-            width = door ? 1.61 : 1.21
-          panel(
-            door ? 8 + (style % 2) : style,
-            pick([0xfffcef, 0xffefdb, 0xd9e1eb, 0xfff6dc]),
-            u,
-            v,
-            0.022,
-            width,
-            height,
-          )
-          if (near || side === 0) {
-            bar(chalk, u, v - 0.036, 0.1, width + 0.21, 0.142, 0.35)
-            if (!door) {
-              for (let s of signs) panel(10, tint, u + s * 0.818, v + 0.08, 0.048, 0.39, height - 0.13)
-              if (near) bar(chalk, u, v + height, 0.086, width + 0.16, 0.11, 0.27)
-            }
-            if (door) {
-              bar(tint, u, v + height + 0.08, 0.29, 1.92, 0.155, 0.84)
-              bar(chalk, u, 0.06, 0.31, 1.73, 0.135, 0.62)
-            }
-          }
-        }
-        if (f === 1 && balcony) {
-          bar(chalk, 0, level, 0.41, b - 0.48, 0.23, 0.92)
-          for (let j = 0; j <= b * 3; j++)
-            bar(navy, -b / 2 + 0.28 + ((b - 0.56) * j) / Math.floor(b * 3), level + 0.57, 0.79, 0.042, 0.92, 0.042)
-          for (let dy of [0.22, 1.02]) bar(navy, 0, level + dy, 0.79, b - 0.43, 0.071, 0.089)
-          for (let s of signs) {
-            bar(navy, s * (b / 2 - 0.28), level + 1.02, 0.42, 0.071, 0.079, 0.82)
-            bar(clay, s * (b * 0.28), level + 0.89, 0.88, 1.33, 0.26, 0.34)
-            cluster(
-              pick(['pink', 'pink', 'lemon']),
-              ...pt(s * b * 0.28, level + 1.15, 1.02),
-              2.18,
-              1.5,
-              angle,
-              0.06 * s,
-            )
-          }
-        }
-      }
-      if (near) {
-        for (let s of signs)
-          for (let f = 0; f < h - 0.6; f += 0.58)
-            bar(0xead4af, s * (b * 0.5 - 0.16), f + 0.29, 0.015, f % 1.16 < 0.5 ? 0.33 : 0.49, 0.54, 0.095)
-        bar(0x7d7458, b / 2 - 0.36, h * 0.5, 0.16, 0.08, h, 0.092)
-        for (let k = 0; k < b; k += 0.55) bar(oak, k - b * 0.5 + 0.28, h - 0.19, 0.18, 0.13, 0.21, 0.42)
-      }
-    }
-  }
+  const chimneys = []
+  const house = houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, frame, houses, chimneys })
   function cypress(x, y, z, h) {
     solids.push([x, z, 0.3, y + h])
     rand() // Preserve the placement seed used by the old colour picker.
@@ -602,7 +188,7 @@ export function buildCoast({
         if (!atCrossing(p, t)) crown(p, q - 1.63, t, 1.13 + rand() * 0.53, j % 5 === 1, false)
       }
       if (abs(x) > 37 || z > 65) {
-        let [x0, y0, z0] = ring(j, Math.min(11, Math.max(0, Math.floor(((-y - 1) * steps) / h))))
+        let [x0, , z0] = ring(j, Math.min(11, Math.max(0, Math.floor(((-y - 1) * steps) / h))))
         const size = 1.26 + rand() * 2.16
         rock(x0, -1.27, z0, size, 0.43 + rand() * 1.16, a)
         if (j % 3 === 0) rock(x0 + 2.7 * cos(a), -1.42, z0 + 2.7 * sin(a), size * 0.76, 0.45, a + 0.21)
@@ -614,6 +200,7 @@ export function buildCoast({
     // The colour is drawn first so a cleared boulder leaves the random stream unchanged.
     if (!placed && clearRock?.(x, z, r)) return
     solids.push([x, z, r * 0.8, y + r * ratio])
+    if(obj.detail) return obj.detail.rock(x,y,z,r,ratio,ang,col)
     const point = (j, k) => {
       const a = (j * pi) / 4
       const w = r * (1 + 0.19 * cos(a * 3 + ang)) * [0.93, 1, 0.68, 0.43][k]
@@ -642,10 +229,11 @@ export function buildCoast({
   const foamClock = {value:0}, spray = []
   const streams=cascades(T,scene,foamClock,twilight,noiseField)
   // The turntable uses the same builders and atlas, with no surrounding town.
-  const { x: lx, z: lz } = beacon
-  const entrance = a => abs(a - beacon.angle) < 0.35
-  const light = (a, y, r) => [lx + r * sin(a), y, lz + r * cos(a)]
-  if (modelsOnly) return {house, frame, flush, lighthouse, watermill, emeraldFalls, buildCrossing, belvedere, rock}
+  const lighthouse = () => keeperTower({
+    T, scene, texture, twilight, cityLight, modelsOnly, waves, clock: foamClock, rand, pick,
+    face, flush, cyl, box, ball, rod, rim, leaf, cluster, chalk, honey, navy, teal,
+  })
+  if (modelsOnly) return {paint,house, frame, flush, lighthouse, watermill, emeraldFalls, buildCrossing, belvedere, rock}
 
   // Rows are staggered around lanes to keep the gate sightline open.
   for (let [i, z, y] of [
@@ -721,92 +309,8 @@ export function buildCoast({
     flush()
   }
 
-  // Variation in shutters, awnings and roof terraces gives each street a different skyline.
-  function loggia(x, y, z, a, w, d, h) {
-    const { block, p } = frame(x, y, z, a)
-    block(chalk, 0, h + 0.18, 0, w + 0.44, 0.19, d + 0.53)
-    block(0xe7a873, 0, h + 0.28, 0, w - 0.13, 0.046, d - 0.12)
-    for (let k of signs) {
-      block(chalk, 0, h + 0.52, k * d * 0.48, w + 0.27, 0.55, 0.21)
-      block(0xbd794d, 0, h + 0.81, k * d * 0.48, w + 0.31, 0.061, 0.28)
-      block(chalk, k * w * 0.48, h + 0.52, 0, 0.21, 0.55, d + 0.33)
-      for (let j of signs) block(oak, k * w * 0.396, h + 1.63, j * d * 0.37, 0.139, 2.82, 0.14)
-      block(oak, k * w * 0.395, h + 3.07, 0, 0.18, 0.17, d * 0.83)
-    }
-    for (let i = 0; i < 9; i++) {
-      const u = (i - 4) * d * 0.107
-      block(i % 2 ? oak : 0xbb7948, 0, h + 3.17, u, w * 0.9, 0.112, 0.116)
-      if (i < 8 && i > 0) {
-        const k = i % 2 ? chalk : 0x469ba2
-        face(
-          14,
-          k,
-          p(-w * 0.412, h + 3.21, u),
-          p(w * 0.412, h + 3.21, u),
-          p(w * 0.412, h + 3.21, u + d * 0.107),
-          p(-w * 0.412, h + 3.21, u + d * 0.107),
-        )
-      }
-    }
-    for (let j of signs) cluster('pink', ...p(-w * 0.372, h + 3.08, j * d * 0.36), 3.31, 2.49, a, 0.04)
-    for (let j = 0; j < 3; j++)
-      cluster(j % 2 ? 'grove' : 'pink', ...p((j - 1) * w * 0.32, h + 0.87, 0.51 * d), 2.48, 1.95, a, 0)
-  }
-  function character(x, y, z, a, w, d, h) {
-    const { p, block } = frame(x, y, z, a)
-    const k = Math.floor(abs(x * 3 + z * 0.2)) % 7
-    if (k === 1 || k === 4 || k === 0) {
-      const t = k === 0 ? 0x284e96 : k === 4 ? 0xc74034 : 0x287f86
-      for (let j = 0; j < 11; j++) {
-        let u = (j - 5) * w * 0.071
-        let left = u - w * 0.03555,
-          right = u + w * 0.03555
-        let c = j % 2 ? chalk : t
-        face(
-          14,
-          c,
-          p(left, 2.47, d * 0.5 + 1.27),
-          p(right, 2.47, d * 0.5 + 1.27),
-          p(right, 2.99, d * 0.5),
-          p(left, 2.99, d * 0.5),
-        )
-        block(c, u, 2.37, d * 0.5 + 1.27, w * 0.071, 0.23, 0.04)
-      }
-      for (let s of signs) rod(p(s * w * 0.38, 2.44, d * 0.5 + 1.24), p(s * w * 0.38, 1.91, d * 0.5), 0.031, navy)
-    }
-    if (k === 3 || k === 5 || k === 6) {
-      let u = k === 3 ? -w * 0.43 : w * 0.43
-      const root = p(u, 0.24, d * 0.5 + 0.36)
-      rod(root, p(u, h * 0.81, d * 0.5 + 0.24), 0.094, oak)
-      for (let i = 0; i < 10; i++) {
-        const offset = 0.25 * sin(i * 2.32)
-        cluster(
-          i % 3 ? 'pink' : 'grove',
-          ...p(u + offset, h * (0.22 + 0.075 * i), d * 0.5 + 0.36),
-          1.65,
-          2.17,
-          a + offset,
-          0.14 * i,
-        )
-      }
-      for (let i = 0; i < 5; i++)
-        cluster('pink', ...p(u - i * u * 0.31, h - 0.51, d * 0.5 + 0.38), 1.91, 1.42, a, 0.15)
-    }
-    if (k % 3 === 0) {
-      for (let s of signs) block(0x865936, s * w * 0.43, h - 0.67, d * 0.5 + 0.56, 0.093, 0.092, 1.33)
-      for (let j = 0; j < 8; j++) {
-        const u = w * (j - 3.5) * 0.104,
-          v = 1 - (u * u) / (w * w * 0.21)
-        const t = [chalk, 0xe6a03e, 0x376b94, chalk, 0xd76042, teal][j % 6]
-        if (j === 1 || j === 5) continue
-        const size = j % 2 ? 0.39 : 0.62
-        block(t, u, h - 0.67 - 0.45 * v - size * 0.48, d * 0.5 + 1.12, w * 0.078, size, 0.037)
-      }
-      swags(p(-w * 0.43, h - 0.67, d * 0.5 + 1.12), p(w * 0.43, h - 0.67, d * 0.5 + 1.12), 0.45, 12, false)
-    }
-  }
-
   // The harbour's civic buildings share an oxidised copper roof profile.
+  const hands = []
   function belvedere(x, y, z, h, R, clock) {
     const n = 8,
       D = pi / n,
@@ -832,7 +336,7 @@ export function buildCoast({
         block(chalk, b / 2, h + 2.5, R, 0.38, 5, 0.4)
         if (i % 2 === 0) {
           const r = b * 0.388
-          ball(0xffdc8e, ...p(0, h + 2.86, R), r, r, r * 0.102, 0, a)
+          ball(lampGlass(0xffdc8e), ...p(0, h + 2.86, R), r, r, r * 0.102, 0, a)
           rim(...p(0, h + 2.86, R + 0.11), r, 0.124, navy, 0, a)
           rim(...p(0, h + 2.86, R + 0.163), r * 0.89, 0.04, honey, 0, a)
           for (let k = 0; k < 12; k++)
@@ -846,7 +350,8 @@ export function buildCoast({
               0.05,
               (-k * pi) / 6,
             )
-          for (let [ang, l] of [
+          if (cityLight && !modelsOnly) hands.push(clockHands({ scene, at: p(0, h + 2.86, R + 0.2), yaw: a, r, navy, honey }))
+          else for (let [ang, l] of [
             [0.92, 0.82],
             [-0.7, 0.58],
           ])
@@ -887,7 +392,7 @@ export function buildCoast({
     obj(cone, teal, x, tip + 1, z, R * 0.23, 2, R * 0.23)
     cyl(x, tip + 1, z, 0.065, 3.42, honey)
     ball(honey, x, tip + 2.23, z, 0.253, 0.253, 0.253)
-    face(14, 0xd64a37, [x, tip + 1.86, z], [x + 2.36, tip + 2.26, z], [x, tip + 2.72, z], [x, tip + 2.72, z])
+    obj(streamer, 0xd64a37, x + 0.05, tip + 2.27, z, 2.6, 0.92, 1)
   }
   belvedere(-12, 13, -55, 17, 4.34, true)
   belvedere(26, 13, -53, 14, 3.4, false)
@@ -1024,7 +529,6 @@ export function buildCoast({
     }
   }
   swags([-1.86, 0.78, 26.62], [1.86, 0.78, 26.62], 0.375, 14, false)
-
 
   crate(-5.61, 0.05, 22.96, -0.15, false)
   crate(-5.59, 0.751, 22.94, 0.04, true)
@@ -1237,8 +741,7 @@ export function buildCoast({
     const start = i * span,
       end = start + span,
       x = start + span / 2
-    const y = road.deck(x),
-      h = Math.min(road.deck(start), road.deck(end))
+    const h = Math.min(road.deck(start), road.deck(end))
     const P = (u, v, k) => along(u, road.deck(u) + v, k)
     // Build the spandrels up to the sloped coping without filling the arch void.
     for (let s of signs) {
@@ -1294,7 +797,7 @@ export function buildCoast({
       cyl(...along(x, y + 0.58, z), 0.244, 1.07, chalk)
       cyl(...along(x, y + 1.05, z), 0.329, 0.165, honey)
       cyl(...along(x, y + 1.77, z), 0.071, 1.4, navy)
-      cyl(...along(x, y + 2.61, z), 0.203, 0.53, 0xffdc8e)
+      cyl(...along(x, y + 2.61, z), 0.203, 0.53, lampGlass(0xffdc8e))
       for (let dy of [2.32, 2.91]) cyl(...along(x, y + dy, z), 0.277, 0.104, navy)
       for (let k = 0; k < 4; k++)
         cyl(...along(x + cos((k * pi) / 2) * 0.2, y + 2.61, z + sin((k * pi) / 2) * 0.2), 0.021, 0.55, navy)
@@ -1305,165 +808,10 @@ export function buildCoast({
   }
   flush()
   const waveFlag = lighthouse()
-  function lighthouse() {
-    const doorIndex = 10
-    function drum(y, h, r, R, id, tint, n = 48) {
-      for (let k = 0; k < n; k++) {
-        let a = (k * 2 * pi) / n,
-          b = a + (2 * pi) / n
-        face(id, tint, light(a, y, r), light(b, y, r), light(b, y + h, R), light(a, y + h, R), [0.83, 0.81, 1, 1])
-      }
-    }
-    cyl(lx, 0.12, lz, 9.8, 2.92, 0xd3b899)
-    cyl(lx, 1.544, lz, 9.53, 0.111, 0xf3dfc3)
-    drum(-1.65, 3.14, 9.97, 9.79, 2, chalk, 32)
-    // Carry the town square's mosaic around the keeper's gallery.
-    const pavingRing = new T.Mesh(new T.RingGeometry(5.41, 8.58, 96), new T.MeshLambertMaterial({ map: waves }))
-    pavingRing.rotation.x = -pi / 2
-    pavingRing.position.set(lx, 1.609, lz)
-    pavingRing.receiveShadow = true
-    scene.add(pavingRing)
-    for (const r of [5.4, 8.59]) rim(lx, 1.607, lz, r, 0.049, honey, pi / 2)
-    for (const side of signs) {
-      const angle = (doorIndex + 0.5) * pi / 16 + side * 0.343
-      rod(light(angle, 4.3, 4.58), light(angle, 4.3, 5.36), 0.056, navy)
-      rod(light(angle, 4.03, 4.62), light(angle, 4.3, 5.16), 0.036, honey)
-      cyl(...light(angle, 4.16, 5.31), 0.033, 0.3, navy)
-      cyl(...light(angle, 3.8, 5.31), 0.15, 0.41, 0xffde91)
-      for (const h of [3.58, 4.02]) cyl(...light(angle, h, 5.31), 0.197, 0.065, navy)
-    }
-    for (let k = 0; k < 62; k++) {
-      let a = (k * pi) / 31
-      if (entrance(a)) continue
-      const v = rand(),
-        r = 9.87 + v
-      let [u, y, w] = light(a, 0, r)
-      leaf(
-        pick([0x95755c, 0xe1cdb2, 0xb6a39a, 0x9a8a82]),
-        u,
-        -0.8,
-        w,
-        1.1 + v,
-        1.26 + 2 * rand(),
-        1.91,
-        0.1,
-        a,
-        v * 0.4,
-      )
-      leaf(0x608544, ...light(a, 1.32, 9.47), 1.16, 0.72, 1.27, 0, a)
-      cluster(k % 3 ? 'lemon' : 'pink', ...light(a, 1.98, 9.51), 3.17, 2.65, a, rand() - 0.5)
-      if (k % 3 === 0) cluster('pink', ...light(a, 2.18, 9.51), 2.46, 2.43, a + 1.5, 0)
-      if (k % 4 === 0) leaf(0xc6aa8d, ...light(a, -1.08, r + 2), 1.72, 0.86, 1.45, 0, a)
-    }
-    // Limewashed cylindrical tower. Windows follow the taper and the bronze bands.
-    const stoneWhite = 0xfff4e2
-    const towerRadius = (t) => 4.96 - (t - 1.58) * 0.106
-    for (let j = 0; j < 3; j++) {
-      const y = 1.57 + j * 7.24
-      const r = towerRadius(y),
-        r1 = towerRadius(y + 7.24)
-      for (let k = 0; k < 32; k++) {
-        let a = (k * pi) / 16,
-          b = a + pi / 16
-        const pc = (angle, h) => light(angle, y + h, towerRadius(y + h))
-        const tint = pick([0xfff6e7, 0xfff4e4, 0xfff5e1])
-        face(0, tint, pc(a, 0), pc(b, 0), pc(b, 7.24), pc(a, 7.24), [0.87, 0.87, 1, 1])
-        if ((k - doorIndex) % 4 === 0) {
-          let f = a + pi / 32
-          const door = !j && k === doorIndex
-          let h = door ? 0 : 1.64,
-            H = door ? 4.04 : 3.61
-          let left = f - (door ? 0.26 : 0.219),
-            right = f + (door ? 0.26 : 0.219)
-          function pane(u, v) {
-            return light(u, y + v, towerRadius(y + v) + 0.18)
-          }
-          face(door ? 9 : 5, stoneWhite, pane(left, h), pane(right, h), pane(right, h + H), pane(left, h + H))
-          for (let dy of [h, h + H])
-            box(
-              0xe4c69d,
-              ...light(f, y + dy, towerRadius(y + dy) + 0.13),
-              (door ? 0.58 : 0.49) * towerRadius(y),
-              0.17,
-              0.41,
-              0,
-              f,
-            )
-        }
-      }
-      const crown = y + 7.24
-      const shelf = r1 + 0.94
-      for (let [dy, rad, h, c] of [
-        [-0.64, r1 + 0.22, 0.194, honey],
-        [-0.33, r1 + 0.47, 0.28, navy],
-        [-0.11, shelf, 0.29, 0xe5b26c],
-        [0.05, shelf + 0.03, 0.12, navy],
-      ]) {
-        cyl(lx, crown + dy, lz, rad, h, c)
-      }
-      for (let k = 0; k < 40; k++) {
-        const a = (k * pi) / 20
-        cyl(...light(a, crown + 0.61, shelf - 0.082), 0.039, 1.06, navy)
-        if (k % 2 === 0) rod(light(a, crown - 1.18, r1 + 0.04), light(a, crown - 0.19, shelf - 0.058), 0.087, navy)
-        if (k % 5 === 0) ball(honey, ...light(a, crown + 1.26, shelf - 0.082), 0.101, 0.118, 0.101)
-      }
-      for (let dy of [0.34, 0.76, 1.14])
-        rim(lx, crown + dy, lz, shelf - 0.082, 0.054, dy === 1.14 ? honey : navy, pi / 2)
-    }
-    for (let i = 0; i < 3; i++) cyl(lx, 1.73 + i * 0.25, lz, 5.26 - i * 0.092, 0.249, i === 1 ? navy : 0xe8c391)
-    cyl(lx, 23.84, lz, 2.39, 0.76, navy)
-    cyl(lx, 25.82, lz, 1.86, 3.24, 0xffcd6b)
-    for (let i = 0; i < 16; i++) {
-      let a = (i * pi) / 8
-      cyl(...light(a, 25.82, 2.14), 0.078, 3.29, navy)
-      rod(light(a, 27.65, 2.86), light(a, 29.32, 0.49), 0.056, honey)
-    }
-    for (let y of [24.29, 25.41, 26.31, 27.39]) rim(lx, y, lz, 2.16, 0.079, navy, pi / 2)
-    cyl(lx, 27.48, lz, 2.92, 0.31, navy)
-    drum(27.66, 1.68, 2.82, 0.43, 14, teal, 32)
-    cyl(lx, 29.4, lz, 0.48, 0.37, honey)
-    cyl(lx, 30.75, lz, 0.068, 2.56, navy)
-    ball(honey, lx, 32.05, lz, 0.117, 0.181, 0.117)
-    const waveFlag = guildPennant(T, scene, texture, lx, lz)
-    for (const y of [30, 31.87]) rim(lx, y, lz, 0.091, 0.026, honey, pi / 2)
-
-    flush()
-    return waveFlag
-  }
-
-  // Porcelain plaques and glass chimes on the quay. The signs are readable from both sides.
-  function enamel(x, y, z, w, h, label, sub, yaw, light = false) {
-    const map = texture(512, (c) => {
-      c.fillStyle = light ? '#ffecc6' : '#103958'
-      c.fillRect(0, 0, 512, 512)
-      c.strokeStyle = light ? '#1b5281' : '#f5c479'
-      for (let k of [6, 14]) {
-        c.lineWidth = k === 6 ? 5 : 1.5
-        c.strokeRect(k, k * 1.65, 512 - 2 * k, 512 - k * 3.3)
-      }
-      c.save()
-      c.scale(1, w / h)
-      c.translate(256, (256 * h) / w)
-      c.fillStyle = light ? '#174f79' : '#ffedc4'
-      c.textAlign = 'center'
-      c.font = 'bold 54px Georgia'
-      c.fillText(label, 0, 5, 439)
-      c.fillStyle = light ? '#ad6234' : '#eab969'
-      c.font = 'italic 29px Georgia'
-      c.fillText(sub, 0, 45, 341)
-      for (let s of signs) {
-        c.beginPath()
-        c.moveTo(s * 129, 34)
-        c.lineTo(s * 171, 33)
-        c.lineTo(s * 185, 26)
-        c.lineTo(s * 198, 33)
-        c.lineTo(s * 185, 40)
-        c.lineTo(s * 171, 35)
-        c.fill()
-      }
-      c.restore()
-    })
-    const plane = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshLambertMaterial({ map, emissive: 0x251711 }))
+  function enamel(x,y,z,w,h,paint,yaw) {
+    const map=texture(1024,paint)
+    map.anisotropy=8
+    const plane=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,roughness:.67}))
     plane.position.set(x, y, z)
     plane.rotation.y = yaw
     scene.add(plane)
@@ -1471,7 +819,7 @@ export function buildCoast({
   const animateCrossing = buildCrossing()
   function buildCrossing(part) {
     return keeperCrossing({
-      part, T, scene, waves, twilight, face, flush, frame, stoneArch, enamel,
+      part, T, scene, waves, twilight, face, flush, frame, stoneArch, enamel, tide,
       cyl, rod, obj, cone, ball, rim, leaf, cluster, chalk, honey, teal, navy,
     })
   }
@@ -1512,8 +860,8 @@ export function buildCoast({
   box(0x79442c, 0, 4.487, 10.08, 5.43, 0.201, 0.218)
   box(honey, 0, 4.56, 10.08, 5.57, 0.043, 0.234)
   box(navy, 0, 3.921, 10.08, 2.42, 0.665, 0.155)
-  enamel(0, 3.92, 10.171, 2.38, 0.632, 'WHITECAT', 'Port  041', 0)
-  enamel(0, 3.92, 9.989, 2.38, 0.632, 'EVERSUMMER', 'Quay  01', pi)
+  enamel(0, 3.92, 10.171, 2.38, 0.632, c=>harbour(c,false), 0)
+  enamel(0, 3.92, 9.989, 2.38, 0.632, c=>harbour(c,true), pi)
 
   for (let x of [-1.91, 1.91]) {
     const s = Math.sign(x)
@@ -1635,7 +983,7 @@ export function buildCoast({
         const u = (i - 6) * width * 0.059
         if (x < 0 && i === 6) continue
         cyl(...p(u, 1.4, k), 0.04, 0.24, navy)
-        cyl(...p(u, 1.64, k), 0.102, 0.299, 0xffdc8e)
+        cyl(...p(u, 1.64, k), 0.102, 0.299, lampGlass(0xffdc8e))
         obj(cone, navy, ...p(u, 1.875, k), 0.235, 0.238, 0.235)
       }
     }
@@ -1676,7 +1024,7 @@ export function buildCoast({
       }
       const post = side * 3.8
       cyl(post, h + 1.63, z - 0.34, 0.071, 3.26, navy)
-      cyl(post, h + 3.23, z - 0.34, 0.183, 0.48, 0xffdf9a)
+      cyl(post, h + 3.23, z - 0.34, 0.183, 0.48, lampGlass(0xffdf9a))
       obj(cone, navy, post, h + 3.59, z - 0.34, 0.3, 0.26, 0.3)
       for (const dy of [2.98, 3.47]) cyl(post, h + dy, z - 0.34, 0.211, 0.06, honey)
     }
@@ -1878,7 +1226,7 @@ export function buildCoast({
   // Fan lights in the market arcade and chimes beneath its iron canopy.
   for (let x of [marketX(9), marketX(25)])
     for (let s of signs) {
-      const { p, block } = frame(x, 3.54, -3, pi / 2)
+      const { p } = frame(x, 3.54, -3, pi / 2)
       const q = 0.13 * s
       for (let j = 0; j <= 16; j++) {
         const a = (j * pi) / 16
@@ -1946,10 +1294,10 @@ export function buildCoast({
   const beforeReef = seed
   for (let k = 0; k < 122; k++) {
     const a = (pi * k) / 61
-    if (entrance(a)) continue
+    if (atEntrance(a)) continue
     const r = 11.7 + rand() * 1.58,
       scale = 0.28 + rand() ** 2 * 0.87
-    const [x, y, z] = light(a, -1.12 + rand() * 0.52, r)
+    const [x, y, z] = aroundTower(a, -1.12 + rand() * 0.52, r)
     rock(x, y, z, scale, 0.78 + rand() * 0.65, a)
     if (k % 4 === 1) cluster('grove', x, y + scale * 0.77, z, scale * 1.76, scale * 1.63, a, 0.4)
   }
@@ -1964,14 +1312,17 @@ export function buildCoast({
   scene.add(mistCloud)
   const drop = new T.Object3D()
   // Builders shared with the outer districts; their random stream continues after the coast.
+  animateCoast.paint = paint
   animateCoast.kit = {
-    house, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
+    house, chimneys, jets: [], facades, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
     rock: (x, y, z, r, ratio, ang) => rock(x, y, z, r, ratio, ang, true),
+    resume: value => { seed = value },
   }
   return animateCoast
   function animateCoast(t, cam) {
     foamClock.value = t
     waveFlag(t)
+    for (const turn of hands) turn(t)
     if (animateCrossing) animateCrossing(t)
     wheel.rotation.z = -t * 0.31
     drop.quaternion.copy(cam.quaternion)

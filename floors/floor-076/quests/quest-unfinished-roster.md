@@ -14,6 +14,8 @@ world_flags_set:
   - "flag_f076_roster_written"
   - "flag_f076_labyrinth_gate_opened"
   - "flag_f076_boss_defeated"
+  - "flag_f076_defense_shutdown"
+  - "flag_f076_voyage_log_taken"
   - "flag_f076_mission_complete"
 ai_assisted: true
 ai_workflow: "多代理編劇室：情感核心為八十人遠征隊的未完任務與攻略組接棒；考據代理核對第八幕鋼鐵可見度、數值曲線與弧流週期；NPC 壓力測試代理檢查守冊機/測弧員/情報商動機；五感潤色代理對齊 environment.yaml 弧流四時段"
@@ -61,7 +63,7 @@ human_curator: "@STYATSD"
 
 ### 第四幕：擊破——任務完成
 
-記名後隊伍踏入北邊競技場，失控的遠征旗艦隨即降臨迎戰——不必等滿弧（機制見 `boss.md`：紅圈俯衝、半血後藍圈弧流落雷、外露動力核心為攻擊目標）。擊破後旗艦墜落（`flag_f076_boss_defeated`），LA 獎勵「旗艦的航行日誌」銜接 77 層的探索，全層的弧流光帶第一次完整掃過爐心市而不帶電弧——動力系統進入待機。玩家回到廢棄工廠，守冊機・零號的顯示面亮起遠征隊徽記，播報最後一次：
+記名後隊伍踏入北邊競技場，失控的遠征旗艦隨即降臨迎戰——不必等滿弧（機制見 `boss.md`：紅圈俯衝、半血後藍圈弧流落雷、外露動力核心為攻擊目標）。擊破後旗艦墜落（`flag_f076_boss_defeated`），但防衛系統仍在運作——回航鎖扣未解，零號的播報未停。隊伍須前往競技場東側的防衛系統控制台，親手拉下被電磁鎖扣咬住的拉桿（`flag_f076_defense_shutdown`）：「回航申請：核准。自動砲塔停機。回航鎖扣解除。」控制台下方的紀錄匣隨之彈開，LA 獎勵「旗艦的航行日誌」入手（`flag_f076_voyage_log_taken`），銜接 77 層的探索；全層的弧流光帶第一次完整掃過爐心市而不帶電弧——動力系統進入待機。玩家回到廢棄工廠，守冊機・零號的顯示面亮起遠征隊徽記，播報最後一次：
 
 「遠征人數八十名，歸還人數一名。任務……完成。謝謝你們回來。」
 
@@ -69,6 +71,6 @@ human_curator: "@STYATSD"
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
 
-- **寫入狀態旗標**：`flag_f076_roster_written`（含 A/B/C 分支旗標）、`flag_f076_labyrinth_gate_opened`、`flag_f076_boss_defeated`、`flag_f076_mission_complete`。爐心市 NPC 對話、瑟拉情報價格、伊恩測弧服務價格依分支持久改變；名冊牆成為可回訪互動點，後續樓層攻略完成時可回來添名，歸還人數隨之增加。
+- **寫入狀態旗標**：`flag_f076_roster_written`（含 A/B/C 分支旗標）、`flag_f076_labyrinth_gate_opened`、`flag_f076_boss_defeated`、`flag_f076_defense_shutdown`、`flag_f076_voyage_log_taken`、`flag_f076_mission_complete`。爐心市 NPC 對話、瑟拉情報價格、伊恩測弧服務價格依分支持久改變；名冊牆成為可回訪互動點，後續樓層攻略完成時可回來添名，歸還人數隨之增加。
 - **合規獎勵**：25,000 Col（攻略組公費性質）、抗低壓緩衝藥劑 ×6、蒼穹風晶 ×3；Boss LA 獎勵「旗艦的航行日誌」見 `boss.md`；不發放超過雲穹鈦鋼階梯的裝備（遵守平衡紅線）。
 - **通往更高層的伏筆**：名冊與任務完成旗標供 F080《雲層穿破點》回望場景、F090《蒼穹迴廊》靜默幕、F099 送行場景讀取。遠征隊全員失蹤的真相不在本層揭曉——名冊殘頁的半句話，留給 F085/F090 接力。

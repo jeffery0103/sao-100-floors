@@ -140,6 +140,11 @@ export function jstMidnight(ms) {
   const off = OBSERVER.tzHours * 3600000;
   return Math.floor((ms + off) / DAY_MS) * DAY_MS - off;
 }
+/** 12-24 00:00 to 12-26 24:00 JST, every year: the days the Christmas sleigh flies (sky-sleigh.js). */
+export function isSleighDay(ms) {
+  const j = new Date(ms + OBSERVER.tzHours * 3600000);
+  return j.getUTCMonth() === 11 && j.getUTCDate() >= 24 && j.getUTCDate() <= 26;
+}
 
 /**
  * The one clock of the tower. By default it IS real time (every floor agrees without
@@ -1312,7 +1317,7 @@ export const PRESET_DEFAULTS = Object.freeze({
   },
   atmosphere: { turbidity: 1.0, rayleigh: 1.0, exposure: 1.0, tint: '#ffffff', gradient: null },
   fog: { color: null, density: 0.00035, densityCurve: null, heightM: null, horizonHaze: 0.35 },
-  clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff' },   // speed × 8 m/s; windDeg = wind FROM
+  clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff', style: 'sculpted' },   // speed × 8 m/s; windDeg = wind FROM
   weather: { type: 'clear', intensity: 0 },
   stars: { brightness: 1.0, milkyWay: 1.0 },
   sun: { tint: '#ffffff', scale: 1.0, intensity: 1.0 },
@@ -1324,13 +1329,13 @@ export const PRESET_DEFAULTS = Object.freeze({
 // Preset fields that give a floor's projection a look of its own. Without any of them (and with no
 // locked or shifted hour) the projection is the real sky above, so dome and open sky are one sky.
 const DOME_LOOK_KEYS = ['atmosphere', 'clouds', 'stars', 'sun', 'moon'];
-/** True when a raw preset asks its projection to differ from the real sky. */
+/** True when a raw preset asks its projection to differ from the real sky (clouds.style only says how both are drawn). */
 function ownDomeLook(preset) {
   if (typeof preset.domeShowsReal === 'boolean') return !preset.domeShowsReal;   // already resolved
   const t = preset.time || {}, f = preset.fog || {}, d = preset.dome || {};
   const { fields } = presetFieldRules();
   return t.lock != null || (t.offsetHours || 0) !== 0
-    || DOME_LOOK_KEYS.some((k) => isObj(preset[k]) && Object.keys(preset[k]).some((field) => fields[k].includes(field)))
+    || DOME_LOOK_KEYS.some((k) => isObj(preset[k]) && Object.keys(preset[k]).some((field) => fields[k].includes(field) && field !== 'style'))
     || preset.specials?.aurora != null || f.color != null || f.horizonHaze != null || (d.seams || 0) > 0;
 }
 
@@ -1386,7 +1391,9 @@ export function resolvePreset(preset = {}) {
   }
   if (p.dome.heightM == null) p.dome.heightM = Math.round(domeHeightM(p.floor));
   p.dome.areas = (Array.isArray(p.dome.areas) ? p.dome.areas : []).filter((a) => areaErrors(a).length === 0)
-    .map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
+    .map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }))
+    // one turn is enough: 1e60° would reach the shaders as Infinity radians (the same angle within ±360°)
+    .map((a) => (Math.abs(a.rotationDeg) > 360 ? { ...a, rotationDeg: a.rotationDeg % 360 } : a));
   const anyProjection = p.dome.areas.some((a) => a.show === 'projection');
   // a lock that resolved to none (an unknown name, a list) gives the dome no look of its own
   const look = raw.time?.lock != null && p.time.lock == null ? { ...raw, time: { ...raw.time, lock: null } } : raw;
@@ -1464,7 +1471,7 @@ function presetFieldRules() {
       'atmosphere.gradient': ['mix', ...GRADIENT_SETS],
       ...Object.fromEntries(GRADIENT_SETS.map((k) => [`atmosphere.gradient.${k}`, ['zenith', 'horizon']])),
       fog: ['color', 'density', 'densityCurve', 'heightM', 'horizonHaze'],
-      clouds: ['coverage', 'density', 'speed', 'altitudeM', 'windDeg', 'color'],
+      clouds: ['coverage', 'density', 'speed', 'altitudeM', 'windDeg', 'color', 'style'],
       weather: ['type', 'intensity'],
       stars: ['brightness', 'milkyWay'],
       sun: ['tint', 'scale', 'intensity'],
@@ -1475,7 +1482,7 @@ function presetFieldRules() {
     },
     flags: ['sample', 'edge.railing', 'specials.aurora.nightOnly'],
     texts: ['$schema', 'id', 'notes', 'name.zh', 'name.en'],
-    choices: [['weather.type', ['clear', 'rain', 'snow', 'fog']], ['dome.lightingFrom', ['dome', 'real']]]
+    choices: [['weather.type', ['clear', 'rain', 'snow', 'fog']], ['clouds.style', ['sculpted', 'soft']], ['dome.lightingFrom', ['dome', 'real']]]
   };
   return presetRules;
 }
@@ -1557,6 +1564,13 @@ function keepUsableValues(p) {
     if (!GRADIENT_SETS.some((k) => gr[k])) p.atmosphere.gradient = null;
   }
 }
+/*
+ * A dome area's centre x and z each range from −10 000 to +10 000 km relative to the floor's
+ * centre. Each width, depth and radius can be up to 10 000 km. These bounds are far past any
+ * floor (Floor 5's crater disk is 500 km) and well inside 32-bit floats: past about 3.4e38 a
+ * size reached the shaders as Infinity. An area outside these bounds is reported and left out.
+ */
+const AREA_MAX_M = 1e7;
 /** What is wrong with one dome area (empty when it can be drawn). */
 function areaErrors(a) {
   if (!isObj(a)) return ['must be an object'];
@@ -1568,6 +1582,12 @@ function areaErrors(a) {
   if (a.shape === 'rect' && !(isPair(a.size) && a.size.every((v) => finite(v) && v > 0))) e.push('size: a rect needs [width, depth], both over 0');
   if (a.center !== undefined && !(isPair(a.center) && a.center.every(finite))) e.push('center: [x, z]');
   if (a.rotationDeg !== undefined && !finite(a.rotationDeg)) e.push('rotationDeg: must be a number');
+  for (const [k, vs] of [['radiusM', [a.radiusM]], ['innerM', [a.innerM]], ['outerM', [a.outerM]], ['size', a.size], ['center', a.center]]) {
+    if (Array.isArray(vs) && vs.some((v) => finite(v) && Math.abs(v) > AREA_MAX_M)) {
+      const limit = `${AREA_MAX_M} m (10 000 km)`;
+      e.push(k === 'center' ? `center: x and z must each be within ±${limit} of the floor's centre` : `${k}: absolute value must be at most ${limit}`);
+    }
+  }
   return e;
 }
 /*

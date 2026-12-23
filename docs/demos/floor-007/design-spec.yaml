@@ -1,0 +1,107 @@
+# 第七層精簡規格（design-spec，2026-12-19 入本層）
+# 座標為第七層真座標（blockout.json / index.html / js/config.js）；數值不改現行賭場/抗火/Boss 設定。
+# human_reviewed: false（未經真人確認前不改）
+floor: 7
+spec_id: "design-spec-floor-007"
+version: "0.2"
+human_reviewed: false
+source_tiers:
+  canon_anchor: "常夏、Lectio 萊克西奧（原作主城，東北海岸山城）、沃爾普塔、沃爾普塔賭場（原作錨點，見 CASINO-HALL-README）"
+  original: "鬥技場市集、Elias Vane（伊萊亞斯・韋恩）·落潮先生、賠率即情報（原創擴充，維護者拍板開放）"
+map_space:
+  coordinate_system: {origin: "鬥技場中心", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  playable_radius_m: 113
+  plan_extent_m: 900
+  nodes:
+    - {id: arena, name_zh: "鬥技場", pos: [0, 0, 0], zone_tag: arena, radius_m: 40}
+    - {id: volputa-casino, name_zh: "沃爾普塔賭場", pos: [0, 0, -78], zone_tag: town}
+    - {id: market-ring, name_zh: "鬥技場市集", pos: [0, 0, 0], zone_tag: town, radius_m: 47, note: "攤位環 r47，南排攤前巷 z≈36.8"}
+    - {id: spawn-boardwalk, name_zh: "出生點（南側木棧道）", pos: [0, 2.1, 58], zone_tag: safe_zone, spawn: true}
+    - {id: teleport-gate, name_zh: "傳送門（主城出生點）", pos: [6.5, 0, 58], zone_tag: safe_zone, note: "出生點東側，不擋出生朝向"}
+    - {id: main-port, name_zh: "南岸港口", pos: [-16, 0, 74], zone_tag: harbour}
+    - {id: lectio-port, name_zh: "Lectio 港口", pos: [308, 2, -150], zone_tag: harbour}
+    - {id: lectio, name_zh: "Lectio 萊克西奧（原作主城・東北海岸山城）", pos: [255, 36, -205], zone_tag: town, note: "嵌坡台地 40 棟完整可走；核心功能：傳送門廣場、旅店、市集、港口勞務"}
+    - {id: lectio-portal-plaza, name_zh: "Lectio 傳送門廣場", pos: [262, 14, -148], zone_tag: town}
+  edges:
+    - {from: spawn-boardwalk, to: arena, mode: walk}
+    - {from: arena, to: volputa-casino, mode: walk, note: "南北通道，入口淨空"}
+    - {from: arena, to: lectio, mode: walk, note: "東北盤山之字路（外環 NE 出口 80,-80 起）"}
+    - {from: teleport-gate, to: lectio-portal-plaza, mode: teleport}
+    - {from: main-port, to: lectio-port, mode: ferry}
+lectio:
+  status: "原作主城正式開放（維護者拍板擴可走世界）：完整可走全區，盤山路＋傳送門＋渡船三路連通"
+  core_functions: ["傳送門廣場（262,14,-148）", "旅店（藍圓頂，休息互動）", "市集（第一住宅台面 8 攤）", "港口勞務（搬貨 +300/日，與南岸共用每日上限）"]
+  center: [255, 0, -205]
+  # 高度分層（梯田台地實作值，second-city.js）
+  height_tiers:
+    - {id: harbour-low, name_zh: "碼頭低層", y_m: [2, 14], note: "港口 y2、港區建築 y3.5、傳送門高台 y14、市集街 y11.5；高頻設施壓港區→市集主軸"}
+    - {id: residential-slope-mid, name_zh: "嵌坡住宅中層", y_m: [11.5, 19.5, 27.5, 35.5, 43.5, 51.5], note: "六階切台每階 8m 嵌進海岸山坡，台面外山脊/沖溝起伏、北側背山、海岸灣岬海崖；盤山之字路 y0→54 串連，總高差 48m"}
+    - {id: lookout-tower-high, name_zh: "尖塔/燈塔地標上層", y_m: 55, note: "瞭望塔基座 y55、塔頂約 y72 全城最高，俯瞰海灣與主城方向；山城高差截圖可讀"}
+  layout_data: "只借資料先行機制：CITY2_SEED f007-city2-20261219，layout 資料（road/buildings/stairs/stalls）與 Three 解耦，地圖/blockout/3D 共用同種子同資料源（city2LayoutData）；不複製任何 layout 座標/名稱/常數，Lectio 座標 255,-205 為自有，原作道路為貼地色帶、階梯建模為自加不宣稱借用"
+  stairs:
+    - {id: sky-stair, name_zh: "天階", from: [254, -154, 11.5], to: [254, -212, 35.5], width_m: 3.2, step_h_m: 0.2, note: "InstancedMesh 一條天階 1 call（含等高線巷/門口台階同批）"}
+    - {id: contour-lanes, name_zh: "等高線小台階巷", note: "z=-178/-196/-214 三條，y 9/14/18"}
+    - {id: door-steps, name_zh: "門口石台階", note: "40 棟南向兩級，同 instanced 批"}
+    - {height_rule: "碰撞/可走高度按階梯高度函式 city2StairInfo，heightAt 對齊台階面"}
+  acceptance: "規劃圖 SVG 中英版標 Lectio 主城＋高度標籤＋港口 POI；layout-audit 驗建築避路/入口淨空/BFS 連通/傳送門與港口落點"
+lighting_zones:
+  # 燈光分區驗收段：夜間三區各有刻意亮度，不以全場均亮為準
+  - id: town-warm-windows
+    name_zh: "城鎮暖窗"
+    rule: "城鎮/市集/賭場夜間暖色窗光為主光源感，窗格 emissive 暖黃，街道不另加冷白路燈洗白"
+    acceptance: "夜間截圖城鎮區可辨暖窗群，暗部不死黑"
+  - id: wilderness-distant-dark
+    name_zh: "野外遠景刻意暗"
+    rule: "野外與遠景山脊夜間刻意壓暗（霾化色階保留天際線），不補光追平城鎮"
+    acceptance: "夜間截圖遠山為深藍剪影、與天空可分，不出現全黑破口或過亮山體"
+  - id: coast-night-glow
+    name_zh: "海岸夜光"
+    rule: "海岸夜間保留水面微光與濕沙反光，泡沫邊可辨；不加霓虹式自發光"
+    acceptance: "夜間截圖岸線可辨，水面亮度低於城鎮暖窗"
+economy:
+  currency: "VC（籌碼）"
+  starting_chips: 500
+  deterministic_reachable: 700  # tutorial 100 + chamber 300 + life 300（getState 計算，不寫死）
+  deterministic_total: 1700
+  labour_daily: 300  # 非下注搬貨勞務（主城南岸港口），完成即付、日上限、localStorage 記日期
+  gear_total: 2300  # 抗火披風 cloak 800 + 破勢劍 sword 1500（回復水晶 crystal 300 另計）
+  honest_gap: "起始 500 + 確定收入 700 = 1200，抗火裝差額 1100 可由勞務 300/日補（約 4 日）或賭桌判斷補足；不改賠率/價格"
+  tide_bet_cap: 100
+  daily_wager_cap: 2000
+  info: {cost: 10, bonus: 0.10, daily_cap: 10}
+  cloak_ids: {buyable: cloak, hidden: cloak_tribra, note: "hidden 商品 buyGear 擋下不販售"}
+  wild_level: {recommended: 15, range: "15-19", note: "與樓層資料 recommended_level 同步，demo 不改 Boss 數值"}
+core_discipline:
+  odds_as_intel:
+    state_machine: [read, bet, fight]
+    read: "在市集/情報屋讀賠率與潮汐三籤，賠率變動即情報（哪邊被看好、火龍狀態）"
+    bet: "下注換籌碼；莊家 Elias Vane 勸收手，注碼上限不變（現行數值）"
+    fight: "籌碼兌抗火裝（現行 2300 門檻不變）後進鬥技場/火龍戰"
+    trigger: "收入 700 真可領（教學100+密室300+生活300）＋起始 500，湊抗火裝差額靠賭場/探索"
+    note: "狀態機只描述既有迴圈，不改賠率/限額/抗火/Boss 數值"
+npcs:
+  knowledge_boundary:
+    knows_well: "本層本業（賭場/潮汐/市集行情）"
+    unaware: ["real_world", "game_mechanics", "future_events", "other_floor_boss_mechanics"]
+  roster:
+    - {character_id: "char-f007-elias-vane", name_zh: "Elias Vane（伊萊亞斯・韋恩）·落潮先生", classes: [2], note: "獨立莊家/情報販子，不屬賭場家族"}
+tech:
+  renderer: "Three.js r170（floor-041 共用檔）+ importmap；不跟進 WebGPU/TSL（手機相容優先）"
+  tone_mapping: "ACES（現行 renderer 設定）"
+  light_presets: "正午/夜晚雙光預設沿用 applySkyTime 單一合成點（S04），Lectio 不另設光源系統"
+  lectio_calls: "InstancedMesh 控 calls：Lectio 新增 mesh 約 33（40 棟/攤位/路燈/樹/階梯全 instanced）"
+  step_rise_max_m: 0.2
+  stairs_calls_budget: 1
+  budgets:
+    measured_desktop: {fps: 60, calls: [606, 650], tris: 2060000, p95_ms: 16.9, note: "ROG Chrome 實測 2026-12-19，合併後 main"}
+    hall_calls_before_merge: [1107, 1125]
+    hall_merge: "大廳靜態合批（material+cast/receiveShadow，透明排除，?merge=0 rollback）：Node 量測 mesh 1657→1056（10m 格）、tris 不變、shadow caster 362→72；實機 calls/FPS 待驗"
+    scenery_calls_target: 120
+    combat_calls_target: 150
+  pbr:
+    aegean_white_wall: {roughness: 0.85, metalness: 0, albedo: "#EBE7DF", note: "白牆 albedo 上限 #EBE7DF（Selmburg 三段高差縮放）"}
+    cobalt_dome: {roughness: [0.35, 0.55], metalness: 0, albedo: "#1D4FA3"}
+    terracotta_roof: {roughness: [0.70, 0.90], metalness: 0, albedo: "#C96F3B"}
+    sea_water: {roughness: [0.02, 0.10], metalness: 0}
+    wet_sand: {roughness: [0.30, 0.50], metalness: 0, note: "濕沙帶壓暗+降粗糙"}
+    albedo_range: ["#14161A", "#EBE7DF"]

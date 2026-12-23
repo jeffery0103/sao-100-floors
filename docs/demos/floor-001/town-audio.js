@@ -9,7 +9,7 @@
  */
 
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=2';
-import { Floor001SfxBank } from './sfx-bank.js?v=1';
+import { Floor001SfxBank } from './sfx-bank.js?v=2';
 
 const STEP_GROUPS = {
   cobble: ['step_cobble_01', 'step_cobble_02', 'step_cobble_03'],
@@ -17,6 +17,7 @@ const STEP_GROUPS = {
   bridge: ['step_bridge_01', 'step_bridge_02', 'step_bridge_03'],
   grass: ['step_grass_01', 'step_grass_02', 'step_grass_03'],
   water: ['step_water_01', 'step_water_02'],
+  snow: ['step_snow_01', 'step_snow_02', 'step_snow_03'],
 };
 
 const STEP_GAINS = {
@@ -25,6 +26,7 @@ const STEP_GAINS = {
   bridge: 0.42,
   grass: 0.34,
   water: 0.46,
+  snow: 0.42,
 };
 
 export class TownAudioEngine {
@@ -33,6 +35,7 @@ export class TownAudioEngine {
     this.muted = false;
     this.running = false;
     this.ambienceStarted = false;
+    this.christmasMode = false;
     this.zone = 'town'; // 'town' | 'plains'
     this.inCombat = false;
     this.fountainProx = 0.3;
@@ -45,12 +48,14 @@ export class TownAudioEngine {
     this.bgm = new BgmCrossfader({
       tracks: {
         town: './audio/floor-001-town-beginnings.ogg',
+        christmas: './audio/bgm-christmas.ogg',
         plains: './audio/floor-001-emerald-plains.ogg',
         combat: './audio/floor-001-field-combat.ogg',
         boss: './audio/floor-001-boss-illfang.ogg',
       },
       baseVolumes: {
         town: 0.44,
+        christmas: 0.44,
         plains: 0.48,
         combat: 0.52,
         boss: 0.56,
@@ -59,6 +64,16 @@ export class TownAudioEngine {
       fadeOutMs: 1400,
       onFallback: () => this._startProceduralBgmFallback(),
     });
+  }
+
+  setChristmasMode(flag) {
+    this.christmasMode = !!flag;
+    if (this.christmasMode && this.ctx) {
+      this.sfx.preloadGroup('christmas');
+    }
+    if (this.ambienceStarted && !this.inCombat && this.zone === 'town') {
+      this.bgm.play(this._trackForZone(), { fadeInMs: 1800, fadeOutMs: 1400 });
+    }
   }
 
   init() {
@@ -78,6 +93,7 @@ export class TownAudioEngine {
       this.sfx.attach(this.ctx, this.effects);
       this.sfx.preloadGroup('ui');
       this.sfx.preloadGroup('world');
+      if (this.christmasMode) this.sfx.preloadGroup('christmas');
       if (this.ctx.state === 'suspended') {
         this.ctx.resume();
       }
@@ -114,7 +130,8 @@ export class TownAudioEngine {
   }
 
   _trackForZone(zone = this.zone) {
-    return zone === 'plains' ? 'plains' : 'town';
+    if (zone === 'plains') return 'plains';
+    return this.christmasMode ? 'christmas' : 'town';
   }
 
   setZone(zone) {
@@ -132,8 +149,9 @@ export class TownAudioEngine {
       this.windGain.gain.setTargetAtTime(normalized === 'plains' ? 0.085 : 0.02, this.ctx.currentTime, 0.6);
     }
 
-    if (this.ambienceStarted && !this.inCombat && (zoneChanged || this.bgm.activeId !== normalized)) {
-      this.bgm.play(normalized, { fadeInMs: 1800, fadeOutMs: 1400 });
+    const trackId = this._trackForZone(normalized);
+    if (this.ambienceStarted && !this.inCombat && (zoneChanged || this.bgm.activeId !== trackId)) {
+      this.bgm.play(trackId, { fadeInMs: 1800, fadeOutMs: 1400 });
     }
   }
 
@@ -216,10 +234,12 @@ export class TownAudioEngine {
   playLand(surface = 'cobble', impactSpeed = 5.0) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     const gain = Math.max(0.34, Math.min(0.72, 0.25 + impactSpeed * 0.065));
-    const key = surface === 'grass' ? 'land_grass' : 'land_stone';
+    const key = surface === 'grass' || surface === 'snow' ? 'land_grass' : 'land_stone';
     this.sfx.play(key, { gain, rateJitter: 0.035, minIntervalMs: 120 });
     if (surface === 'water') {
       this.sfx.play(STEP_GROUPS.water, { gain: gain * 0.72, rateJitter: 0.05, groupTag: 'step_water_land' });
+    } else if (surface === 'snow') {
+      this.sfx.play(STEP_GROUPS.snow, { gain: gain * 0.68, rateJitter: 0.05, groupTag: 'step_snow_land' });
     }
   }
 

@@ -22,6 +22,7 @@
     }
   }
   </script>
+  <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
 
   <style>
     :root {
@@ -39,8 +40,8 @@
       --emerald: #34e0a1;
       --amber: #f5ab35;
       --salt: #e8e4da;
-      --font-display: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
-      --font-serif: 'Noto Serif TC', Georgia, serif;
+      --font-display: 'Cormorant Garamond', 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
+      --font-serif: 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
 
@@ -549,11 +550,12 @@
     #cinematic-banner.show { opacity: 1; transform: translate(-50%, 0); }
     #banner-title {
       font-family: var(--font-display);
-      font-size: 24px;
+      font-size: clamp(15px, 2.6vw, 24px);
       font-weight: 600;
-      letter-spacing: 0.20em;
+      letter-spacing: 0.16em;
       color: var(--cyan);
       text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
     }
     #banner-sub {
       font-size: 13px;
@@ -755,6 +757,12 @@
       flex-wrap: wrap;
       padding-top: 16px;
       border-top: 1px solid rgba(243, 239, 230, 0.09);
+      position: sticky;
+      bottom: 0;
+      background: linear-gradient(180deg, rgba(9, 16, 26, 0.90), rgba(7, 13, 20, 0.98));
+      padding-bottom: 14px;
+      margin-top: 10px;
+      z-index: 3;
     }
     .glb-note { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
     .glb-note code { color: var(--cyan); }
@@ -854,6 +862,27 @@
       .player-hud { width: 224px; top: 14px; left: 14px; }
       .util-bar { top: 14px; right: 14px; }
     }
+    @media (max-height: 560px) {
+      .modal-backdrop { padding: 8px; }
+      .modal-card {
+        max-height: calc(100dvh - 16px);
+        padding: 14px 18px 0;
+      }
+      .eyebrow { margin-bottom: 3px; font-size: 9.5px; }
+      .modal-title { font-size: 22px; margin-bottom: 4px; }
+      .modal-desc { font-size: 11.5px; line-height: 1.45; margin-bottom: 10px; }
+      .sec-head { margin-bottom: 6px; padding-bottom: 3px; font-size: 9px; }
+      .weapon-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+      .weapon-btn { padding: 8px 10px; }
+      .weapon-name { font-size: 13px; }
+      .weapon-meta { font-size: 10px; line-height: 1.35; }
+      .mode-row { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+      .mode-btn { padding: 7px 10px; }
+      .mode-btn strong { font-size: 11.5px; }
+      .mode-btn span { font-size: 10px; line-height: 1.3; }
+      .modal-footer { padding: 9px 0 11px; margin-top: 6px; }
+      .btn-ivory, .btn-brass { padding: 8px 16px; font-size: 12px; }
+    }
 
     /* Mobile / Touch Controls (auto-shown only on coarse-pointer touch screens!) */
     #touch-controls {
@@ -940,6 +969,21 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    /* Shared aincrad-hud compatibility scoping for Boss Arena */
+    .th-root { z-index: 22; display: none; }
+    .th-root.th-editing { display: block !important; z-index: 60 !important; }
+    body:has(.modal-backdrop:not(.hidden)) .th-root:not(.th-editing),
+    body:has(.sao-ls-overlay) .th-root:not(.th-editing),
+    body:has(#link-start-overlay) .th-root:not(.th-editing) { display: none !important; }
+    .th-root .th-hp, .th-root .th-stats, .th-root .th-menu { display: none !important; }
+    .th-root .th-stick { opacity: 0.9 !important; }
+    @media (pointer: coarse), (hover: none) {
+      body:has(#hud-layer.visible) .th-root { display: block; }
+      body:has(#hud-layer.visible) .controls-strip { display: none; }
+    }
+    body.has-touch:has(#hud-layer.visible) .th-root { display: block; }
+    body.has-touch:has(#hud-layer.visible) .controls-strip { display: none; }
   </style>
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -1101,19 +1145,7 @@
       </div>
     </div>
 
-    <!-- Mobile Touch Virtual Joystick & Combat Pad (auto-shown only on touch screens) -->
-    <div id="touch-controls" aria-label="行動裝置觸控操作">
-      <div class="joy-zone" id="boss-joy"><div class="joy-knob" id="boss-joy-knob"></div></div>
-      <div class="touch-pad">
-        <button type="button" class="t-btn" data-tact="switch">SW</button>
-        <button type="button" class="t-btn heal" data-tact="crystal">HEAL</button>
-        <button type="button" class="t-btn" data-tact="parry">PARRY</button>
-        <button type="button" class="t-btn" data-tact="climb">CLIMB</button>
-        <button type="button" class="t-btn" data-tact="dodge">DODGE</button>
-        <button type="button" class="t-btn skill" data-tact="skill">SKILL</button>
-        <button type="button" class="t-btn atk" data-tact="attack" style="grid-column: 2 / span 2; width: 100%; border-radius: 28px;">⚔ ATTACK</button>
-      </div>
-    </div>
+    <!-- Shared Aincrad Touch HUD mounts via createTouchHud() -->
 
     <!-- Pre-Battle Loadout Dialog -->
     <div class="modal-backdrop" id="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="loadout-title">
@@ -1192,7 +1224,7 @@
         <div class="eyebrow">FLOOR 015 CLEARED // CONGRATULATIONS</div>
         <h2 class="modal-title" id="victory-title">斷潮重螯・克萊斯已化為多邊形消散</h2>
         <p class="modal-desc">
-          北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。存檔進度已同步寫入本機 <code>sao_save_state</code>。
+          北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。<span id="progress-note">存檔進度已同步寫入本機 <code>sao_save_state</code>。</span>
         </p>
 
         <div class="reward-strip">
@@ -1211,7 +1243,7 @@
         </dl>
 
         <div class="modal-footer">
-          <a class="btn-brass" href="./index.html">🌊 帶著《碎潮曲刃》返回布萊恩港找克勞斯</a>
+          <a class="btn-brass" data-world-return href="./index.html">🌊 帶著《碎潮曲刃》返回布萊恩港找克勞斯</a>
           <button type="button" class="btn-brass" id="btn-replay-win">↺ 再戰克萊斯</button>
           <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-016" target="_blank" rel="noopener">踏入第 16 層轉移門 ↗</a>
         </div>
@@ -1227,7 +1259,7 @@
           虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 善用繩梯（SPACE）登上 +5.5m 懸台誘使克萊斯撞柱卡螯。
         </p>
         <div class="modal-footer">
-          <a class="btn-brass" href="./index.html">← 返回布萊恩港整補裝備</a>
+          <a class="btn-brass" data-world-return href="./index.html">← 返回布萊恩港整補裝備</a>
           <button type="button" class="btn-ivory" id="btn-replay-lose">重新推開沉潮海閘門</button>
         </div>
       </div>
@@ -1235,15 +1267,60 @@
   </main>
 
   <script type="module">
-    import { Floor015BossGame } from './game.js?v=4';
+    import { devMode, floorQuery } from './progress.js';
+    import { Floor015BossGame } from './game.js?v=6';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
+    import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
+    import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
+    import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 
-    initSaoVfx();
     try {
-      const savedId = localStorage.getItem('sao_player_id');
+      const hasTouchInit = window.matchMedia?.('(pointer: coarse), (hover: none)')?.matches || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+      document.body.classList.toggle('has-touch', !!hasTouchInit);
+      window.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') document.body.classList.add('has-touch');
+      }, { passive: true });
+    } catch {}
+
+    try { initSaoVfx(); } catch {}
+    let savedId = null;
+    let hasSaveState = false;
+    try {
+      savedId = localStorage.getItem('sao_player_id');
+      hasSaveState = !!localStorage.getItem('sao_save_state');
       const nameEl = document.querySelector('.sao-hp-name');
       if (savedId && nameEl) nameEl.textContent = savedId;
     } catch {}
+    const menuOverlayEarly = document.getElementById('menu-overlay');
+    const hasLoginOverlay = () => !!document.querySelector('[data-link-start], .sao-ls-overlay, #link-start-overlay');
+    if (!savedId && !hasSaveState && !devMode) {
+      // Hide weapon loadout dialog while the optional Link Start overlay plays so dialogs never overlap!
+      if (menuOverlayEarly) {
+        menuOverlayEarly.classList.add('hidden');
+        menuOverlayEarly.setAttribute('aria-hidden', 'true');
+      }
+      try {
+        launchLinkStartLogin({
+          floorNumber: 15,
+          floorTitle: '斷潮重螯・克萊斯',
+          allowCustomId: true,
+          muted: true,
+          onComplete: ({ playerId }) => {
+            const nameEl = document.querySelector('.sao-hp-name');
+            if (playerId && nameEl) nameEl.textContent = playerId;
+            if (menuOverlayEarly) {
+              menuOverlayEarly.classList.remove('hidden');
+              menuOverlayEarly.setAttribute('aria-hidden', 'false');
+            }
+          }
+        });
+      } catch {
+        if (menuOverlayEarly) {
+          menuOverlayEarly.classList.remove('hidden');
+          menuOverlayEarly.setAttribute('aria-hidden', 'false');
+        }
+      }
+    }
 
     const $ = (id) => document.getElementById(id);
     const hudLayer = $('hud-layer');
@@ -1327,9 +1404,11 @@
       $('victory-title').textContent = T.victoryTitle;
       $('controls-strip').innerHTML = T.controls;
       $('btn-lang').textContent = T.langBtn;
-      const suffix = lang === 'en' ? '?lang=en' : '';
-      $('link-world-top').href = `./index.html${suffix}`;
-      $('link-world-menu').href = `./index.html${suffix}`;
+      for (const link of document.querySelectorAll('#link-world-top, #link-world-menu, [data-world-return]')) {
+        link.href = `./index.html${floorQuery(lang)}`;
+      }
+      if (devMode) $('progress-note').textContent = lang === 'en'
+        ? 'Dev mode saves progress only in this tab.' : '開發模式僅在此分頁暫存進度。';
       $('link-home-top').href = lang === 'en' ? '../../en/' : '../../';
       _prev.pTag = null;
     }
@@ -1545,10 +1624,26 @@
       }
     };
 
-    const game = new Floor015BossGame({
-      canvas: $('game-canvas'),
-      hud
-    });
+    let game = null;
+    let initError = null;
+    try {
+      game = new Floor015BossGame({
+        canvas: $('game-canvas'),
+        hud
+      });
+    } catch (err) {
+      initError = err;
+      console.error('[Floor015Boss] Init failed:', err);
+      const card = menuOverlay.querySelector('.modal-card');
+      if (card) {
+        const notice = document.createElement('div');
+        notice.style.cssText = 'margin-bottom:12px;padding:10px 12px;border:1px solid #fb7185;background:rgba(153,27,45,0.28);color:#fecdd3;font-size:12px;line-height:1.5;';
+        notice.textContent = '⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。';
+        card.prepend(notice);
+      }
+      const startBtn = $('btn-start');
+      if (startBtn) startBtn.textContent = '↻ 重新載入 Boss 決戰廳';
+    }
 
     document.querySelectorAll('.weapon-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1558,7 +1653,7 @@
         });
         btn.classList.add('selected');
         btn.setAttribute('aria-pressed', 'true');
-        game.setWeapon(btn.dataset.weapon);
+        game?.setWeapon?.(btn.dataset.weapon);
       });
     });
 
@@ -1570,7 +1665,7 @@
         });
         btn.classList.add('selected');
         btn.setAttribute('aria-pressed', 'true');
-        game.setArmor(btn.dataset.armor);
+        game?.setArmor?.(btn.dataset.armor);
       });
     });
 
@@ -1582,18 +1677,27 @@
         });
         btn.classList.add('selected');
         btn.setAttribute('aria-pressed', 'true');
-        game.setIronman(btn.dataset.ironman === 'true');
+        game?.setIronman?.(btn.dataset.ironman === 'true');
       });
     });
 
-    $('btn-start').addEventListener('click', () => game.startFight());
-    $('btn-replay-win').addEventListener('click', () => game.startFight());
-    $('btn-replay-lose').addEventListener('click', () => game.startFight());
+    $('btn-start').addEventListener('click', () => {
+      if (!game) { location.reload(); return; }
+      game.startFight();
+    });
+    $('btn-replay-win').addEventListener('click', () => {
+      if (!game) { location.reload(); return; }
+      game.startFight();
+    });
+    $('btn-replay-lose').addEventListener('click', () => {
+      if (!game) { location.reload(); return; }
+      game.startFight();
+    });
 
     const muteBtn = $('btn-mute');
     muteBtn.addEventListener('click', () => {
       muted = !muted;
-      game.setMuted(muted);
+      game?.setMuted?.(muted);
       muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
       $('mute-label').textContent = muted ? 'MUTED' : 'AUDIO ON';
       $('audio-waves').style.opacity = muted ? '0.18' : '1';
@@ -1602,53 +1706,91 @@
     // 3-Tier Quality Toggle (Cinema 4xAO -> Balanced 60fps -> Fast Mobile)
     const Q_ORDER = ['cinema', 'balanced', 'fast'];
     $('btn-quality').addEventListener('click', () => {
+      if (!game) return;
       const next = Q_ORDER[(Q_ORDER.indexOf(game.qualityMode) + 1) % Q_ORDER.length];
       game.setQuality(next);
     });
 
-    // Mobile Virtual Joystick & Action Pad bindings
-    const joyEl = $('boss-joy');
-    const joyKnob = $('boss-joy-knob');
-    let joyPtr = null;
-    const updateJoy = (cx, cy) => {
-      const r = joyEl.getBoundingClientRect();
-      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
-      const maxR = r.width * 0.38;
-      let dx = cx - ox, dy = cy - oy;
-      const d = Math.hypot(dx, dy);
-      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-      game.setTouchMove(dx / maxR, -dy / maxR);
+    // Shared S08 Action Bridge + Keyboard Focus Guard + S02 Touch HUD
+    const moveMap = {
+      'move.forward': 'forward',
+      'move.back': 'back',
+      'move.left': 'left',
+      'move.right': 'right'
     };
-    joyEl.addEventListener('pointerdown', (e) => {
-      joyPtr = e.pointerId;
-      joyEl.setPointerCapture(e.pointerId);
-      updateJoy(e.clientX, e.clientY);
+    const isModalOpen = () =>
+      !menuOverlay.classList.contains('hidden') ||
+      !victoryOverlay.classList.contains('hidden') ||
+      !defeatOverlay.classList.contains('hidden') ||
+      hasLoginOverlay();
+
+    const bridge = createActionBridge({
+      dispatch(e) {
+        if (!game) return 'rejected';
+        if (e.id === 'ui.back') {
+          if (game.state === 'playing' && !hasLoginOverlay()) {
+            const showLoadout = menuOverlay.classList.contains('hidden');
+            setDialogVisible(menuOverlay, showLoadout, 'btn-start');
+            if (showLoadout) unbindKeyboard.release();
+            return 'accepted';
+          }
+          return 'rejected';
+        }
+        if (game.state !== 'playing' || isModalOpen()) return 'rejected';
+        if (Object.hasOwn(moveMap, e.id)) {
+          game.bridgeMoves[moveMap[e.id]] = e.phase === 'start';
+          return 'accepted';
+        }
+        if (e.id === 'move.sprint') {
+          if (e.phase === 'tap') return 'accepted';
+          if (e.phase === 'hold') { game.bridgeSprint = true; return 'accepted'; }
+          if (e.phase === 'stop') { game.bridgeSprint = false; return 'accepted'; }
+          return 'rejected';
+        }
+        if (e.id === 'move.jump') {
+          if (e.phase === 'start') { game.triggerJumpOrDodge(); return 'accepted'; }
+          return 'accepted';
+        }
+        if (e.id === 'combat.attack') { game.triggerAttack(); return 'accepted'; }
+        if (e.id === 'combat.skill') { game.triggerSkill(); return 'accepted'; }
+        if (e.id === 'combat.burst') { game.triggerSwitch(); return 'accepted'; }
+        if (e.id === 'world.interact') { game.triggerCrystal(); return 'accepted'; }
+        return 'unsupported';
+      },
+      reset() { game?.resetInput?.(); }
+    }, { scheme: 'a', holdMs: 0, deadzone: 0.18 });
+
+    const touchHud = createTouchHud({
+      bridge,
+      trapBack: false,
+      idleMs: 600000,
+      storage: devMode ? null : undefined
     });
-    joyEl.addEventListener('pointermove', (e) => {
-      if (e.pointerId === joyPtr) updateJoy(e.clientX, e.clientY);
+    touchHud.showMinimap(false);
+    touchHud.setSkills([
+      { id: 'skill', label: ['劍技', 'Skill'] },
+      { id: 'burst', label: ['Switch', 'Switch'] }
+    ]);
+    touchHud.setWheel([
+      { dir: 'up', id: 'world.interact', label: ['結晶', 'Heal'] },
+      { dir: 'right', id: 'combat.skill', label: ['劍技', 'Skill'] },
+      { dir: 'left', id: 'combat.burst', label: ['Switch', 'Q'] }
+    ]);
+    const unbindKeyboard = bindKeyboard(bridge, {
+      isEnabled: () => !!game && game.state === 'playing' && !isModalOpen() && !touchHud.editing
     });
-    const resetJoy = (e) => {
-      if (e.pointerId === joyPtr) {
-        joyPtr = null;
-        joyKnob.style.transform = 'translate3d(0,0,0)';
-        game.setTouchMove(0, 0);
-      }
-    };
-    joyEl.addEventListener('pointerup', resetJoy);
-    joyEl.addEventListener('pointercancel', resetJoy);
-    document.querySelectorAll('[data-tact]').forEach((btn) => {
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        game.triggerTouchAction(btn.dataset.tact);
+    document.querySelectorAll('#link-world-top, #link-world-menu, [data-world-return], #link-home-top').forEach((a) => {
+      a.addEventListener('click', () => {
+        try { game?.dispose?.(); } catch {}
       });
     });
-
-    // Keyboard accessibility: allow Esc to re-open loadout when in menu/end screens or toggle mute hint
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && game.state === 'playing') {
-        setDialogVisible(menuOverlay, menuOverlay.classList.contains('hidden'), 'btn-start');
-      }
+    window.addEventListener('pagehide', () => {
+      unbindKeyboard();
+      touchHud.destroy();
+      game?.dispose?.();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted || game?._disposed) location.reload();
     });
   </script>
 </body>

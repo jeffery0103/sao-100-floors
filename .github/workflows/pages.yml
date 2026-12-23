@@ -8,7 +8,7 @@ on:
     - cron: '23 0,6,12,18 * * *'
 
 permissions:
-  contents: read
+  contents: write
   actions: read
   discussions: read
   pages: write
@@ -38,8 +38,25 @@ jobs:
         with:
           node-version: 24
 
-      - name: Verify scoring rules
-        run: node --test tools/ledger/score.test.mjs
+      - name: Verify scoring and publishing rules
+        run: node --test tools/ledger/score.test.mjs tools/ledger/publish.test.mjs
+
+      # 永久快照保存於獨立的 ledger-snapshots orphan 分支，避免 actions/cache 7 天失效或工具更新時遺失歷史。
+      - name: Restore immutable weekly snapshots
+        id: snap-restore
+        run: |
+          mkdir -p ledger-snapshots
+          if git rev-parse --verify --quiet refs/remotes/origin/ledger-snapshots >/dev/null; then
+            git archive refs/remotes/origin/ledger-snapshots | tar -x -C ledger-snapshots
+            echo "source=branch" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin ledger-snapshots >/dev/null 2>&1; then
+            git fetch --no-tags origin ledger-snapshots
+            git archive FETCH_HEAD | tar -x -C ledger-snapshots
+            echo "source=branch" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=bootstrap" >> "$GITHUB_OUTPUT"
+          fi
+          ls -la ledger-snapshots
 
       # 普通推送沿用最近快照。排程、手動執行或工具變更時重新採集。
       - name: Restore last published leaderboard build
@@ -56,16 +73,39 @@ jobs:
         if: github.event_name != 'push' || !steps.previous.outputs.cache-matched-key
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tools/ledger/run.mjs ledger-report
+        run: node tools/ledger/run.mjs ledger-report --docs docs --snapshots ledger-snapshots
 
       - name: Include leaderboard in the site
+        id: lb-meta
         run: |
           test -s ledger-report/index.html
+          test -s ledger-report/index.md
           test -s ledger-report/scoring.html
           test -s ledger-report/ledger.json
+          test -s ledger-report/ledger.slim.json
+          test -s ledger-report/summary.json
+          test -s ledger-report/meta.json
+          rm -rf docs/leaderboard
           mkdir -p docs/leaderboard
-          cp ledger-report/{index.html,scoring.html,ledger.json} docs/leaderboard/
-          node -e "const d=require('./ledger-report/ledger.json'); console.log('Leaderboard',d.asOf,d.head,d.events.length)"
+          cp -r ledger-report/. docs/leaderboard/
+          node -e "const m=require('./ledger-report/meta.json'); console.log('Leaderboard',m.asOf,m.head,m.currentWeek,'hash='+m.contentHash,'lastmod='+m.contentLastMod,'snapChanged='+m.snapshotChanged,'top10='+m.top10.length); require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'snapshot_changed='+String(Boolean(m.snapshotChanged))+'\n')"
+
+      - name: Persist weekly snapshots to ledger-snapshots branch
+        if: steps.refresh.outcome == 'success' && steps.lb-meta.outputs.snapshot_changed == 'true'
+        run: |
+          TMP_SNAP=$(mktemp -d)
+          cp -r ledger-snapshots/. "$TMP_SNAP/"
+          cd "$TMP_SNAP"
+          git init -b ledger-snapshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(leaderboard): update weekly snapshots ($(date -u +%Y-%m-%d))"
+            git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+            git push --force origin ledger-snapshots
+          fi
+          rm -rf "$TMP_SNAP"
 
       - name: Cache refreshed leaderboard
         if: steps.refresh.outcome == 'success'
@@ -128,7 +168,9 @@ jobs:
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
           python scripts/enrich_demos_seo.py
+          python scripts/build_encyclopedia_and_weekly.py
           python scripts/build_seo_files.py
+          python scripts/test_build_seo_files.py
           mkdir -p docs/media
           cp .github/sao-100-floors-trailer.mp4 .github/sao-100-floors-trailer.webp docs/media/
 
@@ -163,6 +205,11 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Notify IndexNow for recently updated URLs
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        continue-on-error: true
+        run: python scripts/ping_indexnow.py --max-age-days 2
 
       - name: Auto-deliver live SAO Player Card to merged PR
         if: github.event_name == 'push' && steps.merged-pr.outputs.pr_number != ''

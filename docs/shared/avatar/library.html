@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- AI-assisted, human_reviewed: false -->
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVATAR 角色素材庫 · SAO 100 Floors</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="library.css">
+<script type="importmap">{"imports":{"three":"../../demos/floor-041/three.module.min.js","three/addons/loaders/GLTFLoader.js":"../../demos/floor-010/vendor/loaders/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"../../demos/floor-010/vendor/libs/meshopt_decoder.module.js"}}</script>
+</head><body>
+<header><div class="wrap top">
+<a class="logo" href="#home" aria-label="AVATAR 首頁"><svg width="36" height="39" viewBox="0 0 40 42" fill="currentColor"><path d="m20 0 19 36-9-4L20 13 10 32 1 36Z"/><path d="m20 22 5 10-5 9-5-9Z" fill="#fff"/></svg>AVATAR</a>
+<nav><a href="#home">素材庫</a><a href="#make">製作中心</a><a href="#ai">AI 接入</a><a id="lab" href="./">3D 實驗室 ↗</a></nav>
+<button id="saved" class="clear">我的收藏</button>
+</div></header>
+<div id="hero"><div class="wrap splash">
+<div class="wordmark"><b></b> SAO 100 FLOORS</div>
+<h1>角色素材庫</h1>
+<form id="form" role="search"><input autocomplete="off" id="q" aria-label="搜尋素材" type="search" placeholder="搜尋角色、動畫、武器或動作代碼…"><button>搜尋</button></form>
+<div id="topics">熱門搜尋 <button>鐵匠</button><button>眨眼</button><button>巡邏</button><button>盾牌</button></div>
+</div></div>
+<main class="wrap">
+<div id="catalogue">
+<div id="tabs"></div>
+<div id="toolbar"><strong id="count" role="status"></strong><select id="filter" aria-label="篩選"></select><select id="sort" aria-label="排序"><option value="">推薦排序</option><option value="az">名稱排序</option><option value="new">最近更新</option></select><button id="layout" aria-label="切換清單"></button></div>
+<div id="notice"></div><div id="cards" aria-live="polite">正在讀取素材清冊…</div>
+<div id="paging"></div></div>
+<div id="extra" hidden></div>
+</main>
+<footer><div class="wrap"><strong>AVATAR</strong>　<span id="version"></span>　<a href="#about">版本、來源與授權</a>　<a href="#old">歷史動作對照</a></div></footer>
+<dialog id="detail" aria-labelledby="title"><button id="close" aria-label="關閉">×</button><div id="inside"></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="library.mjs"></script>
+</body></html>

@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-salute",
+ "title": "舉劍致意前兆",
+ "purpose": "舉劍致意前兆",
+ "original": true,
+ "duration": 0.58,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "sine",
+   "start": 0,
+   "duration": 0.55,
+   "frequency": {
+    "from": 330,
+    "to": 392,
+    "curve": "exponential"
+   },
+   "gain": 0.04,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.193,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

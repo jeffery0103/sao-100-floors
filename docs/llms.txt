@@ -1,60 +1,83 @@
 # SAO 100 Floors — 刀劍神域 100 層開源共創計畫
 
-> An unofficial, strictly non-commercial, open-source fan worldbuilding archive (The Seed World-Pack #001) crafting all 100 floors of the Floating Castle of Steel (Aincrad). Currently live (2026-12-18): 54/100 floors illuminated, 62 floor dossiers built, 28 instant browser-playable worlds (26 WebGL/WebGPU 3D + 2 data-driven 2D), 61 shared 3D PBR assets, and 35 Monument Builders under CC BY-SA 4.0 and MIT.
+> An unofficial, strictly non-commercial, open-source fan worldbuilding archive (The Seed World-Pack #001, v0.28.0) crafting all 100 floors of the Floating Castle of Steel (Aincrad). Currently live (2026-12-20): 61/100 floors illuminated, 67 floor dossiers built, 30 instant browser-playable worlds (28 WebGL/WebGPU 3D + 2 data-driven 2D), 67 shared 3D `.glb` assets (45 cross-floor Meshopt PBR + 22 Floor 001), and 35 Monument Builders under CC BY-SA 4.0 and MIT.
+
+Base URL: https://waterdolphinkiller.github.io/sao-100-floors/
 
 ## Core Observatory & Multilingual Portals
 
-- [SAO 100 Floors 3D Observatory (Traditional Chinese)](https://waterdolphinkiller.github.io/sao-100-floors/): Interactive Three.js Aincrad 3D observatory, 28 playable demo showcase, 100-floor atlas, and Monument of Builders.
-- [SAO 100 Floors 3D Observatory (English)](https://waterdolphinkiller.github.io/sao-100-floors/en/): Full English edition of the 3D observatory, playable floor directory, governance policy, and contribution portal.
-- [SAO 100 Floors 3D Observatory (Japanese / 日本語)](https://waterdolphinkiller.github.io/sao-100-floors/ja/): Japanese edition covering the uncharted Floors 76–99 co-creation frontier and 28 live browser builds.
-- [Markdown Companion (ZH / EN / JA)](https://waterdolphinkiller.github.io/sao-100-floors/index.md): Text-first Markdown summaries at `/index.md`, `/en/index.md`, and `/ja/index.md`.
-- [Full Single-File AI Context Pack (llms-full.txt)](https://waterdolphinkiller.github.io/sao-100-floors/llms-full.txt): Complete 100-floor progress table, playable demo URLs, and architecture digest.
+- [SAO 100 Floors 3D Observatory (Traditional Chinese)](./): Interactive Three.js Aincrad 3D observatory, 30 playable demo showcase, 100-floor atlas, and Monument of Builders.
+- [SAO 100 Floors 3D Observatory (English)](en/): Full English edition covering 30 playable worlds, architecture specs, governance, and contribution portal.
+- [SAO 100 Floors 3D Observatory (Japanese / 日本語)](ja/): Japanese edition covering the uncharted Floors 76–99 frontier (11 open) and 30 live browser builds.
+- [100-Floor Text-First Encyclopedia (67 Dossiers)](floors/): Static crawlable HTML & Markdown pages for every built floor with physics/climate specs, boss mechanics, and Play links.
+- [Weekly Build Dispatch Reports](weekly/): Auto-generated ISO-week HTML & Markdown summaries tracking new 3D demos, lore updates, and contributor velocity.
+- [Technical Architecture & Innovation Dossier](tech-architecture.md): Deep factual digest of Cardinal neuro-symbolic simulation, transformed BSC5 sky, WebGPU/Rapier3D/WebGL2 multi-engine stack, AI integration contracts, and WebMCP.
+- [Live World-State JSON](world-state.json): Canonical machine-readable statistics, playable worlds catalog, shared labs, innovations, and feed endpoints.
+- [Atom / JSON Changelog Feeds](feed.xml): Real-time commit and floor-release feeds at `feed.xml` (Atom 1.0) and `feed.json` (JSON Feed 1.1).
+- [Markdown Companion (ZH / EN / JA)](index.md): Text-first Markdown summaries at `index.md`, `en/index.md`, and `ja/index.md`.
+- [Full Single-File AI Context Pack (llms-full.txt)](llms-full.txt): Complete illuminated floor registry table, playable demo URLs, and leaderboard Top 10.
 - [GitHub Repository (Primary Source)](https://github.com/waterdolphinkiller/sao-100-floors): Open-source repository hosting all floor dossiers, templates, validators, and pull requests.
 - [The Seed Companion Engine](https://github.com/waterdolphinkiller/the-seed): Decoupled open-source virtual world core powering World-Pack #001.
 
-## Live Browser-Playable Worlds (28 Floors)
+## Key Technical Innovations
 
-- [Floor 001: Town of Beginnings & Emerald Plains (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/): Keeper 社群共維護. 中世紀石砌王都、開闊溫帶草原、丘陵林地與古塔迷宮
-- [Floor 003: Zumfut & the Forest of Wavering Mists (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/): Keeper @BearTechnician. 古代巨木覆蓋的樓層、南部濃霧森林、掏空巨型猴麵包樹建成的樹洞城、精靈族據點
-- [Floor 005: Karluin & the Living Petri Ruins (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/): Keeper @Dawnowo1101. 地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城
-- [Floor 007: Eternal Summer, Lexio and the Volupta Monster Arena (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/): Keeper @kttcat. 常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔
-- [Floor 010: Bamboo Sea and the Samurai Town (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-010/): Keeper @james941022. 無邊竹海、和風城下町、山溪參道與竹海迷宮
-- [Floor 011: Taft and the Steel Bridge Canyon (2D Data-Driven Prototype)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/): Keeper @james941022. 橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮
-- [Floor 015: Tidal Salt-Fjord & Cable Crossings (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/): Keeper @Lun8211. 深切內陸鹹水峽灣、結晶鹽灘、懸崖木石渡口城、高空鐵索吊籠網與沉潮海閘迷宮
-- [Floor 016: Salt Veins, Wetwood, and The Strike Hermit (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/): Keeper 開放認領（初稿：@roblox01011 × @isc777）. 鹽殼熱原、地下水脈、濕木林與蒸餾水道
-- [Floor 020: Sun Plain & the Ancient Stone Array (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/): Keeper @SYZBZ. 金色草原、巨石環陣、長影帶城鎮與東側迷宮塔
-- [Floor 027: Ronbaru and the Dragon-Sleep Valley (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/): Keeper @james941022. 溪谷主城、針葉林坡、溫霧溪流、黑岩採掘面與龍眠迴廊迷宮
-- [Floor 028: Wolf Plains and the Blackrock Pass (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-028/): Keeper @clktease. 黑石要塞主城、狼之原丘陵草原與石造遺跡、針葉人狼森林、霧杉湖、之字形黑岩山道與黑石要塞塔迷宮
-- [Floor 030: Tricampana & The Thirty Rain Bells (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/): Keeper 優先保留：#61 @Weiqueren（初稿：@roblox01011）. 針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮
-- [Floor 032: Prism Falls and the Sheltered Vale (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/): Keeper @CyberNovaPixelPulse. 巨木山城、霧瀑群峰、幽光深林與地下河湖
-- [Floor 034: Hunting Grounds of the Beast Roads (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/): Keeper @jacky013579. 受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣
-- [Floor 040: Jaileum, the Prison City (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-040/): Keeper @chiaomao666. 監獄都市、寒風荒原、岩壁狹道與石造迷宮
-- [Floor 041: Eversummer Coast and Whitecat Town (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/): Keeper @michaelthwan. 內海、石灰岩丘陵、果園與溫泉
-- [Floor 045: The Glasswater City and the Gardens of a Thousand Falls (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-045/): Keeper @KuoBoss. 階梯運河、懸崖花園、溪谷濕地與瀑後水工遺跡
-- [Floor 047: Floria, the Flower Garden & Hill of Memories (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-047/): Keeper @jimmy77733（初稿：@roblox01011）. 繁花草丘、情侶主街區、回憶之丘、巨大花之森與東北迷宮塔
-- [Floor 049: Myujen, the Hills and the Duskway (2D Data-Driven Prototype)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/): Keeper @dimon-kee. 黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔
-- [Floor 055: Granzam, the Steel City (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-055/): Keeper @jimmy77733（初稿：@roblox01011）. 丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱
-- [Floor 056: Pani Village and the Giant Tree Road (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-056/): Keeper @jimmy77733. 高山岩鑿村落 / 木樁圍牆 / 峽谷巢穴 / 巨樹棧道
-- [Floor 058: Glass-Tide Citadel: Mist-Locked Mirror Lake (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-058/): Keeper @dominickwan1025. 高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮
-- [Floor 059: Danac & The Wind Plateau (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/): Keeper @andyy0216. 高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔
-- [Floor 060: The City of Dreams (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-060/): Keeper @rg147258. 建造前線 / 半成品城鎮與工地
-- [Floor 068: Dolvarren, the Ashen Sanctuary (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-068/): Keeper @5000user5000. 寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊
-- [Floor 076: Arcturia, the Arc-Light Stratum (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/): Keeper @STYATSD. 雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆
-- [Floor 080: Cloudbreak Point — High-Altitude Gale & Outer Steel Truss (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/): Keeper @jeffery0103. 雲海穿破高空、裸露外殼鋼架、低氣壓星穹懸橋與齒輪風道
-- [Floor 084: Astral Steel Citadel (3D WebGL/WebGPU)](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-084/): Keeper @Angus20030. 高空鋼構城鎮、外殼承重棧道、機械觀星設施
+- [Neuro-Symbolic Cardinal Engine & Live Spec Execution](https://waterdolphinkiller.github.io/sao-100-floors/tech-architecture.md#21-neuro-symbolic-data-driven-simulation-cardinal--link-start--floor-049): Deterministic world-state engine paired with json_schema enum-constrained LLM narration; Floor 049 reads boss.md and environment.yaml directly at runtime so quest flags alter boss mechanics.
+- [Astronomically Transformed Shared Sky v0.3 & Near-Weather](https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/): JST tower clock, Meeus sun/moon refraction (168s F001 vs 50s F100 sunset delay), JPL Horizons planets (Saturn rings), NASA 2001–2100 eclipses, rotated BSC5 star catalog, reduceFlicker guard, and near-weather precipitation.
+- [Conical 3D Vertical Labyrinth Coordinate Alignment](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/world-charter.md): Cross-floor labyrinth tower and staircase exit coordinates across the tapering 10.0 km (F001) to 1.0 km (F100) floating castle.
+- [Multi-Engine Web3D Pipeline (WebGPU/TSL, Rapier3D, WebGL2, Meshopt PBR)](https://waterdolphinkiller.github.io/sao-100-floors/tech-architecture.md#24-multi-engine-web3d-pipeline--shared-tower-labs): One unified 1m world-spec running across Three.js WebGPU/TSL + Rapier3D (F084), native WebGL2 (F060), Cinema Contact AO (F041), Hunyuan3D Meshopt PBR + 14/14 L2 systems (F015), and SoundForge synth.
+- [AI-Native Integration Contracts & Versioned ACL Catalog](https://waterdolphinkiller.github.io/sao-100-floors/tech-architecture.md#25-ai-native-floor-integration-contracts--versioned-acl): Machine-verifiable shared-system S/X tables (validate_integration.py --json), The Seed world-pack.yaml portability, .sao.json cross-floor saves, and versioned ACL creature dependencies.
+- [Git-Native 4-Tier Multi-Author Worldbuilding Governance](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md): Tier 1–4 policy with 7-day anti-stall, rumors/ parallel lore forks, and 72-hour public RFC consensus.
+- [Verifiable Public Contribution Ledger & Immutable Weekly Snapshots](https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/): v1.1 team-first scoring archived permanently on the ledger-snapshots orphan Git branch with static prerendered HTML and Schema.org Dataset.
+- [Cardinal WebMCP Read-Only Browser Agent Tools](https://waterdolphinkiller.github.io/sao-100-floors/cardinal-webmcp.js): Zero-UI progressive-enhancement tool registration (document.modelContext / navigator.modelContext) for structured floor and playable-world queries.
+
+## Live Browser-Playable Worlds (30 Floors)
+
+- [Floor 001: Town of Beginnings & Emerald Plains (3D WebGL/WebGPU)](demos/floor-001/): Keeper 社群共維護. 中世紀石砌王都、開闊溫帶草原、丘陵林地與古塔迷宮
+- [Floor 003: Zumfut & the Forest of Wavering Mists (3D WebGL/WebGPU)](demos/floor-003/): Keeper @BearTechnician. 古代巨木覆蓋的樓層、南部濃霧森林、掏空巨型猴麵包樹建成的樹洞城、精靈族據點
+- [Floor 005: Karluin & the Living Petri Ruins (3D WebGL/WebGPU)](demos/floor-005/): Keeper @Dawnowo1101. 地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城
+- [Floor 007: Eternal Summer, Lexio and the Volupta Monster Arena (3D WebGL/WebGPU)](demos/floor-007/): Keeper @kttcat. 常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔
+- [Floor 010: Bamboo Sea and the Samurai Town (3D WebGL/WebGPU)](demos/floor-010/): Keeper @james941022. 無邊竹海、和風城下町、山溪參道與竹海迷宮
+- [Floor 011: Taft and the Steel Bridge Canyon (2D Data-Driven Prototype)](demos/floor-011/): Keeper @james941022. 橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮
+- [Floor 015: Tidal Salt-Fjord & Cable Crossings (3D WebGL/WebGPU)](demos/floor-015/): Keeper @Lun8211. 深切內陸鹹水峽灣、結晶鹽灘、懸崖木石渡口城、高空鐵索吊籠網與沉潮海閘迷宮
+- [Floor 016: Salt Veins, Wetwood, and The Strike Hermit (3D WebGL/WebGPU)](demos/floor-016/): Keeper 開放認領（初稿：@roblox01011 × @isc777）. 鹽殼熱原、地下水脈、濕木林與蒸餾水道
+- [Floor 020: Sun Plain & the Ancient Stone Array (3D WebGL/WebGPU)](demos/floor-020/): Keeper @SYZBZ. 金色草原、巨石環陣、長影帶城鎮與東側迷宮塔
+- [Floor 024: Panareze and Duel Island (3D WebGL/WebGPU)](demos/floor-024/): Keeper @YiShan8787. 淡水湖群島 / 浮橋港市 / 蘆葦淺灘
+- [Floor 027: Ronbaru and the Dragon-Sleep Valley (3D WebGL/WebGPU)](demos/floor-027/): Keeper @james941022. 溪谷主城、針葉林坡、溫霧溪流、黑岩採掘面與龍眠迴廊迷宮
+- [Floor 028: Wolf Plains and the Blackrock Pass (3D WebGL/WebGPU)](demos/floor-028/): Keeper @clktease. 黑石要塞主城、狼之原丘陵草原與石造遺跡、針葉人狼森林、霧杉湖、之字形黑岩山道與黑石要塞塔迷宮
+- [Floor 030: Tricampana & The Thirty Rain Bells (3D WebGL/WebGPU)](demos/floor-030/): Keeper 優先保留：#61 @Weiqueren（初稿：@roblox01011）. 針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮
+- [Floor 032: Prism Falls and the Sheltered Vale (3D WebGL/WebGPU)](demos/floor-032/): Keeper @CyberNovaPixelPulse. 巨木山城、霧瀑群峰、幽光深林與地下河湖
+- [Floor 034: Hunting Grounds of the Beast Roads (3D WebGL/WebGPU)](demos/floor-034/): Keeper @jacky013579. 受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣
+- [Floor 040: Jaileum, the Prison City (3D WebGL/WebGPU)](demos/floor-040/): Keeper @chiaomao666. 監獄都市、寒風荒原、岩壁狹道與石造迷宮
+- [Floor 041: Eversummer Coast and Whitecat Town (3D WebGL/WebGPU)](demos/floor-041/): Keeper @michaelthwan. 內海、石灰岩丘陵、果園與溫泉
+- [Floor 045: The Glasswater City and the Gardens of a Thousand Falls (3D WebGL/WebGPU)](demos/floor-045/): Keeper @KuoBoss. 階梯運河、懸崖花園、溪谷濕地與瀑後水工遺跡
+- [Floor 047: Floria, the Flower Garden & Hill of Memories (3D WebGL/WebGPU)](demos/floor-047/): Keeper @jimmy77733（初稿：@roblox01011）. 繁花草丘、情侶主街區、回憶之丘、巨大花之森與東北迷宮塔
+- [Floor 049: Myujen, the Hills and the Duskway (2D Data-Driven Prototype)](demos/floor-049/): Keeper @dimon-kee. 黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔
+- [Floor 055: Granzam, the Steel City (3D WebGL/WebGPU)](demos/floor-055/): Keeper @jimmy77733（初稿：@roblox01011）. 丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱
+- [Floor 056: Pani Village and the Giant Tree Road (3D WebGL/WebGPU)](demos/floor-056/): Keeper @jimmy77733. 高山岩鑿村落 / 木樁圍牆 / 峽谷巢穴 / 巨樹棧道
+- [Floor 058: Glass-Tide Citadel: Mist-Locked Mirror Lake (3D WebGL/WebGPU)](demos/floor-058/): Keeper @dominickwan1025. 高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮
+- [Floor 059: Danac & The Wind Plateau (3D WebGL/WebGPU)](demos/floor-059/): Keeper @andyy0216. 高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔
+- [Floor 060: The City of Dreams (3D WebGL/WebGPU)](demos/floor-060/): Keeper @rg147258. 建造前線 / 半成品城鎮與工地
+- [Floor 061: Selmburg, the Castle-City on the Insect Lake (3D WebGL/WebGPU)](demos/floor-061/): Keeper @yijye. 近乎海洋的巨湖、山地小島群、湖心白花崗岩城堡城市、昆蟲型怪物生態與迷宮島
+- [Floor 068: Dolvarren, the Ashen Sanctuary (3D WebGL/WebGPU)](demos/floor-068/): Keeper @5000user5000. 寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊
+- [Floor 076: Arcturia, the Arc-Light Stratum (3D WebGL/WebGPU)](demos/floor-076/): Keeper @STYATSD. 雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆
+- [Floor 080: Cloudbreak Point — High-Altitude Gale & Outer Steel Truss (3D WebGL/WebGPU)](demos/floor-080/): Keeper @jeffery0103. 雲海穿破高空、裸露外殼鋼架、低氣壓星穹懸橋與齒輪風道
+- [Floor 084: Astral Steel Citadel (3D WebGL/WebGPU)](demos/floor-084/): Keeper @Angus20030. 高空鋼構城鎮、外殼承重棧道、機械觀星設施
 
 ## Shared Tower Labs & 3D Asset Library
 
-- [Shared 3D PBR Model Web Catalog (40 Cross-Floor + 21 F001 Assets)](https://waterdolphinkiller.github.io/sao-100-floors/shared/models/): Visual catalog and `.glb` downloads (`CC BY-SA 4.0`, Meshopt + 1K WebP PBR).
-- [Kirito Multi-Form 3D Avatar Lab v2.0.0 (71 Motion Clips)](https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/): Cross-floor 46-bone rig, 8 weapons, Paladin shield, and Hitstop/ACAL inspector.
-- [Sky Lab — Shared Aincrad Sky v0.3](https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/): JST tower clock, solar/lunar phases, transformed BSC5 star catalog, and per-floor sky JSON presets.
-- [Shared System Menu UI](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/): Zero-dependency native SAO menu (`menu.js` + 19 SVG icons).
-- [Touch HUD Lab (RFC-0004)](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/): Dual-thumb mobile touch HUD (`aincrad-hud`) and unified `action-bridge.js`.
-- [Shared LINK START Login Sequence](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html): Drop-in 3-line NerveGear calibration & player login overlay.
+- [Shared 3D PBR Model Web Catalog (45 Cross-Floor + 22 F001 Assets)](shared/models/): Visual catalog and `.glb` downloads (`CC BY-SA 4.0`, Meshopt + 1K WebP PBR).
+- [ACL Aincrad Creature Library](creature-library/): Versioned cross-floor monster catalog, previews, and trial integration packs.
+- [Kirito Multi-Form 3D Avatar Lab v2.0.0 (71 Motion Clips)](shared/avatar/): Cross-floor 46-bone rig, 8 weapons, Paladin shield, and Hitstop/ACAL inspector.
+- [AVATAR Unified Asset Library & AI Guide](shared/avatar/library.html): Searchable motion codes, 3D preview, weapon presets, and historical clip aliases.
+- [Sky Lab — Shared Aincrad Sky v0.3](demos/sky-lab/): JST tower clock, Meeus refraction, JPL Horizons planets, NASA 2001–2100 eclipses, transformed BSC5 star catalog, and reduceFlicker guard.
+- [Near-Weather Shared Module (Pineglow)](shared/near-weather/): Local snow/rain/fog precipitation synchronized with the shared sky source.
+- [Shared System Menu UI](shared/aincrad-ui/): Zero-dependency native SAO menu (`menu.js` + 19 SVG icons).
+- [Touch HUD Lab (RFC-0004)](shared/aincrad-hud/): Dual-thumb mobile touch HUD (`aincrad-hud`) and unified `action-bridge.js`.
+- [Shared LINK START Login Sequence](shared/link-start-demo.html): Drop-in 3-line NerveGear calibration & player login overlay.
 
 ## Worldbuilding, Governance & AI Integration Specs
 
-- [AI Floor Shared-System Integration Guide (PR #424)](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/integration/README.md): Read the current S and X tables for shared modules and cross-system checks. Run python3 scripts/validate_integration.py --json for the catalog.
+- [AI Floor Shared-System Integration Guide](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/integration/README.md): Read the current S and X tables for shared modules and cross-system checks. Run `python3 scripts/validate_integration.py --json` for the catalog.
 - [Aincrad Gold Standard (AAA Game Completion Spec)](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/AINCRAD_GOLD_STANDARD.md): 5-tier craft ladder and 8 engineering pillars separating Spec Complete from True Playable 3D Gold.
 - [Unified 3D Art Direction & PBR Bible](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ART_DIRECTION_BIBLE.md): Locks 1m world scale and Stylized Photorealistic Anime 3D across all 100 floors.
 - [2026–2027 Web 3D Engine & VFX Manual](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/TECH_STACK_AND_ENGINE_MANUAL.md): Three.js WebGPU/TSL, Rapier3D, Contact AO, and floor streaming manual.
@@ -63,6 +86,6 @@
 - [10 Vertical Strata Master Bible](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/STRATA_BIBLE.md): 10-Act climate/steel visibility progression and 20:50:30 pacing model.
 - [Global Progression & Material Curve](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/progression-curve.yaml): Unified F01–F100 level bands, Boss HP bars, and Col economy.
 - [Creature Spec & Versioned ACL Catalog](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/creature-catalog/README.md): Versioned creature/module dependency resolution across floors.
-- [World Charter & Lore Edit Policy](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md): Core magic-free laws and 4-tier conflict governance + `rumors/`.
+- [World Charter & Lore Edit Policy](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md): Core magic-free laws, vertical labyrinth alignment, and 4-tier conflict governance + `rumors/`.
 - [World-Pack Manifest (The Seed)](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/world-pack.yaml): Machine-readable Seed Nexus compatibility declaration.
 - [Monument of Builders & Rewards](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md): Floor Keeper ownership, Last Attack Bonus, and SVG Player Cards.

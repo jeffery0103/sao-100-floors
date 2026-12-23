@@ -32,6 +32,15 @@ jobs:
             python scripts/integration_impact.py
           fi
 
+      - name: Check skill files (warnings only)
+        run: |
+          python scripts/test_validate_skills.py
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python scripts/validate_skills.py --base HEAD^1
+          else
+            python scripts/validate_skills.py
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -54,6 +63,8 @@ jobs:
           python scripts/test_validate_floors.py
           python scripts/test_sync_builders.py
           python scripts/test_check_floor_claims.py
+          python scripts/test_inventory_totals.py
+          python scripts/inventory_totals.py --warn
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py

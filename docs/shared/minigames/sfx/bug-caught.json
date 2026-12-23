@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "id": "bug-caught",
+  "title": "捕到",
+  "original": true,
+  "category": "sfx",
+  "duration": 0.37,
+  "gain": 0.765626,
+  "stackable": false,
+  "loop": false,
+  "layers": [
+    {
+      "source": "noise",
+      "start": 0,
+      "duration": 0.092,
+      "frequency": {
+        "from": 3300,
+        "to": 1220,
+        "curve": "exponential"
+      },
+      "gain": 0.8,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.038333,
+        "sustain": 0.32,
+        "release": 0.032857
+      },
+      "filter": {
+        "type": "bandpass",
+        "from": 3300,
+        "to": 1220,
+        "q": 1.35
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "triangle",
+      "start": 0.012,
+      "duration": 0.09,
+      "frequency": {
+        "from": 460,
+        "to": 585,
+        "curve": "exponential"
+      },
+      "gain": 0.3,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.0375,
+        "sustain": 0.32,
+        "release": 0.032143
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.08,
+      "duration": 0.123,
+      "frequency": {
+        "from": 880,
+        "to": 880,
+        "curve": "exponential"
+      },
+      "gain": 0.35,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.05125,
+        "sustain": 0.32,
+        "release": 0.043929
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    },
+    {
+      "source": "oscillator",
+      "waveform": "sine",
+      "start": 0.161,
+      "duration": 0.148,
+      "frequency": {
+        "from": 1175,
+        "to": 1175,
+        "curve": "exponential"
+      },
+      "gain": 0.32,
+      "envelope": {
+        "attack": 0.003,
+        "decay": 0.061667,
+        "sustain": 0.32,
+        "release": 0.052857
+      },
+      "filter": {
+        "type": "lowpass",
+        "from": 5100,
+        "to": 3900,
+        "q": 0.72
+      }
+    }
+  ]
+}

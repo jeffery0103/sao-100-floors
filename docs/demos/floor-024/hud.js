@@ -1,33 +1,53 @@
 // Only hud.js and hud-shared.js touch interface elements or listen for input.
 // systems.js chooses the interface: create(canvas) returns connect, render, tick, setMinimap/setMap and stage.
 import { createIntent } from './pointer-intent.js';
+import { iconFile, rarityOf, rarities } from './icon-data.js';
+import { portraitOf } from './portraits.js';
 import { createMenu as createSheet, symbol } from '../../shared/aincrad-ui/menu.js';
 
 const moves = {KeyW:'move.forward',KeyA:'move.left',KeyS:'move.back',KeyD:'move.right',ArrowUp:'move.forward',ArrowDown:'move.back'};
 const fires = {KeyF:{id:'world.interact'},KeyM:{id:'ui.map'},KeyC:{id:'ui.character'},KeyB:{id:'ui.inventory'},
   Digit1:{id:'party.select',slot:1},Digit2:{id:'party.select',slot:2},Digit3:{id:'party.select',slot:3},
-  KeyZ:{id:'item.use',slot:1},KeyX:{id:'item.use',slot:2},KeyV:{id:'item.use',slot:3},KeyP:{id:'ui.menu'},KeyQ:{id:'combat.dash'},KeyE:{id:'combat.skill'},KeyT:{id:'combat.burst'}};
+  KeyZ:{id:'item.use',slot:1},KeyX:{id:'item.use',slot:2},KeyV:{id:'item.use',slot:3},KeyP:{id:'photo.open'},KeyQ:{id:'combat.dash'},KeyE:{id:'combat.skill'},KeyT:{id:'combat.burst'}};
 // Keys that count while they are down. N doubles for Shift, because five quick presses of Shift open Sticky Keys in
 // Windows. RFC-0004 leaves N free.
 const holds = {...moves,ShiftLeft:'move.sprint',KeyN:'move.sprint',KeyR:'combat.parry'};
 const keys = {dash:'Q',main:'E',guard:'R',burst:'T'};
 const find = selector => document.querySelector(selector);
 
+// The picture of an item with the frame of its rarity; nothing for a piece without one.
+function badge(id) {
+  const src = id && iconFile(id);
+  if (!src) return null;
+  const img = document.createElement('img');
+  Object.assign(img,{src,alt:'',width:32,height:32,draggable:false,className:'ico r-'+rarityOf(id)});
+  img.title = rarities[rarityOf(id)].name;
+  return img;
+}
+
+function stamp(node, id) {
+  const mark = badge(id);
+  if (mark) node.prepend(mark);
+}
+
 // Keyboard, mouse and drag work with every interface, including none.
 function controls(canvas, send, reset) {
+  // iOS Safari only starts audio inside touchend or click, not the pointerdown the buttons use, so every tap also asks
+  // main.js to enable the sound; without it a phone heard neither the town music nor the blows in the yard.
+  for (const kind of ['touchend','click','keydown']) document.addEventListener(kind,() => send({id:'audio.unlock'}),{capture:true,passive:true});
   const turning = new Set(), down = new Set();
   let drag, attacking = false, dodging = false;
-  const look = dx => send({id:'camera.look',dx,dy:0});
+  const look = (dx, dy = 0) => send({id:'camera.look',dx,dy});
   function later(run, ms) {
     const id = setTimeout(run,ms);
     return () => clearTimeout(id);
   }
   const intent = createIntent({look,later,send:phase => send({id:'combat.attack',phase})});
   // The right button dodges with a short click and turns the camera when dragged, unless the left one already does.
-  const aside = createIntent({later,look:dx => { if (!attacking) look(dx); },
+  const aside = createIntent({later,look:(dx,dy) => { if (!attacking) look(dx,dy); },
     send:phase => phase === 'stop' ? send({id:'move.sprint',phase:'fire'}) : 'accepted'});
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
     const id = holds[e.code];
     if (id) {
       // A repeated key walks on after a panel has closed. Shift must not, or it would dodge again.
@@ -73,19 +93,19 @@ function controls(canvas, send, reset) {
     }
   });
   canvas.addEventListener('contextmenu',e => e.preventDefault());
-  let lastX;
+  let lastX, lastY;
   // A finger on the picture only turns the camera. Cancelling keeps the browser from adding a mouse click.
   canvas.onpointerdown = e => {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     drag = e.pointerId;
-    lastX = e.clientX;
+    lastX = e.clientX; lastY = e.clientY;
   };
   canvas.onpointermove = e => {
     if (drag !== e.pointerId) return;
-    look(e.clientX-lastX);
-    lastX = e.clientX;
+    look(e.clientX-lastX,e.clientY-lastY);
+    lastX = e.clientX; lastY = e.clientY;
   };
   canvas.onlostpointercapture = () => { drag = undefined; };
   function letGo() {
@@ -118,7 +138,7 @@ export function createBareHud(canvas) {
   return {
     connect(next) { bridge = next; },
     render(state) { if (state.dialog || state.mapOpen || state.book || state.menu) queueMicrotask(() => bridge.dispatch({id:'ui.back'})); },
-    tick, setMinimap() {}, setMap() {}, stage:() => ({x:0,y:0,share:1})
+    tick, setMinimap() {}, setMap() {}, setPhoto() {}, stage:() => ({x:0,y:0,share:1})
   };
 }
 
@@ -292,7 +312,7 @@ function bookPage(page, send) {
 // The menu: the shared SAO window of docs/shared/aincrad-ui (round icons on the left, a white panel on the right). Backpack, quest
 // log, save and settings are drawn here; the skill book and the map are hosted in the same panel. The panel is rebuilt only when
 // the scene's view changes, and keeps the scroll of its lists.
-const rail = [['bag','背包','BACKPACK','storage'],['log','任務記錄','JOURNAL','journal'],['skills','技能','SKILLS','skills'],['map','地圖','MAP','map'],['save','存檔','SAVE','seal'],['settings','設定','SYSTEM','settings']];
+const rail = [['bag','背包','BACKPACK','storage'],['log','任務記錄','JOURNAL','journal'],['gear','裝備','EQUIP','profile'],['skills','技能','SKILLS','skills'],['map','地圖','MAP','map'],['guide','教學','GUIDE','help'],['save','存檔','SAVE','seal'],['settings','設定','SYSTEM','settings']];
 function menuPage(dialog, send, hosts, hold) {
   const sheet = createSheet(dialog,Object.fromEntries(rail.map(([id,zh,en]) => [id,[zh,en]])),'24F');
   const buttons = dialog.querySelector('nav').children, body = dialog.querySelector('#body-panel');
@@ -344,12 +364,17 @@ function menuPage(dialog, send, hosts, hold) {
     };
     handle.onpointerup = handle.onpointercancel = end;
   }
-  function bag({tabs,sorts,list,selected,slots,empty,sort,tab}) {
+  function bag({tabs,sorts,list,selected,slots,empty,sort,tab,query = ''}) {
     const box = make('div','',{className:'mbag'});
     const tabRow = group('分類',...tabs.map(t => button(t.name+' '+t.count,() => send({id:'menu.tab',tab:t.id}),{className:'mtab'})));
     tabs.forEach((t,i) => { tabRow.children[i].dataset.tab = t.id; tabRow.children[i].setAttribute('aria-pressed',String(t.id === tab)); });
     const sortRow = group('排序',make('span','排序'),...sorts.map(s => button(s.name,() => send({id:'menu.sort',sort:s.id}),{className:'msort'})));
     sorts.forEach((s,i) => sortRow.children[i+1].setAttribute('aria-pressed',String(s.id === sort)));
+    const filter = make('input','',{id:'bagFilter',type:'search',placeholder:'篩選名稱',value:query});
+    filter.setAttribute('aria-label','依名稱篩選物品');
+    filter.maxLength = 20;
+    filter.oninput = () => send({id:'menu.filter',text:filter.value});
+    sortRow.append(filter);
     const rows = make('div','',{className:'mlist'});
     if (!list.length) rows.append(make('p',empty));
     for (const item of list) {
@@ -358,6 +383,7 @@ function menuPage(dialog, send, hosts, hold) {
       pick.dataset.item = item.id;
       pick.setAttribute('aria-pressed',String(item.id === selected?.id));
       pick.append(make('span',item.name),make('i','×'+item.count+(item.slot ? '　快捷 '+item.slot : '')));
+      stamp(pick,item.id);
       if (item.drag) { const grip = make('span','⠿',{className:'grip',title:'拖到快捷欄'}); grab(grip,item.id); row.append(grip); }
       row.append(pick);
       rows.append(row);
@@ -366,7 +392,9 @@ function menuPage(dialog, send, hosts, hold) {
     if (selected) {
       const facts = make('dl'); 
       for (const [k,v] of selected.facts ?? []) facts.append(make('dt',k),make('dd',v));
-      detail.append(make('h3',selected.name+(selected.count > 1 || selected.use || selected.drop ? ' ×'+selected.count : '')),make('p',selected.text),facts);
+      const head = make('h3',selected.name+(selected.count > 1 || selected.use || selected.drop ? ' ×'+selected.count : ''));
+      stamp(head,selected.id);
+      detail.append(head,make('p',selected.text),facts);
       const acts = group('操作');
       if (selected.use) acts.append(button('使用',() => send({id:'menu.use',item:selected.id}),{id:'menuUse'}));
       if (selected.drop) {
@@ -380,6 +408,7 @@ function menuPage(dialog, send, hosts, hold) {
       const chip = button('',() => selected?.slotable && slot(s.n,selected.id),{className:'mslot'});
       chip.dataset.slot = s.n;
       chip.append(make('b',s.n+' · '+s.key),make('span',s.name+' ×'+s.count));
+      stamp(chip,s.id);
       return chip;
     }));
     quick.className = 'mquick';
@@ -414,6 +443,55 @@ function menuPage(dialog, send, hosts, hold) {
       } else row.append(button('−',() => send({id:'menu.setting',key:r.key,dir:-1}),{className:'mstep'}),make('b',r.text),button('＋',() => send({id:'menu.setting',key:r.key,dir:1}),{className:'mstep'}));
       box.append(row);
     }
+    box.append(button('重看操作教學',() => send({id:'menu.page',page:'guide'}),{id:'replayGuide',className:'mval'}));
+    return box;
+  }
+  // The equipment page: one card for each hero (attack, defence, load and the three places), then the pieces in the bag to wear or take off.
+  function gear({heroes,pieces,warning,hint}) {
+    const box = make('div','',{className:'mgear'});
+    if (warning) box.append(make('p',warning,{className:'warn'}));
+    const mark = p => p.name+(p.level ? ' +'+p.level : '')+'　耐久 '+p.dur+'/'+p.max+(p.broken ? '（損壞）' : '');
+    const cards = make('div','',{className:'mgear-heroes'});
+    for (const h of heroes) {
+      const card = make('div','',{className:'mgear-hero ac-line'});
+      card.dataset.hero = h.id;
+      card.append(make('h3',h.name+'　STR '+h.strength+(h.agility ? '　AGI '+h.agility : '')),make('p','攻擊 '+h.attack+'%　防禦 '+h.defense+'　負重 '+h.load+' / '+h.capacity+' kg'+(h.heavy ? '（過重：閃避變短）' : ''),{className:'gload'}));
+      for (const s of h.slots) {
+        const row = make('div','',{className:'mgear-slot'});
+        row.dataset.slot = s.slot;
+        if (s.piece) row.append(Object.assign(badge('f024_'+s.piece.code) ?? make('i','',{className:'ico ph'}),{}));
+        row.append(make('span',s.label+'：'+(s.piece ? mark(s.piece)+'　'+(s.piece.atk ? '攻 '+s.piece.atk : '防 '+s.piece.def)+'　'+s.piece.kg+' kg' : '—')));
+        if (s.piece) row.append(button('卸下',() => send({id:'menu.gear',hero:h.id,slot:s.slot}),{className:'gtake'}));
+        card.append(row);
+      }
+      cards.append(card);
+    }
+    box.append(cards,make('h3','持有裝備'));
+    const list = make('div','',{className:'mlist'});
+    if (!pieces.length) list.append(make('p','還沒有裝備。到回鉚鐵鋪或折帆裁縫舖看看。',{className:'dim'}));
+    for (const p of pieces) {
+      const row = make('div','',{className:'mgear-piece ac-line'});
+      row.dataset.uid = p.uid;
+      stamp(row,'f024_'+p.code);
+      row.append(make('span',mark(p)+'　'+(p.atk ? '攻 '+p.atk : '防 '+p.def)+'　'+p.kg+' kg　需 STR '+p.str+(p.wornBy ? '　穿戴中' : '')));
+      for (const id of Object.keys(p.can)) {
+        const why = p.can[id], on = why === '已穿戴';
+        const b = button(on ? heroes.find(h => h.id === id).name+'穿著中' : '給'+heroes.find(h => h.id === id).name,() => send({id:'menu.gear',hero:id,uid:p.uid}),{className:'gput',disabled:on || Boolean(why)});
+        if (why && !on) b.title = why;
+        row.append(b);
+      }
+      list.append(row);
+    }
+    box.append(list,make('p',hint,{className:'dim'}));
+    return box;
+  }
+  // The tutorial page: its five steps as tabs, the keyboard and touch lines of one, and the way back and forth.
+  function guide({at,count,title,keys,touch,tip,titles}) {
+    const box = make('div','',{className:'mguide'});
+    box.append(group('教學步驟',...titles.map((name,i) => button((i+1)+' '+name,() => send({id:'menu.guide',step:i}),{id:'guide'+i}))));
+    titles.forEach((_,i) => box.querySelector('#guide'+i).setAttribute('aria-pressed',String(i === at)));
+    box.append(make('h3',(at+1)+' / '+count+'　'+title,{id:'guideTitle'}),make('p','鍵盤：'+keys,{className:'gkeys'}),make('p','觸控：'+touch,{className:'gtouch'}),make('p',tip,{className:'dim'}));
+    box.append(group('翻頁',button('上一步',() => send({id:'menu.guide',step:at-1}),{id:'guidePrev',disabled:at === 0}),button(at === count-1 ? '完成' : '下一步',() => send(at === count-1 ? {id:'ui.menu',close:true} : {id:'menu.guide',step:at+1}),{id:'guideNext'})));
     return box;
   }
   // The save page: when it was saved, the text to copy, a box to paste one into, and the reset that asks twice.
@@ -457,16 +535,23 @@ function menuPage(dialog, send, hosts, hold) {
       if (key === shown) return true;
       shown = key;
       const old = body.querySelector('.mlist')?.scrollTop ?? body.scrollTop;
+      // Typing in the filter redraws the page: give the new box the focus and the caret back.
+      const typing = document.activeElement?.id === 'bagFilter' ? document.activeElement.selectionStart : null;
       note.textContent = view.note ?? '';
-      const page = id === 'bag' ? bag(view.bag) : id === 'log' ? log(view.log) : id === 'save' ? save(view.save) : settings(view.settings);
+      const page = id === 'bag' ? bag(view.bag) : id === 'log' ? log(view.log) : id === 'gear' ? gear(view.gear) : id === 'save' ? save(view.save) : id === 'guide' ? guide(view.guide) : settings(view.settings);
       body.replaceChildren(note,page);
       const list = body.querySelector('.mlist');
+      const box = typing !== null && body.querySelector('#bagFilter');
+      if (box) { box.focus(); box.setSelectionRange(typing,typing); }
       if (list) list.scrollTop = old;
       else body.scrollTop = old;
       return true;
     }
   };
 }
+
+// Keys typed into a text box (the bag filter, the save import) are text, not moves or shortcuts.
+const typingIn = e => Boolean(e.target?.closest?.('input,textarea,[contenteditable="true"]'));
 
 export function createPages(canvas, drop) {
   let bridge, state = {};
@@ -501,6 +586,72 @@ export function createPages(canvas, drop) {
   // A story scene: continue, skip the whole piece, or choose. They keep the box open, so the scene decides when it ends.
   find('#clueNext').onclick = () => send({id:'story.next'});
   find('#clueSkip').onclick = () => send({id:'story.skip'});
+  // Pieces shown with their picture above the text of a dialogue: a row each, or one large picture with its +N corner.
+  let carded = '';
+  function cards(list) {
+    const key = JSON.stringify(list);
+    if (key === carded) return;
+    carded = key;
+    find('#clueCards').replaceChildren(...list.map(c => {
+      const row = document.createElement('div');
+      row.className = 'ccard'+(c.big ? ' big' : '');
+      const frame = document.createElement('span');
+      frame.className = 'cframe';
+      const pic = badge(c.icon);
+      frame.append(pic ?? Object.assign(document.createElement('i'),{className:'ico ph',textContent:'？'}));
+      if (c.level) frame.append(Object.assign(document.createElement('b'),{className:'plus',textContent:'+'+c.level}));
+      const words = document.createElement('span');
+      words.append(Object.assign(document.createElement('strong'),{textContent:c.title}),document.createElement('br'),document.createTextNode(c.line ?? ''));
+      row.append(frame,words);
+      return row;
+    }));
+  }
+  // A timing bar drawn with CSS: `meter` is {pointer, target, zone} in 0..1; the dialog owner supplies it and the HUD only paints it.
+  let gauge = null;
+  function meterBar(meter) {
+    if (!meter) { if (gauge) gauge.hidden = true; return; }
+    if (!gauge) {
+      gauge = document.createElement('div');
+      gauge.id = 'clueMeter';
+      gauge.setAttribute('role','img');
+      gauge.setAttribute('aria-label','調藥時機條');
+      gauge.innerHTML = '<i class="zone"></i><i class="needle"></i>';
+      find('#clueText').after(gauge);
+    }
+    gauge.hidden = false;
+    gauge.classList.toggle('soft',Boolean(meter.soft));
+    const [zone,needle] = gauge.children, p = v => (Math.min(1,Math.max(0,v))*100).toFixed(2)+'%';
+    zone.style.left = p(meter.target-meter.zone);
+    zone.style.width = p(Math.min(1,meter.target+meter.zone)-Math.max(0,meter.target-meter.zone));
+    needle.style.left = p(meter.pointer);
+  }
+  // A lock dial drawn with CSS: `dial` is {angle} in degrees. Dragging it, or pressing its arrow keys, sends story.dial; the owner of the dialogue decides what the angle means.
+  let wheel = null;
+  function dialBar(dial) {
+    if (!dial) { if (wheel) wheel.hidden = true; return; }
+    if (!wheel) {
+      wheel = document.createElement('div');
+      wheel.id = 'clueDial';
+      wheel.setAttribute('role','slider');
+      wheel.setAttribute('aria-label','撬鎖轉盤');
+      wheel.setAttribute('aria-valuemin','0');
+      wheel.setAttribute('aria-valuemax','359');
+      wheel.tabIndex = 0;
+      wheel.innerHTML = '<i class="needle"></i><b class="hub"></b>';
+      const turn = e => {
+        const box = wheel.getBoundingClientRect();
+        send({id:'story.dial',angle:Math.atan2(e.clientX-(box.left+box.width/2),-(e.clientY-(box.top+box.height/2)))*180/Math.PI});
+      };
+      wheel.addEventListener('pointerdown',e => { wheel.setPointerCapture(e.pointerId); turn(e); });
+      wheel.addEventListener('pointermove',e => { if (wheel.hasPointerCapture(e.pointerId)) turn(e); });
+      find('#clueText').after(wheel);
+    }
+    wheel.hidden = false;
+    wheel.setAttribute('aria-valuenow',String(Math.round(dial.angle)));
+    wheel.firstChild.style.transform = 'rotate('+dial.angle.toFixed(1)+'deg)';
+    wheel.style.setProperty('--glow',String(dial.glow ?? 0));
+    wheel.classList.toggle('warm',(dial.glow ?? 0) > .85);
+  }
   let asked = '';
   function story(dialog) {
     const live = Boolean(dialog.skip || dialog.next || dialog.choices?.length);
@@ -509,13 +660,17 @@ export function createPages(canvas, drop) {
     find('#clueNext').hidden = !dialog.next;
     find('#clueSkip').hidden = !dialog.skip;
     text('#clueNext',dialog.next);
+    meterBar(dialog.meter);
+    dialBar(dialog.dial);
     const key = JSON.stringify(dialog.choices ?? []), box = find('#clueChoices');
     if (key !== asked) {
       asked = key;
-      box.replaceChildren(...(dialog.choices ?? []).map(({label,to}) => {
+      box.replaceChildren(...(dialog.choices ?? []).map(({label,to,icon,big}) => {
         const button = document.createElement('button');
         button.type = 'button';
+        if (big) button.className = 'big';
         button.textContent = label;
+        stamp(button,icon);
         button.onclick = () => send({id:'story.choose',to});
         return button;
       }));
@@ -553,7 +708,7 @@ export function createPages(canvas, drop) {
   let fought = 0, fighting = false, chosen = null;
   const folded = () => chosen ?? (fighting && fought >= lesson);
   addEventListener('keydown', e => {
-    if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
     chosen = !folded();
     fold();
   });
@@ -584,6 +739,23 @@ export function createPages(canvas, drop) {
     find('#hp').classList.toggle('low',hp.now < hp.max*.3);
     find('#hp i').style.setProperty('--left',hp.now/hp.max);
   }
+  // Icons of the effects on the hero, kept and updated by their id.
+  function effects(list = []) {
+    const box = find('#fx'), key = list.map(e => e.id+e.left).join();
+    box.hidden = !list.length;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.replaceChildren(...list.map(({id,name,glyph,left,share,text}) => {
+      const node = document.createElement('span');
+      node.className = id;
+      node.textContent = glyph;
+      node.title = name+'：'+text;
+      node.setAttribute('aria-label',name+' '+left+' 秒');
+      node.dataset.left = left;
+      node.style.setProperty('--left',share);
+      return node;
+    }));
+  }
   // The quick bar: Col, and a button for each potion or crystal in hand with what is left of its cooldown.
   const quickButtons = new Map();
   function quickBar(list = [], col) {
@@ -596,11 +768,13 @@ export function createPages(canvas, drop) {
         const node = document.createElement('button');
         node.dataset.item = id;
         node.onpointerdown = () => send({id:'item.use',item:id});
+        stamp(node,id);
+        node.append(document.createElement('span'));
         box.append(node);
         quickButtons.set(id,node);
       }
       const node = quickButtons.get(id), label = (slot ? slot+' ' : '')+name+' ×'+count+(left ? ' '+left : '');
-      if (node.textContent !== label) node.textContent = label;
+      if (node.lastChild.textContent !== label) node.lastChild.textContent = label;
       node.classList.toggle('wait',left > 0);
     }
     // The slots decide the order, so a change in them moves the buttons.
@@ -632,15 +806,19 @@ export function createPages(canvas, drop) {
     text('#combo b',String(count));
     find('#combo i').style.transform = `scaleX(${combat?.left ?? 0})`;
     for (const [id,node] of floats) if (!numbers.some(n => n.id === id)) { node.remove(); floats.delete(id); }
-    for (const {id,value,heavy,x,y,age} of numbers) {
+    for (const {id,value,heavy,miss,x,y,age} of numbers) {
       if (!floats.has(id)) {
         const node = document.createElement('span');
         node.textContent = value;
         if (heavy) node.className = 'heavy';
-        find('#hits').append(node);
+        if (miss) node.className = 'miss';
+        const box = find('#hits');
+        // ?dmgfont=1|2|3 picks the face of the numbers, for review.
+        if (!box.dataset.font) box.dataset.font = /^[123]$/.test(new URLSearchParams(location.search).get('dmgfont') ?? '') ? new URLSearchParams(location.search).get('dmgfont') : '1';
+        box.append(node);
         floats.set(id,node);
       }
-      Object.assign(floats.get(id).style,{left:x*100+'%',top:y*100+'%',opacity:Math.min(1,3*(1-age))});
+      Object.assign(floats.get(id).style,{left:x*100+'%',top:y*100+'%',opacity:(heavy || miss ? 1 : .88)*Math.min(1,3*(1-age))});
     }
   }
   return {
@@ -659,14 +837,17 @@ export function createPages(canvas, drop) {
       text('h1',state.place);
       text('#board',state.board);
       text('#crossing',state.crossing);
+      const veil = find('#cold');
+      if (veil) veil.style.opacity = String(state.cold ?? 0);
       text('#summary',[state.objective,state.warning].filter(Boolean).join('\n'));
       text('#heroMessage',state.message);
-      text('output',[state.ready && 'WASD、↑ ↓ 或搖桿行走 · 按住左 Shift 或搖桿推到底跑步 · 拖曳或 ← → 轉向 · M 地圖 · F 互動',
+      text('output',[state.ready && 'WASD、↑ ↓ 或搖桿行走 · 按住左 Shift 或搖桿推到底跑步 · 拖曳或 ← → 轉向 · 1、2 切換主角 · M 地圖 · C 技能書 · H 說明',
         state.combat?.ready && '左鍵攻擊 · Q 突進 · E 劍技 · 按住 R 格擋 · T 大招 · 左 Shift 或右鍵短按閃避',state.status].filter(Boolean).join('\n'));
       if (state.ready && !state.status) find('output').dataset.ready = 'true';
       strikes(state.combat);
       foes(state.combat?.foes);
       health(state.hp);
+      effects(state.effects);
       levels(state.growth);
       quickBar(state.quick,state.wallet);
       find('#reset').hidden = !state.canReset;
@@ -674,8 +855,11 @@ export function createPages(canvas, drop) {
       find('#sound').setAttribute('aria-pressed',String(Boolean(state.sound)));
       if (state.dialog) {
         text('#clue',state.dialog.title);
+        { const face = find('#cluePortrait'), src = portraitOf(state.dialog.title,state.dialog.mood);
+          face.hidden = !src; if (src && face.getAttribute('src') !== src) face.src = src; face.onerror = () => { const calm = portraitOf(state.dialog.title); if (face.getAttribute('src') !== calm) face.src = calm; else face.hidden = true; }; }
         text('#clueText',state.dialog.text);
         text('#clueNote',state.dialog.note);
+        cards(state.dialog.cards ?? []);
         find('#clueDialog svg').style.display = state.dialog.chart ? 'block' : 'none';
         story(state.dialog);
       }
@@ -725,10 +909,17 @@ export function createHud(canvas) {
   return {
     ...pages,
     setMinimap(node) { find('#minimap').replaceChildren(node); },
+    // The group photo (S37): the camera beside the menu button, and the small one for touch above the skill keys.
+    setPhoto(desk, phone) { find('#openMenu').before(desk); document.body.append(phone); },
     render(next) {
       state = pages.render(next);
       if (state.party) text('#hero',state.party.find(p => p.active)?.name);
-      text('#inspect',state.prompt ? 'F · '+state.prompt.label : '');
+      const inspect = find('#inspect'), words = state.prompt ? 'F · '+state.prompt.label : '', mark = words+'|'+(state.prompt?.item ?? '');
+      if (inspect.dataset.shown !== mark) {
+        inspect.dataset.shown = mark;
+        inspect.textContent = words;
+        stamp(inspect,state.prompt?.item);
+      }
       find('#inspect').hidden = !state.prompt;
       find('#combat').hidden = !state.combat?.ready;
       if (state.combat?.skills) skills(state.combat.skills);

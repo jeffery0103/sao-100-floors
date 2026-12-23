@@ -1,0 +1,73 @@
+/**
+ * Floor 31 viewer metadata and weather presets.
+ */
+
+export const FLOOR_META = {
+  floor: 31,
+  nameZh: '第 31 層：灰石鎮與雙徽要塞',
+  nameEn: 'Floor 31: Greystone Village & Twin-Crest Citadel',
+  seed: 31001,
+};
+
+export const WEATHER_PRESETS = {
+  canopy_gloom: {
+    label: '陰林 Canopy',
+    skyTop: 0x162b3d,
+    skyMid: 0x4b6a7c,
+    skyBottom: 0x182530,
+    fogColor: 0x456070,
+    fogDensity: 0.0024,
+    hemiSky: 0x9ac6e2,
+    hemiGround: 0x3b433c,
+    hemiIntensity: 0.92,
+    sunColor: 0xf4e6d2,
+    sunIntensity: 2.05,
+    sunPos: [108, 138, 92],
+    mistOpacity: 0.56,
+  },
+  clear_forest_light: {
+    label: '晴光 Clear',
+    skyTop: 0x184b86,
+    skyMid: 0x7cb0d8,
+    skyBottom: 0x263f54,
+    fogColor: 0x7aa4c4,
+    fogDensity: 0.0014,
+    hemiSky: 0xb7dcfa,
+    hemiGround: 0x525748,
+    hemiIntensity: 1.05,
+    sunColor: 0xfff3dc,
+    sunIntensity: 2.55,
+    sunPos: [120, 155, 100],
+    mistOpacity: 0.24,
+  },
+  deep_mist: {
+    label: '深霧 Mist',
+    skyTop: 0x263640,
+    skyMid: 0x6f828c,
+    skyBottom: 0x29343c,
+    fogColor: 0x6c7e88,
+    fogDensity: 0.0052,
+    hemiSky: 0x9fb1bc,
+    hemiGround: 0x3b423f,
+    hemiIntensity: 1.0,
+    sunColor: 0xdbe5ec,
+    sunIntensity: 1.15,
+    sunPos: [60, 110, 40],
+    mistOpacity: 0.88,
+  },
+  dusk: {
+    label: '暮色 Dusk',
+    skyTop: 0x141a38,
+    skyMid: 0x8f5646,
+    skyBottom: 0x1d1826,
+    fogColor: 0x624242,
+    fogDensity: 0.0028,
+    hemiSky: 0xcf8d74,
+    hemiGround: 0x282328,
+    hemiIntensity: 0.72,
+    sunColor: 0xffa468,
+    sunIntensity: 1.95,
+    sunPos: [-135, 58, 90],
+    mistOpacity: 0.52,
+  },
+};

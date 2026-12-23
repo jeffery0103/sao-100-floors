@@ -10,7 +10,30 @@ prerequisites:
 world_flags_set:
 - f057_main_case_started
 - f057_codex_unlocked
-- f057_codex_entry_<id> # 24 條條目，<id> 如 doc_01、evd_04，命名見 evidence-codex-spec.md §9
+- f057_codex_entry_doc_01 # DOC-01 失蹤登記表（副本）
+- f057_codex_entry_doc_02 # DOC-02 旅店住宿登記摘錄
+- f057_codex_entry_doc_03 # DOC-03 倉儲安全認證單
+- f057_codex_entry_doc_04 # DOC-04 證據保管庫入庫回執
+- f057_codex_entry_doc_05 # DOC-05 河谷村佈告欄公告副本
+- f057_codex_entry_doc_06 # DOC-06 結案文件（三分支變體）
+- f057_codex_entry_evd_01 # EVD-01 貨箱封緘牌
+- f057_codex_entry_evd_02 # EVD-02 遺留在旅店的行李牌
+- f057_codex_entry_evd_03 # EVD-03 東門護送集合點的簽到牌
+- f057_codex_entry_evd_04 # EVD-04 溪橋橋面磨損紀錄卡
+- f057_codex_entry_evd_05 # EVD-05 水車磨坊的取水登記木牌
+- f057_codex_entry_evd_06 # EVD-06 老橡樹丘石圈的舊界石拓片
+- f057_codex_entry_tst_01 # TST-01 瑪汀城事件登記所所長馬爾科・維倫的接案說明
+- f057_codex_entry_tst_02 # TST-02 紅瓦燈旅店老闆米蕾雅・杜邦的住宿證詞
+- f057_codex_entry_tst_03 # TST-03 瑪汀城證據保管員塔莉亞・莫恩的入庫證詞
+- f057_codex_entry_tst_04 # TST-04 情報酒館的來源分級說明
+- f057_codex_entry_tst_05 # TST-05 河谷村證人的住家訪談摘要
+- f057_codex_entry_tst_06 # TST-06 老橡樹丘對質紀錄摘要
+- f057_codex_entry_rte_01 # RTE-01 城內調查段紀錄
+- f057_codex_entry_rte_02 # RTE-02 東門跨界紀錄
+- f057_codex_entry_rte_03 # RTE-03 東門道與溪橋節點
+- f057_codex_entry_rte_04 # RTE-04 河谷村村界紀錄
+- f057_codex_entry_rte_05 # RTE-05 村心至老橡樹丘段
+- f057_codex_entry_rte_06 # RTE-06 時間對照表
 - f057_main_evidence_complete
 - f057_main_oak_confrontation_done
 - f057_main_branch # enum: hearing / settlement / handover，只記錄首次結案形式
@@ -82,7 +105,11 @@ human_curator: "@tony54812026"
 旗標命名統一依 `evidence-codex-spec.md` §9 圖鑑命名，本任務不另立同義旗標：
 
 - `f057_main_case_started`：接案時設定；同時設定 `f057_codex_unlocked` 開啟證據圖鑑基礎版。
-- `f057_codex_entry_<id>`：調查推進、現場查閱、探索與對質／結案登記時逐條設定（24 條，`<id>` 如 `doc_01`、`evd_04`）；日常補登寫入同一旗標，不區分來源（補登規則見圖鑑規格 §4 與各日常任務）。
+- 證據圖鑑條目旗標（24 條，依 `evidence-codex-spec.md` §3 條目編號逐條展開，調查推進、現場查閱、探索與對質／結案登記時逐條設定；日常補登寫入同一旗標，不區分來源，補登規則見圖鑑規格 §4 與各日常任務）：
+  - DOC 登記文件（6 條）：`f057_codex_entry_doc_01`、`f057_codex_entry_doc_02`、`f057_codex_entry_doc_03`、`f057_codex_entry_doc_04`、`f057_codex_entry_doc_05`、`f057_codex_entry_doc_06`
+  - EVD 物證（6 條）：`f057_codex_entry_evd_01`、`f057_codex_entry_evd_02`、`f057_codex_entry_evd_03`、`f057_codex_entry_evd_04`、`f057_codex_entry_evd_05`、`f057_codex_entry_evd_06`
+  - TST 證詞（6 條）：`f057_codex_entry_tst_01`、`f057_codex_entry_tst_02`、`f057_codex_entry_tst_03`、`f057_codex_entry_tst_04`、`f057_codex_entry_tst_05`、`f057_codex_entry_tst_06`
+  - RTE 路線證據（6 條）：`f057_codex_entry_rte_01`、`f057_codex_entry_rte_02`、`f057_codex_entry_rte_03`、`f057_codex_entry_rte_04`、`f057_codex_entry_rte_05`、`f057_codex_entry_rte_06`
 - `f057_main_evidence_complete`：三份證據集齊（旅店／倉儲／河谷村）時設定，解鎖老橡樹丘對質判讀。
 - `f057_main_oak_confrontation_done`：對質成立、取得原始簽收副本時設定。
 - `f057_main_branch`（enum：`hearing`／`settlement`／`handover`）：結案抉擇時設定，只記錄**首次**結案形式，屬個人進度，不影響其他玩家世界狀態，不做永久懲罰。

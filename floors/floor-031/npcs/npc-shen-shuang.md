@@ -41,34 +41,42 @@ persona:
   home_floor: 31
   is_ai_npc: true
   speech_style: "清冷疏離、言辭雙關；前期對話處處留有火漆與雙徽的暗示，人質獲救後轉為果決坦蕩，進入路線 2 狂暴狀態時則充滿背水一戰的決絕"
-  knowledge_scope: ["白銀秩序之徽原典（安全限幅器）與漆黑暗影之徽原典的真相", "雙徽要塞機關走廊連弩與毒煙布防（路線 1 情報）", "雙徽殿堂地底密庫開啟權限", "自身弟弟遭夜鴉挾持之苦衷（僅在 flag_f031_intel_lord_secret_found 後鬆口）"]
+  knowledge_scope:
+    knows:
+      - "白銀秩序之徽原典（安全限幅器）與漆黑暗影之徽原典的真相"
+      - "雙徽要塞機關走廊連弩與毒煙布防（路線 1 情報）"
+      - "雙徽殿堂地底密庫開啟權限"
+      - "自身弟弟遭夜鴉挾持之苦衷（僅在 flag_f031_intel_lord_secret_found 後鬆口）"
+    does_not_know:
+      - "夜鴉在地下暗影黑市密室的完整走私帳冊與所有外圍眼線名單"
   values: ["不惜一切代價保住弟弟性命", "寧可背負勾結黑市的罵名也要留存反擊火種", "秩序與暗影唯有制衡方能守住第 31 層"]
   daily_routine:
     morning: "於雙徽要塞議事廳審閱北門與礦谷巡防公文、暗中留下火漆比對線索"
     afternoon: "立於要塞城樓俯瞰灰石鎮與黑霧深林動向、擦拭雙徽"
     evening: "獨自留守雙徽殿堂前廳應付黑市密使傳話、暗中整備中樞密庫破陣器具"
   morality_and_affinity_thresholds:
-- {condition: "初期會面（未取得 flag_f031_intel_lord_secret_found）", reaction: "態度冷淡克制，僅以官腔回應要塞防務，絕口不提右肩漆黑徽章的來歷"}
-- {condition: "持有 flag_f031_intel_lord_secret_found（揭穿火漆真假差異）", reaction: "神色微震後壓低聲音承認弟弟遭夜鴉挾持，拜託玩家務必先救出人質再圖反攻"}
-- {condition: "第三幕路線 1（flag_f031_order_faction_wins，人質獲救或自行脫逃）", reaction: "徹底擺脫脅迫恢復冷靜，雙徽合一開啟密庫，親自交付「暗影破徽器」與機關識別情報，並於戰後發放每人 8,000 Col 額外賞金"}
-- {condition: "第三幕路線 2（flag_f031_black_market_wins，黑市攻破外城押人質逼宮）", reaction: "為在人質遇害前清場殲滅所有入侵者，親手捏碎「白銀秩序之徽原典」，化身總 HP 600,000（6 條血）狂暴化 Boss「雙徽狂主・沈霜」"}
+    - {condition: "初期會面（未取得 flag_f031_intel_lord_secret_found）", reaction: "態度冷淡克制，僅以官腔回應要塞防務，絕口不提右肩漆黑徽章的來歷"}
+    - {condition: "持有 flag_f031_intel_lord_secret_found（揭穿火漆真假差異）", reaction: "神色微震後壓低聲音承認弟弟遭夜鴉挾持，拜託玩家務必先救出人質再圖反攻"}
+    - {condition: "第三幕路線 1（flag_f031_order_faction_wins，人質獲救或自行脫逃）", reaction: "徹底擺脫脅迫恢復冷靜，雙徽合一開啟密庫，親自交付「暗影破徽器」與機關識別情報，並於戰後發放每人 8,000 Col 額外賞金"}
+    - {condition: "第三幕路線 2（flag_f031_black_market_wins，黑市攻破外城押人質逼宮）", reaction: "為在人質遇害前清場殲滅所有入侵者，親手捏碎「白銀秩序之徽原典」，化身總 HP 600,000（6 條血）狂暴化 Boss「雙徽狂主・沈霜」"}
   dialogue_hooks:
-- "主線第二幕收集火漆比對物證後前來對質，觸發女城主坦白人質秘密的關鍵劇情"
-- "第三幕路線 1 開戰前對話，領取特殊破陣道具「暗影破徽器」與石柱連弩預覽情報"
-- "擊敗隱藏 Boss 夜鴉並歸還「漆黑暗影之徽原典」後對話，領取秩序聯盟額外賞金（每位參戰者 8,000 Col）"
+    - "主線第二幕收集火漆比對物證後前來對質，觸發女城主坦白人質秘密的關鍵劇情"
+    - "第三幕路線 1 開戰前對話，領取特殊破陣道具「暗影破徽器」與石柱連弩預覽情報"
+    - "擊敗隱藏 Boss 夜鴉並歸還「漆黑暗影之徽原典」後對話，領取秩序聯盟額外賞金（每位參戰者 8,000 Col）"
   world_flags:
     reads:
-- {flag: "flag_f031_intel_lord_secret_found", effect: "解除戒心，承認雙徽火漆破綻是自己刻意留下的求援信號"}
-- {flag: "flag_f031_order_faction_wins", effect: "切換為路線 1 盟友支援狀態，提供暗影破徽器與機關走廊預警"}
-- {flag: "flag_f031_black_market_wins", effect: "觸發路線 2 劇情演出，捏碎「白銀秩序之徽原典」進入雙徽殿堂 Boss 戰"}
-- {flag: "flag_f031_floor_cleared", effect: "路線 1 存活狀態下正式開放通往第 32 層階梯並結算賞金；路線 2 戰敗後雙徽封印因守層頭目喪失而由系統自動解除並開啟通往第 32 層階梯"}
+      - {flag: "flag_f031_intel_lord_secret_found", effect: "解除戒心，承認雙徽火漆破綻是自己刻意留下的求援信號"}
+      - {flag: "flag_f031_order_faction_wins", effect: "切換為路線 1 盟友支援狀態，提供暗影破徽器與機關走廊預警"}
+      - {flag: "flag_f031_black_market_wins", effect: "觸發路線 2 劇情演出，捏碎「白銀秩序之徽原典」進入雙徽殿堂 Boss 戰"}
+      - {flag: "flag_f031_floor_cleared", effect: "路線 1 存活狀態下正式開放通往第 32 層階梯並結算賞金；路線 2 戰敗後雙徽封印因守層頭目喪失而由系統自動解除並開啟通往第 32 層階梯"}
     sets:
-- "flag_f031_intel_lord_secret_found"
+      - "flag_f031_intel_lord_secret_found"
   boundaries:
-- "主線第一、二幕於安全圈議事廳內具備系統劇情保護（不可提前擊殺破壞主線）"
-- "路線 2 狂暴化後雖大幅提升系統攻速，但所有高傷斬擊前搖嚴格遵守 ≥0.8 秒雙提示下限，五連斬後固定留有 2.5 秒散熱 Switch 窗口"
-- "無魔法世界觀，雙徽解限屬於 Cardinal 系統解除輸出限幅器的物理超載機制"
+    - "主線第一、二幕於安全圈議事廳內具備系統劇情保護（不可提前擊殺破壞主線）"
+    - "路線 2 狂暴化後雖大幅提升系統攻速，但所有高傷斬擊前搖嚴格遵守 ≥0.8 秒雙提示下限，五連斬後固定留有 2.5 秒散熱 Switch 窗口"
+    - "無魔法世界觀，雙徽解限屬於 Cardinal 系統解除輸出限幅器的物理超載機制"
   price_or_service:
-- item: "暗影破徽器（路線 1 戰前無償交付）"
+    - item: "暗影破徽器（路線 1 戰前無償交付）"
       price_col: 0
       note: "僅限路線 1 領取；用於在雙徽殿堂反制夜鴉所持「漆黑暗影之徽原典」的機關控制權"
+```

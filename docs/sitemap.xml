@@ -1,13 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+        xmlns:xhtml="http://www.w3.org/1999/xhtml"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/</loc>
     <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://waterdolphinkiller.github.io/sao-100-floors/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://waterdolphinkiller.github.io/sao-100-floors/en/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://waterdolphinkiller.github.io/sao-100-floors/ja/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://waterdolphinkiller.github.io/sao-100-floors/" />
-    <lastmod>2026-12-18</lastmod>
+    <image:image>
+      <image:loc>https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg</image:loc>
+      <image:title>SAO 100 Floors — Aincrad Open-Source 100-Floor Observatory</image:title>
+    </image:image>
+    <video:video>
+      <video:thumbnail_loc>https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg</video:thumbnail_loc>
+      <video:title>SAO 100 Floors 10-Second Boss Battle Concept Teaser</video:title>
+      <video:description>Concept teaser showcasing Aincrad Floor 1, 74, 75, and 100 Boss encounters from the open-source SAO 100 Floors worldbuilding archive.</video:description>
+      <video:content_loc>https://waterdolphinkiller.github.io/sao-100-floors/media/sao-100-floors-trailer.mp4</video:content_loc>
+      <video:duration>10</video:duration>
+      <video:publication_date>2026-12-13</video:publication_date>
+      <video:family_friendly>yes</video:family_friendly>
+    </video:video>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
@@ -17,7 +32,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://waterdolphinkiller.github.io/sao-100-floors/en/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://waterdolphinkiller.github.io/sao-100-floors/ja/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://waterdolphinkiller.github.io/sao-100-floors/" />
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
@@ -27,79 +42,97 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://waterdolphinkiller.github.io/sao-100-floors/en/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://waterdolphinkiller.github.io/sao-100-floors/ja/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://waterdolphinkiller.github.io/sao-100-floors/" />
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/shared/models/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/creature-library/</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/library.html</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/shared/near-weather/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.70</priority>
   </url>
   <url>
-    <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/gallery/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.70</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -111,43 +144,49 @@
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/boss.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-024/</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -159,134 +198,572 @@
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-028/boss.html</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-028/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/boss.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/mobile/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.70</priority>
+  </url>
+  <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/board.html</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.70</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-040/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/showcase.html</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-045/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-047/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-055/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-056/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-058/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-060/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-061/</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-068/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-084/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-001/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-002/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-003/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-005/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-006/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-007/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-008/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-009/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-010/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-011/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-012/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-013/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-015/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-016/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-017/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-018/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-019/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-020/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-021/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-022/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-023/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-024/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-025/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-027/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-028/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-030/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-031/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-032/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-034/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-035/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-036/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-038/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-040/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-041/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-043/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-045/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-046/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-047/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-048/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-049/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-051/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-055/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-056/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-057/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-058/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-059/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-060/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-061/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-068/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-072/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-073/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-074/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-075/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-076/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-077/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-080/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-081/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-082/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-083/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-084/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-085/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-087/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-090/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-093/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-094/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-095/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-099/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.72</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/weekly/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/weekly/2026-W51/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.70</priority>
+  </url>
+  <url>
+    <loc>https://waterdolphinkiller.github.io/sao-100-floors/weekly/2026-W50/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.70</priority>
   </url>
 </urlset>

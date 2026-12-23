@@ -1,5 +1,6 @@
 import { rim } from './map-state.js';
 import { local } from './city-map.js';
+import { legend } from './map-marks.js';
 const ink = {lake:'#123f4d',deep:'#0c2d3a',land:'#d8c9a3',edge:'#fff3d2',road:'#f2dfb0',faint:'#8fb3b5',player:'#ffffff',goal:'#ffb347',stone:'#6fe6e0'};
 
 function trace(ctx, points, project, close) {
@@ -36,7 +37,12 @@ function label(ctx, text, x, y, size, color = '#fff') {
 }
 
 // Draws onto two square canvases handed to whichever interface is installed.
-export function createMapView(state, mini, full, city, stones = () => []) {
+// `shops()` gives small round marks [{center,label,color}] for the places the player may enter now (the HUD only draws the canvas).
+export const serviceRadius = 100, serviceSpan = 1500;
+// How many shop and people marks the circle holds: fewer when they have to be drawn large.
+export const serviceCount = grow => grow > 1.5 ? 4 : 8; // metres: the circle and the full map show shops and people when this close
+
+export function createMapView(state, mini, full, city, stones = () => [], shops = () => []) {
   mini.width = mini.height = 256;
   full.width = full.height = 1400;
   const view = {x:500,y:1520,span:4300}; // map point in the centre and metres across
@@ -143,6 +149,28 @@ export function createMapView(state, mini, full, city, stones = () => []) {
         else if (plan && place.id === 'panareze') streets(ctx,project);
         else land(ctx,place,project,5);
       }
+      // Shops and people only while the circle is zoomed in on a place, so the wide view of the roads stays clear.
+      // On a small circle (a phone) the marks grow to stay readable, and only the nearest few are drawn.
+      const grow = Math.min(2.6,Math.max(1,size/(mini.clientWidth || size)*.8));
+      const near = shops().filter(m => !m.service || state.radius <= serviceRadius)
+        .map(m => ({...m,far:Math.hypot(m.center[0]-point[0],m.center[1]-point[1])}))
+        .sort((a,b) => a.far-b.far);
+      const drawn = [];
+      for (const {center,label:text,color,service} of [...near.filter(m => !m.service),...near.filter(m => m.service)]) {
+        const [x,y] = project(center);
+        if (Math.hypot(x-c,y-c) > c-14*grow) continue;
+        // A mark that would cover one already drawn is left for the full map.
+        if (service && (drawn.length >= serviceCount(grow) || drawn.some(([dx,dy]) => Math.hypot(x-dx,y-dy) < 19*grow))) continue;
+        if (service) drawn.push([x,y]);
+        ctx.beginPath();
+        ctx.arc(x,y,9*grow,0,7);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#0b2530';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fill();
+        label(ctx,text,x,y,13*grow,'#0b2530');
+      }
       if (goal) {
         const {angle,distance,outside} = rim(point,goal,radius*.86);
         if (outside) {
@@ -230,6 +258,20 @@ export function createMapView(state, mini, full, city, stones = () => []) {
           }
         }
       }
+      const zoomed = view.span <= serviceSpan;
+      for (const {center,label:text,color,service} of shops()) {
+        if (service && !zoomed) continue;
+        const [x,y] = project(center);
+        if (x < 0 || y < 0 || x > size || y > size) continue;
+        ctx.beginPath();
+        ctx.arc(x,y,7*pixel,0,7);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#0b2530';
+        ctx.lineWidth = 2.5*pixel;
+        ctx.stroke();
+        ctx.fill();
+        label(ctx,text,x,y,10*pixel,'#0b2530');
+      }
       if (goal) {
         const [x,y] = project(goal);
         ctx.beginPath();
@@ -239,6 +281,26 @@ export function createMapView(state, mini, full, city, stones = () => []) {
         ctx.stroke();
       }
       arrow(ctx,...project(point),heading,9*pixel,ink.player);
+      // The legend of the marks, bottom right; zoom in on the town to see them.
+      {
+        const row = font*1.35, w = font*7.2, h = row*(legend.length+1)+font*.6, x0 = size-w-12*pixel, y0 = size-h-12*pixel;
+        ctx.fillStyle = '#0b2530d0';
+        ctx.fillRect(x0,y0,w,h);
+        label(ctx,zoomed ? '圖例' : '放大城鎮可見圖例標記',x0+w/2,y0+row*.7,font*(zoomed ? 1 : .75),'#c5d9d9');
+        legend.forEach((l,i) => {
+          const y = y0+row*(i+1.6), x = x0+font*1.1;
+          ctx.beginPath();
+          ctx.arc(x,y,7*pixel,0,7);
+          ctx.fillStyle = l.color;
+          ctx.fill();
+          label(ctx,l.label,x,y,10*pixel,'#0b2530');
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#fff';
+          ctx.font = font*.85+'px system-ui';
+          ctx.fillText(l.text,x+font,y);
+          ctx.textAlign = 'center';
+        });
+      }
       const metres = [20,50,100,200,500,1000,2000].find(m => m*scale > 60*pixel) ?? 2000;
       const left = 16*pixel, foot = size-16*pixel;
       ctx.strokeStyle = '#fff';

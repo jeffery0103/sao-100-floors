@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "dialogue-skip",
+  "title": "對話跳過",
+  "purpose": "跳過已輸出的對話動畫或可略過段落",
+  "description": "向下快速切斷的柔音，確認跳過而不模仿錯誤提示。",
+  "original": true,
+  "duration": 0.13,
+  "gain": 0.32,
+  "stackable": false,
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0, "duration": 0.07,
+      "frequency": { "from": 980, "to": 420, "curve": "exponential" }, "gain": 0.3,
+      "envelope": { "attack": 0.002, "decay": 0.03, "sustain": 0.12, "release": 0.045 },
+      "filter": { "type": "lowpass", "from": 5600, "to": 2800, "q": 0.7 }
+    }
+  ]
+}

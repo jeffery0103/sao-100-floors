@@ -10,7 +10,7 @@ human_curator: "@dimon-kee"
 
 # 🎵 第 49 層音樂與聲景規格（Floor 49 Audio Spec）
 
-> 本檔案只定義原創配樂的風格藍圖與可復現的生成 Prompt。**本層目前未提交音檔**——嚴禁官方商業原聲帶（OST）或任何無授權音訊，歡迎後續貢獻者以 CC BY-SA 4.0 提交原創 MIDI / OGG 實作，檔名依 `audio/01-dome-market.*` 等編號對應下列四段。
+> 本檔案定義原創配樂的風格藍圖與可復現的生成 Prompt；實作見文末〈已提交的音訊〉。本層**不含任何音檔（二進位）**——配樂與音效是 WebAudio 可直接解譯的 JSON 合成樂譜，嚴禁官方商業原聲帶（OST）或任何無授權音訊。樂譜檔名依 `music/01-dome-market.json` 等編號對應下列四段。
 >
 > 整層聲音設計的底層是**辨識**：這條谷裡看不見人臉，所以一切身分資訊都走視覺之外的通道——燈的顏色、刻緣的觸感、鏈條的聲音。配樂要做的，是讓玩家在聽覺上也學會「讀燈」。
 
@@ -103,3 +103,26 @@ human_curator: "@dimon-kee"
 - 巨柱的金屬伸縮底噪（近次聲，全夜最明顯）
 - 碎鏡坡的碎晶摩擦聲（高頻，傳 300 m，無法潛行）
 - 收秤風吹動掛燈鉤的輕晃（正照結束後的前半小時內）
+
+## 已提交的音訊（Delivered Audio）
+
+全部為原創合成 JSON（格式見 [`docs/shared/audio/synth/README.md`](../../docs/shared/audio/synth/README.md)），由 [`docs/demos/floor-049/synthplayer.js`](../../docs/demos/floor-049/synthplayer.js) 在瀏覽器播放；說明見 [`music/README.md`](./music/README.md)。
+
+**樂譜（[`music/`](./music/)）**：`01-dome-market`（穹頂市集）、`02-duskway`（商路）、`03-gate-labyrinth`（迷宮）、`04-dawncaller-p1`～`p4`（Boss 四階段，各自獨立循環）。
+
+**音效（[`sfx/`](./sfx/)）**：`trade-open-bell`、`trade-close-bell`、`lantern-registry-hoist`、`lantern-glass-tap`、`lantern-glass-signal`、`moths-on-lamp-glass`、`crystal-grinder-whine`、`column-metal-groan`、`crystal-scree`、`closing-wind-hooks`。
+
+**Demo 內建音效**：呼吸（熄燈時）與桁架蛛垂降絲聲寫在 [`docs/demos/floor-049/cues.js`](../../docs/demos/floor-049/cues.js)，同一合成格式，原創。
+
+**Demo 接線**：商路曲依時段切換 `states` 的 stem（長昏與全夜 `tap`＋`column`、正照只剩 `harmonic`、熄燈只剩 `white`）；Boss 戰依階段換 `04-dawncaller-p1`～`p4`；環境聲（巨柱伸縮、燈蛾、收秤風、磨晶）與開秤／收秤鐘依時段進出；吹燈鼬撞倒提燈（事件 `lantern:knocked`）時音樂與環境聲同時全靜音 0.5 秒，之後才是蛛絲聲。聲音預設關閉，玩家按「聲音」才開始。
+
+**未接線**：`01-dome-market`、`03-gate-labyrinth`（Demo 沒有對應場景；迷宮的 `counterweight` 重量變音也因此未實作）、商隊濾片顏色的 proximity stem、`lantern-glass-tap`／`lantern-glass-signal`／`lantern-registry-hoist`／`crystal-scree`（Demo 沒有對應觸發點）。Demo 目前也沒有吹燈鼬這個敵人，`lantern:knocked` 尚無發送者。
+
+### 借用的音效（Borrowed Sounds）
+
+不複製任何音檔：Demo 以相對路徑直接引用第 1 層的共用音效庫（[`docs/demos/floor-001/audio/sfx/global/`](../../docs/demos/floor-001/audio/sfx/global/)，見其 [`manifest.json`](../../docs/demos/floor-001/audio/sfx/global/manifest.json)；製作者 `@waterdolphinkiller`／第 1 層，生成工具 SoundForge 4.5.0）。授權 **CC BY-SA 4.0**（[條款](https://creativecommons.org/licenses/by-sa/4.0/)）：使用須標示來源，衍生作品須以相同授權釋出。
+
+| 用途 | 來源路徑 | 作者／樓層 | 授權 |
+| :--- | :--- | :--- | :--- |
+| 腳步（石面，輪流播放三個變體） | [`footstep-stone-01.ogg`](../../docs/demos/floor-001/audio/sfx/global/footstep-stone-01.ogg)、[`-02`](../../docs/demos/floor-001/audio/sfx/global/footstep-stone-02.ogg)、[`-03`](../../docs/demos/floor-001/audio/sfx/global/footstep-stone-03.ogg) | `@waterdolphinkiller`／第 1 層 | CC BY-SA 4.0 |
+| 揮劍 | [`combat-slash-steel.ogg`](../../docs/demos/floor-001/audio/sfx/global/combat-slash-steel.ogg) | `@waterdolphinkiller`／第 1 層 | CC BY-SA 4.0 |
