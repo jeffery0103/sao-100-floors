@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-sleep",
+ "title": "睡著",
+ "purpose": "睡著",
+ "original": true,
+ "duration": 1.23,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "sine",
+   "start": 0,
+   "duration": 1.2,
+   "frequency": {
+    "from": 330,
+    "to": 110,
+    "curve": "exponential"
+   },
+   "gain": 0.1,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.42,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

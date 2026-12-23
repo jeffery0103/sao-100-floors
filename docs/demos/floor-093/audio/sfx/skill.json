@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-skill",
+ "title": "劍技發動",
+ "purpose": "劍技發動",
+ "original": true,
+ "duration": 0.29,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.26,
+   "frequency": {
+    "from": 260,
+    "to": 780,
+    "curve": "exponential"
+   },
+   "gain": 0.07,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.091,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.24,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.023,
+   "envelope": {
+    "attack": 0.06,
+    "decay": 0.072,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 1200,
+    "to": 4200,
+    "q": 3
+   }
+  }
+ ]
+}

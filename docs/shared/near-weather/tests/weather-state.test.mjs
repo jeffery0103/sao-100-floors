@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveWeather } from '../weather-state.mjs';
+import { prefersReducedMotion, resolveWeather } from '../weather-state.mjs';
 
 function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} ≠ ${expected}`);
@@ -68,6 +68,44 @@ test('droplets require opted-in first-person rain, the intensity threshold and f
     { intensity: 0.699 }, { intensity: 0 }, { type: 'snow' },
   ]) {
     assert.equal(resolveWeather({ ...rain, ...override }).activeDrops, false);
+  }
+});
+
+test("reduceMotion 'auto' follows the system setting and the shared menu's class on <body>", (t) => {
+  const had = { matchMedia: Object.hasOwn(globalThis, 'matchMedia'), document: Object.hasOwn(globalThis, 'document') };
+  const saved = { matchMedia: globalThis.matchMedia, document: globalThis.document };
+  t.after(() => {
+    for (const name of ['matchMedia', 'document']) {
+      if (had[name]) globalThis[name] = saved[name];
+      else delete globalThis[name];
+    }
+  });
+  assert.equal(prefersReducedMotion(), false);
+  assert.equal(resolveWeather({ reduceMotion: 'auto' }).reduceMotion, false);
+
+  const classes = new Set();
+  let system = false;
+  globalThis.document = { body: { classList: { contains: (name) => classes.has(name) } } };
+  globalThis.matchMedia = (query) => ({
+    get matches() { return query === '(prefers-reduced-motion: reduce)' && system; },
+  });
+  const rain = { type: 'rain', intensity: 0.7, firstPerson: true, droplets: true, reduceMotion: 'auto' };
+  assert.equal(resolveWeather(rain).reduceMotion, false);
+  assert.equal(resolveWeather(rain).activeDrops, true);
+  classes.add('still');
+  assert.equal(resolveWeather(rain).reduceMotion, true);
+  assert.equal(resolveWeather(rain).activeDrops, false);
+  classes.clear();
+  system = true;
+  assert.equal(prefersReducedMotion(), true);
+  assert.equal(resolveWeather(rain).reduceMotion, true);
+  // the player's own choice wins over both
+  assert.equal(resolveWeather({ ...rain, reduceMotion: false }).reduceMotion, false);
+  system = false;
+  assert.equal(resolveWeather({ ...rain, reduceMotion: true }).reduceMotion, true);
+  for (const value of [undefined, 'yes', 1]) {
+    classes.add('still');
+    assert.equal(resolveWeather({ reduceMotion: value }).reduceMotion, false);
   }
 });
 

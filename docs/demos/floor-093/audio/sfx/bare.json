@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-bare",
+ "title": "無光之影亮回",
+ "purpose": "無光之影亮回",
+ "original": true,
+ "duration": 0.19,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.16,
+   "frequency": {
+    "from": 660,
+    "to": 1320,
+    "curve": "exponential"
+   },
+   "gain": 0.06,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.056,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.16,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.033,
+   "envelope": {
+    "attack": 0.04,
+    "decay": 0.048,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 3000,
+    "to": 6500,
+    "q": 3
+   }
+  }
+ ]
+}

@@ -55,6 +55,24 @@ const nearWeather = createNearWeather({
 });
 ```
 
+## 減少動態效果
+
+`reduceMotion` 預設 `'auto'`，跟著系統的減少動態效果和共用選單的「減少動態效果」（樓層在 `<body>` 加上 class `still`，見 [aincrad-ui 的 README](../aincrad-ui/README.md)），樓層不用多寫程式，玩家中途切換也會跟著變。開著時，粒子的速度降到 0.3 倍，雪片轉得更慢，鏡頭水珠關閉。
+
+[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)把「減少動態效果」訂為全畫面的無障礙開關，近景雨雪也在範圍內。各模組和樓層各自負責哪些效果，見[共用天空 README](../sky/README.md) 的「跟共用選單的「減少動態效果」連動」。
+
+樓層把它做成獨立開關時，傳 `setOptions({ reduceMotion: true })` 或 `false`；傳 `'auto'` 回到自動。全畫面的「減少動態效果」開著時，不要把先前儲存的單項關閉值套回模組；如果已經套過單項關閉值，打開全畫面開關時也要主動切到 `true` 或 `'auto'`。單項偏好另存，關掉全畫面開關後才套回。讀檔、切換全畫面開關和改單項選擇時，都呼叫同一個同步函式：
+
+```js
+// savedNear 是玩家自己存的單項選擇（true、false 或 'auto'）；不要用被全畫面開關強制之後的實際值覆寫它
+function syncNearWeather(prefs, nearWeather, savedNear) {
+  document.body.classList.toggle('still', Boolean(prefs.quiet));
+  nearWeather.setOptions({ reduceMotion: prefs.quiet ? true : (savedNear ?? 'auto') });
+}
+```
+
+同時接共用天空的樓層，用共用天空 README 的 `syncOverrides()`，一起處理天空的 `reduceFlicker`。
+
 ## 畫質
 
 畫質決定每種天氣的候選粒子上限。主效果用一次繪製，鏡頭水珠開啟時另用一次。桌面畫質及霧氣先在 CPU 剔除視錐外粒子，再以實例化面片繪製。`mobile` 和 `minimal` 的雪與雨在 GPU 更新位置和剔除，前者每片雪一個點，後者每條雨絲一個三角形。

@@ -863,6 +863,10 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'M01'));
+window.addEventListener('floor43-props-ready', () => {
+  townShadow = null;
+  dirty = true;
+});
 const args = new URLSearchParams(location.search);
 if (args.get('quality') === 'high') {
   quality = 'high';

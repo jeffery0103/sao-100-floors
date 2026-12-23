@@ -24,6 +24,8 @@ export function sleighSlot(ms) {
   const slot = Math.floor(ms / SLEIGH_SLOT_MS), r = mulberry32(slot);
   const durMs = (26 + 12 * r()) * 1000;
   const startMs = slot * SLEIGH_SLOT_MS + r() * 0.6 * (SLEIGH_SLOT_MS - durMs);   // at least a minute between two
+  // 9.72: at its lowest (0.18° of bobbing, half the picture's height of 2.5°) the edge of a level picture is 8.29° up,
+  // clear of most terrain and roofs; tilted along its path a corner comes a little lower. Change it along with LENGTH_DEG
   return { startMs, durMs, az0: 360 * r(), sweep: (50 + 15 * r()) * (r() < 0.5 ? -1 : 1), el0: 9.72 + 9 * r() };
 }
 

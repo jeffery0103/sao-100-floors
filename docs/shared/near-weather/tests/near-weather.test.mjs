@@ -542,6 +542,38 @@ test('reduced motion keeps falling snow moving at a slower rate', () => {
   }
 });
 
+test("the default reduceMotion 'auto' follows the shared menu's <body class=\"still\"> while running, without a source", (t) => {
+  const had = Object.hasOwn(globalThis, 'document');
+  const saved = globalThis.document;
+  const { weather } = setup({ type: 'rain', intensity: 0.8, firstPerson: true, droplets: true });
+  t.after(() => {
+    weather.dispose();
+    if (had) globalThis.document = saved;
+    else delete globalThis.document;
+  });
+  weather.update(1 / 60);
+  assert.equal(weather.getState().reduceMotion, false);
+  assert.equal(weather.getState().activeDrops, true);
+
+  const classes = new Set(['still']);
+  globalThis.document = { body: { classList: { contains: (name) => classes.has(name) } } };
+  weather.update(1 / 60);
+  assert.equal(weather.getState().reduceMotion, true);
+  assert.equal(weather.getState().activeDrops, false);
+  classes.clear();
+  weather.update(1 / 60);
+  assert.equal(weather.getState().reduceMotion, false);
+  assert.equal(weather.getState().activeDrops, true);
+
+  // an explicit choice stops following the menu
+  weather.setOptions({ reduceMotion: false });
+  classes.add('still');
+  weather.update(1 / 60);
+  assert.equal(weather.getState().reduceMotion, false);
+  weather.setOptions({ reduceMotion: 'auto' });
+  assert.equal(weather.getState().reduceMotion, true);
+});
+
 test('teleporting preserves visible particles and smaller translations retain parallax', () => {
   const { camera, weather } = setup({ type: 'snow', quality: 'high' });
   try {

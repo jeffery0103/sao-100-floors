@@ -3,6 +3,7 @@ import { shops } from './town-plan.js';
 import { lot, streetStone, blocked } from './districts.js';
 
 import { workshops } from './plaza.js';
+import { buildPlazaProps } from './plaza-props.js';
 import {
   T,
   pi,
@@ -113,6 +114,7 @@ export function buildCity(scene) {
   b.add(new T.CylinderGeometry(1, 1, 1, 128), mosaic, 0xffdfaf, 0, 0.035, 0, 130, 0.07, 130);
   b.finish(scene);
   const details = workshops(scene);
+  const plazaProps = buildPlazaProps(scene);
   const quarter = neighborhoods(scene);
   for (const [i, a] of streets.entries()) {
     const g = group(scene, -a),
@@ -173,6 +175,7 @@ export function buildCity(scene) {
     legacy.visible = id !== 'C02';
     oldSteps.visible = id !== 'S02';
     details(p, atlas || id === 'shop' || id === 'town', id, compressed);
+    plazaProps(p, atlas, id);
     for (const [g, a, s] of facades) {
       const d = p.x * sin(a) - p.z * cos(a),
         x = p.x * cos(a) + p.z * sin(a);

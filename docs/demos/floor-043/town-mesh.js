@@ -530,7 +530,10 @@ export function neighborhoods(scene) {
     const b = new Batch();
     for (const q of town) {
       const d = Math.hypot(q.east - p.x, q.south - p.z);
-      if (d > (q.type === 4 ? 52 : 112)) continue;
+      const isRingTree = q.type === 4 && q.id.startsWith('P');
+      const isArcade = q.type === 5;
+      const limit = isArcade ? 168 : isRingTree ? 152 : q.type === 4 ? 52 : 112;
+      if (d > limit) continue;
       decorate(b, q, d, id === 'town' || id === 'shop');
     }
     b.finish(active, true);
@@ -539,7 +542,8 @@ export function neighborhoods(scene) {
     foliage.children.forEach((m, j) => {
       m.instanceMatrix.array.set(originals[j]);
       for (const [i, [q, start]] of treeRefs.entries()) {
-        if (Math.hypot(q.east - p.x, q.south - p.z) > 52) continue;
+        const treeLimit = q.id.startsWith('P') ? 152 : 52;
+        if (Math.hypot(q.east - p.x, q.south - p.z) > treeLimit) continue;
         if (m.geometry === leaf) for (let n = 0; n < 8; n++) m.setMatrixAt(start + n, zero);
         else m.setMatrixAt(i, zero);
       }

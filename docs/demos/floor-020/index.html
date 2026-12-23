@@ -714,15 +714,15 @@ S.py=ARENA.y+(S.py-ARENA.y)/dC*(ARENA.r-24);}
 const cyclePos=b.timer%BOSS_CYCLE;
 const wasOverload=b.overload>0;
 b.overload=cyclePos>=BOSS_OVERLOAD_AT?BOSS_CYCLE-cyclePos:0;
-if(b.overload>0&&!wasOverload){banner('⚡ 機關過載','靠近核心按 Space 攻擊');sfx.overload();}
+if(b.overload>0&&!wasOverload){banner('⚡ 機關過載 — Switch 窗口','靠近核心按 Space 攻擊');sfx.overload();}
 if(b.overload<=0){
 if(b.hits>=2&&b.dir>0){b.dir=-1;banner('影楔反轉','PHASE 3 — 旋轉方向逆轉');}
-b.wedge+=b.dir*.42*dt;
+b.wedge+=b.dir*(.38+.07*b.hits)*dt; /* 轉速隨命中遞增 .38/.45/.52，對齊 3D .31→.40 節奏（2D 場地較大） */
 }
 b.trail.push(b.wedge);if(b.trail.length>16)b.trail.shift();
 const pAng=Math.atan2(S.py-ARENA.y,S.px-ARENA.x);
 const dAng=Math.abs(((pAng-b.wedge)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);
-S.inShade=dAng<.42||dC<70;
+S.inShade=dAng<(.48-.06*b.hits)||dC<70; /* 影楔隨命中收窄（對應 boss.md Phase2/3） */
 /* 刃影掃擊：每 6 秒一輪，前搖 1.0 秒（紅色虛線）後掃擊，傷害 17（與 3D 一致） */
 const cyc=b.timer%6;
 if(b.overload<=0&&cyc<BOSS_TELEGRAPH&&b.sweep<0){b.sweep=1;b.sweepAng=b.wedge+Math.PI;}
@@ -758,7 +758,7 @@ gc.classList.toggle('urgent',g.remain<=5);}
 else gc.style.opacity=0;}
 else $('gateCount').style.opacity=0;
 if(S.stage===2){const b=S.boss;
-obj=b.overload>0?`過載窗口 ${b.overload.toFixed(0)} 秒 — 靠近核心按 Space 攻擊（${b.hits}/3）`
+obj=b.overload>0?`Switch 窗口 ${b.overload.toFixed(0)} 秒 — 靠近核心按 Space 攻擊（${b.hits}/3）`
 :`站在旋轉影楔內避熱壓與刃影（${b.hits}/3）${b.dir<0?' — 注意：旋轉已反轉！':''}`;}
 $('objective').textContent=obj;
 }
@@ -1079,7 +1079,7 @@ ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
 ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-half,b.wedge+half);ctx.closePath();ctx.fill();});
 ctx.strokeStyle='rgba(170,216,255,.9)';ctx.lineWidth=2;
 ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
-ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-.42,b.wedge+.42);ctx.closePath();ctx.stroke();
+ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-(.48-.06*b.hits),b.wedge+(.48-.06*b.hits));ctx.closePath();ctx.stroke();
 /* 刃影前搖/掃擊＋拖尾 */
 const cyc=b.timer%6;
 if(b.sweep===1){ctx.strokeStyle=`rgba(255,70,50,${.55+.4*Math.sin(S.wall*16)})`;

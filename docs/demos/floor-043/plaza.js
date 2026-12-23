@@ -467,7 +467,7 @@ export function workshops(scene) {
   return (p, atlas, id, compressed) => {
     beams.visible = p.x * sin(step) - p.z * cos(step) > 70;
     plaza.visible = !atlas && Math.hypot(p.x, p.z) < 195;
-    transfer.visible = plaza.visible || id === 'S06';
+    transfer.visible = plaza.visible || id === 'S06' || id === 'M02';
     // 參考圖構圖只對遠端轉移台做透視壓縮。移近或切回實距時，使用廣場原點與原尺寸。
 
     const factor = id === 'S06' && compressed ? 1 : 0;

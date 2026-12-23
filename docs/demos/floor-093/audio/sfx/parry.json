@@ -1,0 +1,83 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-parry",
+ "title": "彈反",
+ "purpose": "彈反",
+ "original": true,
+ "duration": 0.63,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.5,
+   "frequency": {
+    "from": 1480,
+    "to": 1440,
+    "curve": "exponential"
+   },
+   "gain": 0.125,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.175,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "sine",
+   "start": 0,
+   "duration": 0.6,
+   "frequency": {
+    "from": 2217,
+    "to": 2180,
+    "curve": "exponential"
+   },
+   "gain": 0.08,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.21,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.08,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.2,
+   "envelope": {
+    "attack": 0.02,
+    "decay": 0.024,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 6000,
+    "to": 3000,
+    "q": 1
+   }
+  }
+ ]
+}

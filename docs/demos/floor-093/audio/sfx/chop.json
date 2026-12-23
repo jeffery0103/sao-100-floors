@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-chop",
+ "title": "斬中",
+ "purpose": "斬中",
+ "original": true,
+ "duration": 0.13,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.1,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.175,
+   "envelope": {
+    "attack": 0.025,
+    "decay": 0.03,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 1500,
+    "to": 500,
+    "q": 1
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.1,
+   "frequency": {
+    "from": 190,
+    "to": 120,
+    "curve": "exponential"
+   },
+   "gain": 0.1,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.035,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

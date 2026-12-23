@@ -1,0 +1,60 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-switch",
+ "title": "Switch",
+ "purpose": "Switch",
+ "original": true,
+ "duration": 0.34,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.12,
+   "frequency": {
+    "from": 660,
+    "to": 660,
+    "curve": "exponential"
+   },
+   "gain": 0.1,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.042,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0.09,
+   "duration": 0.22,
+   "frequency": {
+    "from": 990,
+    "to": 990,
+    "curve": "exponential"
+   },
+   "gain": 0.1,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.077,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

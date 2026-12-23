@@ -1,0 +1,35 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-swing",
+ "title": "玩家揮劍",
+ "purpose": "玩家揮劍",
+ "original": true,
+ "duration": 0.16,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.13,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.11,
+   "envelope": {
+    "attack": 0.033,
+    "decay": 0.039,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 2400,
+    "to": 900,
+    "q": 1
+   }
+  }
+ ]
+}

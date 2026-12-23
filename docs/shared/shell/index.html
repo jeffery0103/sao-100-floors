@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>艾恩葛朗特主程式（雛形）</title>
+<!-- 試驗只接 three r170 的場景，跟第 80 層同版；不同版本的樓層不共用渲染器 -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1422; color: #e8eef5; font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; overflow: hidden; }
+  #scene-host, .scene-slot { position: fixed; inset: 0; }
+  .shell-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #142238; }
+  #shell-ui { position: fixed; inset: 0; pointer-events: none; z-index: 100; }
+  #shell-ui > * { pointer-events: auto; }
+  .shell-splash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(ellipse at 50% 65%, #22385a 0%, #0f1b2e 60%, #070d18 100%); font-size: 15px; letter-spacing: 1px; }
+  .shell-splash[hidden] { display: none; }
+  .shell-splash .ring { width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(130,160,195,.25); border-top-color: #ffd27a; animation: shellspin .9s linear infinite; }
+  .shell-splash .ring[hidden] { display: none; }
+  .shell-splash .msg { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; max-width: 80vw; text-align: center; }
+  @keyframes shellspin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .shell-splash .ring { animation-duration: 3s; } }
+  .shell-menu-btn { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 40px; height: 34px;
+    border-radius: 8px; border: 1px solid rgba(255,210,122,.55); background: rgba(14,20,30,.82); color: #ffd27a; font-size: 18px; cursor: pointer; }
+  /* 觸控 HUD 左上角已經有選單鈕；主程式自己的那顆會蓋住 HUD 的血條 */
+  body:has(.th-root) .shell-menu-btn { display: none; }
+  /* 系統選單用共用選單自己的外觀，下面的按鈕樣式不套到它裡面 */
+  #shell-ui button:not(:where(dialog.shell-menu button)) { padding: 7px 12px; border-radius: 6px; border: 1px solid #4d627a; background: #1f2e42; color: #e8eef5; cursor: pointer; font-size: 13px; }
+  #shell-ui button:not(:where(dialog.shell-menu button)):hover:not(:disabled) { background: #2d425e; }
+  #shell-ui button:not(:where(dialog.shell-menu button)):disabled { opacity: .45; cursor: default; }
+  .shell-toast { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 6px; background: rgba(20,42,68,.92);
+    border: 1px solid #7cd4ff; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none !important; }
+  .shell-toast.on { opacity: 1; }
+  /* 系統選單裡主程式自己的項目：行高、字級、對齊跟共用選單的設定項目一樣 */
+  dialog.shell-menu .shell-extra { font-size: 15px; letter-spacing: .045em; }
+  dialog.shell-menu .shell-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; margin: 0; padding: 0 10px;
+    border: 0; border-bottom: 1px solid #9fb2c647; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  dialog.shell-menu .shell-info { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding-block: 6px; cursor: default; }
+  dialog.shell-menu .shell-row:disabled { opacity: .45; cursor: default; }
+  dialog.shell-menu .shell-row[aria-pressed=true] { background: linear-gradient(100deg, #ffe5b5, #ffeac368); font-weight: 650; }
+  dialog.shell-menu .shell-note { margin: 0; padding: 10px 10px 4px; font-size: 12px; font-weight: 650; color: #53677b; }
+  /* Esc 紀錄要能用滑鼠選起來複製 */
+  dialog.shell-menu .shell-log { margin: 0; padding: 4px 10px 8px; font: 12px/1.6 Consolas, "Cascadia Mono", monospace; letter-spacing: 0;
+    white-space: pre; overflow-x: auto; user-select: text; cursor: text; }
+  /* 物品頁：小分類一排放不下可以左右捲；清單是純文字列，不能按，所以沒有移上去會亮的效果 */
+  dialog.shell-menu .shell-cats { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; }
+  dialog.shell-menu .shell-cat { flex: none; min-height: 36px; padding: 0 14px; border: 1px solid #9fb2c6; border-radius: 3px; background: #c4d1dc75;
+    color: #53677b; font: inherit; font-size: 14px; cursor: pointer; }
+  dialog.shell-menu .shell-cat[aria-pressed=true] { background: linear-gradient(#ffdd90, #ffbb46); border-color: #d6921a; color: #402d13; font-weight: 650; }
+  dialog.shell-menu .shell-items { margin: 0; padding: 0; list-style: none; }
+  dialog.shell-menu .shell-item { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 10px; border-bottom: 1px solid #9fb2c647; }
+  dialog.shell-menu .shell-item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  dialog.shell-menu .shell-item-name small { margin-left: 8px; font-size: 12px; color: #53677b; }
+  dialog.shell-menu .shell-tag { margin-left: 8px; padding: 1px 6px; border-radius: 3px; background: #ffe3a9; color: #6a4408; font-size: 11px; font-style: normal; font-weight: 650; }
+  dialog.shell-menu .shell-qty { flex: none; font-variant-numeric: tabular-nums; }
+  dialog.shell-menu .shell-empty { padding: 14px 10px; color: #53677b; }
+  /* 任務頁、地圖頁：內容模組產生的小標題、清單、段落，沿用物品頁的字級和間距；沒有可以按的東西 */
+  dialog.shell-menu .shell-content { padding: 4px 10px 10px; font-size: 15px; letter-spacing: .045em; line-height: 1.6; }
+  dialog.shell-menu .shell-content h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 650; color: #53677b; }
+  dialog.shell-menu .shell-content ul { margin: 0; padding: 0; list-style: none; }
+  dialog.shell-menu .shell-content li { padding: 8px 0; border-bottom: 1px solid #9fb2c647; overflow-wrap: anywhere; }
+  dialog.shell-menu .shell-content p { margin: 8px 0; }
+  /* 狀態列：畫面很矮、共用選單把頁尾藏起來時，操作的結果顯示在這裡。平常是空的，不佔高度 */
+  dialog.shell-menu .shell-status { margin: 0; padding: 6px 10px; flex: none; font-size: 13px; font-weight: 650; color: #6a4408;
+    background: #ffe3a9; border-bottom: 1px solid #e59b28; overflow-wrap: anywhere; }
+  dialog.shell-menu .shell-status:empty { display: none; }
+  /* 設定頁：這一層沒有用到的項目。變淡但不停用，還是可以改。
+     小字放在那一列裡面、自己佔一行（那一列是 flex，所以要換行）。變淡只作用在列裡小字以外的子元素，不加在整列上，
+     不然小字也會跟著變淡；列裡直接的文字（項目名稱）用淡一點的顏色。 */
+  dialog.shell-menu .shell-unused { flex-wrap: wrap; color: #7e8c9a; }
+  dialog.shell-menu .shell-unused > :not(.shell-unused-note) { opacity: .55; }
+  /* 左邊留白 = 圖示寬 19px + 項目間距（共用選單窄畫面是 8px，其他是 12px），小字和項目名稱對齊 */
+  dialog.shell-menu .shell-unused-note { flex: 0 0 100%; box-sizing: border-box; margin: 0; padding: 0 0 6px 31px; text-align: left; font-size: 11px; font-weight: 500; letter-spacing: normal; line-height: 1.4; color: #53677b; }
+  @media (max-width: 640px), (max-height: 510px) {
+    dialog.shell-menu .shell-unused-note { padding-left: 27px; }
+  }
+  dialog.shell-menu .shell-list { margin: 0; padding: 0 10px 4px 28px; line-height: 1.7; }
+  @media (hover: hover) { dialog.shell-menu button.shell-row:hover:not(:disabled), dialog.shell-menu a.shell-row:hover { background-color: #ffe3a96e; } }
+  @media (max-width: 640px), (max-height: 510px) {
+    dialog.shell-menu .shell-extra { font-size: 14px; }
+    dialog.shell-menu .shell-row { min-height: 44px; gap: 8px; padding-inline: 6px; }
+    dialog.shell-menu .shell-item { min-height: 44px; gap: 8px; padding-inline: 6px; }
+    dialog.shell-menu .shell-content { font-size: 14px; padding-inline: 6px; }
+  }
+</style>
+<link rel="stylesheet" href="../aincrad-ui/menu.css">
+</head>
+<body>
+<div id="scene-host"></div>
+<div id="shell-ui"></div>
+<script type="module" src="./shell.js"></script>
+</body>
+</html>

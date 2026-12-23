@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-shadow",
+ "title": "無光之影熄燈",
+ "purpose": "無光之影熄燈",
+ "original": true,
+ "duration": 0.38,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "sine",
+   "start": 0,
+   "duration": 0.35,
+   "frequency": {
+    "from": 392,
+    "to": 98,
+    "curve": "exponential"
+   },
+   "gain": 0.1,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.122,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.3,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.15,
+   "envelope": {
+    "attack": 0.075,
+    "decay": 0.09,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 1800,
+    "to": 200,
+    "q": 1
+   }
+  }
+ ]
+}

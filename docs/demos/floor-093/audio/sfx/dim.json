@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-dim",
+ "title": "光環轉暗",
+ "purpose": "光環轉暗",
+ "original": true,
+ "duration": 0.83,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "oscillator",
+   "waveform": "sine",
+   "start": 0,
+   "duration": 0.8,
+   "frequency": {
+    "from": 440,
+    "to": 165,
+    "curve": "exponential"
+   },
+   "gain": 0.08,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.28,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

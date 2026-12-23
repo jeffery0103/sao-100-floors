@@ -26,7 +26,7 @@ human_reviewed: false
 | `quality` | `'auto'` | `'high'`、`'medium'`、`'low'`、`'mobile'` 或 `'minimal'`。`'auto'` 跟隨有效來源畫質，否則使用 `'medium'`。 |
 | `firstPerson` | `false` | 由呼叫端指定目前是否為第一人稱。 |
 | `droplets` | `false` | 選用的鏡頭水珠。只有第一人稱且雨強度至少為 0.7 時才會啟用。 |
-| `reduceMotion` | `false` | 使用較簡化的動態，並關閉鏡頭水珠。 |
+| `reduceMotion` | `'auto'` | `true` 時使用較簡化的動態，並關閉鏡頭水珠。`'auto'` 跟著系統的減少動態效果（`prefers-reduced-motion`）和共用選單的「減少動態效果」（`<body class="still">`），玩家中途切換也會跟著變。`true`／`false` 是玩家自己的選擇，不再自動跟隨。 |
 
 角度和時刻分別以 360° 和 24 小時循環。非有限數值和錯誤型別以預設值處理。
 
@@ -35,7 +35,7 @@ human_reviewed: false
 | `group` | 近景物件的 Three.js 群組，建立時加入 `scene`。 |
 | `update(dt)` | 相機定位及天空更新後、場景渲染前呼叫。`dt` 是自上幀經過的真實秒數，每次最多推進 5 秒。 |
 | `setOptions(partial)` | 更新手動設定、來源、相機或渲染器，並立即以零秒更新。以 `source: null` 取消連動。 |
-| `getState()` | 回傳目前的狀態快照，包括 `type`、`intensity`、`quality`、`windDeg`、`windSpeed`、`windX`、`windZ`、`hour`、`brightness`、`firstPerson`、`droplets`、`reduceMotion`、`activeDrops`、`count` 和 `disposed`。 |
+| `getState()` | 回傳目前的狀態快照，包括 `type`、`intensity`、`quality`、`windDeg`、`windSpeed`、`windX`、`windZ`、`hour`、`brightness`、`firstPerson`、`droplets`、`reduceMotion`、`activeDrops`、`count` 和 `disposed`。`reduceMotion` 是目前實際的狀態，設定為 `'auto'` 時也是 `true` 或 `false`。 |
 | `dispose()` | 從場景移除群組並釋放模組建立的渲染資源。 |
 
 `windX` 與 `windZ` 是風實際吹向的世界座標分量，單位為公尺／秒。`activeDrops` 表示鏡頭水珠已啟用。`count` 是上次更新後提交繪製的主粒子數，水珠另計。`mobile` 或 `minimal` 的雪雨在 GPU 中判斷每顆粒子的可見性，`count` 計入 GPU 剔除前提交的粒子。候選池與大雪片的上限依畫質而定。見[畫質表](./README.md#畫質)。
@@ -53,3 +53,7 @@ human_reviewed: false
 ## `resolveWeather(options = {}, out = {})`
 
 從 `weather-state.mjs` 匯入。以同步方式取樣並將解析後的天氣欄位及 `activeDrops` 寫入 `out`，回傳同一物件。`count` 和 `disposed` 由渲染端提供。
+
+## `prefersReducedMotion()`
+
+從 `weather-state.mjs` 匯入。系統要求減少動態效果，或 `<body>` 有 class `still` 時回傳 `true`。沒有瀏覽器環境時（例如 Node）回傳 `false`。`reduceMotion: 'auto'` 用它判斷。

@@ -1,0 +1,204 @@
+// 樓層描述檔的檢查（純函式，不碰頁面）。
+// 主程式在換層前用它檢查描述檔（欄位寫錯、介面版本不支援、缺少必要服務），沒過就不掛載。
+// 這裡只負責判斷，不顯示畫面。
+
+export const SUPPORTED_MODULE_API = [1];
+
+// 可以由樓層開關的共用系統；名稱就是 docs/shared/ 底下的目錄名。
+// 列入的原則：主程式可以代替樓層掛載，而且不需要碰樓層的鏡頭和繪圖。
+// docs/shared/ 的每個目錄都要在這份清單或下面的不列名單裡。
+export const SHARED_SYSTEMS = ['quest-log', 'exploration', 'interact', 'stats', 'status', 'shop',
+  'forge', 'stall', 'life-skills', 'puzzles', 'minigames', 'audio', 'travel', 'burst'];
+
+// 明確不列的目錄和原因
+export const NOT_MOUNTED = {
+  sky: '會畫 3D',
+  'near-weather': '會畫 3D',
+  avatar: '會畫 3D',
+  models: '會畫 3D',
+  outline: '會畫 3D（角色描邊）',
+  'sword-trail': '會畫 3D（劍光）',
+  'town-life': '會畫 3D（城鎮人群）',
+  water: '會畫 3D（水面材質）',
+  'group-photo': '會畫 3D（合照：同伴進場、鏡頭推近）',
+  'fps-meter': '測試用的幀率顯示，要樓層在自己的畫面迴圈裡每一幀呼叫，由樓層決定要不要載入',
+  'status-hud': '狀態顯示（血條、怪物名牌、傷害數字等）要樓層提供戰鬥和怪物的資料，由樓層決定要不要載入',
+  feel: '只算鏡頭偏移量，由樓層套用到自己的鏡頭',
+  camera: '鏡頭碰撞，由樓層套用到自己的鏡頭',
+  dynres: '動態解析度，由樓層套用到自己的繪圖',
+  shell: '主程式本身',
+  'aincrad-ui': '主程式直接使用（系統選單的外框和設定頁）；選單不算在開關裡',
+  'aincrad-hud': '主程式直接使用',
+  'aincrad-save': '主程式直接使用（共用存檔）；由 save 服務提供給樓層，不由開關控制',
+  'desktop-input': '主程式直接使用',
+  acceptance: '不是執行時模組',
+  'winter-christmas-pack': '不是執行時模組',
+};
+
+// 樓層可以在 uses_settings 列出「我有照做」的設定；只有這六個要由樓層自己照做。
+// 略過登入動畫、減少動態效果和 Esc 的處理方式由主程式自己處理，不用列
+export const SETTING_KEYS = ['quality', 'observeMode', 'minimap', 'audioMuted', 'audioEffects', 'audioAmbient'];
+const SHELL_HANDLED_SETTINGS = ['skipIntro', 'reduceMotion', 'escMode'];
+
+const ID_PATTERN = /^[a-z0-9-]{1,32}$/;
+
+// 給玩家看的說明；細節放在 detail
+const MESSAGES = {
+  'bad-entry': '這一層的設定有誤，暫時無法進入。',
+  'api-unsupported': '這一層和主程式的版本對不上，暫時無法進入。',
+  'missing-service': '這一層需要的功能還沒有提供，暫時無法進入。',
+};
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isText = (v) => typeof v === 'string' && v.length > 0;
+const isId = (v) => typeof v === 'string' && ID_PATTERN.test(v);
+// 陣列的空位會被 every 跳過，先展開才檢查得到
+const isTextList = (v) => Array.isArray(v) && Array.from(v).every((s) => typeof s === 'string');
+
+// 把任意值寫進 detail；有些值直接串進字串會丟例外
+function show(v) {
+  try { return typeof v === 'string' ? `'${v}'` : JSON.stringify(v) ?? typeof v; } catch { return typeof v; }
+}
+
+const fail = (code, detail) => ({ ok: false, code, message: MESSAGES[code], detail });
+
+export function resolveShared(shared) {
+  const warnings = [];
+  const fill = (value) => Object.fromEntries(SHARED_SYSTEMS.map((name) => [name, value]));
+  if (shared === undefined) return { ok: true, shared: fill(true), warnings };
+  if (shared === false) return { ok: true, shared: fill(false), warnings };
+  if (!isObject(shared)) return { ok: false, detail: `shared 要是物件或 false，收到 ${show(shared)}` };
+
+  const out = fill(true);
+  for (const [name, value] of Object.entries(shared)) {
+    if (typeof value !== 'boolean') return { ok: false, detail: `shared.${name} 要是布林，收到 ${show(value)}` };
+    if (Object.hasOwn(out, name)) out[name] = value;
+    else warnings.push(`不認得的共用系統「${name}」，已忽略。`);
+  }
+  return { ok: true, shared: out, warnings };
+}
+
+// 任務頁用的任務定義：只查外形。陣列；每筆是物件，id 是非空字串；title 有則字串；steps 有則陣列。
+// 步驟的細部格式、旗標、重複等由任務頁載入時的任務日誌檢查（pages/journal.js），這裡不引用它。沒寫 quests 不算錯。
+function checkQuests(list) {
+  if (list === undefined) return null;
+  if (!Array.isArray(list)) return `quests 要是陣列，收到 ${show(list)}`;
+  for (const [i, q] of Array.from(list).entries()) {
+    if (!isObject(q)) return `quests[${i}] 要是物件，收到 ${show(q)}`;
+    if (!isText(q.id)) return `quests[${i}].id 要是非空字串，收到 ${show(q.id)}`;
+    if (q.title !== undefined && typeof q.title !== 'string') return `quests[${i}].title 要是字串，收到 ${show(q.title)}`;
+    if (q.steps !== undefined && !Array.isArray(q.steps)) return `quests[${i}].steps 要是陣列，收到 ${show(q.steps)}`;
+  }
+  return null;
+}
+
+// 地圖頁用的區域名稱：鍵是探索紀錄的區域 ID（和 exploration.js 的 ID 規則一樣），值是非空字串。沒寫不算錯。
+const ZONE_ID = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
+function checkZones(zones) {
+  if (zones === undefined) return null;
+  if (!isObject(zones)) return `zones 要是物件，收到 ${show(zones)}`;
+  for (const [id, name] of Object.entries(zones)) {
+    if (!ZONE_ID.test(id)) return `zones 的鍵要是小寫英數、底線、點、連字號，收到 ${show(id)}`;
+    if (!isText(name)) return `zones.${id} 要是非空字串，收到 ${show(name)}`;
+  }
+  return null;
+}
+
+// 每個場景照做的設定：場景自己有寫就用場景的，沒寫才用樓層的，兩邊都沒寫是空陣列。
+// 只留認得的鍵、去掉重複（順序照第一次出現）；不認得的鍵不擋，記進提醒。
+// 欄位的外形要先檢查過。結果是新的陣列，不和描述檔共用
+function resolveUsesSettings(entry) {
+  const warnings = [];
+  const clean = (list, at) => {
+    const out = [];
+    for (const key of list) {
+      if (SETTING_KEYS.includes(key)) {
+        if (!out.includes(key)) out.push(key);
+        continue;
+      }
+      const text = SHELL_HANDLED_SETTINGS.includes(key)
+        ? `${at} 列了「${key}」，這一項由主程式自己處理，不用列，已忽略。`
+        : `${at} 列了不認得的設定「${key}」，已忽略。`;
+      if (!warnings.includes(text)) warnings.push(text);
+    }
+    return out;
+  };
+  const floorList = entry.uses_settings === undefined ? [] : clean(entry.uses_settings, 'uses_settings');
+  const usesSettings = {};
+  for (const [id, scene] of Object.entries(entry.scenes)) {
+    usesSettings[id] = scene.uses_settings === undefined ? [...floorList] : clean(scene.uses_settings, `scenes.${id}.uses_settings`);
+  }
+  return { usesSettings, warnings };
+}
+
+// 回傳第一個欄位問題的說明；沒有問題回傳 null
+function findFieldProblem(entry) {
+  if (!isObject(entry)) return `描述檔要是物件，收到 ${show(entry)}`;
+  const need = (ok, field, rule, value) => (ok ? null : `${field} ${rule}，收到 ${show(value)}`);
+
+  const { floor, module_api: api, title, renderer, zone_id: zone, entry: start, scenes, required } = entry;
+  const basic = need(Number.isInteger(floor) && floor >= 1 && floor <= 100, 'floor', '要是 1–100 的整數', floor)
+    ?? need(Number.isInteger(api), 'module_api', '要是整數', api)
+    ?? need(isText(title), 'title', '要是非空字串', title)
+    ?? need(isText(renderer), 'renderer', '要是非空字串', renderer)
+    ?? need(zone === null || typeof zone === 'string', 'zone_id', '要是字串或 null', zone)
+    ?? need(isText(start), 'entry', '要是非空字串', start)
+    ?? need(isObject(scenes) && Object.keys(scenes).length > 0, 'scenes', '要是至少有一筆的物件', scenes);
+  if (basic) return basic;
+
+  for (const [id, scene] of Object.entries(scenes)) {
+    const at = `scenes.${id}`;
+    const problem = need(isId(id), at, '的 ID 要是 1–32 字的小寫英數和連字號', id)
+      ?? need(isObject(scene), at, '要是物件', scene)
+      ?? need(isId(scene.safe_point), `${at}.safe_point`, '要是 1–32 字的小寫英數和連字號', scene.safe_point)
+      ?? need(isText(scene.title), `${at}.title`, '要是非空字串', scene.title)
+      ?? need(typeof scene.load === 'function', `${at}.load`, '要是函式', scene.load)
+      ?? need(scene.renderer === undefined || isText(scene.renderer), `${at}.renderer`, '要是非空字串', scene.renderer)
+      ?? need(scene.uses_settings === undefined || isTextList(scene.uses_settings), `${at}.uses_settings`, '要是字串陣列', scene.uses_settings);
+    if (problem) return problem;
+  }
+
+  const lists = need(Object.hasOwn(scenes, start), 'entry', '要是 scenes 裡有的 ID', start)
+    ?? need(isTextList(required), 'required', '要是字串陣列', required);
+  if (lists) return lists;
+
+  for (const field of ['optional', 'actions', 'hud_slots']) {
+    const value = entry[field];
+    const problem = need(value === undefined || isTextList(value), field, '要是字串陣列', value);
+    if (problem) return problem;
+  }
+
+  const questProblem = checkQuests(entry.quests);
+  if (questProblem) return questProblem;
+  const zoneProblem = checkZones(entry.zones);
+  if (zoneProblem) return zoneProblem;
+  const usesProblem = need(entry.uses_settings === undefined || isTextList(entry.uses_settings), 'uses_settings', '要是字串陣列', entry.uses_settings);
+  if (usesProblem) return usesProblem;
+
+  const shared = resolveShared(entry.shared);
+  return shared.ok ? null : shared.detail;
+}
+
+// available：主程式現在有的服務名稱。任何輸入都回傳結果，不丟例外，也不改動 entry。
+export function checkFloorEntry(entry, options) {
+  try {
+    const problem = findFieldProblem(entry);
+    if (problem) return fail('bad-entry', problem);
+
+    if (!SUPPORTED_MODULE_API.includes(entry.module_api)) {
+      return fail('api-unsupported', `module_api 是 ${entry.module_api}，支援的是 ${SUPPORTED_MODULE_API.join('、')}`);
+    }
+
+    const available = Array.isArray(options?.available) ? options.available : [];
+    const lacking = (names) => names.filter((name) => !available.includes(name));
+    const missing = lacking(entry.required);
+    if (missing.length) return fail('missing-service', `required 缺少服務：${missing.join('、')}`);
+
+    const { shared, warnings } = resolveShared(entry.shared);
+    const uses = resolveUsesSettings(entry);
+    return { ok: true, missingOptional: lacking(entry.optional ?? []), shared, warnings: [...warnings, ...uses.warnings], usesSettings: uses.usesSettings };
+  } catch (err) {
+    // 讀欄位時出錯（例如 getter 丟例外）也當成描述檔有問題
+    return fail('bad-entry', `讀取描述檔時出錯：${err?.message ?? '原因不明'}`);
+  }
+}

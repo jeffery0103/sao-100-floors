@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { resolveWeather } from './weather-state.mjs';
+import { prefersReducedMotion, resolveWeather } from './weather-state.mjs';
 import { createMobilePrecipitation } from './near-weather-mobile.mjs';
 import {
   makeSnowTexture, makeFogTexture, particleVertex, particleFragment, lensVertex, lensFragment
@@ -129,7 +129,7 @@ function canReadLocalPose(camera) {
 export function createNearWeather({
   scene, camera, renderer, seed = 371829, source = null, type = 'clear', intensity = 1,
   windDeg = 300, windSpeed = 2, hour = 12, brightness = null, quality = 'auto',
-  firstPerson = false, droplets = false, reduceMotion = false, snowArt = 'crystal', snowSize = 1
+  firstPerson = false, droplets = false, reduceMotion = 'auto', snowArt = 'crystal', snowSize = 1
 } = {}) {
   if (!scene?.isScene || !camera?.isCamera) {
     throw new TypeError('createNearWeather requires a Three.js Scene and Camera');
@@ -439,6 +439,8 @@ export function createNearWeather({
 
   function update(dt) {
     if (state.disposed) return;
+    // 'auto' follows the player's reduce-motion wish as it changes, also without a source.
+    if (options.reduceMotion === 'auto' && prefersReducedMotion() !== state.reduceMotion) optionsDirty = true;
     if (optionsDirty || typeof options.source === 'function') {
       resolveWeather(options, state);
       optionsDirty = false;

@@ -1,0 +1,35 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-dodge",
+ "title": "翻滾",
+ "purpose": "翻滾",
+ "original": true,
+ "duration": 0.21,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.18,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.125,
+   "envelope": {
+    "attack": 0.045,
+    "decay": 0.054,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 700,
+    "to": 1500,
+    "q": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-skill-hit",
+ "title": "劍技命中（第幾擊用播放速度區分）",
+ "purpose": "劍技命中（第幾擊用播放速度區分）",
+ "original": true,
+ "duration": 0.23,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.2,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.306,
+   "envelope": {
+    "attack": 0.05,
+    "decay": 0.06,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 4200,
+    "to": 700,
+    "q": 0.9
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.2,
+   "frequency": {
+    "from": 560,
+    "to": 420,
+    "curve": "exponential"
+   },
+   "gain": 0.08,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.07,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

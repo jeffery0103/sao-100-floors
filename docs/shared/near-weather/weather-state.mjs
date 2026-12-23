@@ -2,6 +2,24 @@ const TYPES = new Set(['clear', 'snow', 'rain', 'fog']);
 const QUALITIES = new Set(['high', 'medium', 'low', 'mobile', 'minimal']);
 const MAX_WIND_SPEED = 256;
 const DEG_TO_RAD = Math.PI / 180;
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+let motionQuery = null;
+let motionQueryFrom = null;
+
+/**
+ * The player's wish for less motion: the system's reduce-motion setting, or the shared menu's
+ * "reduce motion" switch, which floors show as class `still` on <body> (see the aincrad-ui README).
+ * False where neither exists, such as in Node.
+ */
+export function prefersReducedMotion() {
+  const matchMediaFn = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia : null;
+  if (matchMediaFn !== motionQueryFrom) {
+    motionQueryFrom = matchMediaFn;
+    motionQuery = matchMediaFn ? globalThis.matchMedia(REDUCED_MOTION) : null;
+  }
+  const menu = typeof document !== 'undefined' && document.body?.classList?.contains('still') === true;
+  return motionQuery?.matches === true || menu;
+}
 
 function finiteOr(value, fallback) {
   return Number.isFinite(value) ? value : fallback;
@@ -28,7 +46,7 @@ function writeWeather(options, source, out) {
   const windAngle = windDeg * DEG_TO_RAD;
   const firstPerson = options.firstPerson === true;
   const droplets = options.droplets === true;
-  const reduceMotion = options.reduceMotion === true;
+  const reduceMotion = options.reduceMotion === 'auto' ? prefersReducedMotion() : options.reduceMotion === true;
 
   out.type = TYPES.has(type) ? type : 'clear';
   out.intensity = intensity;

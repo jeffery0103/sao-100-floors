@@ -41,11 +41,11 @@
 <text x="672" y="382" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">東北 2.2 km</text>
 <circle cx="841" cy="520" r="13" fill="#7a3b69" stroke="#fff8ea" stroke-width="3"/>
 <text x="825" y="500" text-anchor="end" font-size="19" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">校準石門</text>
-<text x="825" y="554" text-anchor="end" font-size="13" fill="#6b5b3e" font-family="sans-serif">東 3.1 km・昏影窗口約6分鐘</text>
-<rect x="876" y="430" width="28" height="46" fill="#7a3b69" stroke="#4a2340" stroke-width="2"/>
-<path d="M 872 430 L 890 408 L 908 430 Z" fill="#4a2340"/>
-<text x="890" y="496" text-anchor="middle" font-size="17" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">迷宮塔</text>
-<text x="890" y="516" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">Boss：守晷者（5 血條）</text>
+<text x="825" y="554" text-anchor="end" font-size="13" fill="#6b5b3e" font-family="sans-serif">東 3.1 km（3.1, 0.0）・昏影窗口約6分鐘</text>
+<rect x="876" y="497" width="28" height="46" fill="#7a3b69" stroke="#4a2340" stroke-width="2"/>
+<path d="M 872 497 L 890 475 L 908 497 Z" fill="#4a2340"/>
+<text x="890" y="462" text-anchor="middle" font-size="17" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">迷宮塔</text>
+<text x="890" y="566" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">Boss：守晷者（5 血條）</text>
 <!-- north arrow -->
 <g transform="translate(925,120)"><path d="M0,-42 L13,18 L0,6 L-13,18 Z" fill="#3a2f1d"/><text y="-52" text-anchor="middle" font-size="22" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">北</text></g>
 <!-- scale bar 1km -->

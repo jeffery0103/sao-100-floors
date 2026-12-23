@@ -1,0 +1,35 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-strike",
+ "title": "她出劍",
+ "purpose": "她出劍",
+ "original": true,
+ "duration": 0.25,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.22,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.437,
+   "envelope": {
+    "attack": 0.055,
+    "decay": 0.066,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 3200,
+    "to": 500,
+    "q": 0.8
+   }
+  }
+ ]
+}

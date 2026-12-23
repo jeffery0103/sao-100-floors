@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-rush",
+ "title": "突刺出劍",
+ "purpose": "突刺出劍",
+ "original": true,
+ "duration": 0.37,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 0.34,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.643,
+   "envelope": {
+    "attack": 0.085,
+    "decay": 0.102,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 5200,
+    "to": 400,
+    "q": 0.7
+   }
+  },
+  {
+   "source": "oscillator",
+   "waveform": "triangle",
+   "start": 0,
+   "duration": 0.25,
+   "frequency": {
+    "from": 740,
+    "to": 220,
+    "curve": "exponential"
+   },
+   "gain": 0.06,
+   "envelope": {
+    "attack": 0.008,
+    "decay": 0.088,
+    "sustain": 0.06,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "lowpass",
+    "from": 9000,
+    "to": 9000,
+    "q": 0.7
+   }
+  }
+ ]
+}

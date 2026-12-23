@@ -1,0 +1,35 @@
+{
+ "schemaVersion": 1,
+ "id": "f093-refuse",
+ "title": "拒步前兆",
+ "purpose": "拒步前兆",
+ "original": true,
+ "duration": 1.13,
+ "gain": 1,
+ "stackable": true,
+ "layers": [
+  {
+   "source": "noise",
+   "start": 0,
+   "duration": 1.1,
+   "frequency": {
+    "from": 1000,
+    "to": 1000,
+    "curve": "linear"
+   },
+   "gain": 0.013,
+   "envelope": {
+    "attack": 0.275,
+    "decay": 0.33,
+    "sustain": 0.1,
+    "release": 0.02
+   },
+   "filter": {
+    "type": "bandpass",
+    "from": 2600,
+    "to": 4200,
+    "q": 6
+   }
+  }
+ ]
+}
