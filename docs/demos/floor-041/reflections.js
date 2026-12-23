@@ -16,7 +16,8 @@ export function createReflections({ scene, cam, twilight }) {
   // Capture a lightly blurred reflection of the lamps and façades on the glazed tiles.
   // Keep this pass small. The texture is reused while the camera is stationary.
   const prior = new T.Matrix4(),
-    clip = new T.Plane(new V(0, 1, 0), 1.12)
+    clip = new T.Plane(new V(0, 1, 0), 1.12),
+    cut = new T.Plane()
   const wetRT = new T.WebGLRenderTarget(512, 288, { depthBuffer: true }),
     wetVP = new T.Matrix4(),
     wetPlane = new T.Plane(new V(0, 1, 0), -0.06)
@@ -33,11 +34,17 @@ export function createReflections({ scene, cam, twilight }) {
     mirrorCam.projectionMatrix.copy(cam.projectionMatrix)
     mirrorCam.updateMatrixWorld()
     matrix.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse)
-    // Three only clips built-in materials when rendering the reflection.
+    // Lay the near plane on the reflecting surface. A clipping plane would do
+    // the same, but it needs a second shader for every material in the town.
+    cut.copy(plane).applyMatrix4(mirrorCam.matrixWorldInverse)
+    const e = mirrorCam.projectionMatrix.elements, { x, y: up, z } = cut.normal, d = cut.constant
+    const k = 2 / (x * (Math.sign(x) + e[8]) / e[0] + up * (Math.sign(up) + e[9]) / e[5] - z + d * (1 + e[10]) / e[14])
+    e[2] = x * k
+    e[6] = up * k
+    e[10] = z * k + 1
+    e[14] = d * k
     r.setRenderTarget(target)
-    r.clippingPlanes = [plane]
     r.render(scene, mirrorCam)
-    r.clippingPlanes = []
     r.setRenderTarget(null)
   }
   function reflect(r, air, flying) {

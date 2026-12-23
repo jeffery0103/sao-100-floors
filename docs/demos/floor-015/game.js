@@ -16,6 +16,7 @@
  */
 
 import { readProgress, writeProgress } from './progress.js';
+import { settleBossClear } from './boss-settlement.js';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -2449,41 +2450,14 @@ export class Floor015BossGame {
 
     // Write Floor 15 clear state strictly matching systems/save-schema.json v1.0
     try {
+      // An unreadable save throws here and is left untouched.
       const raw = readProgress();
-      const save = raw ? JSON.parse(raw) : {};
-      const handle = localStorage.getItem('sao_player_id') || save.player?.handle || 'KIRITO';
-      save.schema_version = '1.0';
-      save.saved_at_iso = new Date().toISOString();
-      save.player = {
-        ...(save.player || {}),
-        handle,
-        level: save.player?.level ?? 28,
-        exp: save.player?.exp ?? 0,
-        hp: Math.max(0, Math.round(this.player.hp)),
-        hp_max: Math.max(1, Math.round(this.player.hpMax)),
-        col: save.player?.col ?? 2800,
-        cursor_color: 'Green'
-      };
-      save.progression = save.progression || { current_floor: 15, unlocked_floors: [1, 15], cleared_bosses: [], last_attack_bonuses: [] };
-      save.progression.current_floor = 15;
-      save.progression.cleared_bosses = Array.isArray(save.progression.cleared_bosses) ? save.progression.cleared_bosses : [];
-      save.progression.unlocked_floors = Array.isArray(save.progression.unlocked_floors) ? save.progression.unlocked_floors : [1, 15];
-      save.progression.last_attack_bonuses = Array.isArray(save.progression.last_attack_bonuses) ? save.progression.last_attack_bonuses : [];
-      save.inventory = save.inventory || {
-        equipped: { main_hand: 'item-f015-tide-cleaver-falchion', off_hand: null, coat_armor: 'item-f015-brine-mist-coat', boots: null, accessory: null },
-        items: [],
-        crystals: { healing: this.player.crystals, antidote: 1, teleport: 1, corridor: 0 }
-      };
-      save.world_flags = save.world_flags || {};
-      if (!save.progression.cleared_bosses.includes(15)) save.progression.cleared_bosses.push(15);
-      if (!save.progression.unlocked_floors.includes(15)) save.progression.unlocked_floors.push(15);
-      if (!save.progression.unlocked_floors.includes(16)) save.progression.unlocked_floors.push(16);
-      if (!save.progression.last_attack_bonuses.includes('item-f015-tide-cleaver-falchion')) {
-        save.progression.last_attack_bonuses.push('item-f015-tide-cleaver-falchion');
-      }
-      save.world_flags.flag_f015_sluice_gate_balanced = true;
-      save.world_flags.flag_f015_boss_cleared = true;
-      writeProgress(save);
+      writeProgress(settleBossClear(raw ? JSON.parse(raw) : {}, {
+        handle: localStorage.getItem('sao_player_id'),
+        hp: this.player.hp,
+        hpMax: this.player.hpMax,
+        crystals: this.player.crystals
+      }));
     } catch {}
 
     const rank = (this.elapsedFight < 120 && (this.parryCount >= 2 || this.pillarStuckCount >= 1))

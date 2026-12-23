@@ -1,7 +1,7 @@
 // 第 85 層戰鬥：玩家連擊／劍技／閃避／格擋、野外魔物追擊與預兆攻擊、三頭漩渦 Boss 戰與結算。
 // 規則與數值在 combat.js（純邏輯），這裡負責畫面、動作與輸入。
 import * as T from '../floor-041/three.module.min.js';
-import { PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY } from './combat.js';
+import { PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp } from './combat.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
 const IMPACT = 0.5; // 攻擊動作片段中的命中點比例
@@ -164,10 +164,10 @@ export class Fight {
   }
   aggro(f) { if (f.st === 'idle' || f.st === 'return') { f.st = 'chase'; } }
   killFoe(f) {
-    f.st = 'dead'; f.tt = 0; f.hp = 0; this.kills++; this.exp += FOE_STATS[f.kind].exp;
+    f.st = 'dead'; f.tt = 0; f.hp = 0; this.kills++; const gain = foeExp(f.kind); this.exp += gain;
     this.ringFor(f, false);
     this.foes.play(f, 'Death', 0.1);
-    this.hud.flash(`擊倒 ${FOE_STATS[f.kind].name}　EXP +${FOE_STATS[f.kind].exp}`);
+    this.hud.flash(`擊倒 ${FOE_STATS[f.kind].name}　EXP +${gain.toLocaleString()}`);
     this.onDrop?.(f.kind, f.x, f.y); this.quest.unlock?.('monsters', f.kind);
   }
   ringFor(f, on) {
@@ -376,7 +376,7 @@ export class Fight {
   showResult() {
     const first = this.quest.bossDefeated(); this.quest.unlock?.('monsters', 'boss');
     this.onBossDefeated?.(first);
-    const exp = 12850 + this.exp;
+    const exp = bossExp() + this.exp; this.exp = exp;
     const got = first ? (this.onBossDrop?.() || []) : [];
     this.lines?.fire('exit_open'); this.lines?.fire('map_closeup');
     $('result-body').innerHTML = `<p>獲得經驗值　<b>${exp.toLocaleString()}</b></p><p>獲得 Col　<b>8,500</b></p>

@@ -1,14 +1,16 @@
 import * as T from '../../three.module.min.js'
-import { treeLibrary, levelAt } from './trees.js'
+import { treeLibrary, levelAt, shrubs, shrubBase } from './trees.js'
+import { catchLamps } from '../materials/evening.js'
 
-export function forest(scene) {
+export function forest(scene, dusk) {
   const get = treeLibrary(), groups = new Map(), last = new T.Vector3(Infinity,0,0)
   function plant(kind,x,y,z,scale) {
     last.x = Infinity
     const seed = Math.abs(Math.sin(13.37*x+52.71*z)*4123.6)
-    const form = Math.floor(seed)%4, key = kind+form
+    const form = Math.floor(seed)%(shrubs[kind] ? 2 : 4), key = kind+form
     if (!groups.has(key)) groups.set(key,{kind,form,trees:[],levels:[]})
     const tree = new T.Object3D()
+    if (shrubs[kind]) y -= shrubBase*scale
     tree.position.set(x,y,z)
     tree.rotation.y = seed
     tree.scale.setScalar(scale)
@@ -43,6 +45,7 @@ export function forest(scene) {
         }
         if (!levels[lod]) {
           const {geometry,material} = get(kind,form,lod)
+          if (dusk) catchLamps(material,dusk)
           const mesh = new T.InstancedMesh(geometry,material,trees.length)
           mesh.name = kind + '-' + form + '-LOD' + lod
           mesh.count = 0

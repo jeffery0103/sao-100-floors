@@ -55,12 +55,29 @@ SHOTS = [
 ]
 
 
+def wait_ready(page, url=None):
+    """等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
+    for attempt in (0, 1):
+        try:
+            page.wait_for_function("window.__f085 && window.__f085.ready", timeout=90000)
+            return
+        except Exception:
+            if attempt:
+                raise
+            page.goto(url) if url else page.reload()
+
+def wait_game(page, seconds, until="false"):
+    """等遊戲時間走 seconds 秒，或 until 先成立；牆鐘上限只防卡死，不受機器快慢影響。"""
+    t0 = page.evaluate("__f085.gameTime")
+    page.wait_for_function(f"(end) => __f085.gameTime > end || ({until})", arg=t0 + seconds, timeout=120000)
+
+
 def phase3(page, out):
     """第三階段：對話與跳過、擊倒魔物、破壞右頭封印捲浪、Boss 擊破結算、石脊阻擋。"""
     ev = page.evaluate
     ev("localStorage.removeItem('f085.quest')")
     page.goto(page.url.split("?")[0] + "?nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
-    page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+    wait_ready(page)
     # 對話：禾青 → 下一句 → 跳過；木桶取圖寫旗標
     ev("__f085.place(5, 16.5, 0)")
     page.wait_for_timeout(300)
@@ -101,12 +118,16 @@ def phase3(page, out):
     k0 = ev("__f085.fight.kills")
     # R26 打擊感：第一下命中後魔物白閃、hit-stop 並被擊退
     ev("window.__hm = __f085.foes.list.find((q) => q.kind === 'mushroom' && Math.hypot(q.x - __f085.state.x, q.y - __f085.state.y) < 6); window.__hp0 = [__hm.x, __hm.y]")
+    # 魔物會遊走：按 J 前重新貼近並面向牠，確認在揮砍距離內
+    ev("(() => { const f = __f085, o = window.__hm; f.place(o.x, o.y - 2.5, 0); f.state.camYaw = 0; })()")
+    assert ev("Math.hypot(__hm.x - __f085.state.x, __hm.y - __f085.state.y) < 3"), "target drifted out of range"
     ev("window.__fl = 0; (function w() { if (window.__hm.flash > 0) window.__fl = 1; if (!window.__fl) requestAnimationFrame(w); })()")
-    page.keyboard.press("KeyJ"); page.wait_for_timeout(450)
+    page.keyboard.press("KeyJ")
+    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.flashMats && __hm.flashMats.length)")
     fb = ev("[!!(__hm.flashMats && __hm.flashMats.length), window.__fl === 1, __hm.hp < __hm.max]")
     assert all(fb), f"no hit feedback {fb}"
     for _ in range(16):
-        page.keyboard.press("KeyJ"); page.wait_for_timeout(250)
+        page.keyboard.press("KeyJ"); wait_game(page, 0.25, f"__f085.fight.kills > {k0}")
         if ev("__f085.fight.kills") > k0:
             break
     assert ev("__f085.fight.kills") > k0, "could not kill a mushroom"
@@ -125,7 +146,8 @@ def phase3(page, out):
     if out:
         page.screenshot(path=str(out / "23-boss-sealed.png"))
     ev("(() => { const f = __f085.fight; f.bossResult(f.tri.damage(f.tri.hp, 'body')); })()")
-    page.wait_for_selector("#result.on", timeout=12000)
+    wait_game(page, 12, "!!document.querySelector('#result.on')")
+    assert page.locator("#result.on").count() == 1, "no result after the boss fell"
     assert ev("__f085.quest.flag('flag_f085_trihead_defeated') && __f085.boss.g.userData.gone")
     if out:
         page.screenshot(path=str(out / "24-boss-result.png"))
@@ -133,13 +155,38 @@ def phase3(page, out):
     assert "exit" in ev("__f085.quest.available()")
 
 
+def group_photo(page, perf, key, where, out=None, shot=None, press=True):
+    """合照（S37）：按 P（或呼叫 open）拍一張，量擺姿勢時的繪製次數與面數，關閉後回到原狀。"""
+    page.evaluate(f"(() => {{ const f = __f085; {where}; }})()")
+    page.wait_for_timeout(1500)
+    page.evaluate("delete window.__groupPhoto")
+    if press:
+        page.keyboard.press("KeyP")
+    else:
+        page.evaluate("__f085.photo.open()")
+    page.wait_for_function("__f085.photo.phase === 'pose' || __f085.photo.phase === 'hold'", timeout=20000)
+    page.wait_for_timeout(500)
+    perf[key] = page.evaluate("__f085.perf()")
+    page.wait_for_function("!!window.__groupPhoto && __f085.photo.phase === 'preview'", timeout=20000)
+    g = page.evaluate("({solo: __groupPhoto.solo, w: __groupPhoto.width, pose: __groupPhoto.pose, cast: __f085.scene.children.filter((o) => !o.isLight && o.name.startsWith('GroupPhoto ')).length})")
+    assert g["w"] > 0 and g["pose"] == "cross", f"group photo failed {g}"
+    if out and shot:
+        page.screenshot(path=str(out / shot))
+    page.evaluate("__f085.photo.close()")
+    page.wait_for_function("__f085.photo.phase === 'idle'", timeout=15000)
+    assert page.evaluate("__f085.scene.children.filter((o) => !o.isLight && o.name.startsWith('GroupPhoto ')).length") == 0, "companions left behind"
+    return g
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots")
+    ap.add_argument("--hero", default="kirito", help="開場主角：kirito／asuna／yuuki")
     args = ap.parse_args()
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
     Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/"
+    pick = "" if args.hero == "kirito" else f"hero={args.hero}&"
     errors, perf = [], {}
     out = Path(args.shots) if args.shots else None
     if out:
@@ -154,13 +201,19 @@ def main():
         page.on("request", lambda r: "/shared/minigames/" in r.url and mg_requests.append(r.url))
         # LINK START + SKIP
         page.goto(base)
-        page.locator(".sao-ls-skip").click(timeout=15000)
-        page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
-        page.keyboard.down("KeyW"); page.wait_for_timeout(800); page.keyboard.up("KeyW")
+        # 一出現就在頁面內按下：機器忙時登入動畫可能先自己播完，外部點擊會來不及
+        page.wait_for_function("() => { const b = document.querySelector('.sao-ls-skip'); b?.click(); return !!b; }", timeout=15000)
+        wait_ready(page)
+        page.keyboard.down("KeyW"); wait_game(page, 0.8); page.keyboard.up("KeyW")
         moved = page.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
         assert moved > 2, f"W did not move player ({moved})"
-        page.goto(base + "?nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
-        page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        page.goto(base + "?" + pick + "nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
+        wait_ready(page)
+        # 每幀看一次，記下開場字幕真的顯示在畫面上時的內容，與它離進入戰鬥多久（遊戲時間）
+        page.evaluate("""(() => { const el = document.getElementById('subtitle'), w = window.__opening = { engaged: null, text: '', after: null }; (function look() {
+          const f = __f085; if (w.engaged === null && f.fight.tri.engaged) w.engaged = f.gameTime;
+          if (w.engaged !== null && el.classList.contains('on') && f.bossLines.cur && f.bossLines.cur.group === 'opening') { w.text = el.textContent; w.after = f.gameTime - w.engaged; return; }
+          requestAnimationFrame(look); })(); })()""")
         for name, node, yaw, pitch, dist, night in SHOTS:
             page.evaluate(f"""(() => {{ const f = __f085; {node}; f.setNight({str(night).lower()});
               f.state.camYaw += {yaw}; f.state.pitch = {pitch}; f.state.dist = {dist}; }})()""")
@@ -170,8 +223,9 @@ def main():
                 page.screenshot(path=str(out / f"{name}.png"))
         # Boss：接近時咆哮、H 鍵破壞右頭（交戰中）→ 封印捲浪
         assert page.evaluate("__f085.boss.roars") >= 1, "boss did not roar on approach"
-        page.wait_for_timeout(400)
-        assert page.locator("#subtitle.on").count() == 1 and page.evaluate("__f085.bossLines.cur && __f085.bossLines.cur.group") == "opening", "boss opening subtitle missing"
+        page.wait_for_function("__opening.text || (__opening.engaged !== null && __f085.gameTime - __opening.engaged > 2)", timeout=120000)
+        opening = page.evaluate("__opening")
+        assert opening["text"] and opening["after"] <= 2, f"boss opening subtitle missing {opening}"
         if out:
             page.screenshot(path=str(out / "14b-boss-subtitle.png"))
         assert page.evaluate("__f085.fight.tri.engaged"), "boss not engaged in hall"
@@ -292,7 +346,7 @@ def main():
           await q.claimed; s.syncShoes(); })()""")
         assert page.evaluate(shoes) == {"Shoe_R_Light": False, "Boot_R": True}, f"shoes not swapped {page.evaluate(shoes)}"
         url = page.url
-        page.reload(); page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        page.reload(); wait_ready(page)
         assert page.evaluate(shoes) == {"Shoe_R_Light": False, "Boot_R": True}, "shoes not swapped after reload"
         page.evaluate("__f085.setNight(false); __f085.travel('maze')")
         page.wait_for_timeout(400)
@@ -327,43 +381,91 @@ def main():
             page.locator("#dskip").click(); page.wait_for_timeout(100)
         assert page.locator("#dialog.on").count() == 0, "inn dialog did not close"
 
+        # 合照：廣場三人合照（P 鍵、頂列相機鈕）；15 公尺內有魔物時不能拍
+        assert page.locator("nav.hf .gp-desk").count() == 1, "camera button missing"
+        g = group_photo(page, perf, "photo-plaza", "f.travel('nidrat')", out, "20-photo-plaza.png")
+        assert not g["solo"] and g["cast"] == 2, f"plaza photo not a group {g}"
+        page.evaluate("(() => { const f = __f085, o = f.foes.list.find((q) => q.st !== 'dead'); f.place(o.x, o.y - 8, 0); })()")
+        foe_near = "(() => { const near = (q) => q.st !== 'dead' && q.g.visible && Math.hypot(q.x - __f085.state.x, q.y - __f085.state.y) < 15; return __f085.foes.list.some(near); })()"
+        wait_game(page, 5, foe_near)
+        assert page.evaluate(foe_near), "no visible foe within 15 m to test against"
+        assert page.evaluate("__f085.photo.open()") is False or page.evaluate("__f085.photo.phase") == "idle", "photo allowed near a foe"
+        page.evaluate("__f085.travel('nidrat')")
+
         # 手機：觸控搖桿
         ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         m = ctx.new_page()
         m.on("pageerror", lambda e: errors.append("mobile " + str(e)))
         m.on("console", lambda x: x.type == "error" and errors.append("mobile " + x.text))
-        m.goto(base + "?nologin")
-        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
-        # R25：手機觸控按鈕至少 44px；對話時收起搖桿與動作鍵
-        small = m.evaluate("[...document.querySelectorAll('.btns button, #actpad button')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")
+        # 手機預設是和第 24 層同一套共用外框（圓形鈕列、角色名框、搖桿、圓形技能鍵）；?hud=shared 才是 aincrad-hud
+        m.goto(base + "?" + pick + "nologin")
+        wait_ready(m)
+        assert m.evaluate("document.documentElement.dataset.hud") is None, "aincrad-hud should be off by default"
+        assert m.evaluate("document.documentElement.dataset.hudFrame") == "85F", "shared frame not built"
+        for sel in ("#hero", "#stick", "nav.hf #night", "nav.hf #openJournal", "nav.hf #atlas", "nav.hf #switch", "#minimap canvas", "aside.hf #summary"):
+            assert m.locator(sel).count() == 1, f"frame part missing: {sel}"
+        # R25：觸控按鈕至少 44px
+        small = m.evaluate("[...document.querySelectorAll('nav.hf .round, #combat button, #hero')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")
         assert small == 0, f"{small} touch buttons under 44px"
+        # 切換主角：第 24 層同款的切換鈕；點下一位後位置、朝向、血量不變
+        m.evaluate("(() => { const f = __f085; f.place(3, 20, 1.2); f.fight.pc.hp = 900; })()")
+        m.wait_for_timeout(300)
+        before = m.evaluate("[__f085.hero.id, __f085.state.x, __f085.state.y, __f085.state.yaw, __f085.fight.pc.hp]")
+        box = m.locator("#switch").bounding_box(); m.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        m.wait_for_function(f"__f085.hero.id !== '{before[0]}'", timeout=20000)
+        after = m.evaluate("[__f085.hero.id, __f085.state.x, __f085.state.y, __f085.state.yaw, __f085.fight.pc.hp]")
+        assert after[1:] == before[1:], f"hero switch moved player {before} -> {after}"
+        m.wait_for_function("document.getElementById('hero').textContent === __f085.hero.name", timeout=5000)
+        # 對話時收起搖桿與動作鍵
         m.evaluate("document.getElementById('dialog').classList.add('on')")
-        assert m.evaluate("getComputedStyle(document.getElementById('joy')).visibility") == "hidden", "joystick visible under dialog"
+        assert m.evaluate("getComputedStyle(document.getElementById('stick')).visibility") == "hidden", "joystick visible under dialog"
         m.evaluate("document.getElementById('dialog').classList.remove('on')")
-        box = m.locator("#joy").bounding_box()
+        box = m.locator("#stick").bounding_box()
         cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         m.mouse.move(cx, cy); m.mouse.down(); m.mouse.move(cx, cy - 50); m.wait_for_timeout(900); m.mouse.up()
-        mv = m.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
+        mv = m.evaluate("Math.hypot(__f085.state.x - 3, __f085.state.y - 20)")
         assert mv > 2, f"joystick did not move ({mv})"
         perf["mobile-plaza"] = m.evaluate("__f085.perf()")
+        # ?hud=shared：aincrad-hud 的隊伍頭像三位，外框的搖桿與技能鍵讓出來
+        m.goto(base + "?" + pick + "nologin&hud=shared")
+        wait_ready(m)
+        assert m.evaluate("document.documentElement.dataset.hud") == "shared", "shared touch HUD not loaded"
+        assert m.locator(".th-pm").count() == 3, "party buttons missing"
+        assert not m.locator("#stick").is_visible(), "frame stick shown under aincrad-hud"
+        m.goto(base + "?" + pick + "nologin")
+        wait_ready(m)
         if out:
             m.screenshot(path=str(out / "18-mobile-plaza.png"))
         for nd in ("shroud", "bounty", "maze", "lake", "passage", "grotto", "sluice", "hall"):
             m.evaluate(f"__f085.travel('{nd}')")
             m.wait_for_timeout(700)
             perf[f"mobile-{nd}"] = m.evaluate("__f085.perf()")
-            if out and nd in ("shroud", "hall"):
+            if out and nd in ("shroud", "lake", "hall"):
                 m.screenshot(path=str(out / f"19-mobile-{nd}.png"))
         # 希爾文：開石脊後走近石脊 → 首次俯衝 → 停棲；兩個旗標之一與圖鑑解鎖、可互動
         m.evaluate("(() => { const f = __f085; f.quest.set('flag_f085_ridge_open'); f.quest.save(); f.story.syncSluice(true); f.travel('sluice'); })()")
         m.wait_for_function("!!__f085.sylvern.g", timeout=20000)
-        m.evaluate("(() => { const f = __f085, S = f.sylvern; f.place(S.P.c.x + 2, -S.P.c.z - 5, 0); })()")
-        m.wait_for_function("__f085.sylvern.mode === 'perch'", timeout=15000)
+        t0 = m.evaluate("(() => { const f = __f085, S = f.sylvern; f.place(S.P.c.x + 2, -S.P.c.z - 5, 0); return f.gameTime; })()")
+        # 以遊戲時間計：回聲 1 秒加飛行 6.4 秒，10 秒內要停好；牆鐘上限只防卡死，不受機器快慢影響
+        m.wait_for_function("(t0) => __f085.sylvern.mode === 'perch' || __f085.gameTime - t0 > 10", arg=t0, timeout=180000)
+        mode, took = m.evaluate("(t0) => [__f085.sylvern.mode, __f085.gameTime - t0]", t0)
+        assert mode == "perch", f"sylvern not perched after {took:.1f}s of game time (mode {mode})"
         sy = m.evaluate("[__f085.quest.flag('flag_f085_sylvern_seen'), __f085.quest.unlocked('monsters', 'sylvern'), __f085.quest.available().includes('sylvernPerch')]")
         assert sy == [True, True, True], f"sylvern swoop: {sy}"
         perf["mobile-sluice-sylvern"] = m.evaluate("__f085.perf()")
+        # 合照（手機）：湖畔、廣場、流水迴廊都是三人（鎮民離場、成批小物件只留鏡頭內的），面數由下方 50k 檢查把關
+        g = group_photo(m, perf, "mobile-photo-lake", "f.travel('lake')", out, "21-mobile-photo-lake.png", press=False)
+        assert not g["solo"], "phone lake photo should be a group"
+        g = group_photo(m, perf, "mobile-photo-plaza", "f.travel('nidrat')", out, "22-mobile-photo-plaza.png", press=False)
+        assert not g["solo"], "phone plaza photo should be a group"
+        g = group_photo(m, perf, "mobile-photo-passage", "f.place(100, 1035, 0)", out, "23-mobile-photo-passage.png", press=False)
+        assert not g["solo"], "phone passage photo should be a group"
+        # perf() 是整幀的數字：陰影、場景與後製都算（post.js 每幀歸零一次）
+        assert page.evaluate("__f085.renderer.info.autoReset") is False, "perf() would miss the shadow pass"
         over = {k: v["triangles"] for k, v in perf.items() if k.startswith("mobile") and v["triangles"] > 50000}
-        assert not over, f"phone views over 50k triangles: {over}"
+        busy = {k: v["calls"] for k, v in perf.items() if not k.startswith("mobile") and v["calls"] > 110}
+        assert not busy, f"desktop views over 110 draw calls (whole frame): {busy}"
+        assert not over, f"phone views over 50k triangles (whole frame): {over}"
         b.close()
     srv.shutdown()
     print(json.dumps(perf, ensure_ascii=False, indent=1))

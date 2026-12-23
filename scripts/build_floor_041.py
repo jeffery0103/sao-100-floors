@@ -3,8 +3,9 @@
 Requires Python Playwright and its bundled headless Chromium shell.
 The PBR and lighting texture builds also use Pillow for lossless WebP encoding.
 Run python scripts/build_floor_041.py to refresh the layout.
-Use --rows to lay the connected houses in the hill town and both villages again. This rewrites the houses in the
+Use --rows, optionally with one district name, to lay the connected houses in the hill town and both villages again. This rewrites the houses in the
 planning SVG, exports it, then refreshes the layout.
+The layout step also bakes the road, bank and courtyard edges.
 Use --pbr to build surface maps and a daylight reflection probe.
 Use --quay to bake the high-resolution quay probes or --city to bake the district probes. Use --compare to benchmark.
 """
@@ -77,9 +78,27 @@ def offline_scene(page, url, pbr=False, rows=False):
       const capture = {}
       const compose = rows && (await import('./compose-rows.js')).composeRows
       const extension = await town.populate({capture,
-        ...(rows && {compose: context => capture.lots = compose(context)})})
+        ...(rows && {compose: context => capture.lots = compose({...context,only:rows})})})
       window.build = {T, scene, town, daylight, capture, extension}
     }""", [pbr, rows])
+
+
+def bake_ground(page, courts=False):
+    """Draw smooth road, bank and courtyard edges. The courts need finished lots."""
+    if not courts:
+        page.route("**/offline.html", lambda route: route.fulfill(
+            content_type="text/html", body="<!doctype html><body></body>"))
+        page.goto(page.floor + "offline.html")
+    page.route("**/bake-ground.js", lambda route: route.fulfill(
+        content_type="text/javascript", path=Path(__file__).with_name("bake_floor_041_ground.js")))
+    image = page.evaluate("""async courts => {
+      const {groundLines} = await import('./bake-ground.js')
+      const plan = await (await fetch('./blockout.json')).json()
+      return groundLines(plan, courts && window.build.capture.courts.canvas)
+    }""", courts)
+    data = compact_webp(base64.b64decode(image))
+    (ROOT / FLOOR / "assets/ground-lines.webp").write_bytes(data)
+    print(len(data), "bytes, ground lines")
 
 
 def bake_pbr(page):
@@ -128,8 +147,9 @@ def pack_layout(floats, plan):
             values.append(delta * 2 if delta >= 0 else -delta * 2 - 1)
             last = value
 
-    column(0, 1, 481 * 481, 1024)
-    offset = 481 * 481
+    for grid in range(2):
+        column(grid * 481 * 481, 1, 481 * 481, 1024)
+    offset = 2 * 481 * 481
     for count in json.loads(plan)["blocks"]:
         for width, scale in ((3, 1024), (3, 65536), (2, 65536), (3, 127)):
             for axis in range(width):
@@ -170,11 +190,12 @@ def bake_city(page):
 
 def build_layout(page):
     encoded, plan = page.evaluate("""() => {
-      const {heights,blocks,lots,...plan} = window.build.capture
+      const {heights,roadbed,blocks,lots,courts,...plan} = window.build.capture
       plan.blocks = blocks.map(b=>b.position.count)
-      const floats = new Float32Array(heights.length+plan.blocks.reduce((s,n)=>s+11*n,0))
+      const floats = new Float32Array(2*heights.length+plan.blocks.reduce((s,n)=>s+11*n,0))
       floats.set(heights)
-      let offset = heights.length
+      floats.set(roadbed,heights.length)
+      let offset = 2*heights.length
       for (const block of blocks) {
         for (const name of ['position','color','uv','normal']) {
           floats.set(block[name].array,offset)
@@ -221,7 +242,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compare", action="store_true")
-    mode.add_argument("--rows", action="store_true")
+    mode.add_argument("--rows", nargs="?", const="all", choices=("all", "hill", "west", "east", "islands"))
     mode.add_argument("--city", action="store_true")
     mode.add_argument("--quay", action="store_true")
     mode.add_argument("--pbr", action="store_true")
@@ -235,10 +256,15 @@ if __name__ == "__main__":
         else:
             page = browser.new_page()
             page.on("pageerror", lambda error: print(error, flush=True))
+            page.floor = link.split("?")[0]
+            layout = not (args.pbr or args.quay or args.city)
+            if layout:
+                bake_ground(page)
             offline_scene(page, link, args.pbr, args.rows)
             if args.rows:
                 write_plan(page.evaluate("window.build.capture.lots"))
                 subprocess.run([sys.executable, Path(__file__).with_name("export_floor_041_blockout.py")], check=True)
+                bake_ground(page)
                 offline_scene(page, link)
             if args.pbr:
                 bake_pbr(page)
@@ -248,5 +274,6 @@ if __name__ == "__main__":
                 bake_city(page)
             else:
                 build_layout(page)
+                bake_ground(page, courts=True)
         browser.close()
         server.shutdown()

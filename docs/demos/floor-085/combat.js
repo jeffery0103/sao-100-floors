@@ -2,6 +2,21 @@
 // 數值為試玩用原創補完；Boss 規則依 floors/floor-085/boss.md。
 
 export const PLAYER = { hp: 1500, sp: 100, spRegen: 9, spOnHit: 3, atk: 40, reach: 3.2, frontArc: 1.25 };
+// 等級與經驗值：公式同第 24 層 docs/demos/floor-024/growth-data.js（expToNext、monsterExp 的 1.6 倍、Boss 20 倍）。
+// 等級取第八幕（76–85 層）Lv.94–108 的前段上緣，略低於 boss.md 建議的 Lv.105–108。
+// HP 仍用本層試玩調好的 1500，敵方攻擊力以此為準；改用第 24 層 hpMax 需整組放大敵方傷害，另案處理。
+export const PLAYER_LEVEL = 104;
+export const expToNext = (level) => Math.round(120 * level ** 1.85);
+const killUnit = (level) => Math.round(expToNext(level) / 100) * 1.6;
+/** 擊倒一隻怪的經驗；FOE_STATS.exp 只當相對權重（45 為一般怪）。 */
+export const foeExp = (kind, level = PLAYER_LEVEL) => Math.round(killUnit(level) * (FOE_STATS[kind]?.exp ?? 45) / 45);
+export const bossExp = (level = PLAYER_LEVEL) => Math.round(killUnit(level) * 20);
+/** 從起始等級累積 total 點經驗後的等級與條內進度。 */
+export function growthAt(total, start = PLAYER_LEVEL) {
+  let level = start, exp = Math.max(0, Math.floor(total));
+  while (exp >= expToNext(level)) { exp -= expToNext(level); level++; }
+  return { level, exp, need: expToNext(level) };
+}
 export const COMBO = [{ mult: 1, dur: 0.4 }, { mult: 1.1, dur: 0.4 }, { mult: 1.7, dur: 0.6 }];
 export const COMBO_WINDOW = 0.55;
 export const SKILLS = {
@@ -9,7 +24,8 @@ export const SKILLS = {
   leap: { name: '音速衝擊', sp: 35, cd: 6, hits: [3.2], dur: 0.55, reach: 3.6, dash: 7 },
 };
 export const DODGE = { cd: 0.8, dur: 0.35, dist: 6 };
-export const GUARD = { arc: (75 * Math.PI) / 180, chip: 0.3, parry: 0.2 };
+// 格擋：正面左右各 110 度，起防 0.35 秒內為彈開；出刀彈開另計，維持較窄的 75 度與 0.2 秒
+export const GUARD = { arc: (110 * Math.PI) / 180, chip: 0.3, parry: 0.35, attackArc: (75 * Math.PI) / 180, attackParry: 0.2 };
 export const STATUS = {
   bleed: { name: '出血', dur: 6, dps: 14 },
   stun: { name: '暈眩', dur: 1 },
@@ -76,10 +92,9 @@ export class PlayerCombat {
   incoming({ dmg, status = null, facingDiff = 0, parryable = true, guardable = true }) {
     if (this.dead) return { dmg: 0, ignored: true };
     if (this.iframe > 0) return { dmg: 0, dodged: true };
-    const facing = facingDiff <= GUARD.arc;
-    const guardOk = guardable && facing && this.guarding;
+    const guardOk = guardable && facingDiff <= GUARD.arc && this.guarding;
     const parryByGuard = guardOk && this.t - this.guardSince <= GUARD.parry;
-    const parryByAttack = parryable && facing && this.t - this.attackSince <= GUARD.parry;
+    const parryByAttack = parryable && facingDiff <= GUARD.attackArc && this.t - this.attackSince <= GUARD.attackParry;
     if (parryable && (parryByGuard || parryByAttack)) return { dmg: 0, parried: true };
     if (guardOk) { const d = Math.round(dmg * GUARD.chip); this.hurt(d); return { dmg: d, guarded: true }; }
     this.hurt(dmg);

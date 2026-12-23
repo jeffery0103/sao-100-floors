@@ -85,11 +85,11 @@ labyrinth_solution:
       reveals: "route_gallery_bridge 後半段"
       note: "sunset_only：只有黃昏斜陽把窗格影子投到地面時才看得出"
     - id: "vp6_rock_pavilion"
-      name_zh: "觀魚亭"
+      name_zh: "照影亭"
       frame: "亭柱間"
       reveals: "孤石鋼柱隱藏水道入口（需 water_state = low）"
     - id: "vp7_rain_pavilion"
-      name_zh: "聽雨亭"
+      name_zh: "待晴亭"
       frame: "亭柱間"
       reveals: "三條路線在無字殿院 Boss 大門前的匯合點"
   hidden_viewpoint:
@@ -130,7 +130,7 @@ return_planning: "走廊橋去的隊伍，回程只能走竹徑（長）或汀�
 risk_reward_routes:
   - id: "route_f046_steel_pillar_channel"
     name_zh: "孤石鋼柱隱藏水道"
-    unlock_condition: "water_state = low，並從 vp6 觀魚亭讀出入口"
+    unlock_condition: "water_state = low，並從 vp6 照影亭讀出入口"
     reward: ["溫泉淬火鋼原礦（承接 F048 琳達斯工匠鏈）", "鉚釘碎片（鋼鐵之城錨點採集物）", "白無衣的造園手稿（解鎖第八觀景點）"]
     warning_signals: ["low 時段結束前 10 分鐘，閘房掛鈴響起", "水道壁上的苔線開始滲水"]
     non_lethal_bypass: "水道每 40 m 有一處通往竹徑的爬梯，水位回升時一定有路撤出"
@@ -200,12 +200,12 @@ planting:
       species: [{ id: "peach", name_zh: "桃", count: 2, note: "亭東側，含苞" }]
     - zone: "晚照窗（vp5）"
       species: [{ id: "bamboo", name_zh: "淡竹", count: "一小叢", note: "種在白牆外；黃昏斜陽把竹影與窗格影子一起投在地面，竹影的疏密正好標出真路的轉折" }]
-    - zone: "觀魚亭（vp6，6 m 孤石）"
+    - zone: "照影亭（vp6，6 m 孤石）"
       species:
         - { id: "black_pine", name_zh: "黑松", count: 1, note: "從孤石側面斜伸向水面，是全園唯一的松" }
         - { id: "moss_fern", name_zh: "青苔與蕨", note: "孤石北面與根部" }
-    - zone: "聽雨亭（vp7，4 m 土丘）"
-      species: [{ id: "banana", name_zh: "芭蕉", count: 3, note: "亭畔一叢；「聽雨」即聽雨打芭蕉" }]
+    - zone: "待晴亭（vp7，4 m 土丘）"
+      species: [{ id: "banana", name_zh: "芭蕉", count: 3, note: "亭畔一叢；待晴時聽雨打芭蕉" }]
       gameplay: "light_rain 天候時，芭蕉葉讓雨聲在此處明顯放大，作為音訊地標"
     - zone: "無字殿院（Boss 房）"
       species: []

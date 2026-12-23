@@ -8,6 +8,17 @@ import { SPOTS } from './quest.js';
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
 
+// 把一組零件依最近的區域拆開（零件內容與先後順序不變）
+function splitByNode(k) {
+  const by = new Map(), c = new T.Vector3();
+  for (const g of k.parts) {
+    g.computeBoundingBox(); g.boundingBox.getCenter(c);
+    const at = NODES.reduce((a, b) => (Math.hypot(b.x - c.x, b.y + c.z) < Math.hypot(a.x - c.x, a.y + c.z) ? b : a));
+    (by.get(at.id) || by.set(at.id, new Kit()).get(at.id)).parts.push(g);
+  }
+  return [...by.values()];
+}
+
 function flowerBed(k, x, y, w, d, r, rot = 0) {
   const h = H(x, y);
   k.add(G.box, '#3f7a3a', x, h + 0.35, -y, 0, rot, 0, w, 0.7, d);
@@ -136,14 +147,16 @@ export function buildZones(scene, col) {
     diffuseColor.rgb = c; } }`);
   };
   mat.customProgramCacheKey = () => 'zones-bark-r15';
-  const zones = k.mesh(mat); zones.name = 'zones';
+  // 手機：依區域分開，鏡頭外的區域不畫
+  const areas = globalThis.__f085LowSpec ? splitByNode(k) : [k];
+  const zones = areas.map((a) => Object.assign(a.mesh(mat), { name: 'zones' }));
   const g = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
-  scene.add(zones, g);
+  scene.add(...zones, g);
   // 白沫粒子：左槽繞回、右槽順流
   const foam = new T.InstancedMesh(new T.SphereGeometry(0.22, 6, 4), new T.MeshBasicMaterial({ color: '#f4ffff' }), 24);
   foam.name = 'foam';
   scene.add(foam);
-  return { troughs, foam };
+  return { troughs, foam, meshes: [...zones, g] };
 }
 
 export function buildCave(scene, col, ground) {

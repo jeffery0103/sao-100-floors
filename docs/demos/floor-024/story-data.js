@@ -1,4 +1,4 @@
-// The words and the places of the main line, from floors/floor-024/quests/main-story.md. No DOM and no Three.js here.
+// The words and the places of the main line, from floors/floor-024/main-story.md. No DOM and no Three.js here.
 // A scene is {steps, then, effects}. A step is {who, text, note, choices}; a choice is {label, to, ok}.
 // `ok` marks the choice that skipping takes. Effects: {beat}, {item}, {flag}, {route}, {ride:{to,then}}.
 import { flags } from './flags.js';

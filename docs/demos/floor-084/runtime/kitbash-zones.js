@@ -233,6 +233,24 @@ export function createWorld(scene, materials) {
         metal[zone].push([x, y - 1.4, z, .11, 2.8, .12, colors.dark, 0]);
         individual(scene, box, zone === 0 || zone === 1 ? materials.ember : materials.glow, x, y, z, .34, .51, .34, false);
     }
+    // Brass direction plates follow the main walking route and share the zone detail batches.
+    for (const x of [21, 33, 49, 65, 77, 89, 101, 109, 129, 141, 153, 165, 181, 233]) {
+        const col = Math.floor(x / CELL);
+        const zone = ZONES.findIndex(({ from, to }) => col >= from && col <= to);
+        const floor = surfaceAt(x, 0);
+        const ahead = surfaceAt(x + .5, 0);
+        const behind = surfaceAt(x - .5, 0);
+        if (zone < 0 || floor === null || ahead === null || behind === null) continue;
+        const grade = ahead - behind;
+        for (const offset of [-.42, .42]) {
+            for (const side of [-1, 1]) {
+                const angle = side * .78;
+                const pitch = Math.atan(grade * Math.cos(angle));
+                details[zone].push([x + offset, floor + offset * grade + .042, side * .27,
+                    .78, .03, .14, colors.gold, angle, pitch]);
+            }
+        }
+    }
     const chunks = ZONES.map((zone, i) => {
         const coarse = batch(slabs[i], materials.stone, false);
         const structures = batch(metal[i], materials.steel, true);

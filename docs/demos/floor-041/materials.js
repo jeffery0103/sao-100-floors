@@ -1,3 +1,4 @@
+import { propFinish } from './assets/materials/workshop.js'
 import { sceneProfiles } from './assets/profiles.js'
 import { rounder } from './assets/rounds.js'
 import {attachFinish} from './assets/materials/pbr.js'
@@ -6,6 +7,7 @@ import * as T from './three.module.min.js'
 import {windowGlow} from './lamplight.js'
 import {cafeX, marketX} from './plaza.js'
 import { joinSmall } from './cells.js'
+import { giveWay } from './assets/wind.js'
 
 export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/materials/'+name) {
   const {noiseField, twilight, texture, batches, cube, sphere, cylinder, cone, ico, cut,
@@ -84,10 +86,30 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
 
    #include <opaque_fragment>`,
         )
-    if (this !== smoothMaterial) surfaces.apply(sh, this.color)
+    giveWay(sh,this.defines.SWAY)
+    if (!this.defines.SMOOTH_FINISH) surfaces.apply(sh, this.color)
+    propFinish(sh,this.userData.workshop,this.color)
     addDaylight(sh, true)
     town.cityLight.apply(sh, 'site', twilight, true)
   }
+  const variants=new Map()
+  function surfaceFor(geo,lit){
+    if(lit) return lampMaterial
+    const base=geo.userData.smoothFinish ? smoothMaterial : material
+    const kind=geo.userData.workshop
+    if(!kind) return base
+    const sway=geo.userData.sway, key=[base.id,kind,sway].join('/')
+    if(!variants.has(key)){
+      const variant=base.clone()
+      variant.defines={...base.defines}
+      if(sway) variant.defines.SWAY=sway
+      variant.onBeforeCompile=base.onBeforeCompile
+      variant.userData.workshop=kind
+      variants.set(key,variant)
+    }
+    return variants.get(key)
+  }
+  lampMaterial.userData.workshop=4
   // Shared static geometry. Bucket only the dense surfaces by district.
   // Small ornamentation uses cheaper profiles; each region can be culled independently.
   const pebble = new T.IcosahedronGeometry(1, 0),
@@ -173,11 +195,12 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
       }
     }
     for (const cells of [plain, lit]) for (const [geo, sections] of cells) for (const arr of joinSmall(sections.values(), triangles(geo))) {
-      let o = new T.InstancedMesh(geo, cells === lit ? lampMaterial : geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
+      let o = new T.InstancedMesh(geo, surfaceFor(geo,cells===lit), arr.length)
       arr.forEach(([mt, c], i) => {
         o.setMatrixAt(i, mt)
         o.setColorAt(i, c)
       })
+      if(geo===cube && cells===plain) o.userData.buildingBox=true
       o.computeBoundingSphere()
       o.matrixAutoUpdate = false
       if (

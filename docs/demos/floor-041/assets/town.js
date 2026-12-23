@@ -1,13 +1,15 @@
+import {workshop} from './materials/workshop.js'
+import {awning,tiledRoof} from './architecture/craft.js'
 import { lampGlass } from './materials/palette.js'
 import * as signs from './signage.js'
 import { tableware } from './tableware.js'
 import { fruits, fruitKit } from './fruit.js'
 import { confectionery } from './confections.js'
 import { TextureLoader, SRGBColorSpace, CatmullRomCurve3, Vector3, TubeGeometry } from '../three.module.min.js'
-import { boards, turned, smoothProfile, sceneProfiles } from './profiles.js'
+import { boards, finishAs, turned, smoothProfile, sceneProfiles } from './profiles.js'
 import { archStone } from './architecture/stone.js'
 
-const stones = new Map()
+const stones = new Map(), tiles=tiledRoof()
 const arm = new TubeGeometry(new CatmullRomCurve3([
   [0,.394,.216],[0,.547,.205],[0,.723,.132],[0,.772,.022],[0,.767,-.17],[0,.755,-.32],
 ].map(v=>new Vector3(...v))),16,.032,8)
@@ -30,6 +32,11 @@ const scrollCurve = new CatmullRomCurve3([
 const scroll = new TubeGeometry(scrollCurve,24,.018,10)
 sceneProfiles.set(scroll,new TubeGeometry(scrollCurve,10,.018,6))
 for (const g of [scroll,sceneProfiles.get(scroll)]) g.userData.smoothFinish = true
+
+for(const g of [hood,tray,shade]) finishAs(g,3)
+finishAs(scroll,1)
+finishAs(lantern,4)
+for(const g of [bowl,lip]) finishAs(g,5)
 
 // Share one face between the street, the gallery model and its thumbnails.
 const sign = await new TextureLoader().loadAsync(new URL('./cafe-sign.svg', import.meta.url).href)
@@ -69,7 +76,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
       const a = (j+.5)*step, crown = !trim && j===(count-1)/2
       const cut = crown ? 2 : !trim && j%3===1 ? 1 : 0
       const dz = trim ? 0 : crown ? .042 : .012*sin(j*4.3+x)
-      obj(cuts[cut],crown ? cream : hues[j%4],x,y,z+dz,1,1,crown ? 1.1 : 1,0,0,a)
+      obj(cuts[cut],crown ? cream : hues[j%4],x,y,z+dz,1+.004*sin(j*17),1+.006*sin(j*4),crown ? 1.1 : 1+.058*sin(j*23),.009*sin(j*31),0,a)
     }
   }
 
@@ -79,8 +86,8 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     box(cream, x, y, z + 0.2, 0.06, 1.69, 0.06)
     box(cream, x, y + 0.18, z + 0.21, w, 0.07, 0.06)
     for (let s of [-1, 1]) {
-      box(blue, x + s * w * 0.8, y, z + 0.13, w * 0.47, 1.76, 0.17)
-      for (let j = 0; j < 6; j++) box(0x386ca4, x + s * w * 0.8, y - 0.65 + j * 0.26, z + 0.23, w * 0.41, 0.048, 0.06)
+      box(blue, x + s * w * 0.8, y, z + 0.13, w * 0.47, 1.76, 0.17,0,s*.075,.009*s)
+      for (let j = 0; j < 6; j++) box(0x386ca4, x + s * w * 0.8, y - 0.65 + j * 0.26, z + 0.23, w * 0.41, 0.056, 0.078,.24+.055*sin(j*17+x),s*.075,.009*s)
     }
     box(stone, x, y - 0.96, z + 0.18, w + 0.5, 0.16, 0.48)
   }
@@ -139,7 +146,14 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     const map=texture(768,paint)
     map.anisotropy=8
     box(0x593421,x,y,z-.045,w+.08,h+.09,.08)
-    mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,roughness:.79}),x,y,z)
+    const face=new T.MeshStandardMaterial({map,roughness:.79})
+    face.onBeforeCompile=sh=>workshop(sh,'craft=position;',`
+      float stain=sampleCraft(craft.xy,4.);
+      diffuseColor.rgb*=1.+strength*.14*stain;
+      roughnessFactor-=strength*.21*stain;
+      bump=stain*.00025;
+    `)
+    mesh(new T.PlaneGeometry(w,h),face,x,y,z)
   }
   function wallLamp(x, y, z) {
     box(iron, x, y + 0.27, z - 0.33, 0.13, 0.42, 0.04)
@@ -169,7 +183,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
   function gardenWall(x, z, w, h) {
     box(stone, x, h / 2, z, w, h, 0.73)
     for (let i = 0; i < w; i++) {
-      box(cream, x - w * 0.5 + i + 0.5, h, z, 0.993, 0.12, 0.89)
+      box(cream, x - w * 0.5 + i + 0.5, h+.011*sin(i*7), z, 0.993, 0.12, 0.89,0,.014*sin(i*4),.012*sin(i*5))
       cluster(i % 4 ? 'lemon' : 'pink', x - w * 0.5 + i + 0.5, h + 0.36, z + 0.27, 1.81, 1.41, 0.45 * sin(i), 0.12)
     }
   }
@@ -297,7 +311,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     box(stone, x, 1.23, -3, 0.53, 2.46, 0.72)
     box(cream, x, 2.29, -3, 0.72, 0.23, 0.86)
     box(cream, x, 0.27, -3, 0.82, 0.54, 0.88)
-    for (let i = 0; i < 9; i++) box(i % 3 ? 0xf7dab7 : 0xe9ca9c, x, 0.62 + i * 0.175, -2.622, 0.514, 0.162, 0.063)
+    for (let i = 0; i < 9; i++) box(i % 3 ? 0xf7dab7 : 0xe9ca9c, x, 0.62 + i * 0.175, -2.622, 0.514, 0.162, 0.063+.018*sin(i*13+x),0,.023*sin(i*2+x),.009*sin(i*7))
   }
 
   function globe(x) {
@@ -309,7 +323,16 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     box(white, -15, 5.75, -6.5, 13, 3.7, 7)
     box(cream, -15, 2, -9.78, 13, 4, 0.4)
     box(roof, -15, 7.88, -6.5, 13.7, 0.43, 7.7)
-    box(0xe38145, -15, 8.18, -6.5, 12.85, 0.21, 6.6)
+    // Close both gables under the overhanging pans.
+    for(const side of [-1,1]){
+      box(0x884128,-15,8.40,-6.5+side*1.96,13.78,.115,4.06,side*.19)
+      for(let j=0;j<12;j++){
+        const y=.785*(1-j/12)
+        for(const end of [-1,1]) box(0xc57148,-15+end*6.76,8.08+y*.5,-6.5+side*(j+.5)*.32,.16,y,.33)
+      }
+    }
+    obj(tiles,roof,-15,8.065,-6.5,1,1,1)
+    rod([-21.98,8.98,-6.5],[-8.02,8.98,-6.5],.135,0x9b4127)
     box(cream, -15, 4, -3, 13.3, 0.4, 0.6)
     for (let j = 0; j < 4; j++) {
       let x = -21.15 + j * 4.1
@@ -354,7 +377,9 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     }
     for (let k = 0; k < 65; k++) {
       let x = -21.7 + k * 0.21
-      rod([x, 8.09, -2.65], [x, 8.41, -5.41], 0.111, pick([0xa84321, 0xcb5432, 0xde6e40]))
+      // Retain one palette draw per pan to keep the shared town seed stable.
+      const clay=pick([0xa84321, 0xcb5432, 0xde6e40])
+      box(clay,x,8.121+.008*sin(k*3),-2.615,.206,.113,.228,.17,0,.021*sin(k))
     }
     box(cream, -15, 7.39, -2.73, 13.44, 0.155, 0.62)
     plaque(-15, 4.37, -2.126, 2.75, 0.62)
@@ -389,24 +414,18 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     }
   }
 
-  const panel = new T.BufferGeometry()
-  panel.setAttribute('position', new T.Float32BufferAttribute([0, 0.36, 0, 0, -0.36, 2.03, 1.015, -0.36, 1.758], 3))
-  panel.computeVertexNormals()
+  const panels=[0,2,4].map(seed=>awning(2.03,.72,.19,0,seed))
 
   function parasol(x) {
     cyl(x, 1.55, 0.35, 0.053, 3.1, wood)
-    for (let i = 0; i < 12; i++) obj(panel, i % 2 ? blue : white, x, 2.88, 0.35, 1, 1, 1, 0, (i * pi) / 6)
+    for (let i = 0; i < 12; i++) obj(panels[i%3], i % 2 ? blue : white, x, 2.88, 0.35, 1, 1, 1, 0, (i * pi) / 6)
     for (let j = 0; j < 24; j++) {
       let a = (j * pi) / 12
 
       if (j % 2 === 0) rod([x, 3.218, 0.35], [x + 2.013 * sin(a), 2.495, 0.35 + 2.013 * cos(a)], 0.017, cream)
     }
     ball(gold, x, 3.31, 0.35, 0.09, 0.125, 0.09)
-    for (let j = 0; j < 12; j++) {
-      let a = ((j + 0.5) * pi) / 6
-      box(j % 2 ? blue : white, x + 1.961 * sin(a), 2.416, 0.35 + 1.961 * cos(a), 1.052, 0.222, 0.029, 0, a)
-      box(0xe3c38a, x + 1.962 * sin(a), 2.321, 0.35 + 1.962 * cos(a), 1.057, 0.032, 0.037, 0, a)
-    }
+
   }
 
   function chair(x,s) {

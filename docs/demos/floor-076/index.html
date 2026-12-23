@@ -277,7 +277,31 @@ const M={
   lamp:new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffa63d,emissiveIntensity:2.6}),
   window:new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffc23d,emissiveIntensity:2.6}),
 };
-const colliders=[]; // {x,z,r}
+const colliders=[]; /* {x,z,r} 圓形；{x,z,hw,hd,ry} 矩形（建築/工廠，v3.34） */
+function colliderLocal(c,px,pz){ /* 世界座標→矩形碰撞體 local 座標 */
+  const dx=px-c.x,dz=pz-c.z,cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+  return [dx*cs-dz*sn,dx*sn+dz*cs];
+}
+function colliderHit(c,px,pz,pad){ /* 點是否在碰撞體（外擴 pad）內，相機取樣用 */
+  if(c.r!==undefined)return Math.hypot(px-c.x,pz-c.z)<c.r+pad;
+  const [lx,lz]=colliderLocal(c,px,pz);
+  return Math.abs(lx)<c.hw+pad&&Math.abs(lz)<c.hd+pad;
+}
+function resolveColliders(){ /* 玩家推出碰撞體；多趟處理牆角/兩體交界（v3.34） */
+  for(let pass=0;pass<3;pass++)for(const c of colliders){
+    if(c.r!==undefined){
+      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
+      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    }else{
+      const pad=.7,hw=c.hw+pad,hd=c.hd+pad;
+      let [lx,lz]=colliderLocal(c,player.pos.x,player.pos.z);
+      if(Math.abs(lx)>=hw||Math.abs(lz)>=hd)continue;
+      if(hw-Math.abs(lx)<hd-Math.abs(lz))lx=lx<0?-hw:hw;else lz=lz<0?-hd:hd;
+      const cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+      player.pos.x=c.x+lx*cs+lz*sn;player.pos.z=c.z-lx*sn+lz*cs;
+    }
+  }
+}
 function box(w,h,d,mat,x,y,z,ry=0,parent=scene,shadow=true){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
@@ -887,7 +911,7 @@ function building(x,z,w,d,h,roofMat,signText,ry=0){h*=2.1;
     const mt=new THREE.Mesh(ge,parts[0].material);mt.castShadow=parts[0].castShadow;mt.receiveShadow=parts[0].receiveShadow;
     g.add(mt);parts.forEach(o=>{o.geometry.dispose();o.removeFromParent();});
   }
-  colliders.push({x,z,r:Math.max(w,d)*.62});
+  colliders.push({x,z,hw:w/2+.8,hd:d/2+.8,ry}); /* 矩形貼合牆面，門口走得到（v3.34） */
   return g;
 
 }
@@ -1147,7 +1171,7 @@ const gears=[],factorySmoke=[];
       const win=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.4),M.window);
       win.position.set(x-w/2+4+i*(w-8)/4,4.5+j*5.4,z-10.1);win.rotation.y=Math.PI;scene.add(win);
     }
-    colliders.push({x,z,r:w*.58});
+    colliders.push({x,z,hw:w/2+.6,hd:10.6,ry:0}); /* 矩形貼合廠房（v3.34） */
   }
   /* 高聳煙囪群＋動態煙霧 */
   const smokeTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;
@@ -3012,6 +3036,7 @@ function drawMinimap(){
 
 /* ============ 主迴圈 ============ */
 const clock=new THREE.Clock();
+let camBackSmooth=17; /* 相機距離平滑狀態（v3.34） */
 let elapsed=0;
 function animate(){
   requestAnimationFrame(animate);
@@ -3110,25 +3135,27 @@ function animate(){
     ix+=joyVec.x;iz+=joyVec.y;
     if(dashT>0&&Math.abs(ix)<.08&&Math.abs(iz)<.08)iz=-1;
     const len=Math.hypot(ix,iz);
+    let mvx=0,mvz=0;
     if(len>.08){
       ix/=Math.max(1,len);iz/=Math.max(1,len);
       const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
-      player.pos.x+=(ix*cos+iz*sin)*speed*dt;
-      player.pos.z+=(iz*cos-ix*sin)*speed*dt;
+      mvx+=(ix*cos+iz*sin)*speed*dt;
+      mvz+=(iz*cos-ix*sin)*speed*dt;
       window.__faceYaw=Math.atan2(-(ix*cos+iz*sin),-(iz*cos-ix*sin));
       player.bob+=dt*speed*.55;
     }
     if(lungeDelay>0)lungeDelay-=dt;
     else if(lungeVel>.4){ /* 踏步向前：揮砍帶動身體前衝 */
-      player.pos.x+=-Math.sin(player.yaw)*lungeVel*dt;
-      player.pos.z+=-Math.cos(player.yaw)*lungeVel*dt;
+      mvx+=-Math.sin(player.yaw)*lungeVel*dt;
+      mvz+=-Math.cos(player.yaw)*lungeVel*dt;
       lungeVel*=Math.pow(.0018,dt);
     }
     if(comboTimer>0)comboTimer-=dt;
-    /* 碰撞與邊界 */
-    for(const c of colliders){
-      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
-      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    /* 碰撞與邊界：位移切 substep（單步 ≤0.6），衝刺/掉幀不穿薄碰撞體（v3.34） */
+    const steps=Math.max(1,Math.ceil(Math.hypot(mvx,mvz)/.6));
+    for(let i=0;i<steps;i++){
+      player.pos.x+=mvx/steps;player.pos.z+=mvz/steps;
+      resolveColliders();
     }
     if(player.pos.y>=-.5 && !caveSegmentClear(oldCaveX,oldCaveZ,player.pos.x,player.pos.z)){
       const x=player.pos.x,z=player.pos.z;
@@ -3159,13 +3186,16 @@ function animate(){
   }
   const shake=charge>=5?Math.sin(elapsed*46)*.045:0;
   const caveClose=Math.hypot(player.pos.x-CAVE.x,player.pos.z-CAVE.z)<29;
-  let camBack=caveClose?8.5:17;const camUp=caveClose?3.9:8.5;
-  for(let s=3;s<=camBack;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
+  let camTarget=caveClose?8.5:17;const camUp=caveClose?3.9:8.5;
+  for(let s=3;s<=camTarget;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
     const cx=player.pos.x+Math.sin(player.yaw)*s,cz=player.pos.z+Math.cos(player.yaw)*s;
     let hit=caveClose&&caveSolid(cx,cz);
-    for(const c of colliders){if(Math.hypot(cx-c.x,cz-c.z)<c.r+1.5){hit=true;break;}}
-    if(hit){camBack=Math.max(caveClose?1.1:4,s-2);break;}
+    if(!hit)for(const c of colliders){if(colliderHit(c,cx,cz,1.5)){hit=true;break;}}
+    if(hit){camTarget=Math.max(caveClose?1.1:4,s-2);break;}
   }
+  /* 相機距離平滑：拉近快（防穿牆）、拉遠慢（v3.34） */
+  camBackSmooth+=(camTarget-camBackSmooth)*Math.min(1,dt*(camTarget<camBackSmooth?18:4));
+  const camBack=camBackSmooth;
   camera.position.set(
     player.pos.x+Math.sin(player.yaw)*Math.cos(player.pitch)*camBack,
     6.3+player.pos.y+camUp-Math.sin(player.pitch)*camBack+shake,

@@ -1,6 +1,6 @@
 // A town house from its footprint, floors and bearing. rand and pick advance the
 // coast's own stream, so the order of the calls decides how each house looks.
-export function houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, frame, houses }) {
+export function houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, frame, houses, chimneys }) {
   const { sin, cos, abs, PI: pi } = Math
   const signs = [-1, 1]
   const chalk = 0xffefd4, navy = 0x183e54, teal = 0x19838d, oak = 0x955432, clay = 0xbe5433
@@ -42,6 +42,12 @@ export function houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, fram
         face(row ? 0 : 3, row ? wall : roof, B, p(s * r, h + 0.1, -s * l), C, C)
         rod(B, C, 0.099, roof)
         rod(B, p(s * r, h + 0.1, -s * l), 0.086, roof)
+        // A louvred attic light in the flush gable of a row house.
+        if (row) {
+          block(chalk, s * r, h + peak * 0.4, 0, 0.12, 0.62, 0.66)
+          block(0x4a3a30, s * (r + 0.03), h + peak * 0.4, 0, 0.1, 0.42, 0.46)
+          for (let k = -1; k < 2; k++) block(oak, s * (r + 0.06), h + peak * 0.4 + k * 0.13, 0, 0.1, 0.045, 0.46)
+        }
         block(roof, 0, h + 0.1, s * l, 2 * r, 0.19, 0.19)
       }
       rod(p(-ridge, h + peak, 0), p(ridge, h + peak, 0), 0.147, roof)
@@ -50,6 +56,7 @@ export function houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, fram
         block(wall, u, h + peak * 0.65, -0.42, 0.67, peak + 1.2, 0.62)
         block(chalk, u, h + peak * 1.15 + 0.61, -0.42, 0.88, 0.17, 0.8)
         for (let k of signs) cyl(...p(u + 0.162 * k, h + peak * 1.15 + 0.86, -0.42), 0.124, 0.38, clay)
+        chimneys?.push(p(u - 0.162, h + peak * 1.15 + 1.05, -0.42))
       }
     }
     for (let side = 0; side < 4; side++) {
@@ -124,6 +131,7 @@ export function houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, fram
     }
     if(obj.house) houses.close(obj.house)
     obj.house=null
+    return h
   }
   // Variation in shutters, awnings and roof terraces gives each street a different skyline.
   function loggia(x, y, z, a, w, d, h) {

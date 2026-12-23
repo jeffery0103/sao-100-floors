@@ -540,6 +540,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
+import { DEV_TELEPORTS, parseDevFlag, flyVertical, formatDevHud } from './dev-mode.js';
 import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR, PALM_LAYOUT } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { detectPerfTier, createFpsDowngrader, pixelBudgetCap, createFrameStats } from './perf-tier.js';
@@ -959,7 +960,7 @@ for (let i = 0; i < 8; i++) {
 }
 
 // 大賭場改造（scenery.js）＋聖托里尼白屋＋棕櫚。
-const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
+const { group: casino, crystalLights, crystalFx } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
 const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })); // DoubleSide：鏡頭在 proxy 內時背面不被剔除
@@ -1176,6 +1177,26 @@ addEventListener('keydown', (event) => {
 // ---- 散步模式（explore）：第一人稱 WASD／方向鍵＋拖曳環視＋碰撞 ----
 // 碰撞：鬥技場環牆（南北大道缺口可入）、大賭場圓體、石柱與棕櫚圓體；手機拖曳環視、雙擊前進。
 let inTower = false; // 塔頂龍戰模式：碰撞／地面高度／聲景切換（tower-arena.js）
+const DEV = parseDevFlag(location.search);
+const devState = { fly: false, flyY: 0, fps: 0 };
+if (DEV) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:rgba(0,0,0,.65);color:#7CFC00;font:12px monospace;padding:8px;border-radius:8px';
+  d.innerHTML = '<div id=devLine>DEV</div>'
+    + DEV_TELEPORTS.map(t => `<button data-dev-tp="${t.id}" style="margin:2px;min-height:32px">${t.label}</button>`).join('')
+    + '<button id=devFly style="margin:2px;min-height:32px">✈️ 飛行 F</button>';
+  document.body.appendChild(d);
+  d.querySelectorAll('[data-dev-tp]').forEach(b => b.onclick = () => {
+    const t = DEV_TELEPORTS.find(x => x.id === b.dataset.devTp);
+    explore.on = true;
+    explore.pos.set(t.x, explore.pos.y, t.z);
+    devState.flyY = 0;
+  });
+  d.querySelector('#devFly').onclick = () => devState.fly = !devState.fly;
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyF') devState.fly = !devState.fly;
+  });
+}
 const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0, vy: 0, jumpY: 0, grounded: true };
 // 跳躍物理：起跳速度由目標高度反推 v=sqrt(2gh)，g=18 手感較俐落，最高約 1.2m、滯空約 0.73s。
 const JUMP = { gravity: 18, height: 1.2, get v0() { return Math.sqrt(2 * this.gravity * this.height); } };
@@ -1356,7 +1377,8 @@ function updateExplore(dt) {
   }
   // 分步移動 (每步 <=0.18m)：快走/幀率抖動唔穿薄碰撞體，分軸沿牆滑移。
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .18));
-  for (let s = 0; s < steps; s++) {
+  if(DEV&&devState.fly){explore.pos.x+=dx;explore.pos.z+=dz;devState.flyY=Math.max(0,devState.flyY+flyVertical(explore.keys)*12*dt);}
+  for (let s = 0; !(DEV&&devState.fly) && s < steps; s++) {
     const nx = explore.pos.x + dx / steps, nz = explore.pos.z + dz / steps;
     if (!inTower && !hallInside && !chamberOpen && exploreBlocked(nx, nz) && Math.hypot(nx, nz) > MAP_R && !inSecondCityWalkable(nx, nz)) hintMapBoundary();
     if (!exploreBlocked(nx, explore.pos.z)) explore.pos.x = nx;
@@ -1392,7 +1414,19 @@ function updateExplore(dt) {
     explore.jumpY += explore.vy * dt;
     if (explore.jumpY <= 0) { explore.jumpY = 0; explore.vy = 0; explore.grounded = true; }
   }
-  explore.pos.y = groundEyeY + explore.jumpY;
+  explore.pos.y = groundEyeY + explore.jumpY + (DEV && devState.fly ? Math.max(0, devState.flyY) : 0);
+  if (DEV) {
+    devState.fps = devState.fps * .9 + (dt > 0 ? 1 / dt : 0) * .1;
+    const el = document.getElementById('devLine');
+    if (el) el.textContent = formatDevHud({
+      x: explore.pos.x,
+      y: explore.pos.y,
+      z: explore.pos.z,
+      fps: devState.fps,
+      calls: renderer.info.render.calls,
+      fly: devState.fly,
+    });
+  }
   // 第三人稱：鏡頭退到主角身後 4.6m，46 骨主角入鏡（無主角時退化為近第一人稱）。
   // Spring-Arm 鏡頭防穿牆：沿臂逐段探測碰撞體，撞牆自動縮距（解析式，零 raycast 成本）。
   let back = sharedFx.player?.group ? (typeof combat !== 'undefined' && combat.on ? 7.2 : 4.6) : 0; // 龍戰退後 7.2m 收進雙翼與影環
@@ -1636,6 +1670,7 @@ function applySkyTime(mode, opts = {}) {
   applySunIntensity();
   spot.intensity = p.spot;
   mat.crystal.emissiveIntensity = p.crystal;
+  crystalFx.setSkyTime(key); // 發光芯分層：日夜只切 core
   mat.windowGlow.emissiveIntensity = p.window;
   braziers.forEach(b => b.light.intensity = p.brazier);
   lighting.setNight(p.night);
@@ -3237,7 +3272,7 @@ function animate() {
   banners.forEach((b, i) => { b.rotation.z = Math.sin(t * 2 + i) * .08 * (.6 + windNow.strength); b.rotation.x = windNow.z * .18; });
   palms.update(t, windNow); if (hallInside) casinoHall?.update(t); // 室外不更新大廳
   terrainFx.update(t, windNow); // 植被層風場搖曳與棕櫚同源
-  crystalLights.forEach((c, i) => { c.rotation.y = t * .8 + i; });
+  crystalFx.update(t); // 發光芯自轉：core/frame 轉、body 燈座固定
   if (state.night) braziers.forEach((b, i) => {
     b.light.intensity = 50 + Math.sin(t * 11 + i * 2) * 8;
     b.flame.scale.y = 1 + Math.sin(t * 13 + i) * .15;

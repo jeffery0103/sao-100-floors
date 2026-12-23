@@ -3,8 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 5 層瀏覽器漫遊原型 v0.3：無菌圈乾燥白石廣場、北熏蒸門蒸氣切換、螢光菌毯外環與孢子霧感官對比。">
+<title>第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 5 層瀏覽器漫遊原型：無菌圈乾燥白石廣場、北熏蒸門蒸氣切換、三帶螢光菌毯外環、遺跡挖掘場與隱藏傳送陣。">
+<link rel="stylesheet" href="./teleport-fx.css?v=1">
+<script>
+  (function () {
+    try {
+      var raw = localStorage.getItem('sao_f005_spawn_flag');
+      if (raw) {
+        var data = JSON.parse(raw);
+        if (data && data.transition && (Date.now() - (data.ts || 0)) < 60000) {
+          document.documentElement.classList.add('sao-tp-arriving');
+        }
+      }
+    } catch (e) {}
+  })();
+</script>
 <style>
   :root {
     --ink: #eef2ee;
@@ -66,18 +80,201 @@
   }
   #hud .zone.wet { color: var(--teal); }
   #hud .zone.gate { color: var(--amber); }
+  #hud .zone.excavation { color: #dfc28c; }
   #hud .row { display: flex; justify-content: space-between; gap: 14px; }
   #hud .k { color: var(--dim); flex: 0 0 auto; }
   #hud .bar { height: 3px; background: var(--line); margin-top: 6px; border-radius: 2px; overflow: hidden; }
   #hud .bar i { display: block; height: 100%; width: 28%; background: var(--teal); transition: width 0.4s, background 0.4s; }
+  #hud .hud-culture {
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+  }
+  #hud .hud-culture.ready #hud-culture-label { color: var(--teal); font-weight: 600; }
+  #hud .bar.bar-culture { height: 4px; margin-top: 4px; }
+  #hud .bar.bar-culture i { width: 0%; transition: width 0.2s linear, background 0.35s; }
+  #hud .hud-inv {
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+  }
+  #hud .hud-inv-row { align-items: flex-start; }
+  #hud-inv-summary {
+    text-align: right; color: var(--lime); word-break: keep-all; overflow-wrap: anywhere;
+  }
+  #hud-inv-summary.empty { color: var(--dim); }
   .lbl-short { display: none; }
+
+  #interact-btn,
+  #teleport-interact-btn,
+  #gather-interact-btn {
+    left: 50%; transform: translateX(-50%);
+    bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
+    padding: 9px 18px; min-height: 40px;
+    font: inherit; font-size: 13px; font-weight: 500; color: var(--ink);
+    border-color: rgba(92, 232, 207, 0.55);
+    display: inline-flex; align-items: center; gap: 8px;
+    cursor: pointer; z-index: 22;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+  }
+  #interact-btn[hidden],
+  #teleport-interact-btn[hidden],
+  #gather-interact-btn[hidden] { display: none; }
+  #interact-btn:hover,
+  #interact-btn:focus-visible,
+  #teleport-interact-btn:not(:disabled):hover,
+  #teleport-interact-btn:not(:disabled):focus-visible,
+  #gather-interact-btn:not(:disabled):hover,
+  #gather-interact-btn:not(:disabled):focus-visible {
+    border-color: var(--teal); background: rgba(24, 42, 44, 0.88); outline: none;
+  }
+  #interact-btn.ready,
+  #gather-interact-btn.ready {
+    border-color: var(--amber); color: #fff4dd;
+    box-shadow: 0 0 14px rgba(226, 184, 120, 0.28);
+  }
+  #teleport-interact-btn.ready {
+    border-color: #62dcff; color: #e8fcff;
+    box-shadow: 0 0 16px rgba(72, 206, 255, 0.36);
+  }
+  #teleport-interact-btn:disabled,
+  #gather-interact-btn:disabled {
+    border-color: rgba(226, 152, 120, 0.45);
+    color: rgba(242, 212, 198, 0.86);
+    background: rgba(28, 22, 24, 0.78);
+    cursor: not-allowed;
+  }
+  #interact-btn .key-cap,
+  #teleport-interact-btn .key-cap,
+  #gather-interact-btn .key-cap {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 5px;
+    border-radius: 3px; border: 1px solid rgba(92, 232, 207, 0.65);
+    background: rgba(92, 232, 207, 0.14); color: var(--teal);
+    font-size: 12px; font-weight: 600; line-height: 1;
+  }
+  #interact-btn.ready .key-cap,
+  #gather-interact-btn.ready .key-cap {
+    border-color: rgba(226, 184, 120, 0.78);
+    background: rgba(226, 184, 120, 0.18); color: var(--amber);
+  }
+  #teleport-interact-btn.ready .key-cap {
+    border-color: rgba(114, 228, 255, 0.82);
+    background: rgba(72, 204, 255, 0.20); color: #8ceeff;
+  }
+  #teleport-interact-btn:disabled .key-cap,
+  #gather-interact-btn:disabled .key-cap { display: none; }
+
+  #culture-modal {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    background: rgba(8, 14, 16, 0.46);
+  }
+  #culture-modal[hidden] { display: none; }
+  #culture-panel {
+    position: relative; width: min(396px, 100%);
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px);
+    overflow-y: auto; padding: 14px 16px;
+    border-color: rgba(92, 232, 207, 0.36);
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.45);
+  }
+  .culture-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 6px;
+  }
+  .culture-head h2 {
+    margin: 0; font-size: 16px; font-weight: 600; color: var(--lime); letter-spacing: 0.04em;
+  }
+  .culture-close {
+    flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
+    border-radius: 4px; border: 1px solid var(--line);
+    background: rgba(235, 242, 238, 0.06); color: var(--dim);
+    font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+  }
+  .culture-close:hover,
+  .culture-close:focus-visible {
+    border-color: var(--teal); color: var(--teal); outline: none;
+  }
+  .culture-desc {
+    margin: 0 0 12px; font-size: 12.5px; color: var(--dim); line-height: 1.5;
+  }
+  .strain-list {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .strain-btn {
+    display: flex; align-items: flex-start; gap: 10px; width: 100%;
+    padding: 10px 12px; border-radius: 4px;
+    border: 1px solid var(--line); background: rgba(235, 242, 238, 0.05);
+    color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .strain-btn:hover,
+  .strain-btn:focus-visible {
+    border-color: var(--teal); background: rgba(92, 232, 207, 0.12); outline: none;
+  }
+  .strain-dot {
+    flex: 0 0 auto; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .strain-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .strain-main { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .strain-sub { font-size: 11.5px; color: var(--dim); line-height: 1.4; }
+  .culture-status {
+    padding: 11px 12px; border-radius: 4px;
+    border: 1px solid var(--line); background: rgba(235, 242, 238, 0.04);
+  }
+  .culture-status-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 6px;
+  }
+  .culture-badge {
+    font-size: 11.5px; padding: 2px 7px; border-radius: 3px;
+    border: 1px solid rgba(92, 232, 207, 0.45); color: var(--teal);
+    background: rgba(92, 232, 207, 0.1);
+  }
+  .culture-badge.ready {
+    border-color: rgba(226, 184, 120, 0.6); color: var(--amber);
+    background: rgba(226, 184, 120, 0.14);
+  }
+  .culture-bar {
+    height: 7px; background: var(--line); border-radius: 4px; overflow: hidden;
+    margin: 8px 0 6px;
+  }
+  .culture-bar i {
+    display: block; height: 100%; width: 0%; background: var(--teal);
+    transition: width 0.2s linear, background 0.3s;
+  }
+  .culture-meta {
+    display: flex; justify-content: space-between; gap: 8px;
+    font-size: 12px; color: var(--dim);
+  }
+  .culture-actions {
+    display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;
+  }
+  .culture-actions button {
+    font: inherit; font-size: 13px; padding: 8px 14px; min-height: 36px;
+    border-radius: 4px; border: 1px solid var(--line); cursor: pointer;
+    background: rgba(235, 242, 238, 0.06); color: var(--ink);
+  }
+  .culture-actions button:hover,
+  .culture-actions button:focus-visible {
+    border-color: var(--teal); background: rgba(92, 232, 207, 0.14); outline: none;
+  }
+  .culture-actions .btn-primary {
+    border-color: var(--amber); background: rgba(226, 184, 120, 0.2); color: #fff6e2;
+    font-weight: 600;
+  }
+  .culture-actions .btn-primary:hover,
+  .culture-actions .btn-primary:focus-visible {
+    border-color: #f4d39a; background: rgba(226, 184, 120, 0.32);
+  }
+  .culture-foot {
+    margin-top: 10px; font-size: 11.5px; color: var(--dim);
+  }
 
   #hint {
     left: 50%; transform: translateX(-50%);
     top: max(14px, env(safe-area-inset-top));
     padding: 8px 16px; font-size: 13px; max-width: min(520px, calc(100vw - 32px));
-    text-align: center; opacity: 0; transition: opacity 0.45s;
-    pointer-events: none; line-height: 1.45;
+    text-align: center; opacity: 0; transition: opacity 0.45s, top 0.25s ease;
+    pointer-events: none; line-height: 1.45; white-space: pre-line;
   }
   #hint.on { opacity: 1; }
 
@@ -142,7 +339,7 @@
       left: var(--safe-left);
       top: var(--safe-top);
       min-width: 0;
-      max-width: min(192px, 46vw);
+      max-width: min(206px, 53vw);
       padding: 6px 8px;
       font-size: 10.5px;
       line-height: 1.4;
@@ -163,10 +360,36 @@
     #hud .row { gap: 8px; align-items: baseline; }
     #hud .row > span:last-child { text-align: right; }
     #hud .bar { margin-top: 4px; }
+    #hud .hud-culture,
+    #hud .hud-inv { margin-top: 4px; padding-top: 4px; }
+    #hud .bar.bar-culture { margin-top: 3px; }
+
+    #interact-btn,
+    #teleport-interact-btn,
+    #gather-interact-btn {
+      left: auto;
+      right: var(--safe-right);
+      transform: none;
+      bottom: calc(var(--safe-bottom) + 190px);
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+      transition: border-color 0.2s, background 0.2s, bottom 0.3s ease;
+    }
+    body.audio-activated #interact-btn,
+    body.audio-activated #teleport-interact-btn,
+    body.audio-activated #gather-interact-btn {
+      bottom: calc(var(--safe-bottom) + 148px);
+    }
+    #interact-btn .key-cap,
+    #teleport-interact-btn .key-cap,
+    #gather-interact-btn .key-cap { display: none; }
+    .culture-foot { display: none; }
 
     #controls {
       right: var(--safe-right);
-      bottom: var(--safe-bottom);
+      bottom: calc(var(--safe-bottom) + 38px);
       flex-direction: row;
       align-items: center;
       gap: 5px;
@@ -183,7 +406,7 @@
     }
 
     #audio-banner {
-      bottom: calc(var(--safe-bottom) + 56px);
+      bottom: calc(var(--safe-bottom) + 94px);
       padding: 6px 12px;
       font-size: 11.5px;
       line-height: 1.35;
@@ -194,7 +417,7 @@
 
     #hint {
       top: auto;
-      bottom: calc(var(--safe-bottom) + 98px);
+      bottom: calc(var(--safe-bottom) + 136px);
       padding: 6px 12px;
       font-size: 11.5px;
       line-height: 1.4;
@@ -204,7 +427,7 @@
       transition: opacity 0.45s, bottom 0.3s ease;
     }
     body.audio-activated #hint {
-      bottom: calc(var(--safe-bottom) + 56px);
+      bottom: calc(var(--safe-bottom) + 94px);
     }
   }
 </style>
@@ -216,14 +439,14 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="SAO 100 Floors" />
   <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/" />
-  <meta property="og:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors" />
+  <meta property="og:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors" />
   <meta property="og:description" content="SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors" />
+  <meta name="twitter:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors" />
   <meta name="twitter:description" content="SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/","description":"SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/","description":"SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <canvas id="world" aria-label="第 5 層卡爾路因無菌圈與螢光菌毯外環 3D 漫遊原型"></canvas>
@@ -243,12 +466,49 @@
     <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
   </div>
   <div class="bar"><i id="hud-hum-bar"></i></div>
+  <div id="hud-culture" class="hud-culture" hidden>
+    <div class="row"><span class="k">培養槽</span><span id="hud-culture-label">待命</span></div>
+    <div class="bar bar-culture" id="hud-culture-track" role="progressbar" aria-label="培養槽進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="hud-culture-bar"></i></div>
+  </div>
+  <div id="hud-inv" class="hud-inv">
+    <div class="row hud-inv-row"><span class="k">背包</span><span id="hud-inv-summary" class="empty">尚無成品</span></div>
+  </div>
 </div>
 
 <div id="hint" class="panel"></div>
 
+<button type="button" id="interact-btn" class="panel" hidden aria-label="與培養槽互動">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="interact-full" class="lbl-full">按 E 互動・培養槽</span>
+  <span id="interact-short" class="lbl-short">互動・培養槽</span>
+</button>
+
+<button type="button" id="teleport-interact-btn" class="panel" hidden aria-label="啟動傳送陣進入迷宮">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="teleport-interact-full" class="lbl-full">按 E 啟動・傳送陣（進入迷宮）</span>
+  <span id="teleport-interact-short" class="lbl-short">傳送陣</span>
+</button>
+
+<button type="button" id="gather-interact-btn" class="panel" hidden aria-label="採集野生菌株">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="gather-interact-full" class="lbl-full">按 E 採集・野生菌株</span>
+  <span id="gather-interact-short" class="lbl-short">採集菌株</span>
+</button>
+
+<div id="culture-modal" hidden>
+  <div id="culture-panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="culture-panel-title" aria-describedby="culture-panel-desc">
+    <div class="culture-head">
+      <h2 id="culture-panel-title">培養槽・無菌培養裝置</h2>
+      <button type="button" id="culture-close" class="culture-close" aria-label="關閉培養槽面板">✕</button>
+    </div>
+    <p id="culture-panel-desc" class="culture-desc">選擇菌株開始培養（演示加速：約 20 秒完成）。</p>
+    <div id="culture-body"></div>
+    <div class="culture-foot">鍵盤可按 Esc 或 E 取消並返回漫遊</div>
+  </div>
+</div>
+
 <div id="credit" class="panel">
-  SAO 100 Floors・v0.3 漫遊原型・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
+  SAO 100 Floors・v0.6 漫遊原型・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
 </div>
 
 <button type="button" id="audio-banner" class="panel">
@@ -264,15 +524,19 @@
 </div>
 
 <div id="help" class="panel">
-  WASD／方向鍵移動・Shift 加快・拖曳滑鼠環顧<br>
+  WASD／方向鍵移動・Shift 加快・E 互動・拖曳滑鼠環顧<br>
   手機：左半邊拖曳移動、右半邊拖曳轉視角<br>
-  往北穿過「北熏蒸門」即可體驗乾燥廣場與螢光菌毯外環的感官對比。
+  東側培養槽大廳前可培養菌株；往北穿過「北熏蒸門」可探索菌毯外環與遠北遺跡挖掘場。
 </div>
 
 <div id="stick"><i></i></div>
+<div id="sao-tp-overlay" aria-hidden="true">
+  <canvas id="sao-tp-canvas"></canvas>
+  <div id="sao-tp-label"></div>
+</div>
 
 <script type="module">
-  import { startWorld } from './world.js?v=12';
+  import { startWorld } from './world.js?v=20';
   startWorld();
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>

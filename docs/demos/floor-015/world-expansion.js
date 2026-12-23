@@ -463,8 +463,10 @@ export function buildExpandedWorldDistricts(scene, mats, {
   ];
   const closedChests = new Map();
   const openChests = new Map();
-  let creatureHaresA = null;
-  let creatureHaresB = null;
+  const hareSpots = [
+    { name: 'f15_bud_hares_nw', x: -154.9, z: -116, yaw: 0.6, herd: null },
+    { name: 'f15_bud_hares_se', x: 142, z: 118, yaw: -0.9, herd: null }
+  ];
 
   const saltHousePalette = [0xe2ded6, 0xd4d0c8, 0xc9d1d8, 0xddd4c5, 0xd6d4ce];
   const coastalTint = (m) => {
@@ -1140,39 +1142,30 @@ export function buildExpandedWorldDistricts(scene, mats, {
   }).catch(() => {});
 
   // --- E. CREATURE LIBRARY WILDLIFE: Reactive Cliffside Bud-Hares (dedicated culled groups <55m!) ---
-  const hareGrpA = new THREE.Group();
-  hareGrpA.name = 'f15_bud_hares_nw';
-  const hareGrpB = new THREE.Group();
-  hareGrpB.name = 'f15_bud_hares_se';
-  root.add(hareGrpA, hareGrpB);
-  registerDetail(hareGrpA, -148, -112, 55, true);
-  registerDetail(hareGrpB, 138, 118, 55, true);
-  import('../../creature-library/kit/install.mjs').then(async ({ attach }) => {
+  // The kit only mounts into a THREE.Scene and needs flat ground (±0.12 m) along each lane.
+  // A nested Scene satisfies it while keeping hares and their contact shadows in one cullable node.
+  for (const spot of hareSpots) {
+    spot.layer = new THREE.Scene();
+    spot.layer.name = spot.name;
+    root.add(spot.layer);
+    registerDetail(spot.layer, spot.x, spot.z, 55, true);
+  }
+  import('../../creature-library/kit/install.mjs').then(({ attach }) => Promise.all(hareSpots.map(async (spot) => {
     try {
-      creatureHaresA = await attach({
-        scene: hareGrpA,
-        x: -148,
-        z: -112,
-        yaw: 0.6,
+      spot.herd = await attach({
+        scene: spot.layer,
+        x: spot.x,
+        z: spot.z,
+        yaw: spot.yaw,
         count: 3,
         respawn: 8,
         ground: getFloor15WalkableHeight,
-        clear: (x, z, rad) => Math.hypot(x + 148, z + 112) + rad < 14
-      });
-      creatureHaresB = await attach({
-        scene: hareGrpB,
-        x: 138,
-        z: 118,
-        yaw: -0.9,
-        count: 3,
-        respawn: 8,
-        ground: getFloor15WalkableHeight,
-        clear: (x, z, rad) => Math.hypot(x - 138, z - 118) + rad < 14
+        clear: (x, z, rad) => Math.hypot(x - spot.x, z - spot.z) + rad < 14
       });
     } catch (e) {
-      console.warn('[Floor015] Creature Library bud-hare mount skipped:', e?.message || e);
+      console.warn(`[Floor015] Creature Library ${spot.name} mount skipped:`, e?.message || e);
     }
-  }).catch(() => {});
+  }))).catch(() => {});
 
   // --- F. TERRACED SALT EVAPORATION PANS IN EAST WINDMILL DISTRICT (Blender salt_evaporation_pan.glb + solid colliders!) ---
   const panCoords = [
@@ -1283,11 +1276,10 @@ export function buildExpandedWorldDistricts(scene, mats, {
       }
       // Creature Library Bud-Hares (only tick when player is within 48m!)
       if (playerPos) {
-        if (creatureHaresA && hareGrpA.visible && Math.hypot(playerPos.x + 148, playerPos.z + 112) < 48) {
-          creatureHaresA.update(Math.min(dt, 0.25), playerPos);
-        }
-        if (creatureHaresB && hareGrpB.visible && Math.hypot(playerPos.x - 138, playerPos.z - 118) < 48) {
-          creatureHaresB.update(Math.min(dt, 0.25), playerPos);
+        for (const spot of hareSpots) {
+          if (spot.herd && spot.layer.visible && Math.hypot(playerPos.x - spot.x, playerPos.z - spot.z) < 48) {
+            spot.herd.update(Math.min(dt, 0.25), playerPos);
+          }
         }
       }
     }

@@ -1,34 +1,18 @@
 import { streetFurniture } from './assets/street/courts.js'
 
-// Paint onto the original coast canvas, so floors follow the exact hillside
-// grade and holes in the coast remain transparent.
+// Round squares of the landmarks: [x, z, radius]. paving.js lays the pattern.
+export const squares = [[162,33,14.6],[167,124,10.9],[-10,193,8.4],[-4,-179,9.2],[204,49,9.7],[-155,-157,7]]
+
+// Clear the plan's colours under each square. Painting onto the original coast
+// canvas keeps the hillside grade and leaves holes in the coast transparent.
 export function dressSquares(ctx) {
   ctx.save()
   ctx.globalCompositeOperation='source-atop'
-  const disk=(radius,col)=>{
+  ctx.fillStyle='#c9b592'
+  for(const [x,z,r] of squares) {
     ctx.beginPath()
-    ctx.arc(0,0,radius,0,Math.PI*2)
-    ctx.fillStyle=col
+    ctx.arc(x,z,r,0,Math.PI*2)
     ctx.fill()
-  }
-  for(const [x,z,r] of [[162,33,14.6],[167,124,10.9],[-10,193,8.4],
-    [-4,-179,9.2],[204,49,9.7],[-155,-157,7]]) {
-    ctx.save()
-    ctx.translate(x,z)
-    disk(r,'#ac9279')
-    disk(r-.32,'#eddbb7')
-    disk(r-.78,'#466575')
-    disk(r-1.21,'#efdcbc')
-    for(let j=0;j<48;j++){
-      ctx.rotate(Math.PI/24)
-      ctx.fillStyle=j%4?'#f4c880':'#f7f4de'
-      ctx.fillRect(-.17,r-1.245,.34,.51)
-      if(j%4===0) {
-        ctx.fillStyle='#b47e53'
-        ctx.fillRect(-.23,r-1.89,.46,.47)
-      }
-    }
-    ctx.restore()
   }
   ctx.restore()
 }
@@ -76,6 +60,12 @@ export function addCourts({kit,batch,free,streetAt,elevation,reserved,crops,size
       ctx.fillRect(i*.87-.16,.96,.32,.49)
     }
     ctx.restore()
+    // The floor of the seat stops at the kerb.
+    ctx.fillStyle='rgb(207,191,165)'
+    for(let j=-15;j<=15;j++)for(let i=-15;i<=15;i++) {
+      const u=(Math.floor((x+i/4)*4)+.5)/4,v=(Math.floor((z+j/4)*4)+.5)/4
+      if(streetAt(u,v))ctx.fillRect(u-.135,v-.135,.27,.27)
+    }
     shade(x,z,3.96,1.55,-a)
     // Rasterise the seat alone. The apron is available to players and NPCs.
     for(let j=-14;j<=14;j++)for(let i=-14;i<=14;i++) {
@@ -133,7 +123,10 @@ export function addCourts({kit,batch,free,streetAt,elevation,reserved,crops,size
       if(!grass(X,Z)||streetAt(X+.43*sin(a),Z+.43*cos(a))||reserved(X,Z,.49))continue
       const y=elevation(X,Z), r=.23+dice()*.24
       leaf(i%2?0x709442:0x517d38,X,y+.042,Z,r*1.29,r*.65,r,0,a)
-      if(i%3===1)cluster(tint,X,y+r*.41,Z,r*2.86,r*1.85,a+1.4*dice()-.7)
+      if(i%3===1) {
+        // The spray is a shallow dome. Laid on its back it covers the leaves.
+        cluster(tint,X,y+r*.55,Z,r*2.5,r*2.2,0,a+1.4*dice()-.7,-1.4)
+      }
       if(i%4===0)leaf(0xc8ae8c,X+.21*sin(a),y+.033,Z+.21*cos(a),.29,.132,.167,0,a)
       beds++
     }

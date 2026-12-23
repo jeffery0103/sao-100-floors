@@ -20,6 +20,10 @@ import { AincradSky, loadSkyData, loadPreset } from '../../shared/sky/sky-render
 import { createNearWeather } from '../../shared/near-weather/near-weather.mjs';
 import { createSkySource } from '../../shared/near-weather/sky-source.mjs';
 import { devMode } from './progress.js';
+import { createFrameGovernor } from './frame-governor.js';
+import {
+  createLightSlots, createInstanceCuller, applyObliqueClip, updateVisibleMatrices
+} from './world-perf.js';
 import {
   createFloor15Stats,
   createFloor15Exploration,
@@ -46,49 +50,6 @@ import {
 } from './world-combat-fx.js';
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
-
-/**
- * v4.0 Adaptive Dynamic Resolution Scaling (DRS) Governor:
- * Smoothly modulates pixel ratio (0.68..1.0) via EMA frame time to hold 60 FPS with zero jarring mode drops.
- */
-class AdaptiveDrsGovernor {
-  constructor(renderer, maxCap = 1.0) {
-    this.renderer = renderer;
-    this.maxCap = maxCap;
-    this.scale = 1.0;
-    this.avgMs = 16.6;
-    this.enabled = true;
-    this._lastApplied = -1;
-    this.apply();
-  }
-  setMaxCap(cap) {
-    this.maxCap = cap;
-    this.scale = 1.0;
-    this.avgMs = 16.6;
-    this.apply();
-  }
-  tick(dtSec) {
-    if (!this.enabled || dtSec <= 0 || dtSec > 0.25) return;
-    this.avgMs = this.avgMs * 0.92 + dtSec * 1000 * 0.08;
-    if (this.avgMs > 20.0 && this.scale > 0.65) {
-      this.scale = Math.max(0.65, this.scale - 0.035);
-      this.apply();
-    } else if (this.avgMs < 13.5 && this.scale < 1.0) {
-      this.scale = Math.min(1.0, this.scale + 0.02);
-      this.apply();
-    }
-  }
-  apply() {
-    const base = Math.min(window.devicePixelRatio || 1, this.maxCap);
-    const target = Math.round(base * this.scale * 100) / 100;
-    if (Math.abs(target - this._lastApplied) > 0.015) {
-      this._lastApplied = target;
-      this.renderer.setPixelRatio(target);
-      return true;
-    }
-    return false;
-  }
-}
 
 /**
  * v4.0 Zero-GC Attack Token Pool (Int16Array):
@@ -493,11 +454,12 @@ export class Floor015WorldEngine {
     this._initWorld();
     this._initSharedSkyAndWeather();
     this._initVfxPools();
+    this._initFrameCost();
     this._initEvents();
     this.setQuality(this.qualityMode, true);
     this._syncWorldFlagsVisuals();
     this._attachQaRig();
-    this._animate();
+    this._startWhenCompiled();
   }
 
   _initRenderer() {
@@ -506,8 +468,8 @@ export class Floor015WorldEngine {
     } catch {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'default' });
     }
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    // GLSL validation reads every program log back and stalls the page; keep it for ?dev only.
+    this.renderer.debug.checkShaderErrors = devMode;
     this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
@@ -515,7 +477,11 @@ export class Floor015WorldEngine {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.info.autoReset = false;
-    this.drs = new AdaptiveDrsGovernor(this.renderer, 1.0);
+    this.drs = createFrameGovernor(this.renderer, (w, h, ratio) => {
+      this.postPipeline?.setSize(w, h, ratio);
+      this.menuDirty = true;
+    });
+    this.drs.configure(1.0);
     this._onContextLost = (e) => {
       e.preventDefault();
       this._contextLost = true;
@@ -529,7 +495,36 @@ export class Floor015WorldEngine {
     this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
   }
 
+  /** Fixed light count, per-instance culling and visible-only matrix updates (see world-perf.js). */
+  _initFrameCost() {
+    updateVisibleMatrices(this.scene);
+    this.lightSlots = createLightSlots(this.scene, 3);
+    this.lightSlots.update(0, this.playerPos, true);
+    this.instanceCuller = createInstanceCuller(this.scene);
+    this._culledGeometries = -1;
+    // Runs inside every render() of the world: main view, sea reflection, post pipeline and QA rig.
+    this.scene.onBeforeRender = (renderer, _scene, camera, target) => {
+      const h = target ? target.height : renderer.domElement.height;
+      this.instanceCuller.cull(camera, h);
+    };
+  }
+
+  /**
+   * The environment map is part of every PBR program: drawing before it arrives compiled the whole
+   * set once without it and again with it, one blocking program at a time. Wait for it, compile in
+   * parallel, then start the loop. Both waits are capped so a slow network never blocks the floor.
+   */
+  async _startWhenCompiled() {
+    const cap = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    await Promise.race([this.warmupShaders(), cap(20000)]);
+    if (this._disposed) return;
+    this.clock.getDelta();
+    this._animate();
+  }
+
   async warmupShaders() {
+    await Promise.race([this._envReady, new Promise((resolve) => setTimeout(resolve, 6000))]);
+    if (this._disposed || this._contextLost) return;
     try {
       if (typeof this.renderer.compileAsync === 'function') {
         await this.renderer.compileAsync(this.scene, this.camera);
@@ -562,21 +557,21 @@ export class Floor015WorldEngine {
       this._shadowHalfExtent = halfExtent;
     };
     if (mode === 'cinema') {
-      this.drs?.setMaxCap(1.25);
+      this.drs?.configure(1.25, 2_600_000);
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
       applyShadowConfig(2048, 124);
       this.useCinemaPipeline = !!this.postPipeline;
       this.useMirrorReflection = true;
     } else if (mode === 'balanced') {
-      this.drs?.setMaxCap(1.0);
+      this.drs?.configure(1.0);
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
       applyShadowConfig(1024, 88);
       this.useCinemaPipeline = false;
       this.useMirrorReflection = true;
     } else {
-      this.drs?.setMaxCap(0.85);
+      this.drs?.configure(0.85);
       this.renderer.shadowMap.enabled = false;
       if (this.sun) this.sun.castShadow = false;
       this.useCinemaPipeline = false;
@@ -587,8 +582,7 @@ export class Floor015WorldEngine {
     if (this.waterUniforms?.uLinearOut) this.waterUniforms.uLinearOut.value = linOut;
     if (this.waterUniforms?.uUseMirror) this.waterUniforms.uUseMirror.value = this.useMirrorReflection ? 1.0 : 0.0;
     this._shadowDirty = true;
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.postPipeline?.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
+    this._refStamp = -1000;
     this.menuDirty = true;
     this.cb.onQualityChange?.(mode);
     if (!silent) {
@@ -733,6 +727,8 @@ export class Floor015WorldEngine {
     this.lightingMood = 'afternoon';
 
     // Floor 015 dedicated 2K 5500K Salt-Fjord HDRI via relative path (PMREM environment + skybox background)
+    let envSettled;
+    this._envReady = new Promise((resolve) => { envSettled = resolve; });
     const f15HdriUrl = './assets/textures/floor15_fjord_sky.hdr';
     const applyEnvHdri = (hdr, intensity = 0.88, setAsBackground = true) => {
       try {
@@ -770,10 +766,10 @@ export class Floor015WorldEngine {
     rgbeLoader.load(
       f15HdriUrl,
       // Use 2K Fjord HDRI strictly for rich PMREM IBL reflections while keeping our seamless horizon-matched sky dome!
-      (hdr) => applyEnvHdri(hdr, 0.92, false),
+      (hdr) => { applyEnvHdri(hdr, 0.92, false); envSettled(); },
       undefined,
       () => {
-        rgbeLoader.load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => applyEnvHdri(hdr, 0.72, false), undefined, () => {});
+        rgbeLoader.load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => { applyEnvHdri(hdr, 0.72, false); envSettled(); }, undefined, envSettled);
       }
     );
 
@@ -902,11 +898,12 @@ export class Floor015WorldEngine {
     this.postPipeline = createFloor15PostPipeline(this.renderer, this.scene, this.camera);
     this.postPipeline?.setMood('afternoon');
 
-    // Floor-041-Style Real-Time Planar Sea Reflection (320x180 mirrorRT, dynamic clippingPlane at waterY!)
+    // Floor-041-Style Real-Time Planar Sea Reflection (320x180 mirrorRT, oblique near plane at waterY!)
     this.mirrorRT = new THREE.WebGLRenderTarget(320, 180, {
       depthBuffer: true,
       minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter
+      magFilter: THREE.LinearFilter,
+      internalFormat: 'RGBA8' // stores display-encoded colour as-is, see _updateMirrorReflection
     });
     this.mirrorCam = this.camera.clone();
     this.mirrorVP = new THREE.Matrix4();
@@ -929,6 +926,7 @@ export class Floor015WorldEngine {
       uDusk: this.mats.duskUniform,
       uLinearOut: { value: 1.0 },
       uUseMirror: { value: 1.0 },
+      uMirrorEncoded: { value: 1.0 },
       uWindDir: { value: new THREE.Vector2(8.0, 1.2).normalize() },
       uHeightMap: { value: this._heightMapTex },
       uNoise: { value: this.mats.noiseField },
@@ -988,7 +986,7 @@ export class Floor015WorldEngine {
         }
       `,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uWaterLevel, uSurge, uDusk, uLinearOut, uUseMirror;
+        uniform float uTime, uWaterLevel, uSurge, uDusk, uLinearOut, uUseMirror, uMirrorEncoded;
         uniform vec2 uWindDir;
         uniform sampler2D uHeightMap, uNoise, uShelf, uMirror;
         uniform mat4 uMirrorVP;
@@ -1047,7 +1045,8 @@ export class Floor015WorldEngine {
             vec3 mirA = texture2D(uMirror, clamp(mUv + vec2(q.x * 0.022, 0.048 * q.y + 0.004 * ripple), 0.002, 0.998)).rgb;
             vec2 shift = vec2(0.009, 0.036) * detailWave.rg * (0.45 + distFade);
             vec3 mirB = texture2D(uMirror, clamp(mUv + shift + vec2(0.010 * q.x, 0.022 * q.y), 0.002, 0.998)).rgb;
-            mir = mix(pow(max(mirA, vec3(0.001)), vec3(0.455)), pow(max(mirB, vec3(0.001)), vec3(0.455)), 0.52);
+            vec3 mirGamma = vec3(uMirrorEncoded > 0.5 ? 1.0 : 0.455);
+            mir = mix(pow(max(mirA, vec3(0.001)), mirGamma), pow(max(mirB, vec3(0.001)), mirGamma), 0.52);
           } else {
             mir = mix(uHorizonCol, uZenithCol, smoothstep(0.0, 0.6, abs(V.y)));
           }
@@ -1670,13 +1669,9 @@ export class Floor015WorldEngine {
 
   _initEvents() {
     window.addEventListener('resize', () => {
-      const w = window.innerWidth, h = window.innerHeight;
-      const maxDpr = this.qualityMode === 'cinema' ? 1.55 : (this.qualityMode === 'balanced' ? 1.25 : 1.0);
-      this.camera.aspect = w / h;
+      this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-      this.renderer.setSize(w, h);
-      this.postPipeline?.setSize(w, h, this.renderer.getPixelRatio());
+      this.drs.resize();
       this._priorCamMat.makeScale(0, 0, 0);
       this.menuDirty = true;
     });
@@ -4762,11 +4757,11 @@ export class Floor015WorldEngine {
     this.mirrorCam.projectionMatrix.copy(this.camera.projectionMatrix);
     this.mirrorCam.updateMatrixWorld();
     this.mirrorVP.multiplyMatrices(this.mirrorCam.projectionMatrix, this.mirrorCam.matrixWorldInverse);
+    applyObliqueClip(this.mirrorCam, this.mirrorClip);
 
     const prevWaterVis = this.waterMesh.visible;
     const prevBoreVis = this.boreMesh.visible;
     const prevTone = this.renderer.toneMapping;
-    const prevSkyLin = this.skyUniforms.uLinearOut.value;
     const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
 
     // Save exact pre-mirror visibility of non-essential layers so culled meshes never flicker!
@@ -4789,20 +4784,26 @@ export class Floor015WorldEngine {
     for (let i = 0; i < this.landmarkLabels.length; i++) hideTmp(this.landmarkLabels[i].sprite);
 
     if (this.skyMesh) this.skyMesh.position.copy(this.mirrorCam.position);
-    this.skyUniforms.uLinearOut.value = 1.0;
-    this.renderer.toneMapping = THREE.NoToneMapping;
+    // The reflection must use the very same shader programs as the main pass: clipping planes, tone
+    // mapping or output colour space of its own would compile a second set of ~35 programs (a freeze
+    // of many seconds) and re-select every material's program twice per update.
+    //   direct mode: main pass draws tone-mapped sRGB to the canvas -> so does the mirror
+    //   cinema mode: main pass draws linear colour to a render target -> so does the mirror
+    // three r170 (pinned in index.html) treats a target flagged isXRRenderTarget like the canvas.
+    const direct = !(this.useCinemaPipeline && this.postPipeline);
+    this.mirrorRT.isXRRenderTarget = direct;
+    this.mirrorRT.texture.colorSpace = direct ? this.renderer.outputColorSpace : THREE.NoColorSpace;
+    this.waterUniforms.uMirrorEncoded.value = direct ? 1.0 : 0.0;
+    if (!direct) this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.autoUpdate = false;
 
     try {
       this.renderer.setRenderTarget(this.mirrorRT);
-      this.renderer.clippingPlanes = [this.mirrorClip];
       this.renderer.render(this.scene, this.mirrorCam);
     } finally {
-      this.renderer.clippingPlanes = [];
       this.renderer.setRenderTarget(null);
       this.renderer.toneMapping = prevTone;
       this.renderer.shadowMap.autoUpdate = prevShadowAuto;
-      this.skyUniforms.uLinearOut.value = prevSkyLin;
       if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
       this.waterMesh.visible = prevWaterVis;
       this.boreMesh.visible = prevBoreVis;
@@ -4905,6 +4906,12 @@ export class Floor015WorldEngine {
     }
     this._syncNearWeather();
     this.nearWeather?.update?.(dt);
+
+    this.lightSlots.update(dt, this.playerPos);
+    if (this.renderer.info.memory.geometries !== this._culledGeometries) {
+      this._culledGeometries = this.renderer.info.memory.geometries;
+      this.instanceCuller.scan();
+    }
 
     // Keep sky dome centered on camera & update Floor-041-style planar mirrorRT sea reflection (throttled ~6Hz)
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);

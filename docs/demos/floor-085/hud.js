@@ -1,5 +1,6 @@
 // 小地圖、全層地圖、節點發現與傳送、搖桿
 import { FLOOR, NODES, LAKE, RIDGE, ROUTE, rng, inDisc, signedDist } from './data.js';
+import { HudLayout } from './hud-layout.js';
 
 const SCALE = 0.5; // px / m
 const SIZE = Math.ceil(FLOOR.radius * 2 * SCALE) + 20;
@@ -44,7 +45,7 @@ export function saveDiscovered(set) { try { localStorage.setItem(KEY, JSON.strin
 export class Hud {
   constructor({ onTravel }) {
     this.base = paintFloorMap();
-    this.mini = document.getElementById('minimap');
+    this.mini = document.getElementById('minimapCanvas');
     this.mg = this.mini.getContext('2d');
     this.big = document.getElementById('bigmap');
     this.overlay = document.getElementById('mapview');
@@ -55,6 +56,7 @@ export class Hud {
     this.discovered = loadDiscovered();
     this.onTravel = onTravel;
     this.lastZone = null;
+    this.layout = new HudLayout();
     document.getElementById('mapbtn').onclick = () => this.toggleMap();
     document.getElementById('closemap').onclick = () => this.toggleMap(false);
     this.mini.onclick = () => this.toggleMap(true);
@@ -68,6 +70,7 @@ export class Hud {
   }
   flash(text) {
     this.toast.textContent = text; this.toast.classList.add('on');
+    this.layout.update(true);
     clearTimeout(this.tt); this.tt = setTimeout(() => this.toast.classList.remove('on'), 2600);
   }
   get open() { return this.overlay.classList.contains('on'); }
@@ -109,6 +112,7 @@ export class Hud {
     }
   }
   update(p, yaw, zoneNode, inZone) {
+    this.layout.update();
     this.player = p;
     const g = this.mg, S = this.mini.width, half = S / 2, span = 340 * SCALE; // 顯示約 340 m 寬
     g.clearRect(0, 0, S, S);

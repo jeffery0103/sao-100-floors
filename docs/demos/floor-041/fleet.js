@@ -1,3 +1,5 @@
+import { berths } from './fishing.js'
+import {workshop} from './assets/materials/workshop.js'
 // Boat coordinates use local +Z toward the stern, Y=0 at the waterline.
 // Shape each hull at its frames. Hardware and planking share a single mesh per vessel.
 export function boatKit({ T, scene, twilight }) {
@@ -43,6 +45,13 @@ export function boatKit({ T, scene, twilight }) {
    if(vColor.g>.56 && vColor.b<.17) diffuseColor.rgb+=vec3(1.,.5,.1)*evening;
   `,
       )
+    workshop(sh,'craft=position;',`
+      bool fabric=vColor.b>.35 && craft.y>.65;
+      vec2 weave=vec2(craft.z+.73*craft.x,craft.y+.21*craft.x);
+      float grain=sampleCraft(weave*(fabric?vec2(2.):vec2(.36,4.)),fabric?3.:4.);
+      diffuseColor.rgb*=1.+strength*.55*grain;
+      bump=grain*.001;
+    `,true)
   }
   function quad(col, a, b, c, d, shade = [1, 1, 1, 1]) {
     const offset = xyz.length / 3,
@@ -345,6 +354,7 @@ export function fleet({ T, scene, texture, twilight }) {
     [134.3,171.2,.1,coral,[132.3,.5,169]],
     [133.9,165.7,-.23,indigo,[132.24,.5,163]],
     [127.4,168,1.09,teal,[125.5,.5,169.12]],
+    ...berths.map((berth,i)=>[...berth.slice(0,3),[coral,teal,indigo,gold][i%4],berth[3]]),
   )
   for (let [i, [x, z, yaw, paint, line]] of docked.entries()) {
     const o = skiff(i, paint, false)

@@ -11,6 +11,8 @@ import { quayKit } from './assets/maritime/quay.js'
 import { fishingGear } from './assets/maritime/gear.js'
 import { stoneSteps } from './assets/architecture/stairs.js'
 import { cascades } from './cascades.js'
+import { streamer } from './assets/wind.js'
+import { clockHands } from './assets/architecture/clock.js'
 
 // One centreline drives the deck, piers and walking surface.
 const bridgeAngle = -Math.atan2(23.6, 37)
@@ -120,7 +122,8 @@ export function buildCoast({
   const {crate, lobsterPot} = fishingGear({frame, obj, rod, rim, rand})
   const stair = stoneSteps({obj,box,cyl,ball,rod,cluster})
 
-  const house = houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, frame, houses })
+  const chimneys = []
+  const house = houseKit({ rand, pick, obj, cyl, rod, cluster, swags, face, frame, houses, chimneys })
   function cypress(x, y, z, h) {
     solids.push([x, z, 0.3, y + h])
     rand() // Preserve the placement seed used by the old colour picker.
@@ -307,6 +310,7 @@ export function buildCoast({
   }
 
   // The harbour's civic buildings share an oxidised copper roof profile.
+  const hands = []
   function belvedere(x, y, z, h, R, clock) {
     const n = 8,
       D = pi / n,
@@ -346,7 +350,8 @@ export function buildCoast({
               0.05,
               (-k * pi) / 6,
             )
-          for (let [ang, l] of [
+          if (cityLight && !modelsOnly) hands.push(clockHands({ scene, at: p(0, h + 2.86, R + 0.2), yaw: a, r, navy, honey }))
+          else for (let [ang, l] of [
             [0.92, 0.82],
             [-0.7, 0.58],
           ])
@@ -387,7 +392,7 @@ export function buildCoast({
     obj(cone, teal, x, tip + 1, z, R * 0.23, 2, R * 0.23)
     cyl(x, tip + 1, z, 0.065, 3.42, honey)
     ball(honey, x, tip + 2.23, z, 0.253, 0.253, 0.253)
-    face(14, 0xd64a37, [x, tip + 1.86, z], [x + 2.36, tip + 2.26, z], [x, tip + 2.72, z], [x, tip + 2.72, z])
+    obj(streamer, 0xd64a37, x + 0.05, tip + 2.27, z, 2.6, 0.92, 1)
   }
   belvedere(-12, 13, -55, 17, 4.34, true)
   belvedere(26, 13, -53, 14, 3.4, false)
@@ -1309,13 +1314,15 @@ export function buildCoast({
   // Builders shared with the outer districts; their random stream continues after the coast.
   animateCoast.paint = paint
   animateCoast.kit = {
-    house, facades, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
+    house, chimneys, jets: [], facades, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
     rock: (x, y, z, r, ratio, ang) => rock(x, y, z, r, ratio, ang, true),
+    resume: value => { seed = value },
   }
   return animateCoast
   function animateCoast(t, cam) {
     foamClock.value = t
     waveFlag(t)
+    for (const turn of hands) turn(t)
     if (animateCrossing) animateCrossing(t)
     wheel.rotation.z = -t * 0.31
     drop.quaternion.copy(cam.quaternion)

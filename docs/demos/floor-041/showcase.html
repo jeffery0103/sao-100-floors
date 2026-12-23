@@ -6,6 +6,7 @@
   <title>Asset Gallery · Whitecat Coast</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="showcase.css">
+  <script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./vendor/"}}</script>
   <meta name="description" content="SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」互動體驗分頁（層主：@michaelthwan）——內海、石灰岩丘陵、果園與溫泉。" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/showcase.html" />
@@ -26,13 +27,24 @@
 <main>
   <nav aria-label="素材清單">
     <input id="search" type="search" aria-label="搜尋素材" placeholder="載入素材中">
-    <label class="lod-filter"><input type="checkbox" id="lod-only">只顯示支援 LOD 的素材</label>
+    <fieldset class="sources">
+      <legend>來源</legend>
+      <label><input type="radio" name="source" value="all" checked>全部</label>
+      <label><input type="radio" name="source" value="floor">本層</label>
+      <label><input type="radio" name="source" value="shared">公共素材</label>
+    </fieldset>
+    <div class="listTools">
+      <label class="lod-filter"><input type="checkbox" id="lod-only">支援 LOD</label>
+      <button id="folds" type="button">全部展開</button>
+      <button id="browse" type="button" aria-pressed="false">全頁瀏覽</button>
+    </div>
     <div id="catalogue"></div>
     <p id="empty" hidden>找不到相符素材</p>
   </nav>
   <section aria-label="模型預覽">
     <div id="stage" tabindex="0" aria-label="拖曳旋轉，滾輪縮放。鍵盤可用方向鍵及加減鍵"></div>
-    <div class="tools"><button id="surface" aria-pressed="true">紋理</button><button id="wire" aria-pressed="false">線框</button><button id="reset">重設視角</button></div>
+    <div id="status" role="status" hidden><span></span><button id="retry" hidden>重試</button></div>
+    <div class="tools"><button id="albedo" hidden>下載底色圖</button><button id="surface" aria-pressed="true">紋理</button><button id="wire" aria-pressed="false">線框</button><button id="reset">重設視角</button></div>
     <div class="bottom"><button id="minus" aria-label="縮小">−</button><span>拖曳旋轉　·　縮放</span><button id="plus" aria-label="放大">＋</button></div>
   </section>
   <aside>
@@ -56,12 +68,18 @@
       <input id="frame" type="range" min="0" max="119" value="0">
     </div>
     <div id="variants"><h2>造型</h2><div id="forms"></div></div>
+    <div id="motions" hidden><h2>動作</h2><div id="clips" role="group" aria-label="模型動作"></div></div>
     <div id="levels">
       <h2>細節層級</h2><div id="lod"></div>
       <label for="distance">模擬相機距離 <output id="metres"></output></label>
       <input id="distance" type="range" min="1" max="180" value="8">
     </div>
     <dl><dt>模型高度</dt><dd id="height"></dd><dt>三角形</dt><dd id="tris"></dd></dl>
+    <div id="origin" hidden>
+      <dl><dt>檔案大小</dt><dd id="weight"></dd><dt>授權</dt><dd id="license"></dd></dl>
+      <p id="note"></p>
+      <a id="file" download>下載 GLB</a>
+    </div>
     <div id="assembly" hidden><h2>組成素材</h2><div id="parts"></div></div>
   </aside>
 </main>

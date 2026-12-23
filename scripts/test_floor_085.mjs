@@ -13,6 +13,7 @@ import { SHOP_DATA } from '../docs/demos/floor-085/shop-data.js';
 import { createBag as mkBag } from '../docs/demos/floor-085/drops.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { freeSpot } from '../docs/demos/floor-085/hud-layout.js';
 import { Collider } from '../docs/demos/floor-085/collide.js';
 import { PlayerCombat, PLAYER, COMBO, SKILLS, GUARD, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD } from '../docs/demos/floor-085/combat.js';
 import { SIDE } from '../docs/demos/floor-085/quest.js';
@@ -187,7 +188,7 @@ await test('連擊三段倍率遞增，第三段後重新起手；劍技耗 SP �
   p.tick(SKILLS.arc.cd); p.sp = 10; assert.equal(p.skill('leap'), null, 'SP 不足');
   assert.equal(dealDamage(40, 1.5), 60);
 });
-await test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開；閃避無敵', () => {
+await test('格擋三成傷害且免異常；0.35 秒內起防或 0.2 秒內出刀為彈開；閃避無敵', () => {
   const p = new PlayerCombat();
   p.guard(true); p.tick(0.5);
   let r = p.incoming({ dmg: 100, status: 'bleed', facingDiff: 0.2 });
@@ -196,6 +197,13 @@ await test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開�
   assert.ok(!r.guarded && r.dmg === 100 && p.status.bleed === STATUS.bleed.dur, '背對不能擋');
   const q = new PlayerCombat(); q.tick(1); q.guard(true); q.tick(GUARD.parry - 0.05);
   assert.ok(q.incoming({ dmg: 100, facingDiff: 0 }).parried); assert.equal(q.hp, PLAYER.hp);
+  const deg = (d) => (d * Math.PI) / 180;
+  const at = (act, wait, d) => { const c = new PlayerCombat(); c.tick(1); c[act](true); c.tick(wait); return c.incoming({ dmg: 100, facingDiff: deg(d) }); };
+  assert.ok(at('guard', 1, 100).guarded, '側面 100 度擋得到');
+  const back = at('guard', 1, 120); assert.ok(!back.guarded && back.dmg === 100, '120 度擋不到');
+  assert.ok(at('guard', 0.3, 0).parried, '起防 0.30 秒彈開');
+  const late = at('guard', 0.4, 0); assert.ok(!late.parried && late.guarded, '起防 0.40 秒只算格擋');
+  assert.ok(at('attack', 0.15, 70).parried && !at('attack', 0.3, 0).parried && !at('attack', 0.1, 100).parried, '出刀彈開維持 0.2 秒、75 度');
   const w = new PlayerCombat(); w.tick(1); w.attack(); w.tick(0.1);
   assert.ok(w.incoming({ dmg: 100, facingDiff: 0 }).parried, '出刀彈開');
   assert.ok(!w.incoming({ dmg: 100, facingDiff: 0, parryable: false }).parried);
@@ -683,5 +691,60 @@ await test("審查修正：H 熱鍵限 ?debug、希爾文卸載釋放、播放�
   const sy = rd("sylvern.js"); assert.match(sy, /this\.shadow\.material\.dispose\(\)/); assert.match(sy, /uncacheRoot\(this\.g\)/); assert.match(sy, /clearTimeout\(this\.perchT\)/); assert.match(sy, /catch \(err\) \{ this\.loading = false/);
   const au = rd("audio.js"); assert.match(au, /if \(this\.blocked\) return/); assert.doesNotMatch(au, /a\.paused\) a\.play\(\)/);
   assert.match(rd("post.js"), /qW = Math\.max\(1, W >> 2\)/);
+});
+await test('合照（S37）：共用模組與第 24 層相同、姿勢 A/C/D、樓層名浮水印、P 鍵與頂列相機鈕、戰鬥與手機面數檢查', async () => {
+  const { groupPoses, poseFor } = await import('../docs/demos/floor-085/group-poses.js');
+  assert.deepEqual(groupPoses.map((p) => p.id), ['cross', 'peace', 'signature']);
+  for (const set of groupPoses) for (const [id, slot] of [['kirito', 'center'], ['asuna', 'left'], ['yuuki', 'right']]) assert.ok(poseFor(set, id, slot), `${set.id} ${id}`);
+  const { watermarkText, readiness } = await import('../docs/shared/group-photo/group-photo-core.js');
+  const name = /name_zh: "第 85 層：([^"]+)"/.exec(readFileSync(join(DIR, '../../../floors/floor-085/README.md'), 'utf8'))[1];
+  const w = readFileSync(join(DIR, 'world.js'), 'utf8');
+  assert.ok(w.includes(`floorName: '第 85 層 ${name}'`), '浮水印用樓層名');
+  assert.match(watermarkText({ floor: `第 85 層 ${name}`, date: false }), /^SAO 100 Floors · 第 85 層 尼德拉特與清流石窟/);
+  assert.equal(readiness({ busy: false, canShoot: () => true, budget: () => 'solo' }).solo, true);
+  assert.match(w, /photo\.button\(\{ className: 'round gp-desk', title: '合照（P）' \}\)/);
+  assert.match(w, /頭目戰中無法合照/); assert.match(w, /戰鬥中無法合照/); assert.match(w, /d < 15\) near = true/);
+  assert.match(w, /PHONE_TRIS = 50000/); assert.match(w, /'solo'/);
+  assert.match(w, /const photoTrim = /); assert.match(w, /photoTrim\.update\(\)/); assert.match(w, /function countView\(cam\)/);
+  const gf = readFileSync(join(DIR, 'group-photo-floor.js'), 'utf8');
+  assert.match(gf, /set\.id === 'cross' && want\.sword/); assert.match(gf, /want\.hipHand/);
+  assert.ok(poseFor(groupPoses[1], 'kirito', 'center').hipHand, '比 V：主控左手扠腰');
+  assert.match(readFileSync(join(DIR, 'group-photo-floor.js'), 'utf8'), /key: 'KeyP'/);
+  assert.match(readFileSync(join(DIR, 'index.html'), 'utf8'), /html\.gp-busy body>\*:not\(#stage\)/);
+});
+test('匯入的本層、別層與共用模組檔案都存在', () => {
+  const seen = new Set(), queue = ['world.js', 'index.html'].map((f) => join(DIR, f)), missing = [];
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, path] of readFileSync(file, 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"?]+)/g)) {
+      const next = join(file, '..', path);
+      if (statSync(next, { throwIfNoEntry: false })) queue.push(next); else missing.push(`${file} -> ${path}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+  assert.ok(seen.size > 30);
+});
+test('遠處建築的可見三角形資料與模型一致', () => {
+  const far = JSON.parse(readFileSync(join(DIR, 'models/far-tris.json'), 'utf8')), found = new Set();
+  for (const f of readdirSync(join(DIR, 'models')).filter((f) => /^bld_.*_low\.glb$/.test(f))) {
+    const buf = readFileSync(join(DIR, 'models', f)), g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)));
+    for (const node of g.nodes) {
+      const d = far[node.name]; if (!d || node.mesh === undefined) continue;
+      found.add(node.name);
+      assert.equal(g.accessors[g.meshes[node.mesh].primitives[0].indices].count, d.tris * 3, `${node.name} 改過模型後要重跑 scripts/bake_floor_085_far.py`);
+      assert.equal(d.seen.length, 8);
+      for (const b of d.seen) assert.equal(Buffer.from(b, 'base64').length, Math.ceil(d.tris / 8));
+    }
+  }
+  assert.deepEqual([...found].sort(), Object.keys(far).sort());
+});
+test('介面擺放：空位時放在原位，被擋住就移到最近的空位，沒有空位時回報重疊', () => {
+  const box = (left, top, right, bottom) => ({ left, top, right, bottom });
+  assert.deepEqual([freeSpot(100, 40, [], 400, 300, 12)].map((s) => [s.x, s.y, s.hit])[0], [150, 12, 0]);
+  const wall = box(0, 0, 400, 60), s = freeSpot(100, 40, [wall], 400, 300, 12);
+  assert.ok(s.hit === 0 && s.x === 150 && s.y > 60 && s.y < 70);
+  assert.ok(freeSpot(100, 40, [box(0, 0, 400, 300)], 400, 300, 12).hit > 0);
 });
 console.log(`# ${n} tests passed`);

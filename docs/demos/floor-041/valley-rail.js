@@ -154,7 +154,10 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
     block(p,.18*dir,0,2.16,.1,5.4,4.66,0x070f19)
     block(p,.24*dir,0,4.9,2,6.24,.9,stone)
     block(p,.24*dir,0,5.42,2.21,6.6,.21,cream)
-    block(p,.24*dir,0,5.59,2.18,6.46,.14,navy)
+    block(p,.24*dir,0,5.59,2.18,6.46,.14,0xc09a76)
+    // A low parapet guards the road and the meadow above the mouth.
+    block(p,-.62*dir,0,5.95,.42,6.5,.62,stone)
+    block(p,-.62*dir,0,6.32,.56,6.66,.14,cream)
     for (const k of [-1,1]) {
       block(p,.24*dir,k*2.59,3.14,2,1.07,2.85,stone)
       for (let j=0; j<5; j++)
@@ -234,7 +237,13 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
       const roof = d => 4.88-.31*d
       const r = (u,d) => p(u,d*side,roof(d))
       for (const [a,b,c] of [[0,.39,copper],[.39,1.06,0x8abfc6],[1.06,edge,accent]])
-        panel(r(-6.4,a),r(6.4,a),r(6.4,b),r(-6.4,b),c)
+        for(let bay=0;bay<20;bay++){
+          const u=-6.4+.64*bay
+          const sag=.012+.019*Math.abs(Math.sin(bay*17+index+side))
+          const mid=d=>p(u+.32,d*side,roof(d)-sag)
+          panel(r(u,a),mid(a),mid(b),r(u,b),c,.97+.03*Math.sin(bay*7))
+          panel(mid(a),r(u+.64,a),r(u+.64,b),mid(b),c)
+        }
       for (let j=-10;j<=10;j++) beam(r(.64*j,0),r(.64*j,edge),.056,j%5 ? copper : brass)
       block(p,0,side*edge,roof(edge)-.07,12.87,.12,.21,navy)
       block(p,0,side*edge,roof(edge)-.012,12.89,.138,.045,brass)
@@ -263,7 +272,7 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
       }
       for (let j=0;j<4;j++) {
         const u = (j+.5)*1.52*side
-        block(p,u,-2.85,1.53,1.46,.18,2.23,cream)
+        block(p,u,-2.85,1.53,1.53,.18,2.23,cream)
         block(p,u,-2.74,1.79,1.18,.09,1.43,shade)
         block(p,u,-2.68,1.8,.05,.06,1.51,brass)
         block(p,u,-2.68,2.13,1.24,.06,.047,brass)

@@ -10,7 +10,10 @@ import {stage, milestone, paint, pause, progressive, prebuilt, districtData} fro
 import {debug, englishUI, requestedHour, requestedView, requestedCat, destination, statsRequested, settingsRequested} from './options.js'
 import {lightingPanel} from './lighting-panel.js'
 import {paintLamplight} from './lamplight.js'
+import {windClock} from './assets/wind.js'
+import {chimneySmoke} from './assets/smoke.js'
 import {createTown} from './town-scene.js'
+import {bakeDistrict,loadLimewash} from './assets/materials/building.js'
 import {prepareMaterials} from './materials.js'
 import {linkPrograms} from './programs.js'
 import {createGround} from './ground.js'
@@ -44,6 +47,7 @@ const resize = () => {
 }
 resize()
 window.onresize = resize
+const limewash=loadLimewash()
 loadEnvironment(scene)
 await paint()
 const town = await createTown(scene, cam, name => (stage(name), paint()), createCityLight())
@@ -59,7 +63,16 @@ foliage()
 stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
 const {emitOuter, bounce, roughStone} = prepareMaterials(scene, town, stage)
+await limewash
+bakeDistrict(scene)
 paintLamplight(scene, town.detail.groups)
+let smoke
+// Every third house keeps a stove. Light them again once the outer streets stand.
+function lightStoves() {
+  if (smoke) { scene.remove(smoke); smoke.dispose() }
+  smoke = chimneySmoke({scene, twilight, chimneys: coast.kit.chimneys.filter((_, i) => i % 3 === 0)})
+}
+lightStoves()
 let hour = 0
 // The button names the light it switches to.
 const lightLabel = () => (englishUI ? ['Dusk', 'Night', 'Day'] : ['黃昏', '夜晚', '白晝'])[hour]
@@ -139,10 +152,10 @@ function tick(now) {
   if (state.closeCat >= 0) view.catCamera(dt)
   syncHerd()
   sky.position.copy(cam.position)
-  water.material.uniforms.t.value = t
+  water.material.uniforms.t.value = windClock.value = t
   sail(t)
   animateHarbour(t)
-  extension.animate(t)
+  extension.animate(t, cam)
   seaBreeze(t)
   animateAir(t)
   coast(t, cam)
@@ -201,7 +214,9 @@ if (progressive) {
   stage('outer foliage')
   await pause()
   emitOuter()
+  bakeDistrict(scene)
   paintLamplight(scene, town.detail.groups)
+  lightStoves()
   await linkPrograms(r,scene,cam)
   stage('outer programs')
   for (const tab of tabs) tab.disabled = false

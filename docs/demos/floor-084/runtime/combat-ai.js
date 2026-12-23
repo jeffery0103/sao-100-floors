@@ -1,7 +1,7 @@
 // AI-assisted original floor implementation for @Angus20030.
 import * as THREE from 'three/webgpu';
 import { Action } from './controls-camera.js';
-import { BOSS_HP, MAX_HP, PALETTE, PHASES, seedRandom } from './floor.config.js';
+import { BOSS_HP, MAX_HP, OUTER_RING_SAFE_RADIUS, PALETTE, PHASES, seedRandom } from './floor.config.js';
 import { surfaceAt } from './topology.js';
 import { animateRig, createRig, pointRig } from './kitbash-zones.js';
 const LIGHT = { windup: .14, strike: .13, recover: .23, damage: 24, motion: 4.1 };
@@ -43,6 +43,18 @@ export function createCombat(scene, material, events) {
     warn.rotation.x = -Math.PI / 2;
     warn.visible = false;
     scene.add(warn);
+    // The warning uses the same minimum and maximum radii as the hit check.
+    const outerRing = new THREE.Group();
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.visible = false;
+    const safeRimOuter = OUTER_RING_SAFE_RADIUS + .17;
+    outerRing.add(
+        new THREE.Mesh(new THREE.RingGeometry(safeRimOuter, PHASES[1].reach, 64),
+            new THREE.MeshBasicMaterial({ color: PALETTE.red, side: THREE.DoubleSide, transparent: true, opacity: .26, depthWrite: false })),
+        new THREE.Mesh(new THREE.RingGeometry(OUTER_RING_SAFE_RADIUS, safeRimOuter, 64),
+            new THREE.MeshBasicMaterial({ color: PALETTE.gold, side: THREE.DoubleSide, transparent: true, opacity: .94, depthWrite: false })),
+    );
+    scene.add(outerRing);
     const lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
         color: PALETTE.red, side: THREE.DoubleSide, transparent: true, opacity: .21, depthWrite: false,
     }));
@@ -149,7 +161,7 @@ export function createCombat(scene, material, events) {
             if (hostile.boss) {
                 party.clear = true;
                 party.tell = '';
-                warn.visible = laneGroup.visible = false;
+                warn.visible = laneGroup.visible = outerRing.visible = false;
             }
             else {
                 party.kills++;
@@ -223,7 +235,7 @@ export function createCombat(scene, material, events) {
             const lateral = Math.abs(-Math.sin(mob.angle) * deltaX + Math.cos(mob.angle) * deltaZ);
             let hit = dist < (mob.boss ? config.reach : 3) && horizontal > -.65;
             if (mob.boss && party.phase === 1)
-                hit = dist > 3.4 && dist < config.reach;
+                hit = dist > OUTER_RING_SAFE_RADIUS && dist < config.reach;
             if (mob.boss && (party.phase === 2 || party.phase === 4))
                 hit = horizontal > 0 && horizontal < config.reach && lateral < 1.75;
             mob.stage = 'recovery';
@@ -428,6 +440,10 @@ export function createCombat(scene, material, events) {
             laneGroup.rotation.y = -boss.angle;
             lane.position.x = range / 2;
             lane.scale.set(range, 3.5, 1);
+        }
+        outerRing.visible = bossWarn && party.phase === 1;
+        if (outerRing.visible) {
+            outerRing.position.set(boss.x, boss.rig.root.position.y + .047, boss.z);
         }
         warn.visible = bossWarn && !laneGroup.visible;
         if (warn.visible) {

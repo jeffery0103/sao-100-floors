@@ -6,16 +6,18 @@ title_zh: "帕納雷澤每日委託"
 title_en: "Panareze Daily Board"
 quest_type: "日常任務"
 estimated_duration_min: 8
-recommended_level: "38-42"
+recommended_level: 38
 prerequisites: ["抵達帕納雷澤轉移門廣場"]
-world_flags_set: []
+world_flags_set: [flag_f024_board_first_done]
 ai_assisted: true
 ai_workflow: "Codex 依地圖、掉落表與任務板系統草擬委託範本、抽取與結算規則，Claude 協助校對。"
 ---
 
 # 帕納雷澤轉移門廣場｜每日委託
 
-原創補完，數量、報酬與抽取參數均為 provisional。沿用[主線任務板](main-story.md)的署名與抄單方式，以下委託獨立結算，不推進劇情。地名見[地圖](../map.yaml)，物品見[掉落表](../items/drops.md)。表內引言由委託人說出，交件後播放末欄。
+第一次完成任一張每日委託時寫入 `flag_f024_board_first_done`，之後不重複寫入。
+
+原創補完，數量、報酬與抽取參數均為 provisional。沿用[主線任務板](../main-story.md)的署名與抄單方式，以下委託獨立結算，不推進劇情。地名見[地圖](../map.yaml)，物品見[掉落表](../items/drops.md)。表內引言由委託人說出，交件後播放末欄。
 
 ## 新手報到「歡迎來到 24 層」
 

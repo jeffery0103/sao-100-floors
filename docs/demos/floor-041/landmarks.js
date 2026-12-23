@@ -1,5 +1,6 @@
 import { lampGlass } from './assets/materials/palette.js'
 import { sculptor } from './assets/architecture/sculpt.js'
+import { droplets, flames } from './assets/motion.js'
 
 // Survey coordinates in coast-plan.svg, in metres. A local +Z faces the visitor.
 // Reserve room for the approach as well as the building footprint.
@@ -64,7 +65,7 @@ export function buildLandmarks({ T, scene, elevation, batch, twilight, exhibit, 
       parts.turn(col,u,v,w,Array.from({length:29},(_,i)=>{
         const t=i*Math.PI/56
         return [rad*Math.cos(t),h*Math.sin(t)]
-      }))
+      }),96,0,build===observatory)
     }
     // Lamps and flames stay in the batches, which supply their halos.
     parts.flame = plain
@@ -149,7 +150,7 @@ function motes({T,scene,a,p,updates,twilight},size,height) {
 
 function sanctuary(site) {
   const {box,cyl,ball,rim,rod,cone,tri,spine,taper,run,dentil,turn}=site
-  const pillars=[]
+  const pillars=[], fires=[]
   for (let i=0;i<4;i++) box(i%2 ? marble : sand,0,i*.17+.07,0,8.5-.54*i,.22,14.8-.54*i)
   const floor=.69
   box(teal,0,floor,0,3.6,.02,12.85)
@@ -165,8 +166,9 @@ function sanctuary(site) {
     const x=side*2.55
     cyl(stone,x,1.36,6.35,.17,1.4)
     cyl(gold,x,2,6.35,.32,.15)
-    site.flame.ball(lampGlass(0xffdf8a),x,2.35,6.35,.18,.36,.18)
-    site.flame.cone(lampGlass(0xffdf8a),x,2.67,6.35,.15,.5)
+    site.flame.ball(lampGlass(0xffdf8a),x,2.17,6.35,.2,.11,.2)
+    if (site.live) fires.push([...site.p(x,2.05,6.35),.62,1.25])
+    else site.flame.cone(lampGlass(0xffdf8a),x,2.67,6.35,.15,.5)
     pillars.push([x,6.35])
   }
   for (const [x,z] of pillars) {
@@ -194,7 +196,22 @@ function sanctuary(site) {
     for (const j of [-1,0,1]) ball(gold,j*.22,7.35-.075*Math.abs(j),z+side*.08,.091,.12,.07)
     for (const j of [-1,1]) rod(gold,.064,[j*.72,6.77,z+side*.06],[j*2.33,6.77,z+side*.06])
     box(lapis,side*1.92,7.445,0,4.36,.26,13.1,-side*.416)
-    for(let i=-10;i<=10;i++) rod(teal,.085,[0,8.425,i*.642],[side*3.93,6.69,i*.642])
+    // Glazed pans overlap down the pitch. Retain the dark deck in the gaps.
+    if(site.live){
+      const glaze=[0x175967,0x257683,0x205165,0x337d82,0x205666,0x24697b,0x236578]
+      for(let i=-10;i<10;i++) for(let j=0;j<9;j++){
+        const seed=Math.sin(i*83+j*131+side*11)
+        const at=(u,v,lift)=>{
+          const t=(j+v)/9
+          return [side*t*3.93,8.46-1.735*t+lift,(i+u)*.642]
+        }
+        const pan=Array.from({length:3},(_,row)=>Array.from({length:7},(_,k)=>{
+          const bow=.115*Math.pow(Math.abs(k/3-1),3)
+          return at(k/6,row?1.03+.036*seed:0,bow+[.003,.067+.019*seed,-.022][row])
+        }))
+        site.loft((row,k)=>row===2?0x153545:k===1?0x43888a:glaze[Math.floor((seed+1)*3.49)],pan)
+      }
+    }else for(let i=-10;i<=10;i++) rod(teal,.085,[0,8.425,i*.642],[side*3.93,6.69,i*.642])
     for (const j of [-1,1]) rod(gold,.099,[0,8.43,j*6.55],[side*3.93,6.69,j*6.55])
     cone(gold,0,8.84,side*6.28,.245,1.15)
   }
@@ -238,6 +255,7 @@ function sanctuary(site) {
     const a=i*.29
     return [1+.56*Math.sin(a),2.11-.58*Math.cos(a),i>12 ? (14-i)*.17 : .225]
   }),-2.3)
+  if (fires.length) flames(site.scene,fires)
   motes(site,3.6,5.1)
   return {
     blocked: (u,w) => u*u+(w+2.2)**2 < 1.88**2 || pillars.some(([x,z])=>(u-x)**2+(w-z)**2<.61**2),
@@ -302,16 +320,34 @@ function temple(site) {
   } else ball(azure,0,2.02,0,.66,1.29,.66)
   // A breaching whale rises above the open roof. Loft the spine to taper
   // continuously into the tail stock, and paint the belly a cooler shade.
+  // It rides the swell, so the live view carries it on a part of its own.
+  const rider=site.live ? site.part() : site, heart=site.live ? [.2,4.6,0] : [0,0,0]
+  const afloat=v=>v.map((n,k)=>n-heart[k]), body=(col,points,z,...rest)=>rider.spine(col,points.map(([x,y,r])=>[x-heart[0],y-heart[1],r]),z,...rest)
   const back=[[-2.34,3.98,.14],[-1.9,3.58,.27],[-1.2,3.68,.53],[-.61,4.1,.79],
     [-.22,4.94,.97],[.42,5.69,1.08],[1.29,6.16,1.05],[2.08,6.27,.79],[2.51,6.28,.4],[2.68,6.27,.07]]
-  spine((i,j)=>j>10&&j<=22 ? 0xc4e6e8 : pearl,back,0)
+  body((i,j)=>j>10&&j<=22 ? 0xc4e6e8 : pearl,back,0)
   for (const s of [-1,1]) {
-    taper(pearl,[.02,4.98,s*.55],[-.49,4.05,s*2.18],[.21,.42,s*.1],[.1,-.05,0])
-    taper(pearl,[-2.38,4.05,0],[-2.65,4.78,s*1.33],[.29,-.31,0],[.06,.056,0])
-    ball(lapis,1.71,6.12,s*.94,.12,.12,.091)
-    ball(gold,1.74,6.15,s*.99,.061,.061,.061)
-    spine(azure,[[1,7.05,.05],[1+s*.03,7.6,.075],[1+s*.2,8.05,.1],[1+s*.55,8.22,.11],[1+s*.84,8,.09],[1+s*.8,7.76,.06],[1+s*.66,7.78,.015]],0,48,16)
-    for (let i=0;i<4;i++) ball(0xc4e6e8,1+s*(.88+.07*i),7.6-.24*i,.08*Math.sin(i*3),.06-.009*i,.085-.012*i,.06-.009*i)
+    rider.taper(pearl,afloat([.02,4.98,s*.55]),afloat([-.49,4.05,s*2.18]),[.21,.42,s*.1],[.1,-.05,0])
+    rider.taper(pearl,afloat([-2.38,4.05,0]),afloat([-2.65,4.78,s*1.33]),[.29,-.31,0],[.06,.056,0])
+    rider.ball(lapis,...afloat([1.71,6.12,s*.94]),.12,.12,.091)
+    rider.ball(gold,...afloat([1.74,6.15,s*.99]),.061,.061,.061)
+    body(azure,[[1,7.05,.05],[1+s*.03,7.6,.075],[1+s*.2,8.05,.1],[1+s*.55,8.22,.11],[1+s*.84,8,.09],[1+s*.8,7.76,.06],[1+s*.66,7.78,.015]],0,48,16)
+    for (let i=0;i<4;i++) rider.ball(0xc4e6e8,...afloat([1+s*(.88+.07*i),7.6-.24*i,.08*Math.sin(i*3)]),.06-.009*i,.085-.012*i,.06-.009*i)
+  }
+  if (site.live) {
+    const whale=rider.finish(...heart), y=whale.position.y
+    site.updates.push(t=>{
+      whale.position.y=y+.09*Math.sin(t*.9)
+      whale.rotation.z=.045*Math.sin(t*.9+1.1)
+      whale.rotation.x=.03*Math.sin(t*.57)
+    })
+    // The spout breaks into spray and the swell sheds water around the basin.
+    const jet=(from,u,w,up,fall,spread,size)=>{
+      const [a,,b]=site.p(u,0,w), [x,,z]=site.p(0,0,0)
+      return {from:site.p(...from),out:[a-x,b-z],up,fall,spread,size}
+    }
+    droplets(site.scene,[...[-1,1].map(s=>jet([1+s*.2,8,0],s*.75,0,2.4,6.6,.9,.055)),
+      ...Array.from({length:7},(_,i)=>jet([-.3+.5*Math.sin(i*.9),3.4,.5*Math.cos(i*.9)],.75*Math.sin(i*.9),.75*Math.cos(i*.9),1.6,2.1,.35,.045))],site.twilight)
   }
   motes(site,4,7)
   return {
@@ -388,7 +424,10 @@ function mill(site) {
   return {blocked:(u,w)=>u*u+w*w<3.51**2}
 }
 function observatory(site) {
-  const {cyl,rim,rod,ball,dome,box,cone,turn,ring,dentil,baluster}=site
+  const {cyl,rim,rod,ball,box,turn,ring,dentil,baluster}=site
+  // Everything above the drum turns with the telescope. The two hoops spin on their own.
+  const top=site.live ? site.part() : site, axisY=8.42, low=site.live ? axisY : 0
+  const hoops=site.live ? [site.part(),site.part()] : [site,site]
   cyl(stone,0,.35,0,5.7,.79)
   cyl(sand,0,.8,0,5.62,.13)
   cyl(marble,0,3,0,5,4.37)
@@ -407,8 +446,8 @@ function observatory(site) {
     opening(site,4.6*sin(b),6.01,4.6*cos(b),.39,1.39,b,iron)
     for(let j=0;j<14;j++) {
       const v=tau*j/56, w=tau*(j+1)/56
-      const rib=t=>[4.85*cos(t)*sin(a),8.42+4.12*sin(t),4.85*cos(t)*cos(a)]
-      rod(gold,.064,rib(v),rib(w))
+      const rib=t=>[4.85*cos(t)*sin(a),8.42-low+4.12*sin(t),4.85*cos(t)*cos(a)]
+      top.rod(gold,.064,rib(v),rib(w))
     }
   }
   cyl(bronze,0,8.42,0,5,.31)
@@ -423,18 +462,31 @@ function observatory(site) {
     ball(gold,u,y+1.37,w,.045,.05,.045)
   })
   // Horizontal straps complete the gilded cage over the enamel dome.
-  for (const t of [.3,.66,1.04]) rim(gold,0,8.42+4.12*Math.sin(t),0,4.86*Math.cos(t),.05)
-  dome(teal,0,8.42,0,4.85,4.12)
+  for (const t of [.3,.66,1.04]) top.rim(gold,0,8.42-low+4.12*Math.sin(t),0,4.86*Math.cos(t),.05)
+  if (site.live) top.turn(teal,0,0,0,Array.from({length:29},(_,i)=>[4.85*Math.cos(i*Math.PI/56),4.12*Math.sin(i*Math.PI/56)]),96,0,true)
+  else site.dome(teal,0,8.42,0,4.85,4.12)
   // Telescope in a brass collar. The front lens points over the rooftops.
-  const axis=d=>[d*.5,8.44+d*.55,d*.67]
+  const axis=d=>[d*.5,8.44-low+d*.55,d*.67]
   for (const [col,d,e,r] of [[iron,3,5.93,1.05],[gold,4.5,5.15,1.26],[bronze,5.9,8.33,.85],
-    [gold,6,6.31,.96],[gold,8,8.47,1.03],[lapis,8.42,8.6,.94],[azure,8.59,8.63,.78]]) rod(col,r,axis(d),axis(e))
+    [gold,6,6.31,.96],[gold,8,8.47,1.03],[lapis,8.42,8.6,.94],[azure,8.59,8.63,.78]]) top.rod(col,r,axis(d),axis(e))
   cyl(iron,0,12.67,0,.18,1.57)
   site.flame.ball(lampGlass(0xffdf8a),0,14,0,.51,.51,.51)
-  rim(gold,0,14,0,1.18,.083,true)
-  rim(gold,0,14,0,1.54,.095)
-  rod(gold,.074,[-1.12,12.86,0],[1.12,15.14,0])
-  ball(gold,1.12,15.14,0,.18,.18,.18)
+  const orb=site.live ? 0 : 14
+  hoops[0].rim(gold,0,orb,0,1.18,.083,true)
+  hoops[1].rim(gold,0,orb,0,1.54,.095)
+  hoops[1].rod(gold,.074,[-1.12,orb-1.14,0],[1.12,orb+1.14,0])
+  hoops[1].ball(gold,1.12,orb+1.14,0,.18,.18,.18)
+  if (site.live) {
+    const crown=top.finish(0,axisY,0), [inner,outer]=hoops.map(h=>h.finish(0,14,0)), yaw=crown.rotation.y
+    // It follows a star, pauses to look, then swings to the next one.
+    const aims=[0,.55,-.35,.9,.2,-.7]
+    site.updates.push(t=>{
+      const beat=t/16, i=Math.floor(beat), f=Math.min(1,Math.max(0,(beat-i-.45)/.55)), ease=f*f*(3-2*f)
+      crown.rotation.y=yaw+aims[i%6]+(aims[(i+1)%6]-aims[i%6])*ease
+      inner.rotation.set(0,yaw+t*.42,0)
+      outer.rotation.set(.38*Math.sin(t*.23),yaw-t*.27,.30*Math.cos(t*.23))
+    })
+  }
   return {blocked:(u,w)=>u*u+w*w<5.95**2}
 }
 function monastery(site) {
@@ -490,10 +542,23 @@ function monastery(site) {
     for (const s of [-1,1]) for (const t of [-1,1]) site.column(x+w*s,y,1.79+w*t,2,.18)
     box(marble,x,y+2.05,1.79,2*w+.77,.24,2*w+.77)
     rod(iron,.075,[x-w,y+1.73,1.79],[x+w,y+1.73,1.79])
-    turn(bronze,x,y,1.79,[[.55,1.4],[.8,.95],[.94,.74],[1.03,.72],[1.06,.76],[1,.85],[.84,1.02],
+    // A swinging bell hangs from its beam, so its part starts at the pivot.
+    const bell=site.live ? site.part() : site, o=site.live ? [0,-1.73,0] : [x,y,1.79]
+    bell.turn(bronze,...o,[[.55,1.4],[.8,.95],[.94,.74],[1.03,.72],[1.06,.76],[1,.85],[.84,1.02],
       [.73,1.25],[.66,1.45],[.5,1.6],[.24,1.68],[0,1.7]].map(([q,h])=>[q*r,h]),64)
-    cyl(gold,x,y+.84,1.79,r*1.035,.045)
-    ball(gold,x,y+.57,1.79,r*.29,.27,r*.29)
+    bell.cyl(gold,o[0],o[1]+.84,o[2],r*1.035,.045)
+    if (!site.live) return ball(gold,x,y+.57,1.79,r*.29,.27,r*.29)
+    const clapper=site.part()
+    clapper.rod(iron,.035,[0,-.1,0],[0,-1.1,0])
+    clapper.ball(gold,0,-1.16,0,r*.29,.27,r*.29)
+    const hung=bell.finish(x,y+1.73,1.79), tongue=clapper.finish(x,y+1.73,1.79)
+    // Small bells swing faster. A peal builds, fades and leaves a short silence.
+    const rate=2.5/Math.sqrt(r), delay=y*1.3
+    site.updates.push(t=>{
+      const peal=Math.max(0,Math.sin((t+delay)*.16))**.6, swing=Math.sin(t*rate+delay)
+      hung.rotation.x=(.05+.36*peal)*swing
+      tongue.rotation.x=(.03+.44*peal)*Math.sin(t*rate+delay-.7)
+    })
   }
   belfry(2.54,5.37,1.14,.81)
   belfry(2.54,7.51,.79,.55)

@@ -1,5 +1,5 @@
 // What the townspeople say, from floors/floor-024/folk-dialogue.md. Plain data: no DOM and no Three.js.
-// `time` is 早, 午 or 夜; `weather` is clear, rain or fog; `flag` is a story switch of floors/floor-024/quests/main-story.md; `info` lines
+// `time` is 早, 午 or 夜; `weather` is clear, rain or fog; `flag` is a story switch of floors/floor-024/main-story.md; `info` lines
 // are the fallback. Item: 售 sells it, 贈 gives it (shown only, there is no shop yet).
 export const bands = {早:[6,11],午:[11,18],夜:[18,22]};
 export const weathers = {clear:'晴',light_rain:'雨',lake_fog:'霧'};

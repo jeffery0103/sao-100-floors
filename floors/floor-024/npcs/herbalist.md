@@ -1,3 +1,11 @@
+---
+character_id: npc-f024-ge-yun
+name_zh: "葛芸"
+role: "北橋門草藥攤商人"
+home_floor: 24
+ai_assisted: true
+---
+
 # 北橋門的草藥攤｜草藥商人葛芸
 
 原創補完，人物、攤位、價格與台詞均為 provisional。草藥名稱、採集點與代製配方依[湖岸採藥手冊](../items/herbs.md)，委託與支線依[採藥委託與支線](../quests/herb-quests.md)，地名依[地圖](../map.yaml)。
@@ -35,7 +43,7 @@ persona:
     - "買來的草不算自己採的"
   daily_routine:
     morning: "06 時開攤，收清晨剛採的藥草，按表價收購"
-    noon: "販售、收購與代調，午後收購價降為售價 45%"
+    afternoon: "販售、收購與代調，午後收購價降為售價 45%"
     evening: "17 時起不再收購，把白天收的草吊上篷下晾乾，只賣與代調"
     night: "22 時蓋上帆布、把推車推到牆邊打烊，人不在攤位"
   dialogue_hooks:

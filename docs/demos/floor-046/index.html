@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>第 046 層：無字殿前・倒影戰｜Boss 戰切片（無字碑・贔屓）</title>
+<meta name="description" content="SAO 100 Floors 第 46 層「藏春園城與天青水園」Boss 戰切片（層主：@olivervvvv）：無字碑・贔屓三階段，寫實素材，純單機。">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{--ink:#1c1f22;--paper:#e6e2d6;--celadon:#8fb3ac;--celadon-d:#4f6f69;--hp:#a7b08a;--danger:#b8473a;
+  --panel:rgba(28,31,34,.72);--line:rgba(230,226,214,.28);--font:"Noto Serif TC","Source Han Serif TC","PMingLiU","Microsoft JhengHei",serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#c9d3cf;color:var(--paper);font-family:var(--font)}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 12px;font-size:13px;line-height:1.5}
+#title{top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));max-width:min(430px,calc(29vw - 20px))}
+#title h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.06em}
+.tag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--celadon);color:var(--celadon);font-size:11px;border-radius:2px;vertical-align:2px}
+.tag.warn{border-color:#c9a85c;color:#c9a85c}
+#title small{display:block;opacity:.8}
+#bossbox{top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(520px,36vw);text-align:center}
+#bosstxt{font-size:14px;letter-spacing:.08em}#phase{font-size:12px;color:var(--celadon)}
+#bossbar{position:relative;height:11px;background:rgba(230,226,214,.18);border-radius:2px;overflow:hidden;margin-top:4px}
+#bossfill{height:100%;width:100%;background:linear-gradient(90deg,var(--celadon-d),var(--celadon));transition:width .12s}
+#bossbar i{position:absolute;top:0;bottom:0;width:2px;background:var(--paper);opacity:.75}
+#curmove{margin-top:4px;font-size:12px;min-height:18px}
+#curfill{height:4px;background:rgba(230,226,214,.16);margin-top:2px}#curfill div{height:100%;width:0;background:var(--danger)}
+#pbox{left:calc(10px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:min(280px,40vw)}
+#phpfill{height:10px;width:100%;background:var(--hp);border-radius:2px;transition:width .1s}
+.meter{height:10px;background:rgba(230,226,214,.18);border-radius:2px;overflow:hidden;margin-top:3px}
+#hint{bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:min(560px,38vw);text-align:center;background:transparent;border:none;text-shadow:0 1px 3px rgba(20,22,26,.95);font-size:14px}
+#msg{top:26%;left:50%;transform:translateX(-50%);max-width:min(620px,86vw);text-align:center;font-size:16px}
+#window{top:calc(112px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);border-color:var(--celadon);font-size:15px;text-align:center}
+#callout{top:34%;left:50%;transform:translateX(-50%);border-color:var(--celadon);font-size:20px;letter-spacing:.1em;background:transparent;border:none;text-shadow:0 1px 4px rgba(20,22,26,.95)}
+#reticle{position:fixed;left:50%;top:50%;width:7px;height:7px;margin:-4px 0 0 -4px;border:1px solid rgba(230,226,214,.85);border-radius:50%;pointer-events:none;box-shadow:0 0 2px rgba(20,22,26,.8)}
+#ahpfill{height:7px;width:100%;background:#c9c4b4;border-radius:2px;transition:width .1s}
+#obsbar{top:calc(112px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));max-width:min(300px,34vw)}
+#veil{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(220,230,226,.35),rgba(220,230,226,.88));opacity:0}
+#frame{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px rgba(20,26,26,.55);opacity:0}
+#flagline{right:calc(10px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));font-size:11px;opacity:.85;max-width:min(300px,24vw);text-align:right}
+#help{top:50%;left:50%;transform:translate(-50%,-50%);max-width:min(600px,92vw);max-height:80vh;overflow:auto;z-index:5}
+#help h2{margin:0 0 6px;font-size:15px}#help ul{margin:4px 0;padding-left:18px}
+button{font:inherit;font-size:13px;color:var(--paper);background:rgba(79,111,105,.7);border:1px solid var(--celadon);border-radius:3px;padding:5px 12px;cursor:pointer;min-height:30px}
+button:focus-visible{outline:2px solid var(--celadon);outline-offset:2px}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:rgba(28,31,34,.55);z-index:10}
+#overlay .card{max-width:min(600px,92vw);background:var(--panel);border:1px solid var(--line);padding:18px 22px;border-radius:4px;line-height:1.7}
+#overlay h1{margin:0 0 4px;font-size:19px}#overlay .proto{color:var(--celadon);font-size:13px;letter-spacing:.1em}
+#btn-start{font-size:15px;padding:8px 22px;margin-top:10px}
+#end{z-index:9;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;font-size:16px}
+#title,#bossbox,#pbox,#hint,#msg,#window,#callout,#obsbar,#flagline,#end{pointer-events:none}
+[hidden]{display:none!important}
+@media (max-width:720px){.panel{font-size:12px}#bossbox{width:min(520px,70vw)}#hint,#flagline{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="第 46 層無字殿前 Boss 戰 3D 視窗"></canvas>
+<div id="frame"></div><div id="veil"></div>
+
+<section id="title" class="panel">
+  <h1>第 46 層：無字殿前・倒影戰<span class="tag">Boss 戰切片</span></h1>
+  <small>無字碑・贔屓　三階段　<span id="status"></span></small>
+</section>
+
+<section id="bossbox" class="panel">
+  <div id="bosstxt">無字碑・贔屓</div><div id="phase">登場中</div>
+  <div id="bossbar"><div id="bossfill"></div><i style="left:60%"></i><i style="left:25%"></i></div>
+  <div id="curmove"></div><div id="curfill"><div id="curbar"></div></div>
+</section>
+
+<section id="pbox" class="panel"><div>你的 HP <span id="phptxt">100</span></div><div class="meter"><div id="phpfill"></div></div><div style="margin-top:5px;font-size:12px;opacity:.9">盾衛 HP <span id="ahptxt">100</span></div><div class="meter" style="height:7px"><div id="ahpfill"></div></div><div id="dbg" style="font-size:11px;opacity:.7"></div></section>
+<div id="hint" class="panel" aria-live="polite"></div>
+<div id="msg" class="panel" hidden aria-live="polite"></div>
+<div id="window" class="panel" hidden></div>
+<div id="callout" class="panel" hidden aria-live="assertive"></div>
+<div id="reticle" hidden></div>
+<section id="obsbar" class="panel" hidden></section>
+<div id="flagline" class="panel"></div>
+<div id="end" class="panel" hidden></div>
+
+<section id="help" class="panel" hidden>
+  <h2>操作</h2>
+  <ul>
+    <li>點畫面鎖定滑鼠；WASD／方向鍵移動，Shift 加速，滑鼠轉視角。</li>
+    <li>開場在院門外：走到南牆正中的素木大門前，按 E（或點擊）推開。進院後大門在身後闔上，贔屓才從池中爬上岸。</li>
+    <li>Space：閃避（翻滾，中途無敵）。左鍵或 J：攻擊。右鍵按住或 K：招架（橫劍於身前，面向鏡頭方向，擋下的傷害降為格擋值）。你不拿盾，Phase 2 的撲咬招架下來只減傷。</li>
+    <li>V：切到臨池亭子的高處視角（照影亭；待晴亭可用時按 Q 切換）。只是換鏡頭，你的身體還留在平台上。也可以親自走上去：平台東北角有石階，接爬山廊到照影亭；站在亭裡一樣能喊燈籠。</li>
+    <li>攻擊一律朝鏡頭正前方揮，不會自動轉向贔屓，要自己瞄準。</li>
+    <li>喊位（Phase 2，亭上視角中或站在亭裡）：把準星或游標移到燈籠上，按左鍵喊給盾衛；也可以按 1–6（由西到東，對應木樁上的算籌刻痕）。喊錯可以馬上改喊。</li>
+    <li>H：本說明。R：重來。</li>
+  </ul>
+  <h2>玩法</h2>
+  <ul>
+    <li>Phase 1：看地上條紋光影被切斷的方向躲；盾衛在正面吸引並舉盾，他擋下立身前撲後腹甲朝天 4 秒，你從側面上前打，是主要輸出窗口。</li>
+    <li>Phase 2：贔屓每 18 秒從 6 座燈籠之一衝出。切到照影亭（V）從上往下看水下的影子，提前 4 秒看出目標，喊給盾衛。喊對了，盾衛跑到燈籠前舉盾擋下，牠被拖上岸 6 秒；喊完就按 V 回平台往那邊跑，Switch 上前攻擊。喊錯或沒喊，盾衛不會自己猜，這一口就沒有輸出窗口。</li>
+    <li>Phase 3：碑裂後高速連擊，前搖只有 0.8 秒；把牠引向殘碑，撞上會卡住 3 秒。盾衛接第一撲，之後側移。</li>
+    <li>盾衛不會攻擊。他倒下後 6 秒會站起來。</li>
+  </ul>
+  <button id="btn-help-close">關閉</button>
+</section>
+
+<div id="overlay">
+  <div class="card">
+    <div class="proto">Boss 戰切片 · BOSS FIGHT SLICE</div>
+    <h1>第 46 層：無字殿前・倒影戰</h1>
+    <p>對手是 <b>無字碑・贔屓</b>（巨龜，背著一塊沒有字的碑）。三個階段：負碑重壓、入池・倒影、碑裂卸甲。</p>
+    <p>你從<b>無字殿院</b>的院門外出發：走到南牆正中的素木大門前，<b>按 E（或點擊）推開大門</b>，進院後才開戰。一位<b>盾衛</b>隊友跟著你：他舉盾，你看水下的影子、喊燈籠、上前攻擊。</p>
+    <p>WASD 移動、滑鼠視角、Space 閃避、左鍵攻擊、右鍵招架、<b>V 切換亭上視角</b>。</p>
+    <p style="font-size:12px;opacity:.8">純單機，無任何網路同步。</p>
+    <div id="flagbtns" style="margin:10px 0;font-size:12px">世界旗標測試：
+      <button data-flags="">預設</button> <button data-flags="schedule">臨池雙亭</button>
+      <button data-flags="forced">一亭＋淺水</button> <button data-flags="sketch">遮蔽縮短</button></div>
+    <button id="btn-start">開始（Enter）</button>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -23,5 +23,16 @@ export function archStone(inner,outer,step,depth,bevel,segments,joint = .003) {
     shape.lineTo(r*cos(a),r*sin(a))
   }
   shape.closePath()
-  return casting(shape,depth,bevel)
+  const g=casting(shape,depth,bevel)
+  if(joint && outer-inner>.12){
+    const p=g.attributes.position
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      const wear=Math.min(.016,bevel*.83)
+      p.setXYZ(i,x+wear*Math.sin(23*y+11*z),y,z+wear*Math.sin(31*x+16*y))
+    }
+    g.computeVertexNormals()
+    g.userData.structure='arch'
+  }
+  return g
 }

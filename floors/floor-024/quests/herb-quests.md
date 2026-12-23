@@ -6,9 +6,9 @@ title_zh: "一只會漏水的藥籃"
 title_en: "The Leaking Herb Basket"
 quest_type: "支線 / 生活技"
 estimated_duration_min: 20
-recommended_level: "38-42"
+recommended_level: 38
 prerequisites: ["抵達帕納雷澤"]
-world_flags_set: []
+world_flags_set: [flag_f024_herb_basket_done]
 ai_assisted: true
 ai_workflow: "Codex 依採藥手冊草擬委託範本與小支線，Claude 協助校對。"
 ---
@@ -40,4 +40,4 @@ ai_workflow: "Codex 依採藥手冊草擬委託範本與小支線，Claude 協�
 2. **找出積水處**。查看籃底、提把和墊布，掀起濕透的墊布，露出三道細縫。選錯可再試。棠梨說「那年我只顧著補洞，連葉子泡在水裡都沒看見。」
 3. **把籃子送上岸**。沿西岸石道到晨曦漁港，請補網老人用細繩把墊布架高，再把水倒進籃子試一次。看見水從三道縫流出後交給碼頭的學徒。學徒說「我懂了，這幾個洞得留著！」停航時照常交付，補網老人於 06:00 至 22:00 前在場。
 
-支線首次完成獎勵回復藥水 ×1，不另發 Col 或經驗。藥籃只記在任務進度內，交件即移除。支線與任務板各自扣件，同一株不能交兩次。
+支線首次完成時寫入 `flag_f024_herb_basket_done`，獎勵回復藥水 ×1，不另發 Col 或經驗。藥籃只記在任務進度內，交件即移除。支線與任務板各自扣件，同一株不能交兩次。

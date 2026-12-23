@@ -2,6 +2,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, routeDist, nearestNode, lanternSpots, rng, caveDist } from './data.js';
 import { merge, painted, glowTexture } from './kit.js';
+import { tiled } from './static-batch.js';
 
 const W = (x, y) => new T.Vector3(x, heightAt(x, y), -y);
 
@@ -32,9 +33,11 @@ export function buildTerrain(lowSpec, mat) {
   const main = gridMesh(cx - R, cy - R, step, Math.ceil((2 * R) / step), Math.ceil((2 * R) / step), (x, y) => Math.hypot(x - cx, y - cy) <= R + step, CAVE_BOX);
   const fs = lowSpec ? 8 : 4, B = CAVE_BOX;
   const patch = gridMesh(B.x0, B.y0, fs, Math.round((B.x1 - B.x0) / fs), Math.round((B.y1 - B.y0) / fs), () => true, null);
-  const m = new T.Mesh(main, mat), pm = new T.Mesh(patch, mat);
+  // 手機：分塊讓鏡頭外的地形不畫；各塊共用頂點與法線，接縫與整片相同
+  const m = lowSpec ? tiled(new T.Mesh(main, mat), 336, 'terrain-tile') : new T.Mesh(main, mat), pm = lowSpec ? tiled(new T.Mesh(patch, mat), 340, 'terrain-tile') : new T.Mesh(patch, mat);
   m.name = 'terrain'; pm.name = 'terrain-cave';
-  m.add(pm);
+  patch.computeBoundingSphere(); pm.userData.sphere = patch.boundingSphere;
+  m.children.unshift(pm); pm.parent = m; // children[0] 固定是石窟細網格
   m.receiveShadow = pm.receiveShadow = true;
   m.userData = { step, origin: [cx - R, cy - R], fine: fs };
   return m;

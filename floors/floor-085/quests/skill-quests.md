@@ -11,12 +11,17 @@ prerequisites:
   - "浮標過花：讀完湖畔的燈（第二章）"
   - "石縫下的一盞燈：找到石窟入口（第三章）"
   - "補一道白線：取得巡路圖（第一章）"
-world_flags_set: []
+world_flags_set:
+  - "flag_f085_fishing_lesson_done"
+  - "flag_f085_mining_lesson_done"
+  - "flag_f085_herbal_lesson_done"
 ai_assisted: true
 ai_workflow: "層主定方向；Claude Code 協助起草支線與對白"
 ---
 
 # 尼德拉特｜生活技能入門支線
+
+三條支線各自首次完成時寫入一個旗標：浮標過花 `flag_f085_fishing_lesson_done`、石縫下的一盞燈 `flag_f085_mining_lesson_done`、補一道白線 `flag_f085_herbal_lesson_done`。
 
 原創補完，Demo 已接入。三條支線各自開放，對話可跳過，不影響主線。每條要用對應的生活技能小遊戲成功一次。工具與材料見[商販](../items/shop.md)與[生活技能](../items/life-skills.md)。
 

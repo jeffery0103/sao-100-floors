@@ -5,7 +5,7 @@ ai_role: "Claude Code 依樓層文件與布局提案建置試玩"
 
 # 第 085 層 · 尼德拉特與清流石窟 Demo
 
-全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
+全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`。主角預設桐人，可切換亞絲娜、有紀，沿用第 24 層的 `hero_*.glb` 與 `arms*.glb`（CC BY-SA 4.0）；手機版 `models/hero_{kirito,asuna,yuuki}_phone.glb` 由 `_low` 經 `scripts/reduce_glb/reduce_glb.py` 減到約 6k 面，表情形態鍵留在獨立的臉部網格；武器手機版 `models/arms_phone.glb`、`arms_yuuki_phone.glb` 減為一半面數。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
 
 ```sh
 python -m http.server 3000 --bind localhost --directory docs
@@ -17,10 +17,11 @@ python -m http.server 3000 --bind localhost --directory docs
 
 | 動作 | 桌機 | 手機 |
 | --- | --- | --- |
-| 移動、奔跑 | WASD／方向鍵，Shift 奔跑 | 左下搖桿，右下「奔跑」 |
+| 移動、奔跑 | WASD／方向鍵，Shift 奔跑 | 左下搖桿，推到底奔跑 |
 | 視角 | 拖曳轉視角，滾輪縮放 | 單指拖曳，雙指縮放 |
 | 攻擊 | J 三段連擊 | 攻擊鍵 |
-| 劍技 | K 水平迴旋、L 音速衝擊 | 兩個劍技鍵 |
+| 劍技 | K、L（桐人：水平迴旋、音速衝擊；亞絲娜：平行刺、流星；有紀：蛇咬、憤怒刺擊） | 兩個劍技鍵 |
+| 切換主角 | Tab 依序、Shift+1/2/3 指定、選單「主角」鈕 | 共用介面右上的隊伍頭像 |
 | 閃避、格擋 | Space 閃避，按住 Q 格擋 | 閃避鍵、按住格擋鍵 |
 | 互動、採集 | E | 互動鍵 |
 | 對話 | Enter／E 下一句，Esc 跳過，數字鍵選擇 | 點「下一句」「跳過」與選項 |
@@ -113,6 +114,10 @@ three.js 沿用第 041 層的 r170 模組，GLTFLoader 沿用第 010 層 vendor�
 ```sh
 node scripts/test_floor_085.mjs          # 資料、幾何、戰鬥、任務、掉落、商販、生活技能、模型大小
 python scripts/browser_floor_085.py      # 瀏覽器測試（msedge）；加 --shots DIR 輸出截圖
+python scripts/browser_floor_085_sweep.py --view desktop   # 九區各轉八個方向的整幀上限；另有 portrait、landscape、message（提示訊息）、boss（Boss 戰介面不重疊），--hero 換主角，--part 1/2 分半跑
+node scripts/test_floor_085_phone.mjs    # 走跑步態、點兩下不放大
+python scripts/browser_floor_085_phone.py --part turn      # 手機轉向；另有 panels（橫式各面板點得到）、walk（實際速度），--browser webkit|chromium
+python scripts/bake_floor_085_far.py     # 改過 bld_*_low.glb 後重算遠處建築的可見三角形
 python scripts/validate_demos.py
 python scripts/validate_floors.py
 ```

@@ -1,4 +1,4 @@
-import { smoothProfile } from './profiles.js'
+import { finishAs, smoothProfile } from './profiles.js'
 
 // Measurements are in metres, from the shelf. The label height and the
 // stopper radius follow the shoulder and mouth of each individual vessel.
@@ -21,6 +21,8 @@ export const cups=[
   ['薄荷濃縮杯',0x218f85,smoothProfile([[0,0],[.043,0],[.051,.014],[.063,.086],
     [.057,.086],[.046,.024],[0,.018]],20),.086,.063],
 ]
+for(const [, ,g] of bottles) finishAs(g,9)
+for(const [, ,g] of cups) finishAs(g,5)
 export function tableware({obj,cyl,box,ball,rim}) {
   function bottle(x,y,z,id,s=1) {
     const [,col,profile,r,h,mouth,neck]=bottles[id]

@@ -1,8 +1,9 @@
+import {workshop} from './assets/materials/workshop.js'
 import { lampGlass, isLamp } from './assets/materials/palette.js'
 import { valleyRail } from './valley-rail.js'
 import { marketX } from './plaza.js'
 // Metal sections and masonry are baked by span, leaving only the tram in motion.
-export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noiseField, exhibit, form }) {
+export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noiseField, exhibit, form, cityLight }) {
   const { sin, cos, PI: pi } = Math,
     V = T.Vector3
   const blue = 0x243949,
@@ -21,13 +22,18 @@ export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noise
     side: T.DoubleSide,
   })
   metal.onBeforeCompile = (sh) => {
+    workshop(sh,'craft=position;',`
+      float grain=sampleCraft((craft.zy+craft.x*vec2(.57,.86))*1.5,vColor.r>vColor.b*1.5?1.:0.);
+      diffuseColor.rgb*=1.+strength*.54*grain*(1.-lampLit);
+      bump=grain*.0009;
+    `,true)
     sh.uniforms.patinaMap = { value: noiseField }
     sh.uniforms.evening = twilight
     sh.vertexShader =
-      'attribute float lit;varying float lampLit;varying vec3 metalPoint;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n metalPoint=position;lampLit=lit;')
+      'attribute float lit;varying float lampLit;varying vec3 metalPoint,metalSite;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n metalPoint=position;lampLit=lit;metalSite=(modelMatrix*vec4(position,1.)).xyz;')
     sh.fragmentShader =
-      'varying float lampLit;varying vec3 metalPoint;uniform sampler2D patinaMap;uniform float evening;\n' +
+      'varying float lampLit;varying vec3 metalPoint,metalSite;uniform sampler2D patinaMap;uniform float evening;\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -45,6 +51,8 @@ export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noise
  outgoingLight+=vec3(1.,.57,.18)*(.48+1.58*evening);
  #include <opaque_fragment>`,
         )
+    // Stations, tracks and trams take the same street light as the houses.
+    cityLight?.apply(sh, 'metalSite', twilight, true)
   }
   let positions = [],
     colors = [],
@@ -71,6 +79,7 @@ export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noise
     geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geometry.setAttribute('lit', new T.Float32BufferAttribute(lit, 1))
     geometry.setIndex(indices)
+    geometry.userData.structure='rail'
     geometry.computeVertexNormals()
     const mesh = new T.Mesh(geometry, metal)
     mesh.receiveShadow = true

@@ -6,9 +6,12 @@ title_zh: "師傅留的第四個刻痕"
 title_en: "The Master's Fourth Notch"
 quest_type: "支線"
 estimated_duration_min: 15
-recommended_level: "38-42"
+recommended_level: 38
 prerequisites: [flag_f024_channel_open]
 world_flags_set: [flag_f024_sluice_ruler_done]
+flag_rules:
+  flag_f024_sluice_ruler_done:
+    requires_flags: [flag_f024_channel_open]
 ai_assisted: true
 ai_workflow: "Codex 依舊水閘與 1A2B 密碼鎖機制草擬流程，Claude 協助校對。"
 ---

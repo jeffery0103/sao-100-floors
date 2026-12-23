@@ -13,7 +13,21 @@ const clamp = x => Math.min(1, Math.max(0, x))
 
 // Ease each apron into the hillside. Shape the lip above the lake, keeping
 // the road crossing upstream on the shelf and the lower shore at lake level.
+// The lakeside road crosses the steepest bank. Cut a level shelf for it, or
+// the paving would tilt towards the railway.
+const shelf = [120, -96, 156, -97.6]
 export function valleyHeight(x, z, y) {
+  const [ax, az, bx, bz] = shelf, length = Math.hypot(bx - ax, bz - az)
+  const along = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / length
+  const off = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / length
+  const level = hillside(x, z, y)
+  if (off > 7 || along < -6 || along > length + 6) return level
+  const t = clamp(along / length), a = clamp((7 - off) / 3.8), b = clamp((6 - Math.max(-along, along - length)) / 6)
+  const u = ax + (bx - ax) * t, v = az + (bz - az) * t
+  const w = a * a * (3 - 2 * a) * b * b * (3 - 2 * b)
+  return level + (hillside(u, v, ridgeHeight(v)) - level) * w
+}
+function hillside(x, z, y) {
   if (z < -91) {
     // Mirror Lake is level. Blend back into the ridge beyond both banks
     // and into the descending mill stream past the southern outlet.
@@ -23,7 +37,8 @@ export function valleyHeight(x, z, y) {
     const [cx, cz, height] = fallsSite
     const side = Math.max(0, Math.abs(x - cx) - 7)
     const width = Math.min(16, 1.5 + side * 0.67)
-    const rise = clamp((cz + width - z) / width) * clamp((z - cz + 40) / 30)
+    // The brook comes down from the hills beyond the map, so the shelf runs on north.
+    const rise = clamp((cz + width - z) / width)
     y += height * rise * clamp(1 - side / 25)
   }
   if (Math.abs(x - 122) < 13 && Math.abs(z + 75) < 13) {

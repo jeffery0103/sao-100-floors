@@ -1,9 +1,9 @@
-# 第 5 層空間拓撲與座標規格（Floor 5 Spatial Map Spec v0.1）
+# 第 5 層空間拓撲與座標規格（Floor 5 Spatial Map Spec v1.0，自評待核驗）
 # 座標系：原點 = 卡爾路因轉移門中心，x 向東、y 向北、z 向上（單位：公尺）
 # Three.js 轉換：X = map.x、Y = map.floor_z、Z = -map.y（北為 -Z）
-# 所有座標為 v0.1 概念暫定值（provisional），供 3D 接力與迷宮／Boss 房配置參考，未經實機驗證
+# 尺度分層：上方為全層敘事尺度（直徑 9.6 km，v0.1 暫定值保留不刪改）；文末 demo_implementation 並列 3D Demo 切片實作尺度
 floor: 5
-map_version: "0.1"
+map_version: "1.0"
 name_zh: "第 5 層：卡爾路因與菌絲培養皿遺跡"
 name_en: "Floor 5: Karluin & the Living Petri Ruins"
 human_curator: "@Dawnowo1101"
@@ -178,3 +178,84 @@ area_ratio_budget:   # 佔 9.6 km 直徑圓盤的概念面積比（概估，不�
   relic_dig_field_pct: 9
   labyrinth_and_boss_pct: 6
   unmapped_wilderness_pct: 25
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Demo 實作尺度（與上方 9.6 km 全層敘事尺度並列對照，來源：docs/demos/floor-005/）
+# ─────────────────────────────────────────────────────────────────────────────
+demo_implementation:
+  source: "docs/demos/floor-005/ (floor005-common.js, world.js, labyrinth.js)"
+  demo_version: "v0.6 / v0.7"
+  scale_relation: "全層敘事尺度為直徑 9.6 km 圓盤（無菌圈直徑 300 m、迷宮塔 3.4 km）；Demo 實作為可遊玩切片，將無菌圈北向路線壓縮為 467 m 連續長軸，並於遠北遺跡挖掘場透過傳送陣切換至獨立空間座標系（x >= 300）的迷宮與 Boss 房，出生至 Boss 龕室總路程 785.1 m。全層敘事座標為原著錨點與完整設計基準，不因 Demo 切片而刪改。"
+  coordinate_system:
+    engine: "Three.js"
+    x_axis: "east"
+    y_axis: "up"
+    z_axis: "south (north = -Z)"
+    unit: "m"
+    pages:
+      overworld: "index.html (world.js)"
+      labyrinth_and_boss: "labyrinth.html (labyrinth.js, independent space x >= 300)"
+
+  overworld:
+    continuous_axis_length_m: 467    # 無菌圈南緣 z=+32 至遠北菌毯帶 z=-435
+    plaza_radius_m: 32
+    north_fumigation_gate:
+      south_z: -30.5
+      north_z: -41.5
+      half_width_m: 3.6
+    culture_vat:
+      x: 13.4
+      z: -10.5
+      interact_radius_m: 2.5
+    glow_mat_belt:
+      min_z: -435
+      half_width_m: 58
+    excavation_main:
+      x_range: [29, 57]
+      z_range: [-424, -381]
+    excavation_west:
+      x_range: [-54, -30]
+      z_range: [-264, -230]
+
+  teleport_circle:   # 對齊 floor005-common.js TELEPORT_CIRCLE_SPEC
+    interact_radius_m: 4.0
+    cooldown_sec: 1.0
+    overworld: { x: 48.0, z: -417.0 }
+    overworld_return: { x: 46.8, z: -414.2 }
+    maze: { x: 500.0, z: -53.2 }
+    maze_arrival: { x: 500.0, z: -56.5 }
+
+  labyrinth_space:   # 對齊 floor005-common.js MAZE_SPEC / MAZE_GRID_SPEC
+    x_threshold: 300
+    entry_room:
+      center_x: 500
+      center_z: -60
+      half_width_m: 8
+      half_depth_m: 8
+    grid:
+      cols: 7
+      rows: 16
+      pitch_m: 7.5
+      wall_thickness_m: 1.5
+      corridor_width_m: 6.0
+      wall_height_m: 6.2
+      origin_x: 477.5          # col 0 中心（col 3 = 500.0）
+      origin_z: -72.5          # row 0 中心
+      row15_center_z: -185.0   # row 15 中心
+    main_path:
+      cells: 32
+      length_m: 240
+      landmark_tiers_zh: ["青", "藍", "紫", "緋", "琥珀"]
+
+  boss_room:         # 對齊 floor005-common.js BOSS_ROOM_SPEC
+    x_range: [483, 517]
+    z_range: [-227, -197]
+    size_m: [34, 30]
+    membrane_door_z: -195.0
+    rear_alcove:
+      x_range: [494, 506]
+      z_range: [-235, -227]
+      size_m: [12, 8]
+
+  route_metrics:
+    spawn_to_boss_alcove_m: 785.1    # v0.6 實測總路程（無菌圈出生點 → 傳送陣 → 迷宮主路 → Boss 房 → 後方龕室）

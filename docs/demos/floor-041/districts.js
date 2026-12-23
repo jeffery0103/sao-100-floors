@@ -1,6 +1,7 @@
 import { springBasins } from './assets/springs.js'
 import { pools, ridgeHeight } from './valley.js'
 import { cafeX } from './plaza.js'
+import { cloth } from './assets/wind.js'
 import { streetLamp } from './assets/street/lamp.js'
 // West shore. Sunset Lane runs downhill from the orchard, passes the café
 // approach and follows the cove to the fishing quay. All distances in metres.
@@ -403,7 +404,7 @@ export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, 
       const [u, v, w] = point(i * 0.82)
       const len = 0.59 + 0.24 * cos(i * 3 + z), angle = 0
       const col = [0x5898ac, chalk, 0xf5b983, chalk, 0x719bc4][i + 2]
-      box(col, u, v - len / 2, w, 0.66, len, 0.022, 0, angle, i * 0.103)
+      obj(cloth, col, u, v, w, 0.66, len, 0.66, 0, angle, i * 0.103)
       for (const s of [-1, 1]) box(oak, ...point(i * 0.82 + s * 0.26), 0.037, 0.116, 0.044, 0, angle)
     }
   }

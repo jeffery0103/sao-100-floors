@@ -150,9 +150,9 @@ async function loadLayout() {
     const start = end-new DataView(data).getUint32(end,true)
     const plan = JSON.parse(new TextDecoder().decode(new Uint8Array(data,start,end-start)))
     if (!plan.blocks.length || plan.blocks.some(count=>!Number.isInteger(count) || count<=0 || count%4)) throw Error('Invalid facade')
-    if (start !== 3*(481*481+11*plan.blocks.reduce((a,b)=>a+b))) throw Error('Invalid buffer size')
-    const read = columns(new Uint8Array(data,0,start)), heights = new Float32Array(481*481)
-    read(heights,0,1,heights.length,1024)
+    if (start !== 3*(2*481*481+11*plan.blocks.reduce((a,b)=>a+b))) throw Error('Invalid buffer size')
+    const read = columns(new Uint8Array(data,0,start)), heights = new Float32Array(481*481), roadbed = heights.slice()
+    for (const grid of [heights,roadbed]) read(grid,0,1,grid.length,1024)
     // Position, colour, UV and normal follow each other inside a block.
     plan.blocks = plan.blocks.map(count=>{
       const block = new Float32Array(count*11)
@@ -166,7 +166,7 @@ async function loadLayout() {
     if (!plan.parcels?.length || !Number.isInteger(plan.seed)) throw Error('Invalid layout')
     report.decodeElapsed = Math.round(performance.now()-startDecode)
     report.prebuilt = true
-    return {...plan,heights}
+    return {...plan,heights,roadbed}
   } catch (error) {
     console.warn('Using procedural districts',error)
     return null

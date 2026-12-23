@@ -7,6 +7,8 @@ const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position
 export class Post {
   constructor(renderer, { threshold = 2.4, strength = 0.9 } = {}) {
     this.r = renderer; this.enabled = true;
+    // three.js 每次 render 會在畫完陰影後把計數歸零；改成由 render() 每幀歸零一次，統計才是整幀（陰影＋場景＋後製）
+    renderer.info.autoReset = false; this.stats = { calls: 0, triangles: 0 };
     const hf = { type: T.HalfFloatType, depthBuffer: false };
     this.scene = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
     this.a = new T.WebGLRenderTarget(2, 2, hf); this.b = new T.WebGLRenderTarget(2, 2, hf);
@@ -56,12 +58,16 @@ export class Post {
   }
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.cam); }
   render(scene, camera) {
+    this.r.info.reset();
+    this.draw(scene, camera);
+    const { calls, triangles } = this.r.info.render;
+    this.stats = { calls, triangles };
+  }
+  draw(scene, camera) {
     const r = this.r;
     if (!this.enabled) { r.setRenderTarget(null); r.render(scene, camera); return; }
     const tm = r.toneMapping; r.toneMapping = T.NoToneMapping;
     r.setRenderTarget(this.scene); r.render(scene, camera);
-    // 渲染統計只算場景本身（後製四次全螢幕片不計）
-    const calls = r.info.render.calls, tris = r.info.render.triangles;
     this.bright.uniforms.src.value = this.scene.texture; this.pass(this.bright, this.a);
     const w = this.a.width, h = this.a.height;
     for (let i = 0; i < 2; i++) {
@@ -70,6 +76,5 @@ export class Post {
     }
     this.pass(this.comp, null);
     r.toneMapping = tm;
-    this.stats = { calls, triangles: tris };
   }
 }

@@ -19,6 +19,14 @@ export function plantSprays(T,texture,rnd) {
         c.bezierCurveTo(-w, -h * 0.55, -w * 0.36, -h * 0.68, 0, -h)
         c.bezierCurveTo(w * 0.7, -h * 0.66, w * 0.87, -h * 0.45, 0, 0)
         c.fill()
+        c.clip()
+        const fold=c.createLinearGradient(-w*.6,0,w*.6,0)
+        fold.addColorStop(0,'rgba(255,249,203,.16)')
+        fold.addColorStop(.48,'rgba(255,251,220,.04)')
+        fold.addColorStop(.52,'rgba(43,39,23,.21)')
+        fold.addColorStop(1,'rgba(43,39,23,.04)')
+        c.fillStyle=fold
+        c.fillRect(-w,-h,2*w,h)
         c.restore()
       }
       const dots = []

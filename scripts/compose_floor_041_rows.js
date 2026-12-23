@@ -8,9 +8,11 @@ const oval = (x, z, u, v) => (a, b) => ((a - x) / u) ** 2 + ((b - z) / v) ** 2 <
 // Keep the round squares painted by courtyards.js open: x, z, radius.
 const squares = [[162, 33, 14.6], [204, 49, 9.7]]
 const zones = [
-  {inside: (x, z) => x > -62 && x < 74 && z < -55 && z > -168, row: 4, alley: 2.5},
-  {inside: oval(-142, 8, 92, 57), row: 4, alley: 2.6, landmarks: true},
-  {inside: (x, z) => z > -50 && oval(158, 6, 80, 64)(x, z), row: 4, alley: 2.6, landmarks: true},
+  {name: 'hill', inside: (x, z) => x > -62 && x < 74 && z < -55 && z > -168, row: 4, alley: 2.5},
+  {name: 'west', inside: oval(-142, 8, 92, 57), row: 4, alley: 2.6, landmarks: true},
+  {name: 'east', inside: (x, z) => z > -50 && oval(158, 6, 80, 64)(x, z), row: 4, alley: 2.6, landmarks: true},
+  // Fishing hamlets on the southern islands. Shorter rows leave the greens open.
+  {name: 'islands', inside: (x, z) => x > -132 && x < 68 && z > 76 && z < 230, row: 1, alley: 24, landmarks: true},
 ]
 
 // Curve lookups dominate the search, so sample every centre line once at 5 cm.
@@ -31,7 +33,9 @@ function trace(d) {
 // Compare a few seeded arrangements. Prefer shared walls over isolated houses.
 export function composeRows(context) {
   let {boxes} = context
-  for (const zone of zones) boxes = composeZone({...context, boxes, zone})
+  // Name a zone to leave every other district exactly as it stands.
+  const {only} = context
+  for (const zone of zones) if (only === 'all' || only === zone.name) boxes = composeZone({...context, boxes, zone})
   return boxes
 }
 

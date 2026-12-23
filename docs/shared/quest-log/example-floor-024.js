@@ -1,5 +1,5 @@
 // 範例資料：第 24 層任務板委託「鞋帶綁好再走」。
-// 原創補完：委託內容取自 floors/floor-024/quests/main-story.md 第三段任務板，步驟拆分與獎勵 ID 為示範用。
+// 原創補完：委託內容取自 floors/floor-024/main-story.md 第三段任務板，步驟拆分與獎勵 ID 為示範用。
 export const floor024Quests = [
   {
     floor: 24, id: 'board-shoelace', title: '鞋帶綁好再走', origin: 'original-supplement',

@@ -1,3 +1,5 @@
+import {workshop} from './assets/materials/workshop.js'
+import {catchLamps} from './assets/materials/evening.js'
 import { isLamp } from './assets/materials/palette.js'
 import {residenceRelief,reliefMaterial} from './assets/architecture/residence.js'
 import {lampParts} from './assets/street/lamp.js'
@@ -72,7 +74,7 @@ function lamp(level) {
   return g
 }
 
-export function createDetail(scene) {
+export function createDetail(scene,dusk) {
   const relief=reliefMaterial()
   const groups=[], pools=new Map(), last=new T.Vector3(Infinity,0,0)
   const rocks=Array.from({length:4},(_,seed)=>[0,1,2,3].map(i=>boulder(i,seed)))
@@ -86,6 +88,11 @@ export function createDetail(scene) {
       float roughnessFactor=mix(.85,.23,wet);
       diffuseColor.rgb*=1.-.44*wet;
     `)
+    workshop(sh,'craft=position;',`
+      float grain=sampleCraft((craft.xz+craft.y*vec2(.63,.84))*1.6,7.);
+      diffuseColor.rgb*=1.+strength*.68*grain;
+      bump=grain*.002;
+    `)
   }
   const iron=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35})
   iron.onBeforeCompile=sh=>{
@@ -93,7 +100,17 @@ export function createDetail(scene) {
       '#include <begin_vertex>\n lampLit=lit;')
     sh.fragmentShader='varying float lampLit;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
       'totalEmissiveRadiance+=smoothstep(.73,.97,lampLit)*vColor.rgb*.8;')
+    workshop(sh,'craft=position;',`
+      float gold=step(vColor.b,vColor.r);
+      float grain=sampleCraft((craft.xy+craft.z*vec2(.63,.84))*3.,gold);
+      float glass=smoothstep(.73,.97,lampLit);
+      diffuseColor.rgb*=1.+strength*.73*grain*(1.-glass);
+      metalnessFactor=mix(metalnessFactor,gold*.92*(1.-glass),strength);
+      roughnessFactor=mix(roughnessFactor,.43-.11*gold-.22*grain,strength);
+      bump=grain*.0006*(1.-glass);
+    `)
   }
+  if(dusk) for(const mat of [stone,iron]) catchLamps(mat,dusk,.9)
   function group(kind,x,y,z){
     last.x=Infinity
     const item={kind,center:new T.Vector3(x,y,z),level:-1,parts:[],used:[0,0,0,0]}
@@ -151,7 +168,7 @@ export function createDetail(scene) {
       if(!pools.has(g)) pools.set(g,{g,mat,list:[],dirty:new Set()})
       return pools.get(g)
     })
-    item.parts.push({levels,matrix,color})
+    item.parts.push({levels,matrix,color,pool:null})
   }
   const dowel=new T.CylinderGeometry(1,1,1,6,1,true)
   function trim(house,g,box,material,matrix,color){
@@ -176,11 +193,13 @@ export function createDetail(scene) {
   function place(pool,slot,piece){
     pool.list[slot]=piece
     piece.slot=slot
+    piece.pool=pool
     pool.dirty.add(slot)
   }
   function drop(pool,piece){
     const end=pool.list.pop()
     if(end!==piece) place(pool,piece.slot,end)
+    piece.pool=null
   }
   function update(camera,forced){
     if(last.distanceToSquared(camera.position)<.25) return
@@ -199,8 +218,9 @@ export function createDetail(scene) {
       if(item.relief) item.relief.visible=item.level===0
       if(item.refresh && (i===3 || item.level===3)) blocks.add(item.refresh)
       for(const piece of item.parts){
-        const prev=piece.levels[i], next=piece.levels[item.level]
-        if(!item.pending && prev===next) continue
+        // Loading can add a part after its house has a level. Only a placed piece has a pool to leave.
+        const prev=piece.pool, next=piece.levels[item.level]
+        if(prev===next) continue
         if(prev){drop(prev,piece);changed.add(prev)}
         if(next){place(next,next.list.length,piece);changed.add(next)}
       }

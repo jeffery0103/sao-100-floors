@@ -14,10 +14,32 @@ export const species = {
   cypress: ['柏樹', 'Cypress', [0x123f37, 0x286340, 0x67a551]],
 }
 
+// Shrubs share the leaf cutout and the levels of the trees. They are modelled
+// around the height of a crown, because the material shades from there.
+export const shrubs = {
+  shrub: [0x2c5f34, 0x5a9440, 0xa9c553],
+  oleander: [0x2c5f3c, 0x568c44, 0x9fbf5a, 0xf0668f],
+  broom: [0x3d6b33, 0x7a9a3c, 0xb9c04a, 0xf3c93a],
+  hydrangea: [0x255a45, 0x47864c, 0x8fb866, 0x7f8fe0],
+}
+export const shrubBase = 1.72
+function shrubSkeleton(form) {
+  const buds = []
+  for (const [count, reach, y, size] of [[form ? 7 : 6, .95, 2.12, .66], [form ? 3 : 4, .5, 2.72, .62], [1, .06, 3.02 + .2 * form, .5]])
+    for (let i = 0; i < count; i++) {
+      const a = i * 6.283 / count + y * 2 + form
+      const r = reach * (1 + .16 * sin(a * 3 + form))
+      buds.push({q: new V(r * cos(a), y + .12 * sin(a * 2.3), r * sin(a)), a, size, height: size * .8})
+    }
+  return buds
+}
+
 // Bake one indexed mesh per form and level, including the branches and fruit.
 export function treeGeometry(kind, form, lod) {
   const conifer = kind === 'cypress'
-  const palette = species[kind][2].map(c => new T.Color(c))
+  const shrub = shrubs[kind]
+  const palette = (shrub ?? species[kind][2]).map(c => new T.Color(c))
+  const greens = palette, shades = [palette[1], palette[3], palette[3]?.clone().lerp(new T.Color(0xffffff), .35)]
   const xyz = [], colors = [], uv = [], indices = []
   function vertex(p, color, u = 0.03, v = 0.97) {
     xyz.push(p.x,p.y,p.z)
@@ -56,7 +78,8 @@ export function treeGeometry(kind, form, lod) {
       }
     }
   }
-  function spray(center, a, size, tall, tilt, light) {
+  function spray(center, a, size, tall, tilt, light, bloom) {
+    const palette = bloom ? shades : greens
     const i = xyz.length / 3
     if(lod===0){
       // A bent twig with two angled fans of leaves, curving away from the fork.
@@ -87,13 +110,13 @@ export function treeGeometry(kind, form, lod) {
       indices.push(i,i+1,i+4,i+1,i+3,i+4,i+3,i+2,i+4,i+2,i,i+4)
     } else indices.push(i,i+1,i+2,i+2,i+1,i+3)
   }
-  const buds = skeleton(kind,form,lod,lod===3 ? ()=>{} : branch)
-  if(lod===3) branch(new V(),new V(0,conifer?4:3,0),.20)
+  const buds = shrub ? shrubSkeleton(form%2) : skeleton(kind,form,lod,lod===3 ? ()=>{} : branch)
+  if(lod===3 && !shrub) branch(new V(),new V(0,conifer?4:3,0),.20)
   let fruits=0
   for(const [i,{q,a,size,height,secondary,terminal}] of buds.entries()) {
     if(lod===3) continue
     const light=.13+.58*Math.min(1,(q.y-1)/4)
-    const count=conifer ? [9,3,2][lod] : kind==='lemon' ? [9,5,2][lod] : [19,7,2][lod]
+    const count=shrub ? [8,4,2][lod] : conifer ? [9,3,2][lod] : kind==='lemon' ? [9,5,2][lod] : [19,7,2][lod]
     for(let j=0;j<count;j++) {
       const t=a+j*2.39996+i*.43
       const pos=q.clone()
@@ -101,10 +124,10 @@ export function treeGeometry(kind, form, lod) {
       const spread=Math.sqrt(1-v*v)*(lod===0?.54:lod===1?.45:.21)
       const radius=spread*size*(.92+.19*cos(i+t*4))
       pos.add(new V(-radius*sin(t),v*height*(lod===0?.49:.42),radius*cos(t)))
-      const scale=(lod===0?(conifer?.71:kind==='lemon'?.61:.49):lod===1?.78:1.2)*(1+.19*sin(t*3.2))
+      const scale=shrub ? [.62,.8,1.15][lod]*(1+.19*sin(t*3.2)) : (lod===0?(conifer?.71:kind==='lemon'?.61:.49):lod===1?.78:1.2)*(1+.19*sin(t*3.2))
       const tilt=conifer?.31+.22*sin(t):.56*cos(t*4)+.24*v
-      spray(pos,t,size*scale,height*scale*1.15,tilt,light+.21*v+.09*cos(t))
-      if(!lod && !conifer && kind!=='lemon'){
+      spray(pos,t,size*scale,height*scale*1.15,tilt,light+.21*v+.09*cos(t),shades[1] && v>-.3 && (i+j)%(lod===2?2:3)<1)
+      if(!lod && !conifer && !shrub && kind!=='lemon'){
         // Folded leaves project past the textured interior, in all directions.
         const axis=new V(-sin(t),.42*v,cos(t)).normalize()
         const side=new V(cos(t),.3*sin(t),sin(t)).normalize()
@@ -153,9 +176,10 @@ export function treeGeometry(kind, form, lod) {
   if(lod===3){
     // Reuse the same branch endpoints so the crown retains its spread.
     const tips=buds.filter(b=>!b.secondary)
-    for(let i=0;i<17;i++){
-      const {q,a,size,height}=tips[Math.floor(i*tips.length/17)]
-      spray(q,a+i*2.4,size*1.48,height*1.44,.47*sin(i),.21+.12*q.y)
+    const last=shrub ? 6 : 17
+    for(let i=0;i<last;i++){
+      const {q,a,size,height}=tips[Math.floor(i*tips.length/last)]
+      spray(q,a+i*2.4,size*1.48,height*1.44,.47*sin(i),.21+.12*q.y,shades[1] && i%3===1)
     }
   }
   const g = new T.BufferGeometry()

@@ -4,6 +4,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { NODES, heightAt, rng } from './data.js';
 import { Kit } from './kit.js';
+import { mergeMeshes } from './static-batch.js';
 import { GATE_ITEMS, GATE_REANCHOR } from './grotto-gate-data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 
@@ -178,14 +179,22 @@ export function buildGrottoCliffs(scene, kit, lowSpec, collider, gate) {
       collider.addBox(x + c * lx + sn * lz, y + sn * lx - c * lz, (b.max.x - b.min.x) / 2 * sc, (b.max.z - b.min.z) / 2 * sc, ry, 'cliff');
     }
   }
+  const built = [];
   for (const [grp, { k, ms }] of groups) for (const { geo, mat } of k.subs) {
     const im = new T.InstancedMesh(geo, mat, ms.length);
     ms.forEach((m, i) => im.setMatrixAt(i, m));
     im.computeBoundingSphere(); im.name = `gate-${grp}`;
     im.receiveShadow = true; im.castShadow = !lowSpec && !mat.transparent && /@near/.test(grp) && /Strata[ABC]|Lamp/.test(grp);
-    scene.add(im); meshes.push(im);
+    built.push(im);
   }
-  return { meshes, water: meshes.filter((m) => m.material.userData.scroll) };
+  // 桌機：門前近中景件同材質合成一個網格；水面半透明，仍各自繪製以保留前後順序
+  const casters = [], one = lowSpec ? new Map() : mergeMeshes(built.filter((m) => /@(near|mid)/.test(m.name) && !m.material.transparent), 'gate-merged@near');
+  for (const im of built) {
+    if (!one.has(im)) { scene.add(im); meshes.push(im); }
+    if (im.castShadow) casters.push([im, one.get(im) || im]);
+  }
+  for (const m of new Set(one.values())) { scene.add(m); meshes.push(m); }
+  return { meshes, casters, water: meshes.filter((m) => m.material.userData.scroll) };
 }
 
 // ── 幻燈湖對岸：低矮層岩崖一列（面向湖畔試玩鏡頭，距離約 230 公尺） ──

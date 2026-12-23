@@ -16,6 +16,7 @@ import * as T from './three.module.min.js'
 import { buildCoast } from './scenery.js'
 import { buildDistricts, districtClearing, gradeHill, clearRock } from './districts.js'
 import { joinSmall } from './cells.js'
+import { blow, bunting } from './assets/wind.js'
 
 // Shared geometry factory for the interactive scene and the offline baker.
 // It never starts a renderer, attaches controls or downloads a saved layout.
@@ -49,7 +50,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
   }
   // Offline layout and voxel builds keep the original geometry sinks.
   const twilight = { value: 0 }
-  const detail=cityLight ? createDetail(scene) : null
+  const detail=cityLight ? createDetail(scene, twilight) : null
   obj.detail=detail
   const box = (...a) => obj(cube, ...a),
     ball = (...a) => obj(sphere, ...a),
@@ -169,8 +170,10 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
       uniforms: { cumulus: { value: summerClouds() }, n: { value: noiseField }, t: { value: 0 } },
       side: T.BackSide,
       depthWrite: false,
+      // The sky stays at the far end of the depth range, or the mirrored view
+      // of reflections.js would cut off its lower rim.
       vertexShader:
-        'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
       fragmentShader: `varying vec3 v;uniform sampler2D n,cumulus;uniform float t;
    float noise(vec2 p){return dot(texture2D(n,p).rgb,vec3(1.25,.88,.56))-1.344;}
    float cloud(vec2 p){return noise(p)*.28+noise(p*.244)*.8+noise(p*.060)*1.6;}
@@ -332,13 +335,17 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
       mat.onBeforeCompile = (sh) => {
         foliageLight(sh,false)
         sh.uniforms.season = twilight
-        sh.uniforms.clock = seaTime
+        blow(sh)
         sh.vertexShader =
-          'uniform float clock;\n' +
           sh.vertexShader.replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
-      transformed.x+=sin(clock*1.38+instanceMatrix[3].x+position.y*4.)*.009*(.63+position.y);
+      {
+        vec3 home=instanceMatrix[3].xyz;
+        float own=home.x*2.3+home.z*3.1+home.y, lift=.63+position.y;
+        float push=(.05*gustAt(home.xz)+.03*sin(windClock*1.7+own+position.x*3.))*lift*lift;
+        transformed+=windIn(instanceMatrix,vec3(windWay.x,.25*sin(windClock*2.9+own+position.x*6.),windWay.y)*push);
+      }
      `,
           )
         sh.fragmentShader =
@@ -393,7 +400,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     rod: (a, b, ...args) => rod(pointWest(a), pointWest(b), ...args),
   })
   await stage('renderer and textures')
-  const trees = forest(scene)
+  const trees = forest(scene, twilight)
   function tree(x,y,z,s) {
     trees.plant('lemon',x,y,z,s)
     // Preserve the layout seed consumed by the former seven boughs and eleven fruits.
@@ -655,9 +662,6 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     }
   }
   // Harbour banners, lantern chains and bougainvillea frame each approach.
-  const flagGeo = new T.BufferGeometry()
-  flagGeo.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, -1, 0.21], 3))
-  flagGeo.computeVertexNormals()
   function fiesta(a, b, dip, count) {
     swags(a, b, dip, count, false)
     for (let i = 0; i < count; i++) {
@@ -671,7 +675,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
         cyl(x, y - 0.66, z, 0.051, 0.07, gold)
       } else
         obj(
-          flagGeo,
+          bunting,
           [0x287d99, cream, 0xdd643b, 0xe9ae32, 0x23578b, cream][i % 6],
           x,
           y,
@@ -1031,9 +1035,10 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     cone,
     twilight,
     texture,
-    clearRock,
+    // The last boulders of the east bluff would lie across the road that ends there.
+    clearRock: (x, z, r) => clearRock(x, z, r) || Math.hypot(x - 73.5, z + 15.6) < 3,
   })
-  const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField })
+  const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField, cityLight })
   // The west shore districts replace the thicket on their own ground, then build over it.
   for (const [kind, list] of garden) garden.set(kind, list.filter((m) => {
     const e = m.elements
@@ -1047,6 +1052,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
     clock: seaTime, noiseField, twilight, cityLight,
   })
+  coast.kit.chimneys.splice(0, Infinity, ...coast.kit.chimneys.filter(p => !districtClearing(...p)))
   await stage('near districts')
 
   Object.assign(reflections.surfaces, { water, ground, disk })
@@ -1057,6 +1063,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
       clock: seaTime, twilight, noise: noiseField,
     })
     water.material.uniforms.islands.value = extension.texture
+    reflectedDetails.push(...extension.details)
     return extension
   }
 

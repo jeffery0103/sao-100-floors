@@ -39,7 +39,21 @@ export function moonTower({T,scene,x,z,yaw,cityLight,twilight,clock}) {
   for (let j=0; j<3; j++) {
     const y = foot+j*storey, crown = y+storey
     const r0 = radius(y), r1 = radius(crown)
-    turn(marble,0,0,0,[[r0,y],[r1,crown]],128)
+    // Recessed mortar behind staggered courses of individually cut limestone.
+    turn(0x907966,0,0,0,[[r0,y],[r1,crown]],128)
+    const shades=[0xbba485,0xe5d0ac,0xe6dac1,0xcab395,0xf1e3c9,0xd4bea0]
+    const count=24-4*j
+    for(let row=0;row<11;row++) for(let k=0;k<count;k++){
+      const seed=Math.sin(k*37+row*67+j*27)
+      const angle=(k+.5*(row%2))*tau/count
+      const face=(t,dy,inset)=>{
+        const h=y+(row+dy)*storey/11
+        return on(angle+(.016+.968*t)*tau/count,h,radius(h)+.048+.018*seed-inset)
+      }
+      tower.loft(row===0?0x978469:shades[Math.floor((seed+1)*2.99)],
+        [[.018,.032],[.079,0],[.921,0],[.982,.032]].map(([dy,d])=>
+          [0,.5,1].map(t=>face(t,dy,d))))
+    }
     if (j) turn(gold,0,0,0,[[r0+.02,y+.2],[r0+.09,y+.24],[r0+.09,y+.3],[r0,y+.34]],120)
     // Eight tall windows, one for each phase of the moon.
     for (let k=0; k<8; k++) {
@@ -322,7 +336,9 @@ export function boulders({T,scene,cityLight,twilight}) {
     for (let i=0; i<position.count; i++) {
       v.fromBufferAttribute(position,i)
       for (const [n,d] of cuts) { const over=v.dot(n)-d; if (over>0) v.addScaledVector(n,-over) }
-      position.setXYZ(i,v.x,v.y,v.z)
+      const crack=Math.sin(8*v.x+5*v.z+2*v.y)
+      v.multiplyScalar(.97+.12*crack+.06*Math.sin(v.z*13-v.y*7))
+      position.setXYZ(i,v.x+.19*v.y,v.y,v.z)
     }
     g.computeVertexNormals()
     return g
@@ -330,7 +346,8 @@ export function boulders({T,scene,cityLight,twilight}) {
   return {
     rock(col,x,y,z,w,h,d,yaw,k) {
       const g = shapes[k%7].clone().scale(w,h,d)
-      part.piece(col,g,x,y,z,0,1,yaw)
+      const wet=new T.Color(col).lerp(new T.Color(0x413d36),.58)
+      part.piece(wet.getHex(),g,x,y,z,0,1,yaw)
     },
     finish: () => part.finish(),
   }

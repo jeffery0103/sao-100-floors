@@ -55,6 +55,7 @@ export function facadeKit({ scene, paint, box, obj }) {
     if(pending.length) obj.detail.facades(g,pending)
     pending=[]
     quads=0
+    g.userData.structure='wall'
     g.computeBoundingSphere()
     const group = new T.Mesh(g, paint)
     group.receiveShadow = group.castShadow = true

@@ -48,7 +48,7 @@ human_curator: "@olivervvvv"
 
 ### 第三幕：水道裡數梯子
 
-1. 水位 low 時，從 vp6 觀魚亭讀出孤石鋼柱隱藏水道的入口（見 `design-spec.yaml` `risk_reward_routes`）。
+1. 水位 low 時，從 vp6 照影亭讀出孤石鋼柱隱藏水道的入口（見 `design-spec.yaml` `risk_reward_routes`）。
 2. 水道每 40 m 有一座通往竹徑的爬梯。刻痕的讀法：**一道長痕 = 一座梯子，一道短痕 = 半段（20 m）**。從入口數到第五座梯子，再往前 20 m（距入口 220 m），右側壁上有一塊鬆動的砌石。
 3. 砌石後是一只蠟封陶罐，罐裡用油布包著**白無衣的造園手稿**。取出手稿即觸發路線事件 `route_f046_steel_pillar_channel_sketch_found`，寫入 `flag_f046_builders_sketch_found`（解鎖第八觀景點；Boss 戰漣漪遮蔽 3 秒 → 1.5 秒）。
 4. 時間壓力：守舊規世界裡，水道只在 120 分鐘 low 時段內可進，收水前 10 分鐘閘房掛鈴響、苔線開始滲水；來不及就從最近的爬梯撤到竹徑，不致死。

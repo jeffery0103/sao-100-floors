@@ -276,7 +276,7 @@ def skin(f, look):
         out = mix(out, rgb(look["blush"]), np.clip(.22 * knuckles, 0, 1))
         nails = sum(ease(.0062, .0048, length((q[:, :2] - t[:2] - [.015, 0]) * [.8, 1.25])) for t in tips[:-1])
         return mix(out, mix(base, np.ones(3), .35), .6 * np.clip(nails, 0, 1))
-    part(("body", "hand"), [lambda q: np.abs(q[:, 0]) - show["arm"]], f.rect(230, 92, hand_paint, .0),
+    part(("body",) if show.get("gloves") else ("body", "hand"), [lambda q: np.abs(q[:, 0]) - show["arm"]], f.rect(230, 92, hand_paint, .0),
          lambda q, p: fit(np.c_[np.abs(q[:, 0]), q[:, 1]]))
 
 
@@ -303,8 +303,12 @@ def eyes(f, look):
             inside = mix(np.broadcast_to(deep, out.shape), light, np.clip(.48 - .62 * z, 0, 1) * ease(.95, .6, r))
             inside = mix(inside, light * 1.12 + .05, .8 * np.exp(-((np.hypot(x, z + .20) - .55) / .13) ** 2) * ease(-.05, -.45, z))
             inside = mix(inside, deep * .42, ease(.80, .94, r))
+            if look.get("iris_art"):
+                # A painted iris; its own pupil stays.
+                inside = look["iris_art"](.5 + .47 * x * 1.08, .5 + .47 * z)
             out = mix(out, inside, k)
-            out = mix(out, deep * .22, disc(.42, 0, .02))
+            if not look.get("iris_art"):
+                out = mix(out, deep * .22, disc(.42, 0, .02))
             # The upper lid throws a clear shadow.
             lid = ((s.q[:, 2] - middle[1]) / half[1]) - (.62 - .42 * ((s.q[:, 0] - middle[0]) / half[0]) ** 2)
             out = mix(out, out * [.62, .58, .70], .85 * ease(-.10, .10, lid))
@@ -381,6 +385,8 @@ def hair_base(f, look, offset=.005, below=99, knot=None):
 
 def hair_rect(f, tone):
     halo = (f.body.heart, tone["halo"]) if "halo" in tone else None
+    if "art" in tone:
+        return f.rect(200, 300, tone["art"], .5)
     return f.rect(120, 220, strands(tone["dark"], tone["mid"], tone["light"], halo=halo), .55)
 
 

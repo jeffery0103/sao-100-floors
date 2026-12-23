@@ -22,7 +22,8 @@ export function reliefMaterial(){
       vec2 p=surfacePoint.xz+surfacePoint.y*vec2(.63,-.91);
       float speck=grain(p*98.)*(1.-smoothstep(.003,.025,length(fwidth(p))));
       float wear=grain(p*5.)+.6*grain(p*23.);
-      diffuseColor.rgb*=1.+.32*speck+.24*wear;
+      float rain=grain(p*vec2(16.,1.7));
+      diffuseColor.rgb*=1.+.32*speck+.24*wear+.10*rain;
       float roughnessFactor=clamp(.74+.23*wear+.18*speck,.4,.98);
     `)
   }
@@ -31,9 +32,12 @@ export function reliefMaterial(){
 
 // One mesh per nearby building. Work in metres, independent of atlas UVs.
 export function residenceRelief({roofShape,windows},budget){
-  const xyz=[],rgb=[]
+  const xyz=[],rgb=[],islands=[]
   function quad(a,b,c,d,color,shade=1){
     if(xyz.length/9+2>budget) return
+    const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
+    const w=length(a,b),h=length(a,d)
+    if(w*h>.012) islands.push({first:xyz.length/3,w,h})
     for(const v of [a,b,c,a,c,d]){
       xyz.push(...v)
       rgb.push(color.r*shade,color.g*shade,color.b*shade)
@@ -46,7 +50,7 @@ export function residenceRelief({roofShape,windows},budget){
     // the previous row with a dark, exposed front lip.
     // Fit complete courses on larger houses before adding the window trim.
     const area=2*((r+ridge)*Math.hypot(l,peak-.1)+l*Math.hypot(r-ridge,peak-.1))
-    const spacing=Math.max(1,Math.sqrt(area*145/Math.max(1,budget*.71)))
+    const spacing=Math.max(1,Math.sqrt(area*145/Math.max(1,budget*.55)))
     for(const side of [1,-1]) for(const end of [false,true]){
       if(end && r-ridge<.01) continue // Connected houses have plain gables.
       const width=end?l:r, run=end?r-ridge:l, top=end?0:ridge
@@ -65,17 +69,41 @@ export function residenceRelief({roofShape,windows},budget){
           let a,b,d
           for(let k=0;k<=3;k++){
             const u=x+step*k/3
-            const lift=[0,.061,.049,0][k]
+            const lift=[0,.061,.049,0][k]*(1+.19*seed)
             const lo=Math.max(-bound,Math.min(bound,u))
             const hi=Math.max(-narrow,Math.min(narrow,u))
-            const A=pt(lo,v,.055+lift+.006*seed), B=pt(hi,next,.015+lift)
-            const D=pt(lo,v,.005+lift)
+            const edge=v-(.028+.021*seed)/rows
+            const A=pt(lo,edge,.055+lift+.012*seed), B=pt(hi,next,.015+lift)
+            const D=pt(lo,edge,.005+lift)
             if(k){
               quad(a,A,B,b,clay,tone)
               quad(d,D,A,a,clay,tone*.53)
             }
             a=A;b=B;d=D
           }
+        }
+      }
+    }
+  }
+  // Quoins interlock at alternating lengths. They only consume the
+  // near-house triangle budget and never extend onto a shared party wall.
+  if(roofShape && roofShape.ridge<roofShape.r-.01){
+    const {r,l,h,p}=roofShape
+    const stone=new T.Color(0xd5b897)
+    const rows=Math.ceil(h/.345), course=h/rows
+    for(let j=0;j<rows && xyz.length/9+48<budget;j++){
+      for(const sx of [-1,1]) for(const sz of [-1,1]){
+        const key=j*13.33+sx*5+sz*9, projection=.048+.017*Math.sin(key)
+        const corner=(x,y,z)=>p(sx*(r-.32+projection-x),y,sz*(l-.33+projection-z))
+        const v=j*course+.012,t=(j+1)*course-.007
+        const a=corner(0,v,0),b=corner(0,t,0)
+        for(const end of [0,1]){
+          const len=((j+end)%2?.26:.49)+.038*Math.sin(key+end)
+          const u=end?0:len,w=end?len:0
+          const c=corner(u,v,w),d=corner(u,t,w)
+          quad(a,b,d,c,stone,.87+.12*Math.cos(key))
+          quad(c,d,corner(u+.065,t,w+.065),corner(u+.065,v,w+.065),stone,.61)
+          quad(a,c,corner(u+.065,v,w+.065),corner(.065,v,.065),stone,.54)
         }
       }
     }
@@ -97,7 +125,7 @@ export function residenceRelief({roofShape,windows},budget){
       if(door) continue
       const off=u+s*.818, slat=new T.Color(tint)
       for(let i=0;i<14;i++){
-        const y=v+.12+i*(height-.22)/14
+        const y=v+.12+i*(height-.22)/14+.005*Math.sin(19*i+off)
         quad(pt(off-.17,y,.104),pt(off+.17,y,.104),pt(off+.17,y+.084,.055),pt(off-.17,y+.084,.055),slat,1.24)
       }
       for(const edge of [-1,1]) band(s*.818+edge*.17,v+.08,s*.818+edge*.17,v+height-.05,edge*.032,.105,slat)
@@ -111,6 +139,8 @@ export function residenceRelief({roofShape,windows},budget){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  g.userData.structure="relief"
+  g.userData.islands=islands
   g.computeVertexNormals()
   return g
 }

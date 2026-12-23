@@ -1,0 +1,364 @@
+{
+ "license": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+ "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K02 / K07 / K12 / K13 come from the F046 modular kit (built with Blender 4.5); bixi.glb (boss) is built by build_bixi.py v7 and uses no textures — see boss_model. Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
+ "assets": [
+  {
+   "id": "rough_wood",
+   "name": "Rough Wood",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rough_wood",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_wood (primary)",
+   "color_adjusted": true,
+   "adjustment": "warm tint x(1.14, 1.05, 0.93) toward warm grey-brown; v2: 40% of area blended with fine_grained_wood (colour-matched) through a tileable large-patch mask; mean #6A6257 -> #786650"
+  },
+  {
+   "id": "fine_grained_wood",
+   "name": "Fine Grained Wood",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/fine_grained_wood",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_wood (2nd variant, 40% patch blend)",
+   "color_adjusted": true,
+   "adjustment": "colour-matched to rough_wood, blended through large-patch mask"
+  },
+  {
+   "id": "rock_08",
+   "name": "Rock 08",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rock_08",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_stone (primary), M_stone_moss",
+   "color_adjusted": true,
+   "adjustment": "desaturated 65%, x1.08 brightness, tiny cool shift; v2: 45% blended with rock_surface (colour-matched) via large-patch mask; mean #8E7C65 -> #908A83"
+  },
+  {
+   "id": "rock_surface",
+   "name": "Rock Surface",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rock_surface",
+   "license": "CC0",
+   "author": "Amal Kumar (All)",
+   "authors_raw": {
+    "Amal Kumar": "All"
+   },
+   "used_for": "M_stone (2nd variant, 45% patch blend)",
+   "color_adjusted": true,
+   "adjustment": "colour-matched to rock_08"
+  },
+  {
+   "id": "mossy_rock",
+   "name": "Mossy Rock",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/mossy_rock",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_stone_moss (stone foot)",
+   "color_adjusted": true,
+   "adjustment": "M_stone blended with mossy_rock (crop 50%, sat +15%) below ~0.12-0.32 m plus a 35% grime darkening fading out at ~0.5 m; mask driven by UV v = height/1.5 m"
+  },
+  {
+   "id": "grey_roof_tiles",
+   "name": "Grey Roof Tiles",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/grey_roof_tiles",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_tile (primary)",
+   "color_adjusted": true,
+   "adjustment": "desaturated 85% (removes yellow lichen) and rescaled to mean #5A5C5E; v2: albedo modulated by low-pass luminance of grey_roof_tiles_02 (stain pattern) and a +/-8% patch mask; mean #615C4B -> #5A5C5E"
+  },
+  {
+   "id": "grey_roof_tiles_02",
+   "name": "Grey Roof Tiles 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/grey_roof_tiles_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_tile (stain pattern: low-pass luminance modulates albedo)",
+   "color_adjusted": true,
+   "adjustment": "luminance only, no hue taken"
+  },
+  {
+   "id": "white_plaster_02",
+   "name": "White Plaster 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/white_plaster_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_plaster, M_plaster_dirty (primary)",
+   "color_adjusted": true,
+   "adjustment": "desaturated 55%, brightened to mean #D4D0C7, per-channel clamp at #EBE7DF; v2: 40% blended with white_rough_plaster (colour-matched) via large-patch mask; mean #8E877A -> #D4D0C7"
+  },
+  {
+   "id": "white_rough_plaster",
+   "name": "White Rough Plaster",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/white_rough_plaster",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_plaster (2nd variant, 40% patch blend)",
+   "color_adjusted": true,
+   "adjustment": "colour-matched to white_plaster_02"
+  },
+  {
+   "id": "metal_plate_02",
+   "name": "Metal Plate 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_metal (K23 steel plates, K22 fittings, primary)",
+   "color_adjusted": true,
+   "adjustment": "metal_plate_02 desaturated 50%, x0.85; rust colour/roughness from rusty_metal_02 (desat 25%, x0.75) where its red-blue difference and a large-patch mask overlap; metallic = 0.9*(1-rust); mean #54493E -> #4E463B"
+  },
+  {
+   "id": "rusty_metal_02",
+   "name": "Rusty Metal 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rusty_metal_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_metal (rust colour/roughness blended by mask)",
+   "color_adjusted": true,
+   "adjustment": "desat 25%, x0.75"
+  },
+  {
+   "id": "sparse_grass",
+   "name": "Sparse Grass",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/sparse_grass",
+   "license": "CC0",
+   "author": "Amal Kumar (All)",
+   "authors_raw": {
+    "Amal Kumar": "All"
+   },
+   "used_for": "textures/grass_diff.webp, grass_nor.webp, grass_rough.webp — garden ground outside the platform, west mound (待晴亭土丘); outer-ground grass mix (ground.js, tinted greener in shader)",
+   "color_adjusted": true,
+   "adjustment": "tinted in material (color 0xb2b29c; outside-wall land 0x8f977f)"
+  },
+  {
+   "id": "bark_willow_02",
+   "name": "Bark Willow 02",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/bark_willow_02",
+   "license": "CC0",
+   "author": "Charlotte Baglioni (All)",
+   "authors_raw": {
+    "Charlotte Baglioni": "All"
+   },
+   "used_for": "K25 weeping willow bark",
+   "color_adjusted": true,
+   "adjustment": "per-vertex colour tint only"
+  },
+  {
+   "id": "pine_bark",
+   "name": "Pine Bark",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/pine_bark",
+   "license": "CC0",
+   "author": "Dimitrios Savva (All)",
+   "authors_raw": {
+    "Dimitrios Savva": "All"
+   },
+   "used_for": "K30 black pine bark",
+   "color_adjusted": true,
+   "adjustment": "per-vertex colour tint only (darkened)"
+  },
+  {
+   "id": "Bamboo001A",
+   "name": "Bamboo 001 A",
+   "type": "material",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/Bamboo001A",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K24 bamboo culm colour/normal/roughness",
+   "color_adjusted": true,
+   "adjustment": "vertex colour tint per culm (green/yellow-green variation)"
+  },
+  {
+   "id": "LeafSet013",
+   "name": "Leaf Set 013",
+   "type": "atlas",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet013",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K25 willow leaf card atlas (A_willow)",
+   "color_adjusted": true,
+   "adjustment": "recoloured to spring yellow-green, narrowed 0.8x, cut into sprites, strands self-drawn"
+  },
+  {
+   "id": "LeafSet020",
+   "name": "Leaf Set 020",
+   "type": "atlas",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet020",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K27 peach + K24 bamboo leaf cards",
+   "color_adjusted": true,
+   "adjustment": "recoloured; bamboo narrowed 0.62x; blossoms self-painted"
+  },
+  {
+   "id": "PineNeedles001",
+   "name": "Pine Needles 001",
+   "type": "atlas",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/PineNeedles001",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K30 black pine needle tufts (A_pine)",
+   "color_adjusted": true,
+   "adjustment": "recoloured dry brown -> dark green, composed into tufts"
+  },
+  {
+   "id": "large_floor_tiles_02",
+   "name": "Large Floor Tiles 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/large_floor_tiles_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "used_for": "textures/paving_*.webp: court paving (world.js), 3 m per tile sheet, world-space moss/colour weathering in shader",
+   "color_adjusted": true,
+   "adjustment": "resized/WebP-compressed only"
+  },
+  {
+   "id": "fine_grained_wood",
+   "name": "Fine Grained Wood",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/fine_grained_wood",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "textures/door_wood_diff.webp, door_wood_nor.webp, door_wood_rough.webp: Boss gate leaves and door frame of the wordless-hall court (court.js); also the six plain wooden lantern posts (world.js, tinted lighter #F2E6D2 multiplier)",
+   "color_adjusted": true,
+   "adjustment": "1K resize; albedo desaturated 40% and rescaled to weathered unpainted-wood mean #8A7A66 (source mean #42301F); roughness to greyscale; WebP q75-85"
+  },
+  {
+   "id": "gravel_floor_02",
+   "name": "Gravel Floor 02",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/gravel_floor_02",
+   "license": "CC0",
+   "author": "Jenelle van Heerden (Processing), Dimitrios Savva (Photography)",
+   "used_for": "textures/gravel_diff.webp, gravel_nor.webp, gravel_rough.webp — gravel footpaths outside the court wall (ground.js)",
+   "color_adjusted": true,
+   "adjustment": "darkened to stream-stone grey in shader"
+  },
+  {
+   "id": "brown_mud_02",
+   "name": "Brown Mud 02",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/brown_mud_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "used_for": "textures/mud_diff.webp, mud_nor.webp, mud_rough.webp — wet mud patches outside the court wall (ground.js)",
+   "color_adjusted": true,
+   "adjustment": "darkened in shader, lower roughness for wet look"
+  }
+ ],
+ "not_polyhaven": [
+  {
+   "file": "../textures/waternormals.png",
+   "note": "procedurally generated tileable normal map (script-made), not a downloaded asset"
+  }
+ ],
+ "shared_models_used_by_relative_path": [
+  {
+   "file": "../../floor-001/models/player_swordsman.glb",
+   "used_for": "player character (loaded by relative path from player.js as ../floor-001/models/player_swordsman.glb; not copied into this folder)",
+   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
+   "author": "SAO 100 Floors project shared asset library (floor-001 models; see assets/models/manifest.yaml id player_swordsman and docs/demos/floor-001/models/manifest.json)",
+   "loader": "../../shared/models/rig-loader.js loadModelFromUrl (GPU 11-bone procedural auto-rig; idle/walk/run gait via updatePose), imported by relative path",
+   "replaces": "../../shared/models/players/hero_kirito.glb (art_style anime-stylized variant, no longer used)"
+  },
+  {
+   "file": "../../floor-001/models/weapon_straight_sword.glb",
+   "used_for": "player's one-handed straight sword, parented to the right-hand bone (loaded by relative path from player.js as ../floor-001/models/weapon_straight_sword.glb; not copied into this folder); scaled to 1.0 m overall length",
+   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
+   "author": "SAO 100 Floors project shared asset library (floor-001 models; see docs/demos/floor-001/models/manifest.json)",
+   "loader": "../../shared/models/rig-loader.js loadModelFromUrl role weapon_sword"
+  }
+ ],
+ "procedural_in_code": [
+  "garden walls / distant hills / pond coping (world.js, procedural geometry, original)",
+  "court paving UV/macro-variation + moss transition (world.js addGroundWeathering, original shader)",
+  "far mountain ridge layers (world.js ridgeTexture, canvas-generated, original)",
+  "wordless-hall court (court.js, original procedural geometry): four enclosing walls re-using kit K09/K10 raised to 7.8 m, corner piers, 11.2 m gatehouse, 9 m double-leaf Boss gate (5 planks per leaf, back battens, 9x5 bronze studs, knocker plate + ring; PBR wood = fine_grained_wood, bronze = metalness 1 / roughness 0.38), iron-grille water gate, open channel + slab bridge, outer garden pool with rock bank",
+  "gate creak sound (court.js doorSound, WebAudio-synthesized filtered brown noise, no audio file)",
+  "lantern posts + counting-rod tally carvings (world.js tallyTextures, original): one 0.16 x 1.25 m plain wooden post beside each stone lantern; Song vertical counting-rod numerals 1-6 (6 = horizontal over vertical) shallow-carved on two faces as canvas-generated alphaMap + normalMap decals, ~12 cm tall; replaces the old floating number drum"
+ ],
+ "kit_models_added_v2": "K09/K10 (court wall + tile cap; also scaled as gatehouse / water-gate copings in court.js), K24/K24_b/K24_c (bamboo variants), K25 (willow), K30 (black pine), K31 (banana) are from the F046 modular kit (plant leaf cards re-edited: clean alpha edge, spherical canopy normals, double-sided). Textures listed above. Peach/pear/crabapple (K27-K29) are NOT used in this demo. wall_moongate.glb was removed in the wordless-hall court rebuild (the court has no moon gates).",
+ "boss_model": {
+  "file": "bixi.glb",
+  "name": "無字碑・贔屓 (floor 46 boss)",
+  "version": "v8 B+ neck opening in the carapace front (2026-12-22)",
+  "style": "ART_DIRECTION_BIBLE §1 B+ semi-realistic anime 3D: carapace is one continuous domed mesh (no gaps, no separate plates); scutes laid out like a real tortoise (5 hexagonal vertebrals, 4 costals per side, 24 marginals = nuchal + 11 pairs + 2 supracaudal, matching the 24 serrations) drawn as shallow seam lines, concentric growth rings and per-scute tone on the shell surface, each scute slightly domed; stele base pressed into a shell-conforming stone saddle; short blunt tortoise head with hooked horn beak, large head shields and eyelids, slimmer neck with grouped skin folds (v7); forelimbs +20%, thin rounded overlapping scales (v6); three colour blocks (celadon shell #7A9893 / moss skin #5F6553 / lime-white stele #B5AFA0); soft layered shading in boss-mats.js, no outlines",
+  "author": "@olivervvvv (AI-assisted procedural modelling, curated)",
+  "tools": "Blender 4.5 (bpy, procedural script build_bixi.py v8) -> gltf-transform optimize (meshopt, no textures); runtime shading three.js r187 onBeforeCompile (boss-mats.js)",
+  "source": "original procedural geometry and materials; no scanned, purchased or downloaded meshes or textures",
+  "license": "same as repository (original work)",
+  "triangles": 39253,
+  "previous": "v3 photoreal version used Poly Haven CC0 textures rock_pitted_mossy / marble_rock_01 / brown_leather; removed from this file because v4 no longer uses them",
+  "changes_v5": "v4 faceted shell planes with deep dark grooves read as separate tiles (curator feedback 2026-12-21) -> continuous dome; stele looked semi-transparent in sunlight: cut-face vertex jitter opened hairline seams between the 4 pre-cut fragments showing the lighter core faces, and the stone was close to sky luminance -> jitter limited to interior cut vertices, stone darkened #C8C2B2 -> #B5AFA0",
+  "changes_v6": "head and limb scales read as raised square tiles / early-3D look (curator feedback 2026-12-22) -> thick bevelled box plates replaced by thin rounded superellipse scales (centre slightly domed, leading edge sunk into the skin, trailing edge lifted for an overlapping shingle look), each vertex ray-projected onto the skin surface; designed groups: head-top scute set (4 median + 2x6 lateral), one long brow scale per side, three staggered neck rows, a 5-row (fore) / 4-row (hind) shingle band on the outer limb tapering toward the foot; scale colour #687057 roughness 0.8 (low-gloss moss); skin cell pattern in boss-mats.js made finer (cell ~24 cm) with shallower seams. Shell and stele unchanged.",
+  "changes_v8": "carapace front rim was lower than the head top, so the retracted head poked through the shell -> front rim arched up by up to 1.05 m into a neck opening, closed dark skin-lined recess (node ShellMouth) behind it; head, neck, limbs, stele and all pivots unchanged",
+  "changes_v7": "head read as a snake/eel (curator feedback 2026-12-22) -> head length 3.5 -> 2.35 m (about 67%), blunt snout with a hooked horn beak (new material M_bixi_beak #666753), head width 1.72 m vs upper neck 1.14 m, brow ridge, nostrils; large head shields (prefrontal pair, frontal, supraocular pair, parietal pair, occipital, one temporal per side); neck slimmed with two groups of rounded skin folds (shell opening, nape). Yellow notch on the eye: iris was a second flattened ellipsoid interpenetrating the eyeball -> eyeball is now one mesh with concentric pupil/iris/limbal material rings plus an eyelid mesh. Head/neck skin pattern made finer in boss-mats.js. Carapace, stele, limbs, tail and the Neck/Head/Jaw pivots unchanged."
+ },
+ "shared_models": [
+  {
+   "id": "npc_kob_shield_guard",
+   "name": "KoB White-and-Crimson Shield Knight NPC",
+   "used_for": "ally shield guard (ally.js)",
+   "path": "../../../shared/models/npcs/npc_kob_shield_guard.glb",
+   "source": "docs/shared/models (SAO 100 Floors shared library, see docs/shared/models/manifest.json); referenced by relative path, not copied into this folder",
+   "license": "CC BY-SA 4.0",
+   "modifications": "none to the GLB; the plain wooden shield is separate procedural geometry built in ally.js, textured with ./textures/door_wood_* (Poly Haven fine_grained_wood, CC0)"
+  }
+ ]
+}

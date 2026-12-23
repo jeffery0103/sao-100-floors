@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>第 5 層 菌母巢道迷宮與深巢競技場｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 5 層獨立迷宮頁：迷宮入口層回程傳送陣、7×16 孢子霧五色地標迷宮、菌膜門、菌母・米塞莉亞 Boss 房與後方龕室。">
+<link rel="stylesheet" href="./teleport-fx.css?v=1">
+<script>
+  (function () {
+    try {
+      var raw = localStorage.getItem('sao_f005_spawn_flag');
+      if (raw) {
+        var data = JSON.parse(raw);
+        if (data && data.transition && (Date.now() - (data.ts || 0)) < 60000) {
+          document.documentElement.classList.add('sao-tp-arriving');
+        }
+      }
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    --ink: #eef2ee;
+    --dim: rgba(226, 236, 232, 0.72);
+    --panel: rgba(16, 22, 24, 0.74);
+    --line: rgba(210, 226, 222, 0.22);
+    --lime: #e8e2d0;
+    --teal: #5ce8cf;
+    --amber: #e2b878;
+    --safe-top: max(10px, calc(env(safe-area-inset-top, 0px) + 6px));
+    --safe-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+    --safe-left: max(10px, calc(env(safe-area-inset-left, 0px) + 6px));
+    --safe-right: max(10px, calc(env(safe-area-inset-right, 0px) + 6px));
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+    background: #0f2529; color: var(--ink);
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  canvas#world {
+    position: fixed; inset: 0; width: 100%; height: 100%; min-height: 100dvh;
+    display: block; touch-action: none; cursor: grab;
+  }
+  canvas#world:active { cursor: grabbing; }
+  .panel {
+    position: fixed; background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-radius: 5px;
+  }
+  #hud {
+    left: max(12px, env(safe-area-inset-left));
+    top: max(12px, env(safe-area-inset-top));
+    padding: 10px 14px; min-width: 228px; font-size: 13px; line-height: 1.55;
+    pointer-events: none; z-index: 16;
+  }
+  #hud .hud-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 4px;
+  }
+  #hud .zone {
+    font-size: 15px; font-weight: 600; color: #7ce8db;
+    letter-spacing: 0.05em; transition: color 0.5s;
+  }
+  #hud .hud-toggle {
+    display: none; position: relative; flex: 0 0 auto;
+    align-items: center; justify-content: center;
+    width: 22px; height: 20px; padding: 0; border-radius: 4px;
+    border: 1px solid var(--line); background: rgba(235, 242, 238, 0.08);
+    color: var(--dim); font: inherit; font-size: 11px; line-height: 1;
+    cursor: pointer; pointer-events: auto;
+  }
+  #hud .hud-toggle::after {
+    content: ""; position: absolute; inset: -6px;
+  }
+  #hud .hud-toggle:hover,
+  #hud .hud-toggle:focus-visible {
+    border-color: var(--teal); color: var(--teal); outline: none;
+  }
+  #hud .zone.maze { color: #7ce8db; }
+  #hud .zone.bossroom { color: #e8c488; }
+  #hud .row { display: flex; justify-content: space-between; gap: 14px; }
+  #hud .k { color: var(--dim); flex: 0 0 auto; }
+  #hud .bar { height: 3px; background: var(--line); margin-top: 6px; border-radius: 2px; overflow: hidden; }
+  #hud .bar i { display: block; height: 100%; width: 95%; background: #4cd8c8; transition: width 0.4s, background 0.4s; }
+  #hud .hud-inv {
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+  }
+  #hud .hud-inv-row { align-items: flex-start; }
+  #hud-inv-summary {
+    text-align: right; color: var(--lime); word-break: keep-all; overflow-wrap: anywhere;
+  }
+  #hud-inv-summary.empty { color: var(--dim); }
+  .lbl-short { display: none; }
+
+  #boss-interact-btn,
+  #teleport-interact-btn,
+  #maze-interact-btn {
+    left: 50%; transform: translateX(-50%);
+    bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
+    padding: 9px 18px; min-height: 40px;
+    font: inherit; font-size: 13px; font-weight: 500; color: var(--ink);
+    border-color: rgba(92, 232, 207, 0.55);
+    display: inline-flex; align-items: center; gap: 8px;
+    cursor: pointer; z-index: 22;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+  }
+  #boss-interact-btn[hidden],
+  #teleport-interact-btn[hidden],
+  #maze-interact-btn[hidden] { display: none; }
+  #boss-interact-btn:not(:disabled):hover,
+  #boss-interact-btn:not(:disabled):focus-visible,
+  #teleport-interact-btn:not(:disabled):hover,
+  #teleport-interact-btn:not(:disabled):focus-visible,
+  #maze-interact-btn:not(:disabled):hover,
+  #maze-interact-btn:not(:disabled):focus-visible {
+    border-color: var(--teal); background: rgba(24, 42, 44, 0.88); outline: none;
+  }
+  #boss-interact-btn.ready,
+  #maze-interact-btn.ready {
+    border-color: var(--amber); color: #fff4dd;
+    box-shadow: 0 0 14px rgba(226, 184, 120, 0.28);
+  }
+  #teleport-interact-btn.ready {
+    border-color: #62dcff; color: #e8fcff;
+    box-shadow: 0 0 16px rgba(72, 206, 255, 0.36);
+  }
+  #boss-interact-btn:disabled,
+  #teleport-interact-btn:disabled,
+  #maze-interact-btn:disabled {
+    border-color: rgba(226, 152, 120, 0.45);
+    color: rgba(242, 212, 198, 0.86);
+    background: rgba(28, 22, 24, 0.78);
+    cursor: not-allowed;
+  }
+  #boss-interact-btn .key-cap,
+  #teleport-interact-btn .key-cap,
+  #maze-interact-btn .key-cap {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 5px;
+    border-radius: 3px; border: 1px solid rgba(92, 232, 207, 0.65);
+    background: rgba(92, 232, 207, 0.14); color: var(--teal);
+    font-size: 12px; font-weight: 600; line-height: 1;
+  }
+  #boss-interact-btn.ready .key-cap,
+  #maze-interact-btn.ready .key-cap {
+    border-color: rgba(226, 184, 120, 0.78);
+    background: rgba(226, 184, 120, 0.18); color: var(--amber);
+  }
+  #teleport-interact-btn.ready .key-cap {
+    border-color: rgba(114, 228, 255, 0.82);
+    background: rgba(72, 204, 255, 0.20); color: #8ceeff;
+  }
+  #boss-interact-btn:disabled .key-cap,
+  #teleport-interact-btn:disabled .key-cap,
+  #maze-interact-btn:disabled .key-cap { display: none; }
+
+  #boss-hud {
+    left: 50%; transform: translateX(-50%);
+    top: max(14px, env(safe-area-inset-top));
+    width: min(340px, calc(100vw - 500px));
+    min-width: 240px;
+    padding: 9px 13px;
+    border-color: rgba(255, 160, 60, 0.48);
+    pointer-events: none; z-index: 19;
+  }
+  #boss-hud[hidden] { display: none; }
+  #boss-hud .boss-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    margin-bottom: 5px;
+  }
+  #boss-hud .boss-name {
+    font-size: 14px; font-weight: 600; color: #ffd6a0; letter-spacing: 0.05em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #boss-hud .boss-hp-text {
+    flex: 0 0 auto; font-size: 12px; font-weight: 600; color: #ffa64c;
+    font-variant-numeric: tabular-nums;
+  }
+  #boss-hud .boss-bar {
+    position: relative; height: 8px; border-radius: 4px; overflow: hidden;
+    background: rgba(210, 226, 222, 0.16);
+    border: 1px solid rgba(255, 160, 60, 0.34);
+  }
+  #boss-hud .boss-bar i {
+    display: block; height: 100%; width: 100%;
+    background: linear-gradient(90deg, #ff6a2a, #ffa03c);
+    transition: width 0.35s ease, background 0.35s ease;
+  }
+  #boss-hud .boss-bar .boss-seg {
+    position: absolute; top: 0; bottom: 0; width: 1px;
+    background: rgba(12, 20, 22, 0.72); pointer-events: none;
+  }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(1) { left: 33.333%; }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(2) { left: 66.666%; }
+  #boss-hud .boss-phase {
+    margin-top: 4px; font-size: 11.5px; color: var(--dim);
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  #boss-hud.inhaling {
+    border-color: rgba(226, 184, 120, 0.58);
+  }
+  #boss-hud.inhaling .boss-phase { color: #f4d6a0; }
+
+  #hint {
+    left: 50%; transform: translateX(-50%);
+    top: max(14px, env(safe-area-inset-top));
+    padding: 8px 16px; font-size: 13px; max-width: min(520px, calc(100vw - 32px));
+    text-align: center; opacity: 0; transition: opacity 0.45s, top 0.25s ease;
+    pointer-events: none; line-height: 1.45; white-space: pre-line;
+  }
+  body.boss-hud-visible #hint {
+    top: max(88px, calc(env(safe-area-inset-top, 0px) + 88px));
+  }
+  #hint.on { opacity: 1; }
+
+  #audio-banner {
+    left: 50%; transform: translateX(-50%);
+    bottom: max(18px, env(safe-area-inset-bottom));
+    padding: 9px 16px; font-size: 13px; color: var(--ink); display: flex; align-items: center; gap: 10px;
+    border-color: rgba(92, 232, 207, 0.45); cursor: pointer; z-index: 20;
+    transition: opacity 0.35s, transform 0.35s;
+  }
+  #audio-banner:hover { border-color: var(--teal); }
+  #audio-banner.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 8px); }
+  #audio-banner .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--teal);
+    box-shadow: 0 0 8px var(--teal); flex: 0 0 auto;
+  }
+
+  #controls {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 7px; padding: 8px; z-index: 18;
+  }
+  #controls button {
+    font: inherit; font-size: 13px; color: var(--ink);
+    background: rgba(235, 242, 238, 0.06); border: 1px solid var(--line);
+    padding: 8px 12px; border-radius: 4px; min-width: 146px;
+    text-align: left; cursor: pointer;
+  }
+  #controls button:hover { background: rgba(92, 232, 207, 0.14); }
+  #controls button.on { border-color: var(--teal); color: var(--teal); }
+
+  #help {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 8px 12px; font-size: 12px; color: var(--dim);
+    max-width: 315px; line-height: 1.5;
+  }
+  #credit {
+    right: max(12px, env(safe-area-inset-right));
+    top: max(12px, env(safe-area-inset-top));
+    padding: 6px 10px; font-size: 11px; color: var(--dim);
+  }
+  #credit a { color: var(--teal); text-decoration: none; }
+  #credit a:hover { text-decoration: underline; }
+
+  #stick {
+    position: fixed; width: 116px; height: 116px; border-radius: 50%;
+    border: 1px solid var(--line); background: rgba(16, 22, 24, 0.28);
+    display: none; pointer-events: none; z-index: 15;
+  }
+  #stick i {
+    position: absolute; left: 50%; top: 50%; width: 42px; height: 42px;
+    margin: -21px 0 0 -21px; border-radius: 50%; background: rgba(232, 242, 238, 0.36);
+  }
+
+  @media (max-width: 680px) {
+    #help, #credit { display: none; }
+    .lbl-full { display: none; }
+    .lbl-short { display: inline; }
+
+    #hud {
+      left: var(--safe-left);
+      top: var(--safe-top);
+      min-width: 0;
+      max-width: min(206px, 53vw);
+      padding: 6px 8px;
+      font-size: 10.5px;
+      line-height: 1.4;
+    }
+    #hud.expanded {
+      max-width: min(244px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    }
+    body.boss-hud-visible #hud,
+    body.boss-hud-visible #hud.expanded {
+      max-width: min(198px, 50vw);
+    }
+    #boss-hud {
+      left: auto;
+      right: var(--safe-right);
+      top: var(--safe-top);
+      transform: none;
+      min-width: 0;
+      width: min(162px, 43vw);
+      padding: 6px 8px;
+    }
+    #boss-hud .boss-head { gap: 4px; margin-bottom: 4px; }
+    #boss-hud .boss-name { font-size: 11px; letter-spacing: 0.02em; }
+    #boss-hud .boss-hp-text { font-size: 10.5px; }
+    #boss-hud .boss-bar { height: 6px; }
+    #boss-hud .boss-phase { font-size: 10px; margin-top: 3px; }
+    #hud .hud-head { gap: 5px; margin-bottom: 2px; }
+    #hud .zone {
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #hud .hud-toggle { display: inline-flex; }
+    #hud:not(.expanded) .hud-details { display: none; }
+    #hud .row { gap: 8px; align-items: baseline; }
+    #hud .row > span:last-child { text-align: right; }
+    #hud .bar { margin-top: 4px; }
+    #hud .hud-inv { margin-top: 4px; padding-top: 4px; }
+
+    #boss-interact-btn,
+    #teleport-interact-btn,
+    #maze-interact-btn {
+      left: auto;
+      right: var(--safe-right);
+      transform: none;
+      bottom: calc(var(--safe-bottom) + 190px);
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+      transition: border-color 0.2s, background 0.2s, bottom 0.3s ease;
+    }
+    body.audio-activated #boss-interact-btn,
+    body.audio-activated #teleport-interact-btn,
+    body.audio-activated #maze-interact-btn {
+      bottom: calc(var(--safe-bottom) + 148px);
+    }
+    #boss-interact-btn .key-cap,
+    #teleport-interact-btn .key-cap,
+    #maze-interact-btn .key-cap { display: none; }
+
+    #controls {
+      right: var(--safe-right);
+      bottom: calc(var(--safe-bottom) + 38px);
+      flex-direction: row;
+      align-items: center;
+      gap: 5px;
+      padding: 5px;
+    }
+    #controls button {
+      min-width: 0;
+      min-height: 30px;
+      font-size: 11px;
+      line-height: 1.25;
+      padding: 5px 8px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    #audio-banner {
+      bottom: calc(var(--safe-bottom) + 94px);
+      padding: 6px 12px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      gap: 8px;
+      max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+      white-space: nowrap;
+    }
+
+    #hint,
+    body.boss-hud-visible #hint {
+      top: auto;
+      bottom: calc(var(--safe-bottom) + 136px);
+      padding: 6px 12px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      width: max-content;
+      max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+      z-index: 12;
+      transition: opacity 0.45s, bottom 0.3s ease;
+    }
+    body.audio-activated #hint,
+    body.audio-activated.boss-hud-visible #hint {
+      bottom: calc(var(--safe-bottom) + 94px);
+    }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+  <meta name="robots" content="noindex, follow" />
+</head>
+<body>
+<canvas id="world" aria-label="第 5 層菌母巢道迷宮與深巢競技場 3D 漫遊原型"></canvas>
+
+<div id="hud" class="panel" aria-live="polite">
+  <div class="hud-head">
+    <div class="zone maze" id="hud-zone">迷宮・入口層</div>
+    <button type="button" id="hud-toggle" class="hud-toggle" aria-expanded="false" aria-controls="hud-details" aria-label="展開環境詳細資訊">
+      <span class="hud-toggle-icon" aria-hidden="true">▾</span>
+    </button>
+  </div>
+  <div class="row row-primary"><span class="k">氣溫／濕度</span><span id="hud-climate">14.5°C／95%</span></div>
+  <div id="hud-details" class="hud-details">
+    <div class="row"><span class="k">能見度</span><span id="hud-vis">10 m</span></div>
+    <div class="row"><span class="k">氣味氛圍</span><span id="hud-scent">濃烈孢子霧與潮濕古石寒氣</span></div>
+    <div class="row"><span class="k">塔鐘（JST）</span><span id="hud-sky">--:--</span></div>
+    <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
+  </div>
+  <div class="bar"><i id="hud-hum-bar"></i></div>
+  <div id="hud-inv" class="hud-inv">
+    <div class="row hud-inv-row"><span class="k">背包</span><span id="hud-inv-summary" class="empty">尚無成品</span></div>
+  </div>
+</div>
+
+<div id="boss-hud" class="panel" hidden role="region" aria-label="Boss 遭遇狀態" aria-live="polite">
+  <div class="boss-head">
+    <span class="boss-name">菌母・米塞莉亞</span>
+    <span id="boss-hp-text" class="boss-hp-text">HP 3/3</span>
+  </div>
+  <div class="boss-bar" id="boss-hp-track" role="progressbar" aria-label="菌母・米塞莉亞 生命值" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3">
+    <i id="boss-hp-bar"></i>
+    <span class="boss-seg" aria-hidden="true"></span>
+    <span class="boss-seg" aria-hidden="true"></span>
+  </div>
+  <div id="boss-phase" class="boss-phase">呼吸週期・觀察站位</div>
+</div>
+
+<div id="hint" class="panel"></div>
+
+<button type="button" id="boss-interact-btn" class="panel" hidden aria-label="對菌母・米塞莉亞使用培養抑制劑">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="boss-interact-full" class="lbl-full">按 E 使用・培養抑制劑</span>
+  <span id="boss-interact-short" class="lbl-short">使用抑制劑</span>
+</button>
+
+<button type="button" id="teleport-interact-btn" class="panel" hidden aria-label="啟動回程傳送陣返回遺跡挖掘場">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="teleport-interact-full" class="lbl-full">按 E 啟動・回程傳送陣（返回遺跡挖掘場）</span>
+  <span id="teleport-interact-short" class="lbl-short">回程傳送陣</span>
+</button>
+
+<button type="button" id="maze-interact-btn" class="panel" hidden aria-label="迷宮互動">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="maze-interact-full" class="lbl-full">按 E 互動</span>
+  <span id="maze-interact-short" class="lbl-short">互動</span>
+</button>
+
+<div id="credit" class="panel">
+  SAO 100 Floors・v0.6 迷宮區・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
+</div>
+
+<button type="button" id="audio-banner" class="panel">
+  <span class="dot"></span>
+  <span class="lbl-full">點擊畫面或此處啟動共用 BGM 與迷宮聲景</span>
+  <span class="lbl-short">點擊啟動 BGM 與聲景</span>
+</button>
+
+<div id="controls" class="panel">
+  <button type="button" id="btn-sound" aria-label="聲音：點擊啟動"><span class="ico">🔈</span><span class="lbl-full"> 聲音：點擊啟動</span><span class="lbl-short"> 啟動</span></button>
+  <button type="button" id="btn-reset" aria-label="回到迷宮入口層"><span class="ico">↺</span><span class="lbl-full"> 回到迷宮入口層</span><span class="lbl-short"> 入口層</span></button>
+</div>
+
+<div id="help" class="panel">
+  WASD／方向鍵移動・Shift 加快・E 互動・拖曳滑鼠環顧<br>
+  手機：左半邊拖曳移動、右半邊拖曳轉視角<br>
+  循五色菌光（青→藍→紫→緋→琥珀）深入菌母之室；南側回程傳送陣可返回遺跡挖掘場。
+</div>
+
+<div id="stick"><i></i></div>
+<div id="sao-tp-overlay" aria-hidden="true">
+  <canvas id="sao-tp-canvas"></canvas>
+  <div id="sao-tp-label"></div>
+</div>
+
+<script type="module">
+  import { startLabyrinth } from './labyrinth.js?v=1';
+  startLabyrinth();
+</script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body>
+</html>

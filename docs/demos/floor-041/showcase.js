@@ -1,6 +1,8 @@
 import * as T from './three.module.min.js'
 import { residents, catActions } from './cats.js'
-import { catalogue, components, previewLibrary } from './assets/registry.js'
+import {downloadAlbedo} from './assets/materials/building.js'
+import { catalogue as townAssets, components, previewLibrary } from './assets/registry.js'
+import { publicModels, publicModel } from './assets/public.js'
 import { detailLevel, edges } from './detail.js'
 import { levelAt } from './assets/vegetation/trees.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
@@ -12,9 +14,12 @@ const coast = document.querySelector('header a')
 const coastURL = () => './' + (options.size ? '?' + options : '')
 coast.href = coastURL()
 const surfaces = surfaceAtlas()
-const [atlas, limestone] = await Promise.all([
+const [atlas, limestone, shared] = await Promise.all([
   surfaces.ready, new T.TextureLoader().loadAsync('./assets/limestone.webp').catch(()=>null),
+  // The coast's own assets still work when the shared list is missing.
+  publicModels().catch(error=>{console.warn(error);return []}),
 ])
+const catalogue = [...townAssets,...shared]
 if (limestone) limestone.colorSpace = T.SRGBColorSpace
 const stage = $('stage'), get = previewLibrary(surfaces,limestone)
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(35,1,0.01,150)
@@ -51,7 +56,7 @@ scene.add(stand)
 const supportsLOD = item=>item.tree || Object.hasOwn(edges,item.id)
 const selected = () => catalogue.find(a=>a.id===location.hash.slice(1).split('/')[0]) || catalogue[0]
 let asset = selected(), form = 0, manual = -1, wire = false
-let yaw, pitch, zoom, active, scale, target, drag
+let yaw, pitch, zoom, active, scale, target, drag, outline
 function reset() {
   yaw = asset.id==='cat' ? 0.34 : 0.52
   pitch = 0.29
@@ -63,6 +68,7 @@ function reset() {
 }
 function render() {
   const {width,height} = stage.getBoundingClientRect()
+  if (!width || !height) return
   renderer.setSize(width,height,false)
   cam.aspect = width/height
   const span = asset.id==='cat' ? (action==='jump' ? 3.55 : 3) : 2.05
@@ -71,7 +77,15 @@ function render() {
   cam.updateProjectionMatrix()
   cam.position.set(Math.sin(yaw)*Math.cos(pitch)*radius,target+Math.sin(pitch)*radius,Math.cos(yaw)*Math.cos(pitch)*radius)
   cam.lookAt(0,target,0)
+  draw()
+}
+function draw() {
+  const {clientWidth,clientHeight} = renderer.domElement
+  outline?.update(1,cam,clientWidth,clientHeight)
+  // Flat anime colours burn out under the studio light without tone mapping.
+  renderer.toneMapping = outline ? T.NeutralToneMapping : T.NoToneMapping
   renderer.render(scene,cam)
+  renderer.toneMapping = T.NoToneMapping
 }
 function pressed(parent,index) {
   Array.from($(parent).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
@@ -84,8 +98,12 @@ function lightStage() {
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = scale*.004
 }
+$('albedo').onclick=()=>downloadAlbedo(active,asset.id+'-'+form)
 function show() {
+  outline = undefined
+  $('albedo').hidden=true
   if (asset.id==='cat') return showCat()
+  if (asset.shared) return showShared()
   const distance = Number($('distance').value)
   const lod = !supportsLOD(asset) ? 0 : manual!==-1 ? manual : asset.tree ? levelAt(distance) : detailLevel(asset.id,distance)
   $('distance').disabled = manual!==-1
@@ -95,6 +113,7 @@ function show() {
   const item = get(asset.id,form,lod)
   if (active) scene.remove(active)
   active = item.model
+  $('albedo').hidden=!active.userData.albedo
   scene.add(active)
   active.traverse(o=>{if(o.isMesh) o.material.wireframe=wire})
   const ref = get(asset.id,form,0).size
@@ -107,6 +126,79 @@ function show() {
   $('height').textContent = item.size.y.toFixed(2)+' m'
   $('tris').textContent = item.triangles.toLocaleString('en-US')
   render()
+}
+// Shared models download when chosen. Ignore one that arrives after another choice.
+let request = 0, motion = 0, mixer
+function status(text,retry=false) {
+  $('status').hidden = !text
+  $('status').firstElementChild.textContent = text
+  $('retry').hidden = !retry
+}
+async function showShared() {
+  const ticket = ++request
+  cancelAnimationFrame(animation)
+  pressed('forms',form)
+  if (active) scene.remove(active)
+  active = mixer = outline = undefined
+  scale = asset.height || 2
+  target = scale*.45
+  stand.scale.setScalar(scale*.5)
+  stand.position.y = -0.012*stand.scale.x
+  for (const id of ['height','tris','weight']) $(id).textContent = '…'
+  $('motions').hidden = true
+  status('載入模型中')
+  render()
+  let item
+  try {
+    item = await publicModel(asset,form)
+  } catch (error) {
+    console.warn(error)
+    if (ticket===request) status('無法載入這個模型',true)
+    return
+  }
+  if (ticket!==request) return
+  status('')
+  const {size,animations} = item
+  active = item.model
+  outline = item.outline
+  scene.add(active)
+  paintWire()
+  target = size.y*.45
+  scale = Math.max(size.x,size.y,size.z)
+  lightStage()
+  stand.scale.setScalar(Math.max(Math.hypot(size.x,size.z)*.52,scale*.36))
+  stand.position.y = -0.012*stand.scale.x
+  $('height').textContent = size.y.toFixed(2)+' m'
+  $('tris').textContent = item.triangles.toLocaleString('en-US')
+  $('weight').textContent = (item.bytes/1048576).toFixed(2)+' MB'
+  $('file').href = asset.files[form]
+  $('motions').hidden = !animations.length
+  $('clips').replaceChildren()
+  animations.forEach((clip,i)=>button('clips',clip.name,()=>perform(animations,i)))
+  if (animations.length) perform(animations,Math.min(motion,animations.length-1))
+  else render()
+}
+function perform(animations,index) {
+  motion = index
+  pressed('clips',index)
+  mixer?.stopAllAction()
+  mixer = new T.AnimationMixer(active)
+  mixer.clipAction(animations[index]).play()
+  mixer.update(0)
+  render()
+  cancelAnimationFrame(animation)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  let before
+  animation = requestAnimationFrame(function turn(now) {
+    mixer.update(Math.min(.1,(now-(before ?? now))/1000))
+    before = now
+    draw()
+    animation = requestAnimationFrame(turn)
+  })
+}
+function paintWire() {
+  outline?.setLevel(wire ? 'off' : 'desktop')
+  active?.traverse(o=>{if(o.isMesh) o.material.wireframe=wire})
 }
 const thumbnails = new Map()
 function thumbnail(id,i) {
@@ -132,12 +224,13 @@ function button(parent,text,click,src) {
   if (src) {
     const img = new Image()
     img.alt = ''
+    img.loading = 'lazy'
     img.src = src
     b.append(img)
   }
   b.append(text)
   b.onclick = click
-  $(parent).append(b)
+  ;(typeof parent==='string' ? $(parent) : parent).append(b)
   return b
 }
 // Four seconds at 30 fps. Keep a fractional playhead for slow motion.
@@ -228,6 +321,9 @@ $('frame').oninput = e=>{
 }
 function choose() {
   cancelAnimationFrame(animation)
+  request++
+  motion = 0
+  status('')
   if (bench) bench.visible = false
   asset = selected()
   const variant = Number(location.hash.split('/')[1])
@@ -238,8 +334,12 @@ function choose() {
   renderer.setSize(150,150,false)
   $('name').textContent = asset.name
   $('en').textContent = asset.en
+  $('origin').hidden = !asset.shared
+  $('motions').hidden = true
+  $('note').textContent = asset.note ?? ''
+  $('license').textContent = asset.license ?? ''
   $('levels').hidden = !supportsLOD(asset)
-  $('surface').hidden = !atlas || asset.tree || ['rock','lamp'].includes(asset.id) || ['skiff','sail','paving','flowers','fruit','produce','pastry','bread','tart','bottle','mug','trade-sign','vine','grapes','lavender'].includes(asset.id)
+  $('surface').hidden = !atlas || asset.shared || asset.tree || asset.id==='flowers'
   const isCat = asset.id==='cat'
   if (!isCat) {
     options.delete('cat')
@@ -256,7 +356,7 @@ function choose() {
     form=i
     history.replaceState(null,'','#'+asset.id+(i?'/'+i:''))
     show()
-  },thumbnail(asset.id,i)))
+  },asset.shared ? undefined : thumbnail(asset.id,i)))
   $('parts').replaceChildren()
   $('assembly').hidden = !components[asset.id]
   for (const id of components[asset.id] ?? []) {
@@ -267,13 +367,18 @@ function choose() {
       location.hash = id
     },thumbnail(id,0))
   }
-  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===asset.id))
-  const selectedButton = $('catalogue').querySelector('[aria-pressed=true]')
+  for (const [item,b] of entries) b.setAttribute('aria-pressed',item===asset)
+  const selectedButton = entries.get(asset)
   if (selectedButton.hidden) {
+    if(!fromSource(asset)) source('all').checked=true
     if(!supportsLOD(asset)) $('lod-only').checked=false
     $('search').value = ''
     $('search').oninput()
   }
+  const chosenFold = selectedButton.closest('details')
+  chosenFold.open = true
+  for (const [key,{fold}] of groups) if (fold===chosenFold) unfolded.add(key)
+  labelFolds()
   selectedButton.scrollIntoView({block:'nearest',inline:'nearest'})
   document.querySelector('aside').scrollTop = 0
   stand.visible = renderer.shadowMap.enabled = true
@@ -282,33 +387,138 @@ function choose() {
 renderer.setPixelRatio(Math.min(2,devicePixelRatio))
 stand.visible = false
 renderer.setSize(150,150,false)
-let category
-for(const {id,name,category:section} of catalogue) {
-  if (category!==section) {
-    const heading = document.createElement('h2')
-    category = heading.textContent = section
-    $('catalogue').append(heading)
+// Some shared previews show a small figure on flat grey. Crop those to the figure.
+function closeUp(img) {
+  img.onload = null
+  const {naturalWidth:w,naturalHeight:h} = img, n = 128
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d',{willReadFrequently:true})
+  canvas.width = canvas.height = n
+  pen.drawImage(img,0,0,n,n)
+  const {data} = pen.getImageData(0,0,n,n)
+  const differs = i => Math.abs(data[i]-data[0])+Math.abs(data[i+1]-data[1])+Math.abs(data[i+2]-data[2]) > 24
+  if ([n-1,n*(n-1),n*n-1].some(i=>differs(i*4))) return
+  let x0 = n, y0 = n, x1 = 0, y1 = 0
+  for (let y=0;y<n;y++) for (let x=0;x<n;x++) if (differs((y*n+x)*4)) {
+    x0 = Math.min(x0,x); x1 = Math.max(x1,x+1)
+    y0 = Math.min(y0,y); y1 = Math.max(y1,y+1)
   }
-  button('catalogue',name,()=>{location.hash=id},thumbnail(id,0)).dataset.id=id
+  if (x1<=x0) return
+  const side = Math.max((x1-x0)*w,(y1-y0)*h)/n*1.1
+  canvas.width = canvas.height = 300
+  pen.fillStyle = `rgb(${data[0]},${data[1]},${data[2]})`
+  pen.fillRect(0,0,300,300)
+  pen.drawImage(img,(x0+x1)*w/n/2-side/2,(y0+y1)*h/n/2-side/2,side,side,0,0,300,300)
+  img.src = canvas.toDataURL('image/webp',.9)
+}
+// The full page shows every category at once. Choosing a model returns to the viewer.
+function browse(on) {
+  const page = document.querySelector('main')
+  if (page.classList.contains('browse')===on) return
+  page.classList.toggle('browse',on)
+  $('browse').setAttribute('aria-pressed',on)
+  $('browse').textContent = on ? '返回檢視' : '全頁瀏覽'
+  $('search').oninput()
+  if (!on) render()
+  entries.get(asset).scrollIntoView({block:'nearest'})
+}
+$('browse').onclick = ()=>browse($('browse').getAttribute('aria-pressed')!=='true')
+document.addEventListener('keydown',e=>{if (e.key==='Escape') browse(false)})
+// Two levels: the origin, then folding categories. Entries keep their own button.
+const groups = new Map(), entries = new Map(), headings = []
+for (const item of catalogue) {
+  const key = (item.shared ? 'shared/' : 'floor/')+item.category
+  if (!groups.has(key)) {
+    if (headings.length < (item.shared ? 2 : 1)) {
+      const heading = document.createElement('h2')
+      heading.textContent = item.shared ? '公共素材' : '本層'
+      $('catalogue').append(heading)
+      headings.push(heading)
+    }
+    const fold = document.createElement('details'), title = document.createElement('summary')
+    const count = document.createElement('span'), items = document.createElement('div')
+    title.append(item.category,count)
+    fold.append(title,items)
+    $('catalogue').append(fold)
+    groups.set(key,{fold,count,items,list:[]})
+    // Remember folds the visitor opens. A search opens every match for a while.
+    title.onclick = ()=>{if(!filtering()) unfolded[fold.open ? 'delete' : 'add'](key);setTimeout(labelFolds)}
+  }
+  const group = groups.get(key)
+  const b = button(group.items,item.name,()=>{
+    browse(false)
+    location.hash = item.id
+  },item.preview ?? thumbnail(item.id,0))
+  b.dataset.id = item.id
+  b.title = item.name
+  if (item.shared) b.firstChild.onload = e=>closeUp(e.target)
+  entries.set(item,b)
+  group.list.push(item)
+}
+const unfolded = new Set()
+const filtering = () => $('browse').getAttribute('aria-pressed')==='true' || $('lod-only').checked || !!$('search').value.trim()
+const visibleGroups = () => [...groups].filter(([,{fold}])=>!fold.hidden)
+function labelFolds() {
+  $('folds').textContent = visibleGroups().every(([,{fold}])=>fold.open) ? '全部收合' : '全部展開'
+}
+$('folds').onclick = ()=>{
+  const open = $('folds').textContent==='全部展開'
+  for (const [key,{fold}] of visibleGroups()) {
+    fold.open = open
+    if (!filtering()) unfolded[open ? 'add' : 'delete'](key)
+  }
+  labelFolds()
 }
 ;['自動','0','1','2','3'].forEach((name,i)=>button('lod',name,()=>{manual=i-1;show()}))
-$('search').placeholder = '搜尋 ' + catalogue.length + ' 項素材'
+// Filter by origin: this floor's own assets or the models shared by all floors.
+const source = value => document.querySelector(`[name=source][value=${value}]`)
+const fromSource = item => source('all').checked || source('shared').checked===!!item.shared
+source('shared').disabled = !shared.length
+document.querySelectorAll('[name=source]').forEach(input=>{input.onchange=()=>{
+  if (source('shared').checked) $('lod-only').checked = false
+  $('search').oninput()
+  const first = $('catalogue').querySelector('button:not([hidden])')
+  if (first && !fromSource(asset)) {
+    history.replaceState(null,'','#'+first.dataset.id)
+    choose()
+  }
+}})
 $('search').oninput = () => {
   const query = $('search').value.trim().toLowerCase()
-  const matches = new Set()
-  const buttons = $('catalogue').querySelectorAll('button')
-  catalogue.forEach(({name,en,category,id},i)=>{
-    const names = id==='cat' ? residents.map(c=>c.name+' '+c.en+' '+c.area).join(' ') : ''
-    buttons[i].hidden = ($('lod-only').checked && !supportsLOD(catalogue[i])) || ![name,en,category,id,names].join(' ').toLowerCase().includes(query)
-    if (!buttons[i].hidden) matches.add(category)
+  $('search').placeholder = '搜尋 ' + catalogue.filter(fromSource).length + ' 項素材'
+  $('lod-only').parentElement.hidden = source('shared').checked
+  headings.forEach(h=>h.hidden=!source('all').checked)
+  let total = 0
+  for (const [key,{fold,count,list}] of groups) {
+    let matches = 0
+    for (const item of list) {
+      const {name,en,category,id,note} = item
+      const names = id==='cat' ? residents.map(c=>c.name+' '+c.en+' '+c.area).join(' ') : ''
+      const match = fromSource(item) && (!$('lod-only').checked || supportsLOD(item)) &&
+        [name,en,category,id,note,names].join(' ').toLowerCase().includes(query)
+      entries.get(item).hidden = !match
+      matches += match
+    }
+    count.textContent = matches
+    fold.hidden = !matches
+    fold.open = filtering() || unfolded.has(key)
+    total += matches
+  }
+  // Drop an origin's heading when nothing below it matches.
+  headings.forEach((h,i)=>{
+    if (![...groups].some(([key,{fold}])=>!fold.hidden && key.startsWith(i ? 'shared/' : 'floor/'))) h.hidden = true
   })
-  $('catalogue').querySelectorAll('h2').forEach(h=>h.hidden=!matches.has(h.textContent))
-  $('empty').hidden = !!matches.size
+  $('empty').hidden = !!total
+  $('folds').hidden = !total
+  labelFolds()
 }
 $('lod-only').onchange = ()=>{
   $('search').oninput()
   const first=$('catalogue').querySelector('button:not([hidden])')
-  if(first && $('lod-only').checked && !supportsLOD(asset)) location.hash=first.dataset.id
+  if(first && $('lod-only').checked && !supportsLOD(asset)) {
+    // Switch at once. A late hashchange would clear a search typed meanwhile.
+    history.replaceState(null,'','#'+first.dataset.id)
+    choose()
+  }
 }
 $('surface').onclick = () => {
   surfaces.enabled.value = 1-surfaces.enabled.value
@@ -319,8 +529,11 @@ $('distance').oninput = show
 $('wire').onclick = () => {
   wire = !wire
   $('wire').setAttribute('aria-pressed',wire)
-  show()
+  if (!asset.shared) return show()
+  paintWire()
+  render()
 }
+$('retry').onclick = show
 $('reset').onclick = ()=>{reset();render()}
 function magnify(factor) {
   zoom = T.MathUtils.clamp(zoom*factor,0.55,3)
@@ -350,6 +563,7 @@ stage.onkeydown = e=>{
   else return magnify(e.key==='-' ? 0.85 : 1.17)
   render()
 }
+$('search').oninput()
 choose()
 window.addEventListener('hashchange',choose)
 new ResizeObserver(render).observe(stage)

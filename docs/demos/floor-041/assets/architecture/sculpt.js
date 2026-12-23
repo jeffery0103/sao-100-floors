@@ -1,3 +1,4 @@
+import {workshop} from '../materials/workshop.js'
 // Landmark stonework, cast metal and enamel in one mesh per site. Each vertex
 // carries its own roughness and metalness, so gold leaf can sit on limestone.
 const tau = Math.PI*2
@@ -37,8 +38,7 @@ function material(T,cityLight,twilight,light) {
     ` + sh.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       float metal=step(.5,cut.y), stone=(1.-metal)*step(.34,cut.x);
-      float cloud=grainAt(site*1.3)-.5, fine=grainAt(site*11.)-.5;
-      float near=1.-smoothstep(9.,34.,length(vViewPosition));
+      float cloud=grainAt(site*1.3)-.5;
       float groove=0.;
       if(cut.z>-900.){
         float row=floor(cut.w/.46);
@@ -48,10 +48,9 @@ function material(T,cityLight,twilight,light) {
         groove=(1.-smoothstep(.007,.007+soft,line))*min(1.,.02/soft);
         diffuseColor.rgb*=.93+.13*hash3(vec3(floor(block),3.));
       }
-      float vein=1.-smoothstep(0.,.055,abs(grainAt(site*vec3(1.7,.8,1.7)+cloud*2.)-.5));
-      diffuseColor.rgb*=1.+stone*(.2*cloud+.13*fine*near-.09*vein)-.34*groove;
+      float vein=1.-smoothstep(0.,.045,abs(cloud));
+      diffuseColor.rgb*=1.+stone*(.2*cloud-.07*vein)-.34*groove;
       diffuseColor.rgb*=1.+metal*.16*cloud;
-      float carved=stone*(.006*fine*near-.012*groove)+metal*.0012*fine*near;
     `).replace('#include <roughnessmap_fragment>',
       'float roughnessFactor=clamp(cut.x+(.12*stone+.2*metal+.04)*cloud+.1*groove,.06,.95);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(0.,cut.y);')
@@ -60,18 +59,43 @@ function material(T,cityLight,twilight,light) {
       ${light ? `totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.13,.32,.46),vec3(.46,.4,.44),step(.5,cut.y))*(.05+.8*evening)
         *exp(-.42*max(0.,distance(site,vec3(${light.map(v=>v.toFixed(2))}))-2.4));` : ''}
     `)
-      .replace('#include <normal_fragment_maps>', `
-      {
-        vec3 px=dFdx(-vViewPosition), py=dFdy(-vViewPosition);
-        vec3 a=cross(py,normal), b=cross(normal,px);
-        float d=dot(px,a);
-        vec3 slope=sign(d)*(dFdx(carved)*a+dFdy(carved)*b);
-        normal=normalize(max(abs(d),1e-9)*normal-slope);
-      }
-    `).replace('#include <aomap_fragment>', `
+      .replace('#include <aomap_fragment>', `
       #include <aomap_fragment>
       // The street probe is dim. Polished pieces also see the open sky.
-      reflectedLight.indirectSpecular*=mix(1.5,3.4,metal);
+      reflectedLight.indirectSpecular*=mix(1.5,3.4-.6*workshopEnabled*workshopReady,metal);
+    `)
+    workshop(sh,`
+      bool dome=finish.z< -1000.;
+      craft=vec3(uv,dome?1.:0.);
+    `,`
+      bool enamel=cut.y==0. && cut.x>.15 && cut.x<.3;
+      bool dome=craft.z>.5;
+      vec2 st=craft.xy;
+      float shade=0.,panel=0.;
+      if(dome){
+        // Sixteen panels, keyed to the existing ribs. Suppress polar streaks.
+        float az=atan(st.x,st.y+.00001)*2.546479;
+        float radius=length(st);
+        float seam=abs(fract(az)-.5)*2.;
+        float blend=smoothstep(.22,1.15,radius);
+        panel=(hash3(vec3(floor(az),1.,2.))-.5)*blend;
+        float run=grainAt(vec3(az*11.,radius*.72,1.))-.5;
+        shade=.15*panel+blend*(.13*run-.21*smoothstep(.87,1.,seam));
+      }
+      vec2 sampleAt=dome?st*.68:metal>.5?st:st*1.8;
+      float detail=sampleCraft(sampleAt,enamel?2.:metal>.5?1.:5.);
+      if(enamel){
+        diffuseColor.rgb*=1.+strength*(shade+detail*.76);
+        roughnessFactor=mix(roughnessFactor,clamp(.295+.21*detail+.1*panel,.18,.48),strength);
+        bump=detail*(dome?.005:.0011);
+      } else if(metal>.5){
+        diffuseColor.rgb*=1.+strength*.59*detail;
+        roughnessFactor=clamp(roughnessFactor+strength*(.085-.32*detail),.16,.68);
+        bump=detail*.0012;
+      } else if(stone>.5 && cut.y>=0.){
+        diffuseColor.rgb*=1.+strength*.35*detail;
+        bump=detail*.0016-.012*groove;
+      }
     `)
     cityLight?.apply(sh,'site',twilight)
   }
@@ -80,7 +104,7 @@ function material(T,cityLight,twilight,light) {
 
 // Solid castings throw shadows from their far side, which keeps lit faces clean.
 export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}) {
-  const position=[], normal=[], colour=[], finish=[], index=[]
+  const islands=[], position=[], uv=[], normal=[], colour=[], finish=[], index=[]
   const tint = new T.Color(), m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0,1,0)
   const V = v => new T.Vector3(...v)
   const cache = new Map()
@@ -88,6 +112,7 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
   function vertex(P,N,col,u=-999,v=0) {
     tint.setHex(col)
     position.push(P.x,P.y,P.z)
+    uv.push(P.x+.67*P.z,P.y-.39*P.z)
     normal.push(N.x,N.y,N.z)
     colour.push(tint.r,tint.g,tint.b)
     finish.push(...(finishes.get(col) ?? [.6,0]),u,v)
@@ -95,13 +120,32 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
   }
   // Coursed blocks follow a wall or the circumference of a drum.
   function add(col,g,matrix,course) {
-    const base=position.length/3, P=new T.Vector3(), N=new T.Vector3()
-    const nm=new T.Matrix3().getNormalMatrix(matrix), at=g.attributes
+    const at=g.attributes, base=position.length/3, P=new T.Vector3(), N=new T.Vector3()
+    // Preserve the lathe's seam before merging. Cylinder caps have their
+    // own projections and must not overlap the cylindrical side.
+    if(at.uv && (g.type==='LatheGeometry' || g.type==='CylinderGeometry') && col!==0xfff1d2){
+      const count=g.type==='CylinderGeometry'?2*(g.parameters.radialSegments+1):at.uv.count
+      if(!g.boundingBox) g.computeBoundingBox()
+      const size=g.boundingBox.getSize(new T.Vector3()).multiply(new T.Vector3().setFromMatrixScale(matrix))
+      if(size.x>.25 && size.y>.09) islands.push({first:base,count,w:size.x*Math.PI,h:size.y,coords:at.uv})
+    }
+    const nm=new T.Matrix3().getNormalMatrix(matrix)
     for(let i=0;i<at.position.count;i++) {
       P.fromBufferAttribute(at.position,i).applyMatrix4(matrix)
       N.fromBufferAttribute(at.normal,i).applyMatrix3(nm).normalize()
       const [u,v]=course ? course(P,N,at.uv?.getX(i)) : [-999,0]
-      vertex(P,N,col,u,v)
+      const j=vertex(P,N,col,u,v)
+      if(u===-1001){
+        uv[2*j]=at.position.getX(i)
+        uv[2*j+1]=at.position.getZ(i)
+        continue
+      }
+      // Keep the original lathe, torus and rod directions after merging.
+      if(at.uv && (g.type==='LatheGeometry' || g.type==='CylinderGeometry' || g.type==='TorusGeometry')){
+        const axial=col===0xac6a34 && g.type==='CylinderGeometry'
+        uv[2*j]=at.uv.getX(i)*(axial?1:8)
+        uv[2*j+1]=at.uv.getY(i)*(axial?6:1)
+      }
     }
     if(g.index) for(const i of g.index.array) index.push(base+i)
     else for(let i=0;i<at.position.count;i++) index.push(base+i)
@@ -138,6 +182,20 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
       }
     }
     for(let c=0;c<8;c++) face(at[c+'/0'],at[c+'/1'],at[c+'/2'])
+    // Give bevels independent vertices to avoid interpolating across
+    // unrelated lightmap islands. Keep the existing smooth edge normals.
+    if(Math.min(w,h,d)>.09 && Math.max(w,h,d)>.32){
+      const split=new Map()
+      for(let i=36;i<idx.length;i++){
+        const k=idx[i]
+        if(!split.has(k)){
+          split.set(k,pos.length/3)
+          pos.push(pos[3*k],pos[3*k+1],pos[3*k+2])
+          nor.push(nor[3*k],nor[3*k+1],nor[3*k+2])
+        }
+        idx[i]=split.get(k)
+      }
+    }
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
@@ -147,7 +205,20 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
   function box(col,x,y,z,w,h,d,roll=0,yaw=0) {
     const c=Math.cos(yaw), s=Math.sin(yaw)
     const wall=masonry.has(col) && h>1.2 && Math.max(w,d)>1.2 && !roll
-    add(col,bevelled(w,h,d),place(x,y,z,1,1,1,yaw,roll),wall && ((P,N)=>{
+    const first=position.length/3
+    if(Math.max(w,h,d)>.32 && col!==0xfff1d2) for(let side=0;side<6;side++){
+      const axis=side>>1
+      islands.push({first,side,axis,w:axis===0?d:w,h:axis===1?d:h})
+    }
+    const block=bevelled(w,h,d)
+    if(masonry.has(col)){
+      const p=block.attributes.position, wear=Math.min(.022,.057*Math.min(w,h,d))
+      for(let i=0;i<p.count;i++){
+        const s=(p.getX(i)>0?1:0)+(p.getY(i)>0?2:0)+(p.getZ(i)>0?4:0)
+        p.setXYZ(i,p.getX(i)+wear*Math.sin(x*31+y+s*7),p.getY(i)+wear*Math.sin(z*15+x+s*5),p.getZ(i)+wear*Math.cos(y*16+z+s*3))
+      }
+    }
+    add(col,block,place(x,y,z,1,1,1,yaw,roll),wall && ((P,N)=>{
       const along=Math.abs(N.x*c-N.z*s)>.7 ? P.x*s+P.z*c : P.x*c-P.z*s
       return Math.abs(N.y)>.7 ? [-999,0] : [along,P.y]
     }))
@@ -180,13 +251,17 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
     const n=sides(r*1.5)
     add(col,once('k'+n,()=>new T.ConeGeometry(1,1,n)),place(x,y,z,r,h,r))
   }
-  function turn(col,x,y,z,points,n=96,yaw=0) {
+  function turn(col,x,y,z,points,n=96,yaw=0,dome=false) {
     const g=once(['l',n,...points.flat()],()=>new T.LatheGeometry(points.map(v=>new T.Vector2(...v)),n))
     const r=Math.max(...points.map(v=>v[0])), h=points.at(-1)[1]-points[0][1]
-    add(col,g,place(x,y,z,1,1,1,yaw),masonry.has(col) && r>2 && h>2 && drum(r))
+    add(col,g,place(x,y,z,1,1,1,yaw),dome ? ()=>[-1001,0] : masonry.has(col) && r>2 && h>2 && drum(r))
   }
   function tri(col,A,B,C) {
     const [i,j,k]=[A,B,C].map(V), N=k.clone().sub(j).cross(i.clone().sub(j)).normalize()
+    const edge=j.clone().sub(i), w=edge.length()
+    const u=k.clone().sub(i).dot(edge.normalize())
+    const h=k.clone().sub(i).cross(edge).length()
+    if(w*h>.25) islands.push({first:position.length/3,w:Math.max(u,w)-Math.min(u,0),h,triangle:[w,u]})
     for(const P of [i,j,k]) index.push(vertex(P,N,col))
   }
   function quad(col,A,B,C,D) {
@@ -198,6 +273,14 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
   function loft(col,rows) {
     const last=rows.length-1, n=rows[0].length-1
     const closed=V(rows[0][0]).distanceTo(V(rows[0][n]))<1e-6
+    // Each loft is a single strip even though adjacent quads have split
+    // vertices. Chart the whole strip, including curved flutes and pool rims.
+    const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+    let w=0,h=0
+    const mid=rows[last>>1]
+    for(let j=1;j<=n;j++) w+=distance(mid[j],mid[j-1])
+    for(let i=1;i<=last;i++) h+=distance(rows[i][0],rows[i-1][0])
+    if(w*h>.15 && col!==0xfff1d2) islands.push({first:position.length/3,w,h,cols:n,rows:last})
     const normals=rows.map((row,i)=>row.map((_,j)=>{
       const along=V(rows[Math.min(last,i+1)][j]).sub(V(rows[Math.max(0,i-1)][j]))
       const before=closed && j===0 ? n-1 : Math.max(0,j-1), after=closed && j===n ? 1 : Math.min(n,j+1)
@@ -262,8 +345,9 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
       .map(v=>v.map(n=>n*r)),32)
     const bottom=.76*r, top=h-1.24*r
     const flute=k=>1-.075*Math.pow(Math.abs(Math.sin(k*Math.PI/4)),.8)
-    loft(marble,[0,.02,.35,.7,.98,1].map((t,i)=>Array.from({length:81},(_,k)=>{
-      const b=(k%80)*tau/80, R=r*(1-.13*t*t)*(i===0||i===5 ? 1 : flute(k%80))
+    // Dark foot and rain-sheltered collar on fluted limestone.
+    loft((i,j)=>i===1?0x968668:i===2?0xc8b89c:i===5?0xbaa685:j%4===2?0xd4c6ae:marble,[0,.035,.19,.7,.94,1].map((t,i)=>Array.from({length:81},(_,k)=>{
+      const b=(k%80)*tau/80, R=r*(1-.13*t*t)*(i===0||i===5 ? 1 : flute(k%80)*(1+.024*Math.sin(9*b+x+z+17*t)))
       return [x+R*Math.sin(b),y+bottom+(top-bottom)*t,z+R*Math.cos(b)]
     })))
     turn(gold,x,y,z,[[.86*r,top-.02*r],[.98*r,top],[1.02*r,top+.07*r],[.98*r,top+.14*r],[.86*r,top+.16*r]],32)
@@ -284,7 +368,10 @@ export function sculptor({T,scene,p,a,name,cityLight,twilight,light,solid=false}
     const g=new T.BufferGeometry()
     for(const [key,data,n] of [['position',position,3],['normal',normal,3],['color',colour,3],['finish',finish,4]])
       g.setAttribute(key,new T.Float32BufferAttribute(data,n))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     g.setIndex(index)
+    g.userData.structure='sculpt'
+    g.userData.islands=islands
     const mesh=new T.Mesh(g,material(T,cityLight,twilight,light))
     if(solid) mesh.material.shadowSide=T.BackSide
     mesh.castShadow=mesh.receiveShadow=true

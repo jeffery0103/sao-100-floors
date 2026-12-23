@@ -6,6 +6,8 @@
   "docs/shared/models/npcs/npc_potion_crystal_merchant.glb": ["waterdolphin", "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1", "2026-12-15", "c52ef1ead6164d0a03923cd7044258922ade14ac98348d0f5c010909329a7b76"],
   "docs/shared/models/npcs/npc_intel_ranger.glb": ["waterdolphin", "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1", "2026-12-15", "a60191ce3887fe728dbb57011aa3eca21571c0aef06e696050976770f4fb9695"],
   "docs/shared/models/npcs/npc_town_gate_guard.glb": ["tas287", "6e2bb9a77320796637252b402be55d81d76803d4", "2026-12-18", "22cc26d3afa493e9ca5b0dffa1bad0741387dd3ef7509490b8991ee14c5d4282"],
+  "docs/shared/models/npcs/npc_blacksmith_marla.glb": [null, null, null, "d1d96ef66edec6f7795ae1bc08b96448a72857afeaba1e5e78cf6bc80c94b82a"],
+  "docs/shared/models/npcs/npc_swordsman_corin.glb": [null, null, null, "6f3572cdf54124cea49a1e3af9507f9e3928ea6d9adc5a232d31a917843f7518"],
   "docs/shared/models/weapons/weapon_elucidator_obsidian_sword.glb": ["waterdolphin", "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1", "2026-12-15", "9eecd207d188eaa39a45a1e181985bf2d5092693e428e3694bf5bf045f14dabe"],
   "docs/shared/models/weapons/weapon_dark_repulser_dragon_sword.glb": ["waterdolphin", "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1", "2026-12-15", "63988047b8e6d4dd74f1c50fd1e3357cf2eb315b924aec0b977ce09b297dc23d"],
   "docs/shared/models/weapons/weapon_lambent_light_rapier.glb": ["waterdolphin", "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1", "2026-12-15", "6459a219ae3df681a78cb19900e403fc8ca68561d1cb0dc97af38257c929eab2"],

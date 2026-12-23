@@ -4,6 +4,7 @@ export const SIZE = 32;
 export const STEP = 1 / 60;
 export const MAX_HP = 100;
 export const BOSS_HP = 500;
+export const OUTER_RING_SAFE_RADIUS = 3.4;
 export const PLAYER_START = [15, 0, 0];
 export const BODY_CENTER = 0.89;
 export const PALETTE = {
@@ -22,7 +23,7 @@ export const ZONES = [
 ];
 export const PHASES = [
     { name: '校準步', warning: '右肩下沉 · 擋住橫掃', windup: .95, reach: 5.6, damage: 15, recovery: 1.20 },
-    { name: '外環啟動', warning: '警鐘兩響 · 退到內環', windup: 1.15, reach: 10, damage: 19, recovery: 1.28 },
+    { name: '外環啟動', warning: '警鐘兩響 · 進入內圈', windup: 1.15, reach: 10, damage: 19, recovery: 1.28 },
     { name: '配重倒置', warning: '導纜繃緊 · 離開軸線', windup: 1.08, reach: 13, damage: 21, recovery: 1.36 },
     { name: '拆下副軸', warning: '副軸刮地 · 拉開距離', windup: .91, reach: 7.5, damage: 23, recovery: 1.1 },
     { name: '歸零', warning: '羅盤三響 · 閃離衝撞線', windup: 1.12, reach: 16, damage: 26, recovery: 1.45 },

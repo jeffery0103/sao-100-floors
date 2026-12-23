@@ -5,7 +5,7 @@ strata_act: 3
 title_zh: "晚到的船釘"
 title_en: "The Late Rivets"
 quest_type: "支線"
-recommended_level: "38-42"
+recommended_level: 38
 estimated_duration_min: 12
 cross_floor_thread: "唯讀第 23 層 flag_f023_forge_order_to_f024，無紀錄亦可完成"
 prerequisites: ["抵達帕納雷澤西岸魚市"]

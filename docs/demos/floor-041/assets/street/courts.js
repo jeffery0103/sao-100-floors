@@ -19,6 +19,7 @@ function cutout(points) {
   const g=new ExtrudeGeometry(path,{depth:.132,bevelThickness:.006,bevelSize:.007,bevelSegments:1})
   g.translate(0,0,-.066)
   g.userData.smoothFinish=true
+  g.userData.workshop=11
   return g
 }
 const fish=cutout([[-.32,.135],[-.145,.039],[-.06,.096],[-.028,.174],[.06,.131],
@@ -31,7 +32,7 @@ const pitcher=cutout([[-.14,.215],[.14,.215],[.14,.176],[.087,.162],[.083,.092],
 
 // Local +Z faces the pedestrian approach. Posts and beds occupy a narrow
 // strip along the back so that the paved space in front stays traversable.
-export function streetFurniture({frame},{obj,ball,cyl,rod,cluster,leaf}) {
+export function streetFurniture({frame,jets},{obj,ball,cyl,rod,cluster,leaf}) {
   function sign(x,y,z,a,style) {
     const {p,block}=frame(x,y,z,a)
     const color=[blue,sea,0x983b31][style]
@@ -102,6 +103,7 @@ export function streetFurniture({frame},{obj,ball,cyl,rod,cluster,leaf}) {
       for(const side of [-1,1]) {
         const arc=t=>p(side*t*.55,1.441+.69*t-1.21*t*t,0)
         for(let k=0;k<7;k++)rod(arc(k/7),arc((k+1)/7),.019,0x9fe9f4)
+        jets?.push({from:p(side*.02,1.44,0),out:[.55*side*Math.cos(a)*2.2,-.55*side*Math.sin(a)*2.2],up:1.55,fall:.5,spread:.16,size:.022})
         ball(0xd8ffff,...p(.55*side,.919,0),.075,.032,.088)
       }
     } else {

@@ -281,9 +281,9 @@ hdri_environments_cc0:
     usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
 
 shared_3d_library_v2:
-  # 46 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18,
-  # three anime-stylized heroes and two weapon sets added 2026-12-18, Floor 001 entry-state Kirito added 2026-12-19)
-  # Except for the four Floor 024 monsters and the six hero/arms entries (art_style: anime-stylized), every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
+  # 48 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18,
+  # three anime-stylized heroes and two weapon sets added 2026-12-18, Floor 001 entry-state Kirito added 2026-12-19, anime-style Marla and Corin added 2026-12-22)
+  # Except for the four Floor 024 monsters and the entries marked art_style: anime-stylized, every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
   base_path: "docs/shared/models/"
   relative_from_demo: "../../shared/models/"
   catalog_readme: "docs/shared/models/README.md"
@@ -570,6 +570,42 @@ shared_3d_library_v2:
       compression: "EXT_meshopt_compression"
       floors_usable: ["001-075"]
       license: "CC BY-SA 4.0"
+    - id: npc_blacksmith_marla
+      category: "npcs"
+      name: "鐵匠 Marla（動漫風格） (Marla, Blacksmith (Anime Style))"
+      path: "docs/shared/models/npcs/npc_blacksmith_marla.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_blacksmith_marla.glb"
+      preview_image: "docs/shared/models/previews/npc_blacksmith_marla.webp"
+      size_kb: 2446
+      target_height_m: 1.59
+      art_style: "anime-stylized"
+      joints: 18
+      animations: ["Idle", "Talk", "Walk", "Wave"]
+      textures: "BaseColor WebP"
+      colors: "粉紅短髮、米白蓬袖上衣、紅色束腰裙與金邊、深棕圍裙、單手皮手套與長靴"
+      palette_hex: ["#BD1532", "#573329", "#F3CEBC", "#67151D"]
+      compression: "none"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+      notes: "原創角色。搭配 docs/shared/anime/anime-material.js 與 docs/shared/outline/outline.js 顯示動漫光影和描線。臉與頭髮改自 VRoid 範例，來源與授權見 scripts/data/README.md。"
+    - id: npc_swordsman_corin
+      category: "npcs"
+      name: "劍士 Corin（動漫風格） (Corin, Swordsman (Anime Style))"
+      path: "docs/shared/models/npcs/npc_swordsman_corin.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_swordsman_corin.glb"
+      preview_image: "docs/shared/models/previews/npc_swordsman_corin.webp"
+      size_kb: 1884
+      target_height_m: 1.68
+      art_style: "anime-stylized"
+      joints: 18
+      animations: ["Idle", "Talk", "Walk", "Wave"]
+      textures: "BaseColor WebP"
+      colors: "薄荷綠頭髮、深藍披肩、青綠開衩外衣與橙邊、深棕手套與長靴、腰間彎刀"
+      palette_hex: ["#11334C", "#218486", "#694B3F", "#502D22"]
+      compression: "none"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+      notes: "原創角色。搭配 docs/shared/anime/anime-material.js 與 docs/shared/outline/outline.js 顯示動漫光影和描線。臉與頭髮改自 VRoid 範例，來源與授權見 scripts/data/README.md。"
     - id: monster_frenzied_boar
       category: "monsters"
       name: "狂暴野豬（Frenzy Boar — 起始草原經典小怪） (Frenzy Boar)"

@@ -1,4 +1,4 @@
-import { smoothProfile } from './profiles.js'
+import { finishAs, smoothProfile } from './profiles.js'
 
 const {sin, cos, PI} = Math
 const sponge=0xe4ab60, cream=0xfff1d7, jam=0xc82241, dark=0x512817
@@ -7,6 +7,9 @@ const mousse=smoothProfile([[0,0],[1,0],[.99,.31],[.91,.57],[.75,.8],[.47,.95],[
 const drop=smoothProfile([[0,0],[.8,.01],[1,.18],[.91,.52],[.64,.76],[.22,.89],[0,1.18]],12)
 export const cakes = ['草莓鮮奶油蛋糕','香橙果醬塔','可可千層方糕','覆盆子慕斯']
 
+finishAs(shell,7)
+finishAs(mousse,5)
+finishAs(drop,5)
 export function confectionery({box,cyl,ball,obj,leaf,rim}, fruit) {
   function rosette(x,y,z,r) {
     for(let j=0;j<5;j++) {

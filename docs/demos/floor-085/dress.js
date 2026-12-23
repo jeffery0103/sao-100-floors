@@ -6,6 +6,7 @@ import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
+import { createWaterMaterial } from '../../shared/water/water-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -269,13 +270,13 @@ export class Instancer {
     if (!this.env.assets[name]) return;
     (this.items.get(name) || this.items.set(name, []).get(name)).push({ x, y, ry, s, h: h ?? surfaceAt(x, y) - 0.05 });
   }
-  build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null, cell = 80 } = {}) {
+  build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null, cell = 80, whole = [] } = {}) {
     const out = [], lights = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
     for (const [name, all] of this.items) {
       const a = this.env.assets[name];
       // 依 80 公尺分格，讓視錐與距離剔除生效
       const cells = new Map();
-      for (const p of all) { const key = cell >= 1000 ? "all" : `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`; (cells.get(key) || cells.set(key, []).get(key)).push(p); }
+      for (const p of all) { const key = cell >= 1000 || whole.includes(name) ? "all" : `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`; (cells.get(key) || cells.set(key, []).get(key)).push(p); }
       for (const list of cells.values()) for (const [k, geo] of Object.entries(a.parts)) {
         const material = mat?.[k] || this.env.mats[k];
         const im = new T.InstancedMesh(geo, material, list.length);
@@ -623,7 +624,7 @@ export function buildProps(scene, env, collider, lowSpec) {
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
     I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
   }
-  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160 });
+  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160, whole: lowSpec ? [] : ['street_lamp', 'barrel', 'crate', 'bench', 'shrub_flower', 'shrub_round'] }); // 桌機：這幾種不分格，一次畫完
   return res;
 }
 
@@ -648,7 +649,7 @@ export function buildTunnel(scene, env, collider) {
   return { meshes: out, lights, segs, inside: (x, y) => segs.some((p) => Math.hypot(p.x - x, p.y - y) < 3.2) };
 }
 
-// ── 湖水：細網格帶深度屬性；淺綠到深藍、細波紋法線、菲涅耳天光 ──
+// ── 湖水：細網格帶深度屬性，材質用共用水面 S35 的 grotto 預設；月光碎帶與「霧後拉回深藍」由本層以 onBeforeCompile 疊加 ──
 export function buildWater(lowSpec) {
   const xs = LAKE.map((p) => p.x), ys = LAKE.map((p) => p.y);
   const x0 = Math.min(...xs) - 10, x1 = Math.max(...xs) + 10, y0 = Math.min(...ys) - 10, y1 = Math.max(...ys) + 10;
@@ -659,7 +660,7 @@ export function buildWater(lowSpec) {
     if (signedDist(x, y, LAKE) > st * 1.6) continue;
     vid[j * (nx + 1) + i] = pos.length / 3;
     pos.push(x, WATER_LEVEL, -y);
-    dep.push(Math.max(0, WATER_LEVEL - heightAt(x, y)));
+    dep.push(Math.max(0, WATER_LEVEL - heightAt(x, y))); // 保持 ≥0：岸外頂點由地形遮住，避免共用材質把岸邊淡出成缺口
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const a = vid[j * (nx + 1) + i], b = vid[j * (nx + 1) + i + 1], c = vid[(j + 1) * (nx + 1) + i], e = vid[(j + 1) * (nx + 1) + i + 1];
@@ -670,47 +671,27 @@ export function buildWater(lowSpec) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('depth', new T.Float32BufferAttribute(dep, 1));
   g.setIndex(idx);
-  const uni = {
-    uTime: { value: 0 }, uNight: { value: 0 }, uMoon: { value: new T.Vector3(0.4, 0.5, -0.7).normalize() }, uSky: { value: new T.Color('#bfe0f2') }, uSun: { value: new T.Vector3(-0.45, 0.75, -0.3).normalize() },
-    fogColor: { value: new T.Color() }, fogNear: { value: 1 }, fogFar: { value: 1000 },
-  };
-  const mat = new T.ShaderMaterial({
-    uniforms: uni, transparent: true, fog: true, depthWrite: false,
-    vertexShader: `attribute float depth; varying float vD; varying vec3 vP;
-#include <fog_pars_vertex>
-void main(){ vD = depth; vP = position; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;
-#include <fog_vertex>
-}`,
-    fragmentShader: `uniform float uTime, uNight; uniform vec3 uSky, uSun, uMoon; varying float vD; varying vec3 vP;
-#include <fog_pars_fragment>
-void main(){
-  vec2 p = vP.xz;
-  vec2 w = vec2(sin(p.x*0.35+uTime*1.1)+sin(p.y*0.52-uTime*0.8)*0.7+sin((p.x+p.y)*0.9+uTime*1.9)*0.35,
-                cos(p.y*0.31+uTime*0.9)+cos(p.x*0.47+uTime*1.3)*0.7+cos((p.x-p.y)*0.8-uTime*1.6)*0.35);
-  vec3 n = normalize(vec3(w.x*0.06, 1.0, w.y*0.06));
-  vec3 v = normalize(cameraPosition - vec3(vP.x, vP.y, vP.z));
-  float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  float k = smoothstep(0.0, 4.5, vD);
-  vec3 shallow = mix(vec3(0.03,0.16,0.18), vec3(0.06,0.18,0.24), uNight);
-  vec3 deep = mix(vec3(0.006,0.06,0.13), vec3(0.01,0.04,0.11), uNight);
-  vec3 c = mix(shallow, deep, k);
-  c = mix(c, uSky * mix(0.6, 0.1, uNight), 0.06 + fr * 0.4);
-  float sp = pow(max(dot(reflect(-uSun, n), v), 0.0), 120.0);
-  c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
-  // 夜晚月光碎影：波紋法線打散成一道光帶
+  // 原本岸線是 0.25 強度的淺白邊；共用材質的泡沫是整段混色，所以把泡沫色預先壓到同等亮度
+  const water = createWaterMaterial(T, { preset: 'grotto', phone: lowSpec, foam: [0.24, 0.36, 0.37] });
+  const uni = water.uniforms;
+  uni.uMoon = { value: new T.Vector3(0.4, 0.5, -0.7).normalize() };
+  const mat = water.material;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uMoon = uni.uMoon;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('uniform vec2 uAlpha;', 'uniform vec2 uAlpha;\nuniform vec3 uMoon;')
+      .replace('gl_FragColor = vec4(c,', `// 夜晚月光碎影：波紋法線打散成一道光帶
+  vec2 mp = vWorld.xz;
   float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 48.0);
-  c += uNight * (mg * 0.55 * smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(p.x * 3.1 + p.y * 2.3 + uTime * 2.0)) + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.05) * vec3(0.75, 0.88, 1.0);
-  float edge = 1.0 - smoothstep(0.0, 0.6, vD);
-  c = mix(c, vec3(0.85,0.95,0.92), edge * 0.25 * (1.0 - uNight));
-  gl_FragColor = vec4(c, mix(0.82, 0.96, k));
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  #include <fog_fragment>
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.5, 0.66, 1.05) + vec3(mg * 0.25), uNight * 0.7); // R11 lake-night：霧後拉回深藍，留月光碎帶
-}`,
-  });
+  c += uNight * (mg * 0.55 * smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(mp.x * 3.1 + mp.y * 2.3 + uTime * 2.0)) + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.05) * vec3(0.75, 0.88, 1.0);
+  gl_FragColor = vec4(c,`)
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.5, 0.66, 1.05) + vec3(mg * 0.25), uNight * 0.7); // R11 lake-night：霧後拉回深藍，留月光碎帶`);
+    if (!sh.fragmentShader.includes('uMoon, n)')) throw new Error('floor-085 water: shared water shader changed, moon patch failed');
+  };
+  mat.customProgramCacheKey = () => 'f085-lake-moon';
   const m = new T.Mesh(g, mat); m.name = 'lake'; m.renderOrder = 1;
-  m.userData.uni = uni;
+  m.userData.uni = uni; m.userData.water = water;
   return m;
 }
 
@@ -725,7 +706,7 @@ export class LampLights {
     scene.add(this.halo);
     this.on = false;
   }
-  set night(on) { this.on = on; this.halo.material.opacity = on ? 0.9 : 0; if (!on) this.lights.forEach((l) => { l.intensity = 0; }); }
+  set night(on) { this.on = on; this.halo.material.opacity = on ? 0.9 : 0; this.halo.visible = on; if (!on) this.lights.forEach((l) => { l.intensity = 0; }); }
   update(p) {
     if (!this.on) return;
     const s = this.spots.map((v) => [v, v.distanceToSquared(p)]).sort((a, b) => a[1] - b[1]);

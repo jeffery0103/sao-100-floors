@@ -22,7 +22,7 @@ climate:
 lighting:
   day: "晶簇折射陽光，在岩壁與石獅上投出彩色光斑"
   dusk: "晶脈峽谷依序變成琥珀、玫瑰、藍紫"
-  night: "寶脈自發光；十四座獅像嵌座像十四盞燈沿山稜排開"
+  night: "寶脈自發光"
   weather_color_shift: "同一顆寶石雨天偏冷藍，晴天偏金黃"
 
 sensory_details:
@@ -45,5 +45,5 @@ sensory_details:
       note: "蜂蜜凝成晶塊，特產料理；不同顏色提升對應寶石共鳴"
   soundscape_layers:
     ambient_bed: "晶簇風鈴聲"
-    midground_events: ["切割輪嗡鳴", "鑿子敲擊聲", "獅像喚醒的石頭摩擦聲與低吼"]
+    midground_events: ["切割輪嗡鳴", "鑿子敲擊聲", "石獅走動的石頭摩擦聲與低吼"]
     spatial_acoustics: "獅心洞有長迴音；進入後只剩吼聲與自己的腳步聲"
