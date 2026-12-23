@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../../floor-041/three.module.min.js"}}</script><script type="module">
+import * as THREE from 'three'; import * as A from '../src/assets.mjs';
+const w=await A.json('data/world.json'),atlas=await A.foliage(),s=await A.glb('models/'+w.models.trees[0]),C=256,W=C*8,H=C*6;
+const r=new THREE.WebGLRenderer({antialias:false,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});r.setSize(W,H);r.setClearColor(0,0);r.autoClear=false;r.outputColorSpace=THREE.SRGBColorSpace;r.clear();
+const m=new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexColors:true,uniforms:{t:{value:atlas}},vertexShader:'varying vec2 u;varying vec4 c;varying float y;void main(){u=uv;c=color;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 u;varying vec4 c;void main(){vec4 x=texture2D(t,u);if(u.x>.2505&&x.a<.4)discard;gl_FragColor=vec4(x.rgb*c.rgb*1.275*mix(.5,1.,c.a)*(u.x>.2505?1.18:1.),1.);\n#include <colorspace_fragment>\n}'});
+const scene=new THREE.Scene(),S=3,rt=new THREE.WebGLRenderTarget(C*S,C*S,{type:THREE.UnsignedByteType}),out=new Uint8ClampedArray(W*H*4);
+w.species.slice(0,6).forEach((sp,row)=>{const gs=[];s.getObjectByName(sp.id+'_lod0').traverse(o=>{if(o.isMesh)gs.push(A.plain(o,o.matrixWorld))});const mesh=new THREE.Mesh(A.merge(gs),m);scene.add(mesh);const h=sp.size,cam=new THREE.OrthographicCamera(-h/2,h/2,h*.98,-h*.02,.1,200);
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;cam.position.set(Math.sin(a)*60,0,Math.cos(a)*60);cam.lookAt(0,0,0);r.setRenderTarget(rt);r.setClearColor(0,0);r.clear();r.render(scene,cam);const px=new Uint8Array(C*S*C*S*4);r.readRenderTargetPixels(rt,0,0,C*S,C*S,px);
+  for(let y=0;y<C;y++)for(let x=0;x<C;x++){let R=0,Gg=0,B=0,n=0;for(let j=0;j<S;j++)for(let i=0;i<S;i++){const q=(((C-1-y)*S+j)*C*S+x*S+i)*4;if(px[q+3]>127){R+=px[q];Gg+=px[q+1];B+=px[q+2];n++;}}const o=((row*C+y)*W+k*C+x)*4;if(n){const e=v=>{v=v/n/255;return 255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055)};out[o]=e(R);out[o+1]=e(Gg);out[o+2]=e(B);out[o+3]=255*n/(S*S);}}}
+ scene.remove(mesh);});
+let b='';for(let i=0;i<out.length;i+=32768)b+=String.fromCharCode(...out.subarray(i,i+32768));window.__out={w:W,h:H,d:btoa(b)};
+</script>

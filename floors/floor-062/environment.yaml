@@ -1,0 +1,63 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 062 層「沉默船骸與霜凍港」：寒帶冰岩海岸／高空低壓／凜冽風雪／血色暮光（Act VII）。
+# 數值來源：Act VII 定性描述出自 lore/STRATA_BIBLE.md；其餘無上游逐層表的具體數字皆為 [估] 規格值。
+floor: 62
+zone_id: "floor-062-main-coast"
+zone_name: "霜凍港港區（首期規劃 480×480 m）"
+human_curator: "@tabrislee-create"
+ai_assisted: true
+ai_role: "AI 依 Act VII 氣候描述與層主定案環境參數起草規格；目標值待層主校準，不代表已套用"
+human_reviewed: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.0        # [估] 高空低壓，介於海平面與更高樓層之間
+  air_density_kg_m3: 1.12               # [估] 隨氣壓下降推得
+
+climate:
+  base_temp_c:
+    day: -6.0                           # [估] 冰封段 −12～−6 的上限／血暮段 −6～−2 的下限
+    night: -12.0                        # [估] 冰封段下限；血暮段因爐心餘熱轉高，泥地與鹽田局部高於周邊
+  humidity_percent: 45                  # [估]
+  wind:
+    dominant_direction: "NW"            # 西北風為主
+    speed_m_s_range: [6.0, 10.0]        # 冰封段常態風速；血暮段陣風至 14 m/s
+    gust_character: "吹雪降低能見度；風聲掠過冰岩與船殼，纜繩敲打船殼、燈塔鋼構嗚嗚作響"
+  # 能見度：冰封段 300–600 m，血暮段 150–300 m，燈塔光束穿透約 800 m。水位固定，無潮汐機制。
+  weather_cycle:
+    - state: "blizzard"                 # [估] 規格值；機率總和 1.00
+      probability: 0.40
+    - state: "clear"
+      probability: 0.35
+    - state: "ice_mist"
+      probability: 0.25
+
+lighting:
+  sky_dome_ceiling_height_m: 300        # [估] 高空低壓穹頂
+  sunlight_kelvin_noon: 6200            # [估] 寒帶正午
+  sunset_kelvin: 2800                   # [估] 血色暮光：低角度夕照穿過煙塵與水氣的大氣散射，非魔法
+  night_ambient_source: "血色暮光穹頂模擬（非魔法的大氣散射）與港區冷青燈火、訊號燈；燈塔光束＝開港訊號"
+  steel_visibility_percent: 65          # Act VII 目標值（lore/STRATA_BIBLE.md）
+  steel_castle_visibility: "約 65%（Act VII 標準）；鉚接鋼肋、排水鋼管、外露樑柱與上層樓板陰影壓在冰面上，血色暮光下鋼構外骨骼與頭頂桁架可見"
+
+sensory_details:
+  olfactory_scents:
+    - source: "船骸殼內"
+      intensity: 0.5
+      note: "鐵鏽、浸油老木與凝結油脂的冷味"
+    - source: "冰岩海岸"
+      intensity: 0.4
+      note: "海鹽混細雪粒，高空低壓的臭氧冷意"
+  tactile_surfaces:
+    - material: "結冰岩面"
+      friction: 0.55                    # [估] 摩擦為規格值
+      temperature_feel: "冷到刺痛，久接觸會麻木"
+      footstep_feedback: "堅硬短音，冰緣略滑"
+    - material: "濕甲板木"
+      friction: 0.68                    # [估] 摩擦為規格值
+      temperature_feel: "陰濕冷"
+      footstep_feedback: "低沉空響，承重時吱嘎"
+  soundscape_layers:
+    ambient_bed: "持續風雪與遠浪"
+    midground_events: ["冰層細響與擠壓船殼的碎裂聲", "遠處鐵鏈與絞盤聲", "纜繩在風中抖動", "鹽田薄冰碎裂聲"]  # 血暮段加入低頻爐心心跳
+    spatial_acoustics: "開闊海岸無殘響；船骸內部與燈塔內封閉低回音"

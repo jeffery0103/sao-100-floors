@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared phone helpers: turning, no double-tap zoom, sound unlock and background pause (pure ES modules, no three.js). Tests (from the repository root): node --test \"docs/shared/phone/tests/*.test.mjs\""
+}

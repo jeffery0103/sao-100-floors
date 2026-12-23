@@ -1,0 +1,55 @@
+{
+  "id": "floor-074-world",
+  "floor": 74,
+  "name": {
+    "zh": "卡姆戴特",
+    "en": "Kamdet"
+  },
+  "dome": {
+    "heightM": 310,
+    "seams": 0,
+    "edgeFadeDeg": 2,
+    "areas": [
+      {
+        "shape": "disk",
+        "show": "projection",
+        "center": [
+          0,
+          0
+        ],
+        "radiusM": 80000
+      }
+    ]
+  },
+  "atmosphere": {
+    "turbidity": 0.9,
+    "rayleigh": 1.0,
+    "exposure": 1.25,
+    "gradient": {
+      "mix": 0.62,
+      "day": {
+        "zenith": "#3d8fd8",
+        "horizon": "#c4e6ee"
+      },
+      "dusk": {
+        "zenith": "#48609c",
+        "horizon": "#ffb47c"
+      },
+      "night": {
+        "zenith": "#0d1836",
+        "horizon": "#26395c"
+      }
+    }
+  },
+  "clouds": {
+    "coverage": 0.5,
+    "density": 0.9,
+    "speed": 0.75,
+    "altitudeM": 1500,
+    "windDeg": 80
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  }
+}

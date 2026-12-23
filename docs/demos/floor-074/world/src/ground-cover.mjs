@@ -1,0 +1,29 @@
+// Grass, flowers and ferns. Instances live on a lattice that wraps around the camera; the vertex shader reads height and masks, so nothing is updated on the CPU.
+import * as THREE from 'three';
+import { G, NOISE } from './kit.mjs';
+import { HEIGHT_GLSL, inHoleGLSL } from './terrain.mjs';
+const A = 2048, C = (c, r) => [(512 + c * 512 + 6) / A, (r * 512 + 6) / A, (512 + c * 512 + 506) / A, (r * 512 + 510) / A];
+const KIND = {
+  grass: { cells: [C(0, 2), C(1, 2)], h: [.34, .78], w: .92, density: `float dry=B.b; pick=step(h1.x,dry*.75+.05); k=(1.-smoothstep(.10,.34,A.r))*(1.-smoothstep(.2,.7,A.g)*.72)*(1.-smoothstep(.12,.3,B.r))*(1.-B.g*.9); tall=mix(1.,.62,A.b)*mix(.8,1.15,vn(w*.12)); tintC=mix(vec3(1.02,1.03,.72),vec3(1.26,1.08,.80),dry);` },
+  bloom: { cells: [C(0, 3), C(1, 3)], h: [.44, .74], w: .98, density: `float pat=vn(w*.075+7.); pick=step(.90-.30*smoothstep(.35,.75,B.b),h1.x*.62+pat*.46); k=smoothstep(.12,.55,A.b+(h1.y-.5)*.35)*(1.-smoothstep(.10,.3,A.r)); tall=mix(.85,1.1,h1.y); tintC=vec3(1.16);` },
+  fern: { cells: [C(2, 2), C(0, 2)], h: [.5, .95], w: 1.35, density: `pick=step(.70,h1.x); k=smoothstep(.45,.8,A.g)*step(vn(w*.16)*.9+.12,h1.y+.18)*(1.-smoothstep(.12,.35,A.r)); tall=1.; tintC=vec3(.84,.92,.70);` },
+};
+export function cover(kind, atlas, world, hf, { radius, spacing, cards = 2 }) {
+  const K = KIND[kind], L = radius * 2, n = Math.floor(L / spacing), g = new THREE.InstancedBufferGeometry(), P = [], U = [], I = []; const rows = 1;
+  for (let c = 0; c < cards; c++) { const a = c / cards * Math.PI + .3, x = Math.cos(a) / 2, z = Math.sin(a) / 2, b = P.length / 3; for (let r = 0; r <= rows; r++) for (const s of [-1, 1]) { P.push(x * s, r / rows, z * s); U.push(s * .5 + .5, r / rows); } for (let r = 0; r < rows; r++) { const o = b + r * 2; I.push(o, o + 1, o + 3, o, o + 3, o + 2); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); const off = new Float32Array(n * n * 4); let s = 1; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { off[k * 4] = (i + R()) / n * L; off[k * 4 + 1] = (j + R()) / n * L; off[k * 4 + 2] = R(); off[k * 4 + 3] = R(); } g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = n * n;
+  const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: .36, side: THREE.DoubleSide }); m.alphaToCoverage = true;
+  const cells = K.cells.map(c => `vec4(${c.map(v => v.toFixed(5)).join()})`);
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uHeight: G.uHeight, uNormalT: G.uNormal, uMaskA: G.uMaskA, uMaskB: G.uMaskB, uCam: G.uCam, uTime: G.uTime, uWind: G.uWind, uSunDir: G.uSunDir, uSunCol: G.uSunCol });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aOff; uniform vec3 uCam; uniform float uTime,uWind; uniform sampler2D uNormalT,uMaskA,uMaskB; varying vec3 vTint; varying float vUp; varying vec3 vWp;\n${HEIGHT_GLSL(hf.n)}\n${NOISE}`)
+      .replace('#include <uv_vertex>', '').replace('#include <beginnormal_vertex>', /* glsl */`
+        vec2 w=uCam.xz+mod(aOff.xy-uCam.xz+${radius.toFixed(1)},${L.toFixed(1)})-${radius.toFixed(1)}; vec2 h1=vec2(h21(floor(w*3.1)+aOff.zw*91.),aOff.w); vec2 mu=(w+1400.)/2800.; vec3 A=textureLod(uMaskA,mu,0.).rgb,B=textureLod(uMaskB,mu,0.).rgb; vec3 nt=textureLod(uNormalT,((w+1400.)/2.+.5)/${hf.n}.,0.).rgb; vec3 gn; gn.xz=nt.xy*2.-1.; gn.y=sqrt(max(.02,1.-dot(gn.xz,gn.xz)));
+        float pick=0.,k=0.,tall=1.; vec3 tintC=vec3(1.); ${K.density}
+        k*=1.-smoothstep(.16,.26,1.-gn.y); float gy=hAt(w); float cd=distance(vec3(w.x,gy,w.y),uCam); float edge=1.-smoothstep(${(radius * .72).toFixed(1)},${(radius * .99).toFixed(1)},cd+(aOff.z-.5)*6.); float sz=step(aOff.z*.92+.04,k)*edge; if(${inHoleGLSL(world.holes, 'w')}) sz=0.;
+        vec3 objectNormal=normalize(gn*1.4+vec3((aOff.z-.5)*.5,.6,(aOff.w-.5)*.5));`)
+      .replace('#include <begin_vertex>', /* glsl */`float an=aOff.z*6.283,ca=cos(an),sa=sin(an); vec3 q=position; q.xz=mat2(ca,-sa,sa,ca)*q.xz; float hh=mix(${K.h[0]},${K.h[1]},h1.y)*tall*mix(.72,1.12,aOff.w); q.xz*=${K.w.toFixed(2)}*mix(.8,1.2,aOff.z); float up=position.y; vUp=up;
+        float gust=vn(w*.035-vec2(uTime*.42,uTime*.20)); float sw=(sin(uTime*1.9+w.x*.55+w.y*.4)*.05+gust*.24-.06)*uWind; q.x+=sw*up*up; q.z+=sw*.6*up*up; float near=1.-smoothstep(.25,.75,distance(w,uCam.xz)); vec3 transformed=vec3(w.x+q.x*sz,gy-.05+up*hh*sz*(1.-near*.75),w.y+q.z*sz); if(sz<.02) transformed=vec3(0.,-9e3,0.); vWp=transformed;
+        vec4 cl=pick>.5?${cells[1]}:${cells[0]}; vMapUv=vec2(mix(cl.x,cl.z,aOff.w>.5?uv.x:1.-uv.x),mix(cl.w,cl.y,uv.y)); vTint=tintC*mix(.84,1.12,vn(w*.045))*mix(.92,1.08,aOff.z);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunDir,uSunCol; varying vec3 vTint,vWp; varying float vUp;').replace('#include <map_fragment>', `vec4 tx=texture2D(map,vMapUv); float lod=length(fwidth(vMapUv))*2048.; tx.a*=1.+max(0.,log2(max(lod,1.)))*.22; diffuseColor=vec4(tx.rgb*vTint*${kind === 'bloom' ? '1.12' : '1.28'}*mix(.42,1.08,smoothstep(0.,.62,vUp)),tx.a);`).replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;').replace('#include <emissivemap_fragment>', 'vec3 vd=normalize(vWp-cameraPosition); totalEmissiveRadiance+=diffuseColor.rgb*uSunCol*(.10+.42*pow(max(dot(vd,uSunDir),0.),4.))*vUp*.55;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=1.55;'); };
+  m.customProgramCacheKey = () => 'f074-cover-' + kind + radius; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'cover-' + kind; return mesh;
+}

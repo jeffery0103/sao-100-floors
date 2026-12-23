@@ -1,0 +1,26 @@
+{
+  "demo": "docs/demos/floor-074/world/index.html",
+  "ready_timeout_ms": 240000,
+  "settle_ms": 2500,
+  "sample_ms": 3000,
+  "budgets": {
+    "desktop": { "draw_calls": 120, "triangles": 1200000, "texture_mb": 180 },
+    "phone": { "draw_calls": 120, "triangles": 1200000, "texture_mb": 180 }
+  },
+  "devices": {
+    "desktop": { "width": 1280, "height": 720 },
+    "phone": { "width": 844, "height": 390, "scale": 2, "touch": true }
+  },
+  "views": [
+    { "name": "gate", "query": "dev=1&dynres=0", "camera": { "position": [-650, 1.7, 896], "target": [-650, 4, 860] } },
+    { "name": "avenue", "query": "dev=1&dynres=0", "camera": { "position": [-650, 1.7, 874], "target": [-650, 3, 845] } },
+    { "name": "plaza", "query": "dev=1&dynres=0", "camera": { "position": [-644, 3.6, 802], "target": [-662, 8, 764] } },
+    { "name": "wall-walk", "query": "dev=1&dynres=0", "camera": { "position": [-600, 9.4, 862], "target": [-640, 3, 800] } },
+    { "name": "hillway", "query": "dev=1&dynres=0", "camera": { "position": [-440, 28, 222], "target": [-396, 38, 268] } },
+    { "name": "forest", "query": "dev=1&dynres=0", "camera": { "position": [-218, 32, -241], "target": [-300, 34, -214] } },
+    { "name": "meadow", "query": "dev=1&dynres=0", "camera": { "position": [250, 39.7, -560], "target": [420, 60, -690] } },
+    { "name": "labyrinth", "query": "dev=1&dynres=0", "camera": { "position": [553, 51.6, -752], "target": [566, 60, -785] } },
+    { "name": "sunken-hall", "query": "dev=1&dynres=0", "camera": { "position": [-346, 22.7, -502], "target": [-334, 25, -484] } },
+    { "name": "overlook", "query": "dev=1&dynres=0", "camera": { "position": [60, 95, -420], "target": [420, 60, -760] } }
+  ]
+}

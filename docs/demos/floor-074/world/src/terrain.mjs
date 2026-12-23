@@ -1,0 +1,47 @@
+// Terrain: quadtree patches of one 32 x 32 grid, morphed between levels (CDLOD), one draw call. Height comes from a texture.
+import * as THREE from 'three';
+import { G, NOISE } from './kit.mjs';
+import { LAYER } from './kit.mjs';
+export const HEIGHT_GLSL = n => /* glsl */`uniform highp sampler2D uHeight; float hTex(ivec2 p){return texelFetch(uHeight,clamp(p,ivec2(0),ivec2(${n - 1})),0).r;}
+float hAt(vec2 w){vec2 q=(w+1400.)/2.;vec2 i=floor(q),f=q-i;ivec2 p=ivec2(i);return mix(mix(hTex(p),hTex(p+ivec2(1,0)),f.x),mix(hTex(p+ivec2(0,1)),hTex(p+ivec2(1,1)),f.x),f.y);}`;
+// The same test as a boolean for ground cover, with a margin.
+export const inHoleGLSL = (holes, v, m = .5) => holes.map(h => h.kind === 'circle' ? `distance(${v},vec2(${h.x.toFixed(3)},${h.z.toFixed(3)}))<${(h.r + m + .6).toFixed(2)}` : `(abs((${v}.x-${h.x.toFixed(3)})*${Math.cos(h.ry).toFixed(5)}-(${v}.y-(${h.z.toFixed(3)}))*${Math.sin(h.ry).toFixed(5)})<${(h.hw + m).toFixed(2)}&&abs((${v}.x-${h.x.toFixed(3)})*${Math.sin(h.ry).toFixed(5)}+(${v}.y-(${h.z.toFixed(3)}))*${Math.cos(h.ry).toFixed(5)})<${(h.hd + m).toFixed(2)})`).join('||').replace(/--/g, '+');
+const holeGLSL = holes => holes.map(h => h.kind === 'circle' ? `if(distance(vW.xz,vec2(${h.x.toFixed(3)},${h.z.toFixed(3)}))<${h.r.toFixed(2)})discard;` : `{vec2 d=vW.xz-vec2(${h.x.toFixed(3)},${h.z.toFixed(3)});vec2 l=vec2(d.x*${Math.cos(h.ry).toFixed(5)}-d.y*${Math.sin(h.ry).toFixed(5)},d.x*${Math.sin(h.ry).toFixed(5)}+d.y*${Math.cos(h.ry).toFixed(5)});if(abs(l.x)<${h.hw.toFixed(2)}&&abs(l.y)<${h.hd.toFixed(2)}${h.top ? `&&vW.y<${h.top.toFixed(1)}` : ''})discard;}`).join('\n');
+export class Terrain {
+  constructor(hf, world, { quality = 1 } = {}) {
+    const S = 32, g = new THREE.InstancedBufferGeometry(), P = [], I = []; for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) P.push(i, 0, j); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const a = j * (S + 1) + i, b = a + 1, c = a + S + 1, d = c + 1; (i + j) & 1 ? I.push(a, c, b, b, c, d) : I.push(a, c, d, a, d, b); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); this.max = 700; this.patch = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aPatch', this.patch); g.instanceCount = 0;
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), L = LAYER;
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { uHeight: G.uHeight, uNormalT: G.uNormal, uMaskA: G.uMaskA, uMaskB: G.uMaskB, uAlb: G.uAlb, uNR: G.uNR, uCam: G.uCam, uRange: { value: this.range } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aPatch; uniform vec3 uCam; uniform float uRange[6]; varying vec3 vW;\n${HEIGHT_GLSL(hf.n)}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);')
+        .replace('#include <begin_vertex>', /* glsl */`float cell=aPatch.z/32.; vec2 g=position.xz; vec2 w=aPatch.xy+g*cell; int lv=int(aPatch.w); float r1=uRange[lv],d=distance(vec3(w.x,hAt(w),w.y),uCam),mo=clamp((d-r1*.62)/(r1*.30),0.,1.); vec2 od=fract(g*.5)*2.; w-=od*cell*mo; vec3 transformed=vec3(w.x,hAt(w),w.y); vW=transformed;`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uAlb,uNR; uniform sampler2D uNormalT,uMaskA,uMaskB; varying vec3 vW;\n${NOISE}\nvec3 gN; float gAO,gR;\nvec4 S(vec2 u,float l,vec2 dx,vec2 dy){return textureGrad(uAlb,vec3(u,l),dx,dy);} vec3 SN(vec2 u,float l,vec2 dx,vec2 dy){return textureGrad(uNR,vec3(u,l),dx,dy).rgb;}`)
+        .replace('#include <map_fragment>', /* glsl */`
+          if(dot(vW.xz,vW.xz)>1822500.) discard;
+          ${holeGLSL(world.holes)}
+          vec2 wuv=(vW.xz+1400.)/2800.; vec2 tuv=(vW.xz+1400.)/2.; vec4 nt=texture2D(uNormalT,(tuv+.5)/${hf.n}.); vec3 N; N.xz=nt.xy*2.-1.; N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));
+          float cd=distance(vW,cameraPosition); float n1=vn(vW.xz*.045),n2=vn(vW.xz*.31),n3=vn(vW.xz*1.9); vec2 jit=vec2(n2-.5,n3-.5)*1.5/2800.;
+          vec3 A=texture2D(uMaskA,wuv+jit).rgb,B=texture2D(uMaskB,wuv+jit).rgb; float path=A.r,forest=A.g,flow=A.b,paved=B.r,shore=B.g,dry=clamp(B.b+(n1-.5)*.5,0.,1.);
+          vec2 u1=vW.xz/3.6,dx=dFdx(u1),dy=dFdy(u1); vec2 u2=mat2(.8,.6,-.6,.8)*vW.xz/13.; vec2 ex=dFdx(u2),ey=dFdy(u2);
+          vec3 gA=S(u1,${L.grass}.,dx,dy).rgb,gB=S(u2,${L.grass}.,ex,ey).rgb; vec3 grass=mix(gA,gB,.38+.3*smoothstep(12.,60.,cd));
+          float lum=dot(grass,vec3(.35,.5,.15)); vec3 fresh=vec3(.90,.95,.60),gold=vec3(1.62,1.09,.74); grass*=mix(fresh,gold,clamp(dry*1.15+(n2-.5)*.35,0.,1.))*(1.0+.42*(n1-.5)); grass*=mix(.74,1.0,smoothstep(8.,60.,cd));
+          vec3 col=grass; vec3 nr=SN(u1,${L.grass}.,dx,dy); float R=nr.b;
+          float slope=1.-N.y; float steep=smoothstep(.20,.36,slope+(n2-.5)*.10+(n3-.5)*.04);
+          if(forest>.01){ vec3 f=S(u1*.92,${L.forest}.,dx,dy).rgb*1.55; f=mix(f,grass*vec3(.62,.74,.6),.30+.35*n2); float k=smoothstep(.25,.72,forest+(n3-.5)*.3); col=mix(col,f,k); nr=mix(nr,SN(u1*.92,${L.forest}.,dx,dy),k); }
+          float dirt=max(path*smoothstep(.0,.5,1.-paved*.0),shore*.85); dirt=smoothstep(.32,.62,dirt+(n3-.5)*.28+(lum-.12)*.6);
+          if(dirt>.01){ vec3 d=mix(S(u1*1.7,${L.dirt}.,dx*1.7,dy*1.7).rgb,S(u2*2.3,${L.dirt}.,ex*2.3,ey*2.3).rgb,.45)*2.6; d*=mix(vec3(1.22,1.02,.80),vec3(1.0,.98,.92),forest)*mix(1.,.62,shore); float pb=smoothstep(.45,.75,n3+shore*.3); d=mix(d,d*1.32,pb*.4); col=mix(col,d,dirt); nr=mix(nr,SN(u1*1.7,${L.dirt}.,dx*1.7,dy*1.7),dirt); }
+          float cob=smoothstep(.35,.6,paved+(n3-.5)*.22); if(cob>.01){ vec2 cu=vW.xz/3.1,cx=dFdx(cu),cy=dFdy(cu); vec3 c=S(cu,${L.cobble}.,cx,cy).rgb*vec3(1.46,1.32,1.14)*(.82+.34*n2); col=mix(col,c,cob); nr=mix(nr,SN(cu,${L.cobble}.,cx,cy),cob); }
+          if(steep>.01){ vec3 an=abs(N); float t=smoothstep(-.16,.16,an.z-an.x); vec2 rs=vW.xy, rz=vW.zy; vec2 r1=rs/9.,q1=rz/9.,rx=dFdx(r1),ry=dFdy(r1); vec3 a=S(r1,${L.rock}.,rx,ry).rgb; a=mix(S(q1,${L.rock}.,dFdx(q1),dFdy(q1)).rgb,a,t); vec2 r2=vW.xz/7.; vec3 b=S(r2,${L.rock}.,dFdx(r2),dFdy(r2)).rgb; vec2 r3=rs/43.,q3=rz/43.; vec3 big=mix(S(q3,${L.rock}.,dFdx(q3),dFdy(q3)).rgb,S(r3,${L.rock}.,dFdx(r3),dFdy(r3)).rgb,t); vec3 k=mix(a,b,smoothstep(.5,.75,N.y))*(big*1.6+.35); k=mix(vec3(dot(k,vec3(.33))),k,.30)*vec3(.80,.765,.70); float bd=vn(vec2(vW.y*.16+n1*3.+n2*.8,dot(vW.xz,vec2(.012,.017)))); k*=.62+.62*bd; k*=.82+.36*vn(vec2(vW.y*.9+n2*3.,2.)); k=mix(k,k*vec3(.78,.86,.74),smoothstep(.55,.8,vn(vec2(dot(vW.xz,vec2(.11,.13)),vW.y*.02)))); k=mix(k,vec3(.10,.13,.05)*(.8+n3),smoothstep(.55,.8,N.y+(n2-.5)*.35)*.55); col=mix(col,k,steep); nr=mix(nr,mix(SN(q1,${L.rock}.,dFdx(q1),dFdy(q1)),SN(r1,${L.rock}.,rx,ry),t),steep); }
+          float far=smoothstep(18.,70.,cd); float bloom=flow*(1.-steep)*(1.-path); float spk=smoothstep(.35,.75,vn(vW.xz*.55)*.6+n2*.5); vec3 blue=mix(vec3(.155,.215,.62),vec3(.25,.27,.66),n3); col=mix(col,blue,clamp(bloom*far*(.30+.50*spk),0.,.8));
+          gAO=nt.z*mix(1.,.86,forest); gR=nr.b; gN=N; diffuseColor.rgb=col; vec3 dn=vec3(nr.r*2.-1.,0.,-(nr.g*2.-1.))*(1.-smoothstep(30.,140.,cd))*.8; gN=normalize(N+dn);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.35,1.);').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*.4;');
+    }; m.customProgramCacheKey = () => 'f074-terrain';
+    this.range = [150, 300, 600, 1200, 2600, 9000].map(v => v * quality); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'terrain'; this.mesh = mesh; this.hf = hf; this.box = new Map(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.tmp = new THREE.Box3();
+    this.bounds = (x, z, s) => { const k = s + ':' + x + ':' + z; let b = this.box.get(k); if (!b) { let lo = 1e9, hi = -1e9; const st = Math.max(2, s / 16); for (let j = 0; j <= s; j += st) for (let i = 0; i <= s; i += st) { const h = hf.at(x + i, z + j); if (h < lo) lo = h; if (h > hi) hi = h; } this.box.set(k, b = [lo - s * .03, hi + s * .03]); } return b; };
+  }
+  update(cam) { // choose patches
+    this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm); const P = cam.position, A = this.patch.array; let n = 0; const go = (x, z, s, l) => { const b = this.bounds(x, z, s), t = this.tmp; t.min.set(x, b[0], z); t.max.set(x + s, b[1], z + s); const cx = Math.max(x, Math.min(P.x, x + s)), cz = Math.max(z, Math.min(P.z, z + s)); if (cx * cx * 0 + Math.hypot(Math.max(Math.abs(x + s / 2) - s / 2, 0), Math.max(Math.abs(z + s / 2) - s / 2, 0)) > 1352) return; if (!this.fr.intersectsBox(t)) return; const cy = Math.max(b[0], Math.min(P.y, b[1])), d = Math.hypot(cx - P.x, cy - P.y, cz - P.z); if (l > 0 && d < this.range[l - 1]) { const h = s / 2; go(x, z, h, l - 1); go(x + h, z, h, l - 1); go(x, z + h, h, l - 1); go(x + h, z + h, h, l - 1); return; } if (n < this.max) { A[n * 4] = x; A[n * 4 + 1] = z; A[n * 4 + 2] = s; A[n * 4 + 3] = l; n++; } };
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) go(-1536 + i * 1024, -1536 + j * 1024, 1024, 4); this.mesh.geometry.instanceCount = n; this.patch.clearUpdateRanges(); this.patch.addUpdateRange(0, n * 4); this.patch.needsUpdate = true; this.count = n;
+  }
+}
