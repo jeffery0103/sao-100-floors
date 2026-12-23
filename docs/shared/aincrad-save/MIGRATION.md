@@ -40,7 +40,7 @@ await save.patch((w) => {
 |---|---|---|
 | `sao_player_id` | 登入畫面的玩家名稱（`docs/shared/link-start-login.js`） | 建立新存檔時帶入 `player.handle`。登入畫面繼續用這個鍵當預設值 |
 | `sao_ui_sfx` | 網站介面音效開關（`docs/app.js`） | 留在本地 |
-| `sao_save_state` | 舊的共用存檔，目前只有第 15 層讀寫 | 模組只在確認共用存檔是空的時匯入一次；之後每次成功寫入單向鏡像回這個鍵，不回讀。舊鍵不能匯入時保留原文。見下方「第 15 層」 |
+| `sao_save_state` | 舊的共用存檔，目前只有第 15 層讀寫 | 模組只在確認共用存檔是空的時匯入一次；之後每次成功寫入單向鏡像回這個鍵，不回讀；別的樓層直接寫過時不蓋掉。舊鍵不能匯入時保留原文。見下方「第 15 層」 |
 | IndexedDB `aincrad-save` / `saves` / `main` | 本模組的共用存檔 | 不要手動清除 |
 | 同一個 store 的 `last-export`、`quarantine-<時間>`、`quarantine-legacy-<時間>` | 上次匯出的紀錄；重新開始或匯入前的舊主檔、舊鍵原文 | 隔離區是給玩家找回舊資料用的，模組不會自動刪除 |
 | `aincrad-save.main` | 選用的 `localStorageAdapter` 主鍵（只在樓層明確選用時存在），和 `sao_save_state` 分開 | 同上，屬於共用存檔 |
@@ -91,7 +91,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 - `game.js` 的 Boss 勝利在勝利當下讀舊鍵，寫入 `cleared_bosses`、解鎖第 16 層和兩個 `flag_f015_*`，也會把 `schema_version` 寫成 `"1.0"`。
 - 網址帶 `?dev=1` 時，兩個寫入點都只寫 session 鍵 `floor-015:dev:progress`，不寫舊鍵（第一次讀取可以讀舊鍵的內容）。這個 session 鍵留在 session。
 
-過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔，且舊鍵鏡像成功時，舊鍵會更新為共用主檔的內容；此時第 15 層下次可能讀不到上次只存在舊鍵的進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。目前還沒有樓層改用模組，所以現在不會發生；站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
+過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔時，舊鍵會更新為共用主檔的內容；但第 15 層在上次鏡像之後寫過舊鍵時，模組會保留舊鍵，不蓋掉。從那之後第 15 層的進度都在，但看不到其他樓層的新進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。已經改用模組的有第 16 層（打倒 Boss 時寫入）和第 74 層（一進場就寫入）。第 15 層改用模組時，舊鍵可能同時有比主檔新的第 15 層進度，要自己搬進來。站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
 
 第 15 層改用模組時，`floor015_world` 可以保留，其中的 `col`、`lv`、`exp`、`hp` 可以改用 `player.*`；`items` → `inventory.items`（`consumable`）；`materials` → `inventory.items`（`material`）；裝備 → 物品放 `inventory.items`（`category: equipment`，劇情裝備用 `addKeyItem()`），穿在身上的再用 `equip()` 寫入 `inventory.equipped`；匯入進來沒有分類的舊裝備照「舊裝備補分類」處理，`equip` 回 `false` 時保留物品並提示玩家。Boss 勝利呼叫 `clearBoss()`。版本字串交給模組處理（只升不降）。
 
