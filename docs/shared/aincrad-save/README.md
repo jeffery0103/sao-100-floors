@@ -131,9 +131,9 @@ if (r.ok) showBought(); // 只有 r.ok 才顯示購買完成
 
 - `floor` 是本層。剛從別層過來、還沒呼叫 `enterFloor()` 時，存檔的目前樓層還是別層，讀到的是別層的位置。
 - 場景名稱是本層場景表自己的鍵。用 `Object.hasOwn` 查，不要直接 `scenes[name]`，否則 `toString` 這類名稱會取到繼承來的函式。
-- 安全點屬於那個場景。場景還在、安全點卻不在時，下面的範例保留場景，`safePoint` 是 null，由樓層決定放在場景的哪裡。
+- 安全點屬於那個場景。場景還在、安全點卻不在時，留在那個場景，`safePoint` 是 null，由樓層決定放在場景的哪裡；只記了場景、沒記安全點時也一樣。
 
-範例不檢查那個場景或安全點現在能不能進入，樓層要自己檢查；不能進入就走預設入口。
+範例不檢查那個場景或安全點現在能不能進入，樓層要自己檢查；不能進入就走預設入口。起點在載入時決定，之後別的分頁再存新的安全點，這一頁不會跟著移動。
 
 ```js
 import { openSave, resumePoint } from '../../shared/aincrad-save/save.js';
@@ -148,8 +148,9 @@ function pickResume(at, floor, scenes) {
 const FLOOR = 80;
 const save = openSave({ floor: FLOOR });
 const { doc } = await save.load();
-const start = pickResume(resumePoint(doc), FLOOR, scenes);   // resumePoint 可能回 null
-await save.patch((w) => w.enterFloor());                     // 載入時呼叫，不會洗掉本層的安全點
+// 正式交易先讀位置，再進入樓層。降級時可能沿用當頁快照。`r.ok` 為假才退回 `load()`。
+const r = await save.patch((w) => { const at = resumePoint(w.get()); w.enterFloor(); return at; });
+const start = pickResume(r.ok ? r.value : resumePoint(doc), FLOOR, scenes);
 
 // 玩家抵達安全點時
 await save.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'campfire' }));

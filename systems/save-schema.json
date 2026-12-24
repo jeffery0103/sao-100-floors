@@ -52,7 +52,7 @@
         },
         "resume": {
           "type": "object",
-          "description": "Suggested place to continue from. Only used while floor equals current_floor. A floor that cannot find the scene or safe point uses its own default entrance.",
+          "description": "Suggested place to continue from. Only used while floor equals current_floor. A floor that cannot find the scene uses its own default entrance. If only the safe point is missing, the floor keeps the scene and chooses where to place the player.",
           "required": ["floor", "scene", "safe_point"],
           "properties": {
             "floor": { "type": "integer", "minimum": 1, "maximum": 100 },

@@ -2570,6 +2570,40 @@ test('README 的 pickResume：跨層同名、不存在或繼承來的名稱都�
   assert.deepEqual(pick(p, 81), { scene: 'camp', safePoint: 'fire' });
 });
 
+// 執行 README 載入時的那幾行；between 在 load() 之後、patch() 之前執行，模擬另一個分頁剛好存檔
+test('README 的續玩範例：用寫入當下的位置，沒寫成功時用 load() 讀到的', async () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const pick = /^function pickResume\([\s\S]*?^\}/m.exec(readme)?.[0];
+  const lines = /^const \{ doc \} = await save\.load\(\);\n[\s\S]*?(?=\n\n)/m.exec(readme)?.[0];
+  assert.ok(pick && lines, 'README 要有續玩範例');
+  const AsyncFunction = (async () => {}).constructor;
+  const run = new AsyncFunction('save', 'resumePoint', 'FLOOR', 'scenes', `${pick}\n${lines}\nreturn start;`);
+  const scenes = { entrance: { safePoints: {} }, camp: { safePoints: { fire: {}, well: {} } } };
+  const start = (s, floor, between = async () => {}) => run({
+    load: async () => { const r = await s.load(); await between(); return r; },
+    patch: (fn) => s.patch(fn),
+  }, resumePoint, floor, scenes);
+
+  const { adapter, a, b } = await resumeSetup();
+  const [other] = floorsOn(adapter, 80);
+  assert.deepEqual(await start(a, 80), { scene: 'camp', safePoint: 'fire' });
+  const moved = () => other.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'well' }));
+  assert.deepEqual(await start(a, 80, moved), { scene: 'camp', safePoint: 'well' }, '另一個分頁剛存的安全點');
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'well' }, '範例不會洗掉安全點');
+
+  const viewer = openSave({ floor: 80, adapter, legacy: null, channel: null, readOnly: true });
+  assert.deepEqual(await start(viewer, 80), { scene: 'camp', safePoint: 'well' }, '唯讀時用 load() 讀到的');
+
+  const entrance = { scene: 'entrance', safePoint: null };
+  // 別層還在用不認得 resume 的舊版模組：只改了目前樓層，沒清掉這一層的位置
+  const old = stored(adapter);
+  old.progression.current_floor = 81;
+  const [mixed] = floorsOn(memoryAdapter(new Map([[SLOT, JSON.stringify(old)]])), 80);
+  assert.deepEqual(await start(mixed, 80), entrance, '先讀位置，再呼叫 enterFloor()');
+  assert.deepEqual(await start(b, 81), entrance, '從別層過來');
+  assert.deepEqual(await start(session(80, {}).s, 80), entrance, '沒有存檔');
+});
+
 test('續玩位置：沒有 resume 的既有存檔照常讀寫，不會自動長出 resume', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
   assert.equal((await s.load()).status, 'ok');
