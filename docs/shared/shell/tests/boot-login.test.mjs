@@ -255,3 +255,39 @@ test('單層網址加略過登入的參數：網址不是完整網址、或參�
     assert.doesNotThrow(() => legacyUrlSkippingLogin(LEGACY, params));
   }
 });
+
+// 參數物件自己讀不出來（會丟錯的 getter、代理）：這支函式不往外丟，原樣回傳網址
+const HOSTILE_PARAMS = {
+  '值是會丟錯的 getter': () => ({ get linkstart() { throw new Error('讀不得'); } }),
+  '另一個鍵的值會丟錯，前面的鍵是好的': () => ({ ok: '1', get boom() { throw new Error('讀不得'); } }),
+  'ownKeys 會丟錯的代理': () => new Proxy({}, { ownKeys() { throw new Error('列不得'); } }),
+  'get 會丟錯的代理': () => new Proxy({ linkstart: '0' }, { get() { throw new Error('讀不得'); } }),
+  'getOwnPropertyDescriptor 會丟錯的代理': () => new Proxy({ linkstart: '0' }, { getOwnPropertyDescriptor() { throw new Error('讀不得'); } }),
+  '已經撤銷的代理': () => { const r = Proxy.revocable({}, {}); r.revoke(); return r.proxy; },
+};
+
+for (const [label, make] of Object.entries(HOSTILE_PARAMS)) {
+  test(`單層網址加略過登入的參數：參數物件讀不出來（${label}）：不丟錯，原樣回傳網址`, OPTS, () => {
+    let out;
+    assert.doesNotThrow(() => { out = legacyUrlSkippingLogin(LEGACY, make()); });
+    assert.equal(out, LEGACY);
+    assert.equal(legacyUrlSkippingLogin(`${LEGACY}?a=1#frag`, make()), `${LEGACY}?a=1#frag`);
+  });
+}
+
+test('單層網址加略過登入的參數：值是 getter 但讀得出來：照常加上', OPTS, () => {
+  assert.equal(legacyUrlSkippingLogin(LEGACY, { get linkstart() { return '0'; } }), `${LEGACY}?linkstart=0`);
+});
+
+test('單層網址加略過登入的參數：參數的形狀怪（字串、數字、布林、陣列）：網址逐字元不變，不會把字串的字元當成參數', OPTS, () => {
+  for (const params of ['linkstart=0', 5, true, ['linkstart', '0'], () => ({ linkstart: '0' })]) {
+    assert.equal(legacyUrlSkippingLogin(LEGACY, params), LEGACY, String(params));
+  }
+});
+
+test('單層網址加略過登入的參數：沒有可加的參數時，連會被 URL 正規化改掉的網址也逐字元不變', OPTS, () => {
+  const odd = 'HTTPS://Example.test:443/docs/a/../floor-080/index.html?x=%7e';
+  for (const params of [{}, { a: '' }, { '': 'v' }, { a: 5 }, { a: null }]) {
+    assert.equal(legacyUrlSkippingLogin(odd, params), odd, JSON.stringify(params));
+  }
+});

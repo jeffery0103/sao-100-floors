@@ -2056,22 +2056,50 @@ test('鍵鼠：ui.back 的 dispatch 回傳不合法的值：當成沒接手，Es
   }
 });
 
-test('觸控：dispatch 回傳不合法的值：不會拆掉東西，之後的動作照常；ui.back 當成沒接手開選單', async (t) => {
+test('觸控：dispatch 回傳不合法的值：交給橋接器的是 rejected，不會拆掉東西，之後的動作照常；ui.back 當成沒接手開選單', async (t) => {
   const s = setupFaulty(t, { withTouch: true, dispatch: () => undefined });
-  // 橋接器自己會把不認得的值當成 unsupported，主程式不替它改成 rejected：原值交給它
-  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), undefined);
+  // 橋接器會把 accepted、rejected 以外的值當成 unsupported（按鍵變暗），所以主程式要先改成 rejected
+  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected');
   await s.touchSend({ id: 'move.forward', phase: 'start' });
   assert.equal(s.calls.dispatch.length, 2, '第二個動作還送得到');
   await s.touchSend({ id: 'ui.back', phase: 'fire' });
   assert.deepEqual(s.menus, ['touch']);
 });
 
-test('觸控：合法的三種值原樣交給橋接器（橋接器自己分得出 unsupported 和 rejected，這裡不改成 rejected）', async (t) => {
+test('觸控：合法的三種值原樣交給橋接器（unsupported 不會被改成 rejected）', async (t) => {
   for (const ok of ['accepted', 'rejected', 'unsupported']) {
     const s = setupFaulty(t, { withTouch: true, dispatch: () => ok });
     assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), ok);
     assert.deepEqual(s.errors, [], ok);
   }
+});
+
+for (const [name, bad] of BAD_RESULTS) {
+  test(`觸控：dispatch 回傳${name}：交給橋接器的是 rejected，記一次錯、請樓層 reset；ui.back 照樣開選單`, async (t) => {
+    const s = setupFaulty(t, { withTouch: true, dispatch: () => bad });
+    assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected');
+    assert.equal(s.errors.length, 1);
+    assert.deepEqual(s.calls.reset, ['dispatch-error']);
+    assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected', '之後的動作照常');
+    assert.equal(s.calls.dispatch.length, 2);
+    await s.touchSend({ id: 'ui.back', phase: 'fire' });
+    assert.deepEqual(s.menus, ['touch'], 'ui.back 不是 accepted，開系統選單');
+  });
+}
+
+test('觸控：dispatch 是 async 函式：交給橋接器的是 rejected，之後才丟的錯照樣記下來，沒有未處理的拒絕', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const s = setupFaulty(t, { withTouch: true, dispatch: async () => { await null; throw new Error('晚一步才壞'); } });
+  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected');
+  await settle();
+  assert.equal(s.errors.length, 2, '一筆是回傳了不認得的值，一筆是之後才丟錯');
+  assert.deepEqual(unhandled, []);
+});
+
+test('觸控：dispatch 丟錯：交給橋接器的是 rejected（原本就是）', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, dispatch: boom() });
+  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected');
+  assert.equal(s.errors.length, 1);
 });
 
 // ---- 四個函式在綁定的那一刻各讀一次 ----
@@ -2550,10 +2578,10 @@ test('鍵鼠：第一次 Esc 回傳讀 then 會丟錯的物件：當成沒接手
   assert.equal(s.errors.length, 1);
 });
 
-test('觸控：回傳讀 then 會丟錯的物件：不丟錯、記一次、請樓層 reset，原值交給橋接器', async (t) => {
+test('觸控：回傳讀 then 會丟錯的物件：不丟錯、記一次、請樓層 reset，交給橋接器的是 rejected', async (t) => {
   const bad = thenThrows();
   const s = setupFaulty(t, { withTouch: true, dispatch: () => bad });
-  assert.equal((await s.touchSendRaw({ id: 'move.forward', phase: 'start' })).result, bad);
+  assert.equal((await s.touchSendRaw({ id: 'move.forward', phase: 'start' })).result, 'rejected');
   assert.equal(s.errors.length, 1);
   assert.match(errorText(s), /move\.forward/);
   assert.deepEqual(s.calls.reset, ['dispatch-error']);
@@ -2641,4 +2669,128 @@ test('回傳的 thenable：呼叫它的 then 丟錯、或立刻用怪東西拒�
     assert.deepEqual(s.calls.dispatch.filter((e) => e.phase === 'start').map((e) => e.id), ['move.forward', 'move.right'], '桌面輸入沒被拆掉');
   }
   assert.deepEqual(unhandled, []);
+});
+
+// ---- 樓層交來的 floor、動作的 id 和 phase 轉不成文字：組錯誤訊息時不能丟錯 ----
+// 訊息是在 catch 裡組的；這裡丟錯會一路傳回共用桌面輸入，把整個桌面輸入拆掉
+const UNPRINTABLE_FLOORS = [
+  ['Symbol', () => Symbol('x'), /第 Symbol\(x\) 層的 move\.forward（start）/],
+  ['沒有原型的物件', () => Object.create(null), /第 object 層的 move\.forward（start）/],
+  ['toString 會丟錯的物件', () => ({ toString() { throw new Error('toString 壞了'); } }), /第 object 層的 move\.forward（start）/],
+];
+// 第一次 W 的 dispatch 怎麼出事：丟錯、回傳不合格的值、回傳的東西讓「接上拒絕處理」那一步失敗
+const FIRST_FAULTS = [
+  ['丟錯', () => { throw new Error('壞了'); }],
+  ['回傳不合格的值', () => undefined],
+  ['回傳的物件呼叫 then 會丟錯', () => ({ then() { throw new Error('then 壞了'); } })],
+];
+const textOfLog = (list) => list.map((a) => a.map((x) => String(x?.message ?? x)).join(' ')).join('\n');
+
+function faultyFloorHooks(floor, fault) {
+  let first = true;
+  const calls = [];
+  return {
+    calls,
+    hooks: {
+      floor,
+      dispatch: (e) => {
+        calls.push(`${e.id}:${e.phase}`);
+        if (first && e.id === 'move.forward' && e.phase === 'start') { first = false; return fault(); }
+        return 'accepted';
+      },
+      reset() {},
+    },
+  };
+}
+
+for (const [floorName, makeFloor, pattern] of UNPRINTABLE_FLOORS) {
+  for (const [faultName, fault] of FIRST_FAULTS) {
+    test(`鍵鼠：floor 是${floorName}、dispatch ${faultName}：不拆桌面輸入，錯誤有記到，訊息看得出樓層欄位`, (t) => {
+      const f = faultyFloorHooks(makeFloor(), fault);
+      const s = setupFaulty(t, { hooks: f.hooks });
+      assert.doesNotThrow(() => s.press('KeyW'));
+      s.release('KeyW');
+      s.press('KeyW');
+      assert.equal(f.calls.filter((c) => c === 'move.forward:start').length, 2, '第二次按 W 還送得到樓層');
+      assert.ok(s.errors.length >= 1, '錯誤有記到');
+      assert.match(textOfLog([...s.errors, ...s.warnings]), pattern);
+    });
+
+    test(`觸控：floor 是${floorName}、dispatch ${faultName}：交給橋接器的是 rejected，之後的動作照常，訊息看得出樓層欄位`, async (t) => {
+      const f = faultyFloorHooks(makeFloor(), fault);
+      const s = setupFaulty(t, { withTouch: true, hooks: f.hooks });
+      assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected');
+      assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'accepted');
+      assert.ok(s.errors.length >= 1, '錯誤有記到');
+      assert.match(textOfLog([...s.errors, ...s.warnings]), pattern);
+    });
+  }
+}
+
+test('鍵鼠：樓層在 dispatch 裡把 e.id、e.phase 改成 Symbol 再丟錯：訊息用的是呼叫樓層之前讀到的值', (t) => {
+  let first = true;
+  const s = setupFaulty(t, { hooks: {
+    floor: 80,
+    dispatch: (e) => {
+      if (first && e.id === 'move.forward' && e.phase === 'start') { first = false; e.id = Symbol('改過'); e.phase = Symbol('也改過'); throw new Error('壞了'); }
+      return 'accepted';
+    },
+    reset() {},
+  } });
+  assert.doesNotThrow(() => s.press('KeyW'));
+  assert.equal(s.errors.length, 1);
+  assert.match(errorText(s), /第 80 層的 move\.forward（start）/);
+  assert.doesNotMatch(errorText(s), /Symbol|改過/);
+});
+
+test('鍵鼠：async 的 dispatch 先把 e.id 改掉、之後才被拒絕：那一筆紀錄寫的還是呼叫之前的動作', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const s = setupFaulty(t, { hooks: {
+    floor: 80,
+    dispatch: async (e) => { e.id = Symbol('改過'); e.phase = { toString() { throw new Error('壞了'); } }; await null; throw new Error('晚一步才壞'); },
+    reset() {},
+  } });
+  s.press('KeyW');
+  await settle();
+  assert.equal(s.errors.length, 2, '回傳了不認得的值一筆、之後才丟錯一筆');
+  assert.match(errorText(s, 1), /async/);
+  assert.match(errorText(s, 1), /第 80 層的 move\.forward（start）/);
+  assert.deepEqual(unhandled, []);
+});
+
+test('觸控：動作的 id、phase 是 Symbol、toString 會丟錯的物件：dispatch 出錯時不丟錯，訊息寫得出來', async (t) => {
+  const weird = { toString() { throw new Error('toString 壞了'); } };
+  for (const event of [{ id: Symbol('s'), phase: 'start' }, { id: weird, phase: 'start' }, { id: 'move.forward', phase: Symbol('p') }, { id: 'move.forward', phase: weird }, { id: Object.create(null), phase: Object.create(null) }]) {
+    const s = setupFaulty(t, { withTouch: true, dispatch: boom() });
+    assert.equal(await s.touchSend(event), 'rejected');
+    assert.equal(s.errors.length, 1);
+    assert.match(errorText(s), /樓層的輸入處理（dispatch）在處理 .* 時出錯/, '記的是主程式自己的那一筆，不是觸控服務接住例外之後記的');
+  }
+});
+
+test('floor: 80 和沒有 id、沒有 phase 的動作：訊息和原本逐字相同', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, dispatch: boom() });
+  await s.touchSend({ id: 'move.forward', phase: 'start' });
+  await s.touchSend({});
+  assert.equal(s.errors[0][0], '[shell] 樓層的輸入處理（dispatch）在處理 第 80 層的 move.forward（start） 時出錯，只影響這一下，之後照常；已請樓層清掉按住的狀態（reset）');
+  assert.equal(s.errors[1][0], '[shell] 樓層的輸入處理（dispatch）在處理 第 80 層的 （沒有 id）（沒有階段） 時出錯，只影響這一下，之後照常；已請樓層清掉按住的狀態（reset）');
+  const none = setupFaulty(t, { withTouch: true, hooks: { dispatch: boom(), reset() {} } });
+  await none.touchSend({ id: 'move.forward', phase: 'start' });
+  assert.match(none.errors[0][0], /第 ？ 層的 move\.forward（start）/);
+});
+
+test('floor 只在綁定時轉成文字一次；沒出錯時不組訊息（id、phase 的 toString 不會被呼叫）', async (t) => {
+  let floorReads = 0;
+  let idReads = 0;
+  const floor = { toString() { floorReads++; return '八十'; } };
+  const s = setupFaulty(t, { withTouch: true, hooks: { floor, dispatch: (e) => (e.phase === 'start' && e.fail ? (() => { throw new Error('壞了'); })() : 'accepted'), reset() {} } });
+  assert.equal(floorReads, 1, '綁定時讀一次');
+  const id = { toString() { idReads++; return 'move.forward'; } };
+  for (let i = 0; i < 20; i++) await s.touchSend({ id, phase: { toString() { idReads++; return 'update'; } } });
+  assert.equal(idReads, 0, '沒出錯就不組字串');
+  await s.touchSend({ id: 'move.forward', phase: 'start', fail: true });
+  await s.touchSend({ id: 'move.right', phase: 'start', fail: true });
+  assert.equal(floorReads, 1, '出錯時用綁定時轉好的那一份，不再轉');
+  assert.match(errorText(s, 0), /第 八十 層的 move\.forward（start）/);
+  assert.match(errorText(s, 1), /第 八十 層的 move\.right（start）/);
 });

@@ -305,7 +305,9 @@ function listenForReady({ frame, origin, scope }) {
     // 和 'null' 來源走同一條路，確定只供檢視，不推進進度
     const doc = kind === 'exact' ? currentDocument() : null;
     if (kind === 'exact' && !doc) kind = 'opaque';
-    if (kind === 'exact') { stamp = { doc }; watch.arrived = true; }
+    // 相符的回報讀得到文件：先前驗不出文件的記號（opaque）屬於別份文件，一起清掉，
+    // 不然這份文件重新整理後，新文件還沒自己判定就被當成只供檢視
+    if (kind === 'exact') { stamp = { doc }; watch.arrived = true; watch.opaque = false; }
     else watch.opaque = true;
     try { watch.onArrive(); } catch { /* 喚醒失敗不影響結果 */ }
   };

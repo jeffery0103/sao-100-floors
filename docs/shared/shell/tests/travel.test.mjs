@@ -3286,6 +3286,36 @@ test('按下之後，還活著的場景呼叫 travel.request：回 false，不�
   assert.equal(sceneInDoc(w.backend.doc), 'arena');
 });
 
+// ── 按下之前排好的 travel.request 計時器 ──
+
+test('按下之前受理的 travel.request，計時器在離開期間才到：lastTravel 仍是重新載入的那一筆，不掛載、不寫入、不前往別處', OPTS, async () => {
+  const { w, timers, commit } = await slowCommitWorld();
+  const writes = countWrites(w);
+  const probe = w.capture('arena');
+  const toArena = w.controller.travel(80, 'arena');
+  await commit.entered;
+  timers.fireAll();
+  assert.equal(probe.services.travel.request(80, 'dock'), true, '按之前照常受理，計時器排好了');
+  pressReload(w);
+  assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'leaving' });
+  const writesBefore = writes.length;
+  const reloadsBefore = w.env.reloads;
+  await settle(); // 舊的計時器在這裡到
+  assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'leaving' }, '沒有被舊排程的目的地蓋掉');
+  assert.equal(w.stats.dock.mounts, 0, '沒有掛載別處');
+  assert.equal(writes.length, writesBefore, '沒有寫入');
+  assert.equal(w.env.reloads, reloadsBefore, '沒有多前往一次');
+  commit.open();
+  await toArena;
+  await settle();
+  assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'leaving' });
+  assert.equal(w.stats.dock.mounts, 0);
+  assert.equal(sceneInDoc(w.backend.doc), 'arena');
+  // 不變的：離開期間直接換層照舊回 false 並記 leaving
+  assert.equal(await w.controller.travel(80, 'dock'), false);
+  assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'leaving' });
+});
+
 // ── 已經收掉的按鈕不能再啟動「離開」 ──
 
 test('寫入回來、提示收掉之後呼叫舊的「重新載入」按鈕：什麼都不做', OPTS, async () => {

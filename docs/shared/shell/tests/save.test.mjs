@@ -807,6 +807,48 @@ t('backupStatus：轉呼叫共用存檔，多帶 trial: true；exportBackup 下�
   assert.equal(afterExport.changed_since_export, false);
 });
 
+// 底層那一份已經回報 persistent: false、服務還沒降級：結果不能被蓋回 true
+function setupUnderlyingVolatile(patch) {
+  const warns = [];
+  const open = (o) => { const real = openSave(o); return new Proxy(real, { get: (target, key) => (key in patch ? patch[key](target) : target[key]) }); };
+  const save = createSaveService({ adapter: hookedAdapter(), handle: () => 'Tester', open, channel: null, log: { warn: (...a) => warns.push(a) } });
+  opened.push(save);
+  return save;
+}
+
+t('backupStatus：底層回報 persistent: false 時，服務還沒降級也不蓋回 true', async () => {
+  const save = setupUnderlyingVolatile({ backupStatus: (real) => async () => ({ ...(await real.backupStatus()), persistent: false }) });
+  assert.equal(save.persistent, true, '服務自己還沒降級');
+  const r = await save.backupStatus(80);
+  assert.equal(r.persistent, false);
+  assert.equal(r.trial, true);
+});
+
+t('backupStatus：底層沒有給 persistent 欄位時，照服務的', async () => {
+  const save = setupUnderlyingVolatile({ backupStatus: () => async () => ({ rev: 1, changed_since_export: true }) });
+  const r = await save.backupStatus(80);
+  assert.equal(r.persistent, true);
+  assert.equal(r.trial, true);
+  assert.equal(r.rev, 1);
+});
+
+t('exportBackup：底層回報 persistent: false 時，成功的結果不蓋回 true', async () => {
+  const save = setupUnderlyingVolatile({ exportFile: () => async () => ({ ok: true, filename: 'x.sao.json', bytes: 1, restorable: true, persistent: false }) });
+  const r = await save.exportBackup(80);
+  assert.equal(r.ok, true);
+  assert.equal(r.persistent, false);
+});
+
+t('exportBackup：底層沒有給 persistent 欄位時照服務的；失敗的結果原樣回傳、不加欄位', async () => {
+  const ok = setupUnderlyingVolatile({ exportFile: () => async () => ({ ok: true, filename: 'x.sao.json', bytes: 1, restorable: true }) });
+  assert.equal((await ok.exportBackup(80)).persistent, true);
+  const failed = { ok: false, status: 'unavailable' };
+  const bad = setupUnderlyingVolatile({ exportFile: () => async () => failed });
+  const r = await bad.exportBackup(80);
+  assert.deepEqual(r, { ok: false, status: 'unavailable' });
+  assert.equal('persistent' in r, false);
+});
+
 // ── 角色頁用的讀取：只給主程式用 ──
 
 t('character 不在樓層拿到的 api 上，主程式要有', () => {

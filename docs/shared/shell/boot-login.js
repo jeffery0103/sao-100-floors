@@ -36,10 +36,11 @@ const retry = (reload, openUrl, url) => (typeof reload === 'function' ? () => { 
 // 樓層在描述檔的 legacy_skip_login 宣告「我的單層頁帶這些參數就不登入」，宣告了才加；沒宣告（或不是物件）網址原樣回傳。
 // 用 URL 組：原網址的其他參數保留、同名參數換成宣告的值、# 後面保留。網址不是完整網址時原樣回傳
 export function legacyUrlSkippingLogin(url, params) {
-  if (params === null || typeof params !== 'object' || Array.isArray(params)) return url;
-  const pairs = Object.entries(params).filter(([k, v]) => typeof k === 'string' && k && typeof v === 'string' && v);
-  if (!pairs.length) return url;
   try {
+    // 讀參數物件也在 try 裡：會丟錯的 getter、代理都原樣回傳網址
+    if (params === null || typeof params !== 'object' || Array.isArray(params)) return url;
+    const pairs = Object.entries(params).filter(([k, v]) => typeof k === 'string' && k && typeof v === 'string' && v);
+    if (!pairs.length) return url;
     const next = new URL(url);
     for (const [k, v] of pairs) next.searchParams.set(k, v);
     return next.href;

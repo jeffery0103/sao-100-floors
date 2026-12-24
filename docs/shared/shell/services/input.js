@@ -84,6 +84,13 @@ function describeValue(v) {
   try { return String(v); } catch { return typeof v; }
 }
 
+// 組錯誤訊息時把欄位轉成字：沒有值用 fallback；Symbol、沒有原型的物件、toString 會丟錯的物件都轉得出字，不能讓組訊息這件事丟錯
+// （訊息是在 catch 裡組的，這裡丟錯會一路傳回共用桌面輸入，把整個桌面輸入拆掉）
+function textOf(v, fallback) {
+  if (v === undefined || v === null) return fallback;
+  try { return `${v}`; } catch { return describeValue(v); }
+}
+
 // sceneHost：主程式交給場景的容器元素。沒傳就當作沒有容器，焦點不在畫布上的 Esc 一律由主程式處理
 export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', touch, minimap, sceneHost }) {
   let owner = 'boot';            // 'boot' | 'scene' | 'menu' | 'travel'
@@ -369,19 +376,26 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
       };
       // 錯誤訊息帶上樓層、動作和階段，樓層作者才查得到是哪個動作出的事；
       // 訊息不同就各記一次，所以不同動作的同一種錯不會被吞掉（同一個動作重複出錯 5 秒內還是只記一次）
-      const where = (e) => `第 ${floor ?? '？'} 層的 ${e?.id ?? '（沒有 id）'}（${e?.phase ?? '沒有階段'}）`;
+      // floor 在綁定時轉成文字一次；動作的 id、phase 由呼叫的人在呼叫樓層之前讀下來交進來
+      // （樓層的 dispatch 可以在裡面改掉事件物件，之後才被拒絕的 async 那一筆紀錄也要寫原本的動作）。
+      // 滑鼠移動的事件很密，所以只讀值，真的要記錯誤才組字串
+      const floorText = textOf(floor, '？');
+      const where = (id, phase) => `第 ${floorText} 層的 ${textOf(id, '（沒有 id）')}（${textOf(phase, '沒有階段')}）`;
       const floorDispatch = typeof given.dispatch === 'function' ? given.dispatch : null;
       if (!floorDispatch) {
         reportOnce(`樓層沒有給可以呼叫的 dispatch（讀到的是${describeValue(given.dispatch)}），這次綁定的每個輸入都當成沒有處理`, new TypeError('dispatch 不是函式'));
       }
-      // 鍵鼠和觸控共用：回傳的是樓層的原值，丟錯才回 'rejected'（ui.back 不是 'accepted'，下面的 send 會當成樓層沒接手去開系統選單）
+      // 鍵鼠和觸控共用：回傳的是樓層的原值，丟錯才回 'rejected'（ui.back 不是 'accepted'，下面的 send 會當成樓層沒接手去開系統選單）。
+      // 不合格的回傳值要不要改成 'rejected' 由下面的 dispatch 做
       const touchDispatch = (e) => {
         if (!floorDispatch) return 'rejected';
+        const id = e?.id;
+        const phase = e?.phase;
         let result;
         try {
           result = floorDispatch(e);
         } catch (err) {
-          reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(e)} 時出錯，只影響這一下，之後照常；已請樓層清掉按住的狀態（reset）`, err);
+          reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(id, phase)} 時出錯，只影響這一下，之後照常；已請樓層清掉按住的狀態（reset）`, err);
           clearHeldAfterFault();
           return 'rejected';
         }
@@ -396,23 +410,24 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
         const why = isPromise
           ? 'dispatch 要同步回傳 accepted、rejected 或 unsupported，不能是 async 函式或回傳 Promise'
           : '請回傳 accepted、rejected 或 unsupported';
-        reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(e)} 時回傳了不認得的值（${describeValue(result)}），當成沒有處理；已請樓層清掉按住的狀態（reset）。${why}`, new TypeError(describeValue(result)));
+        reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(id, phase)} 時回傳了不認得的值（${describeValue(result)}），當成沒有處理；已請樓層清掉按住的狀態（reset）。${why}`, new TypeError(describeValue(result)));
         // async 的 dispatch 之後被拒絕：接上處理，免得變成未處理的拒絕。不是吞掉，錯誤照樣記下來（同樣的訊息短時間只記一次）。
         // 接處理的動作本身也包起來：樓層的 then 呼叫時丟錯、或用怪東西拒絕，都不能影響輸入
         if (isPromise) {
           try {
             Reflect.apply(thenFn, result, [undefined, (reason) => {
-              try { reportOnce(`樓層的輸入處理（dispatch）是 async 函式，處理 ${where(e)} 之後才丟錯（dispatch 要同步回傳）`, reason); } catch {}
+              try { reportOnce(`樓層的輸入處理（dispatch）是 async 函式，處理 ${where(id, phase)} 之後才丟錯（dispatch 要同步回傳）`, reason); } catch {}
             }]);
           } catch (err) {
-            reportOnce(`樓層的輸入處理（dispatch）回傳的 Promise，接上拒絕處理時出錯（${where(e)}）`, err, 'warn');
+            reportOnce(`樓層的輸入處理（dispatch）回傳的 Promise，接上拒絕處理時出錯（${where(id, phase)}）`, err, 'warn');
           }
         }
         clearHeldAfterFault();
         return result;
       };
-      // 鍵鼠這條路還要把回傳值改成合法的：共用輸入遇到不認得的值會丟錯、把整個桌面輸入拆掉。
-      // 觸控那條路的橋接器自己會處理不認得的值，所以交給它的是沒改過的原值
+      // 交給共用輸入和觸控橋接器的都要是合法的回傳值：共用輸入遇到不認得的值會丟錯、把整個桌面輸入拆掉；
+      // 觸控橋接器遇到不認得的值會當成 unsupported，按鍵變暗（顯示成這一層沒有這個動作）。
+      // 介面文件寫的是不合格的值當成 rejected，兩條路都一樣
       const dispatch = (e) => {
         const result = touchDispatch(e);
         return DISPATCH_OUTCOMES.has(result) ? result : 'rejected';
@@ -445,7 +460,7 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
       resets.add(r);
       const token = {};
       bound.set(token, canvas);
-      const detachTouch = touchInput.attach({ dispatch: touchDispatch, reset, getInteractTarget });
+      const detachTouch = touchInput.attach({ dispatch, reset, getInteractTarget });
       return Object.assign(() => { resets.delete(r); bound.delete(token); desk.dispose(); detachTouch(); }, {
         tick: (...a) => { desk.tick(...a); detachTouch.tick(); },
       });

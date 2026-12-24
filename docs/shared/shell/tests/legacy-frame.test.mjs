@@ -1690,3 +1690,101 @@ test('回報載入好了：頁框的視窗是空的、事件沒有來源視窗�
   s.pageWindow.fire('message', event);
   assert.equal((await done).status, 'view-only');
 });
+
+// ── 先收到驗不出文件的回報，後來同來源的文件才送相符的回報：兩個狀態不能同時留著 ──
+
+// 第一次 load 之前：先收到來源 'null' 的回報（opaque），頁框換成讀得到的文件 A，A 送相符的回報（arrived）。
+// failedWhen 對 A 丟錯一次（這一輪不下結論）；接著 A 重新載入成 B。afterReload：B 這時要做什麼
+function beginOpaqueThenExact(t, { afterReload } = {}) {
+  const s = setup(t, { autoLoad: false });
+  const docA = s.win.document;
+  const trace = [];
+  let reloaded = false;
+  s.clock.onSleep = () => {
+    if (reloaded || !trace.includes('A throws')) return;
+    reloaded = true;
+    s.reload();
+    trace.push('reload to B');
+    afterReload?.(s, trace);
+  };
+  const done = s.mount({
+    readyMessage: true, readyTimeoutMs: 1000, readyWhen: () => false,
+    failedWhen: (win) => {
+      if (win.document === docA) { if (!trace.includes('A throws')) { trace.push('A throws'); throw new Error('暫時的'); } return false; }
+      trace.push('B checked');
+      return false;
+    },
+  });
+  s.pageWindow.fire('message', readyEvent(s, { origin: 'null' })); // 驗不出是哪一份文件
+  s.pageWindow.fire('message', readyEvent(s)); // A 自己的回報（來源相符、讀得到）
+  s.frame.fire('load');
+  return { s, done, trace };
+}
+
+test('回報載入好了：先收到驗不出文件的回報，再收到同來源文件的回報，那份文件重新載入成新文件：不沿用舊記號，新文件自己回報就緒', LIMIT, async (t) => {
+  const x = beginOpaqueThenExact(t, { afterReload: (s) => s.pageWindow.fire('message', readyEvent(s)) });
+  const result = await x.done;
+  assert.ok(x.trace.includes('reload to B'), JSON.stringify(x.trace));
+  assert.equal(result.status, 'ready', JSON.stringify(x.trace));
+  assert.ok(x.s.clock.t <= 1000, `實際等了 ${x.s.clock.t}`);
+});
+
+test('回報載入好了：先收到驗不出文件的回報，再收到同來源文件的回報，那份文件重新載入成新文件、新文件沒回報：等新文件自己的判定，逾時才只供檢視', LIMIT, async (t) => {
+  const x = beginOpaqueThenExact(t);
+  const result = await x.done;
+  assert.ok(x.trace.includes('B checked'), JSON.stringify(x.trace));
+  assert.equal(result.status, 'view-only');
+  assert.ok(x.s.clock.t > 1000, `不能一看到舊的 opaque 就放棄，實際等了 ${x.s.clock.t}`);
+});
+
+test('回報載入好了：先收到驗不出文件的回報，再收到同來源文件的回報，文件沒有換：照舊就緒', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000, readyWhen: () => false });
+  s.pageWindow.fire('message', readyEvent(s, { origin: 'null' }));
+  s.pageWindow.fire('message', readyEvent(s));
+  s.frame.fire('load');
+  assert.equal((await done).status, 'ready');
+  assert.ok(s.clock.t <= 1000);
+});
+
+// ── 不管回報的先後，讀不到的子頁一律只供檢視 ──
+
+const ORDERS = {
+  '相符的來源先、\'null\' 後': ['http://localhost', 'null'],
+  '\'null\' 先、相符的來源後': ['null', 'http://localhost'],
+  '兩次都是相符的來源': ['http://localhost', 'http://localhost'],
+  '兩次都是 \'null\'': ['null', 'null'],
+};
+
+for (const [label, origins] of Object.entries(ORDERS)) {
+  test(`回報載入好了：讀不到子頁，兩次回報（${label}）：馬上只供檢視，不寫安全點`, LIMIT, async (t) => {
+    const s = setup(t, { readable: false });
+    s.clock.onSleep = (n) => {
+      if (n === 2) for (const origin of origins) s.pageWindow.fire('message', readyEvent(s, { origin }));
+    };
+    const result = await s.mount({ readyMessage: true, readyWhen: () => true, readyTimeoutMs: 5000 });
+    assert.equal(result.status, 'view-only');
+    assert.ok(s.clock.t < 1000, `實際等了 ${s.clock.t}`);
+    assert.equal(s.input.attached.length, 0, '讀不到子頁，沒有接輸入攔截');
+  });
+}
+
+test('回報載入好了：只收到驗不出文件的回報（從來沒有相符的）、讀得到子頁：照舊馬上只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000 });
+  s.pageWindow.fire('message', readyEvent(s, { origin: 'null' }));
+  s.frame.fire('load');
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t < 1000, `實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了：相符的回報先到、之後才來驗不出文件的回報：照舊就緒，後來的不改結果', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000 });
+  s.pageWindow.fire('message', readyEvent(s));
+  s.pageWindow.fire('message', readyEvent(s, { origin: 'null' }));
+  s.frame.fire('load');
+  assert.equal((await done).status, 'ready');
+  assert.ok(s.clock.t <= 1000);
+});

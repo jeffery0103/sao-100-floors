@@ -402,6 +402,7 @@ export function createTravelController(deps) {
           if (!live() || reloading || !resolveDestination(f, s)) return false; // 離開期間不受理，也不排計時器
           setTimeout(() => {
             if (!live()) { warnOnce('travel.request', 'travel.request 排好的換層到的時候這一次掛載已經失效，已忽略'); return; }
+            if (reloading) return; // 按下「重新載入」之後才到的舊排程：不碰 lastTravel，也不前往別處
             travel(f, s);
           });
           return true;

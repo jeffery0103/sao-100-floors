@@ -403,13 +403,16 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         }
       });
     },
-    // persistent 以服務的為準：各層的實例不知道整個分頁已經改用記憶體
-    backupStatus(floor) { return enqueue(async () => ({ ...(await saveFor(floor).backupStatus()), persistent: persistent(), trial: true })); },
-    // 匯出成功的結果也以服務的 persistent 為準；失敗的結果原樣回傳，不加欄位
+    // persistent：底層已經回報 false 就維持 false，否則以服務的為準（各層的實例不知道整個分頁已經改用記憶體）
+    backupStatus(floor) { return enqueue(async () => {
+      const r = await saveFor(floor).backupStatus();
+      return { ...r, persistent: r?.persistent !== false && persistent(), trial: true };
+    }); },
+    // 匯出成功的結果同樣處理；失敗的結果原樣回傳，不加欄位
     exportBackup(floor) {
       return enqueue(async () => {
         const r = await saveFor(floor).exportFile();
-        return r?.ok === true ? { ...r, persistent: persistent() } : r;
+        return r?.ok === true ? { ...r, persistent: r.persistent !== false && persistent() } : r;
       });
     },
     // 加一批測試用的物品，給真人驗收看物品頁；回傳和 request 一樣的結果形狀
