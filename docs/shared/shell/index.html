@@ -17,6 +17,8 @@
   .shell-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #142238; }
   #shell-ui { position: fixed; inset: 0; pointer-events: none; z-index: 100; }
   #shell-ui > * { pointer-events: auto; }
+  /* 登入出錯、啟動出錯的錯誤畫面：共用登入遮罩的層級是 99990，要蓋在它上面才點得到按鈕 */
+  #shell-ui.shell-ui-top { z-index: 2147483000; }
   .shell-splash { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     background: radial-gradient(ellipse at 50% 65%, #22385a 0%, #0f1b2e 60%, #070d18 100%); font-size: 15px; letter-spacing: 1px; }
   .shell-splash[hidden] { display: none; }
@@ -86,6 +88,11 @@
     dialog.shell-menu .shell-row { min-height: 44px; gap: 8px; padding-inline: 6px; }
     dialog.shell-menu .shell-item { min-height: 44px; gap: 8px; padding-inline: 6px; }
     dialog.shell-menu .shell-content { font-size: 14px; padding-inline: 6px; }
+  }
+  /* 寬而矮（手機橫拿）時，共用選單的設定區塊是固定高度的兩欄格線，列被拉成一樣高。狀態列有字的時候會多佔一行，
+     有小字的列就會被壓到比內容矮，所以這時改成由內容決定高度；太高就由內容區上下捲。狀態列是空的時不套用。 */
+  @media (min-width: 715px) and (max-height: 510px) {
+    dialog.shell-menu:has(.shell-status:not(:empty)) .ac-settings { height: auto; align-content: start; }
   }
 </style>
 <link rel="stylesheet" href="../aincrad-ui/menu.css">

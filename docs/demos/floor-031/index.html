@@ -2,13 +2,15 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>第 31 層：灰石鎮與雙徽要塞（3D 地圖）| SAO 100 Floors</title>
+  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1" />
+  <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css" />
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
     }
   }
   </script>
@@ -45,6 +47,7 @@
       position: fixed; top: 16px; right: 16px; z-index: 10;
       display: flex; gap: 8px; align-items: center;
     }
+    body.playable #hud-top-right { z-index: 41; }
     .pill {
       background: var(--glass); border: 1px solid rgba(200, 169, 106, 0.42);
       color: var(--ivory); text-decoration: none; font-size: 12px;
@@ -52,6 +55,7 @@
     }
     .pill:hover { border-color: var(--gold); color: var(--gold); }
     .pill strong { color: var(--gold); font-weight: 600; }
+    button.pill { cursor: pointer; }
 
     #hud-info {
       position: fixed; top: 62px; right: 16px; width: 290px; z-index: 10;
@@ -67,6 +71,75 @@
     .badge-safe { background: rgba(111, 181, 142, 0.16); border: 1px solid var(--safe); color: #a6dfbf; }
     .badge-danger { background: rgba(212, 106, 106, 0.16); border: 1px solid var(--danger); color: #f0a3a3; }
     #hud-info p { font-size: 12px; line-height: 1.55; color: #dbd5ca; }
+    #hud-layer {
+      position: fixed; inset: 0; z-index: 20; pointer-events: none;
+      opacity: 0; transition: opacity 0.25s ease;
+    }
+    #hud-layer.visible { opacity: 1; }
+    #hud-layer .player-hud {
+      position: absolute; top: 16px; left: 16px;
+      width: min(320px, 68vw); pointer-events: none;
+    }
+    #hud-system {
+      position: absolute; top: 16px; right: 16px; width: 48px; height: 48px;
+      border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.8);
+      background: rgba(21, 37, 61, 0.68); color: #fff; cursor: pointer;
+      pointer-events: auto; box-shadow: 0 3px 14px rgba(20, 35, 49, 0.25);
+    }
+    #hud-system:hover { background: #ffbf57; color: #0f172a; }
+    body.playable #hud-title,
+    body.playable #hud-info,
+    body.playable #hud-top-right,
+    body.playable #hud-bottom {
+      opacity: 0; pointer-events: none;
+    }
+    body.playable #hud-title,
+    body.playable #hud-info,
+    body.playable #hud-top-right,
+    body.playable #hud-bottom {
+      visibility: hidden;
+    }
+    .sao-hp-shell {
+      display: flex; align-items: stretch; gap: 8px;
+      background: rgba(12, 20, 32, 0.72); border: 1px solid rgba(235, 231, 223, 0.28);
+      border-radius: 7px; padding: 7px 10px; backdrop-filter: blur(8px);
+    }
+    .sao-hp-nameplate { min-width: 92px; display: flex; align-items: center; gap: 7px; font-weight: 700; }
+    .sao-hp-crest { width: 18px; height: 18px; border: 1px solid var(--gold); transform: rotate(45deg); }
+    .sao-hp-gauge-col { flex: 1; }
+    .sao-hp-frame { height: 8px; background: rgba(235, 231, 223, 0.16); border-radius: 999px; overflow: hidden; }
+    .sao-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4fbf89, #a8ddbf); }
+    .sao-hp-subrow { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--dim); }
+    #guide {
+      position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+      padding: 8px 14px; background: rgba(16, 20, 26, 0.86); border-inline: 1px solid rgba(235, 231, 223, 0.55);
+      color: #fff; font-size: 12px; letter-spacing: 0.05em; opacity: 0; transition: opacity 0.25s;
+    }
+    #guide.visible { opacity: 1; }
+    #skill-bar {
+      position: absolute; right: 24px; bottom: 24px; display: flex; gap: 12px; pointer-events: none;
+    }
+    #skill-bar button {
+      position: relative; width: 54px; height: 54px; border-radius: 50%; pointer-events: auto;
+      border: 1px solid rgba(235, 231, 223, 0.82); background: radial-gradient(circle at 50% 70%, #34526b, #122237 72%);
+      color: #63edff; box-shadow: inset 0 0 0 3px #15253c, 0 3px 12px rgba(16, 33, 59, 0.5);
+      display: grid; place-items: center; cursor: pointer;
+    }
+    #skill-bar button:nth-child(2) { color: #ffbb55; }
+    #skill-bar button:nth-child(3) { color: #b7a0ff; }
+    #skill-bar kbd {
+      position: absolute; left: -3px; top: -3px; width: 19px; height: 19px;
+      border: 1px solid rgba(235, 231, 223, 0.7); border-radius: 4px;
+      background: #1a2b41; color: #fff; font: 650 11px/17px ui-monospace, monospace;
+    }
+    #skill-bar svg {
+      width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    #skill-bar span {
+      position: absolute; bottom: -7px; white-space: nowrap; padding: 1px 6px;
+      background: rgba(21, 35, 55, 0.94); color: #fff; border-radius: 2px; font-size: 10px;
+    }
     #hud-stats {
       margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(235, 231, 223, 0.12);
       font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--dim);
@@ -76,6 +149,147 @@
       transform: translateX(-50%); padding: 10px 14px; border: 1px solid var(--danger);
       border-radius: 8px; background: rgba(48, 18, 22, 0.94); color: #ffd9d9;
       font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+    }
+    #dialogue-toast {
+      position: fixed; left: 50%; bottom: 92px; z-index: 30; max-width: min(680px, calc(100vw - 32px));
+      transform: translateX(-50%) translateY(12px); opacity: 0; pointer-events: none;
+      padding: 10px 14px; border: 1px solid var(--gold); border-radius: 8px;
+      background: rgba(16, 20, 26, 0.94); color: var(--ivory);
+      font-size: 12px; line-height: 1.55; transition: 180ms ease;
+    }
+    #dialogue-toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #system-sheet {
+      width: min(920px, calc(100vw - 32px));
+      height: min(760px, calc(100vh - 32px));
+      max-width: none;
+      max-height: none;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    #system-sheet::backdrop {
+      background: rgba(5, 9, 14, 0.72);
+      backdrop-filter: blur(5px);
+    }
+    #floor31-map-frame {
+      width: 100%;
+      height: min(68vh, 620px);
+      min-height: 420px;
+      display: block;
+      border: 0;
+      background: #14161a;
+    }
+    .viewer-page {
+      padding: 18px;
+      line-height: 1.65;
+      color: #d8d2c7;
+    }
+    .viewer-page h3 { margin-bottom: 8px; color: #ebe7df; }
+    .viewer-page p + p { margin-top: 8px; }
+    .viewer-page .weather-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .profile-card {
+      display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center;
+      padding: 14px; border: 1px solid rgba(200, 169, 106, 0.32); border-radius: 8px;
+      background: rgba(12, 20, 32, 0.38);
+    }
+    .profile-figure {
+      height: 190px; display: grid; place-items: center;
+      border: 1px solid rgba(235, 231, 223, 0.24); border-radius: 8px;
+      color: #d8e7ef;
+    }
+    .profile-figure svg { width: 116px; height: 170px; fill: currentColor; }
+    .profile-name { font-size: 20px; font-weight: 700; color: #fff; }
+    .profile-meter { height: 8px; margin: 10px 0 5px; background: rgba(235, 231, 223, 0.16); border-radius: 999px; overflow: hidden; }
+    .profile-meter b { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #34d399, #a7f3d0); }
+    .profile-row {
+      display: flex; justify-content: space-between; gap: 12px;
+      padding: 10px 0; border-top: 1px solid rgba(235, 231, 223, 0.12);
+    }
+    .profile-row strong { color: var(--gold); }
+    #system-sheet .character {
+      display: flex; gap: 6%; padding: 5px 0 15px;
+      font-size: 13px; color: #516174;
+    }
+    #system-sheet .row {
+      display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 9px 12px; border: 0; border-bottom: 1px solid #bdc9d46b; border-left: 3px solid transparent;
+      color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    #system-sheet .row[aria-current] { border-left-color: #df9015; }
+    #system-sheet .row small { display: block; margin-top: 2px; font-size: 12px; color: #53677b; }
+    #system-sheet .row svg {
+      flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.65;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    #system-sheet .figure-slot {
+      width: 40%; border: 0; background: transparent; cursor: pointer;
+    }
+    #system-sheet .figure-slot svg {
+      width: 100%; height: 168px; fill: currentColor; stroke: none; color: #758999;
+    }
+    #system-sheet .character > div { width: 50%; }
+    #system-sheet .character strong {
+      font: 600 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17243a;
+    }
+    #system-sheet .label {
+      margin: 6px 0 12px; color: #8c5816; font-size: 12px;
+      font-weight: 700; letter-spacing: 0.18em;
+    }
+    #system-sheet .character .label,
+    #system-sheet .character p { margin: 3px 0; }
+    #system-sheet .meter {
+      margin: 8px 0 3px; height: 6px; background: #d1dbe3;
+      transform: skewX(-25deg);
+    }
+    #system-sheet .meter b { display: block; background: #299673; height: 100%; }
+    #system-sheet .meter.xp b { background: #de9e34; }
+    #system-sheet #practice .lesson-tabs {
+      display: flex; align-items: center; gap: 5px; margin-bottom: 10px;
+    }
+    #system-sheet #practice .lesson-tabs button {
+      flex: 1; padding: 7px 0; font-weight: 600; letter-spacing: 0.06em;
+      background: #eef3f6; border: 1px solid #b8c7d1; color: #28374a;
+    }
+    #system-sheet #practice .lesson-tabs small {
+      display: block; font-size: 10px; color: #44576b; margin-top: 3px;
+    }
+    #system-sheet #practice .lesson-tabs [aria-pressed="true"] {
+      background: #ffe3b0; border-color: #c77a08; color: #4e340e;
+    }
+    #system-sheet #practice .lesson-view {
+      display: flex; align-items: center; gap: 14px; min-height: 136px;
+      padding: 10px 14px; margin: 8px 0; color: var(--tint, #63edff);
+      background: linear-gradient(105deg, #1b3349, #31556e 58%, #1c384f);
+      border: 1px solid rgba(235, 231, 223, 0.32); border-radius: 5px;
+    }
+    #system-sheet #practice .sigil {
+      width: 43%; height: 132px; overflow: visible;
+    }
+    #system-sheet #practice .lesson-view > div { color: #e8f4fa; }
+    #system-sheet #practice .lesson-view small {
+      color: #b1dbef; font-size: 10px; letter-spacing: 0.13em;
+    }
+    #system-sheet #practice h3 {
+      margin: 3px 0 8px; font-size: 24px; letter-spacing: 0.015em;
+    }
+    #system-sheet #slot-editor {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+    }
+    #system-sheet #slot-editor div {
+      display: flex; background: #dce5ec; border-radius: 3px; overflow: hidden;
+    }
+    #system-sheet #slot-editor button,
+    #system-sheet #slot-editor select {
+      min-height: 44px; font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #28374a;
+    }
+    #system-sheet #slot-editor button { flex: 1; padding: 0; white-space: nowrap; }
+    #system-sheet #slot-editor [aria-pressed="true"] { background: #295772; color: #fff; }
+    #system-sheet #slot-editor select {
+      width: 40px; padding-left: 4px; background: #ffedcb; border: 0;
+    }
+    #system-sheet #practice .lesson-actions {
+      display: flex; gap: 8px; margin-top: 10px;
     }
 
     #hud-bottom {
@@ -92,8 +306,51 @@
     .btn:hover, .btn.active {
       border-color: var(--gold); background: rgba(200, 169, 106, 0.24);
     }
+    .badge[hidden] { display: none; }
+    .badge-danger { background: rgba(212, 106, 106, 0.16); border: 1px solid var(--danger); color: #f0a3a3; }
+    #place-bar { flex: 1 1 320px; justify-content: center; }
+    #path-bar { flex: 1 1 100%; justify-content: center; align-items: center; }
+    #path-bar[hidden], #path-note:empty { display: none; }
+    .bar-label { font-size: 11px; color: var(--ivory); text-shadow: 0 1px 3px #000; white-space: nowrap; }
+    .btn.path { border-color: rgba(139, 168, 184, 0.7); }
+    .btn[aria-disabled="true"] { border-style: dashed; color: var(--dim); cursor: not-allowed; }
+    /* Where the player is, and what F does here */
+    #whereabouts { margin-top: 6px; padding-left: 2px; font-size: 12px; color: var(--ivory); text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+    #whereabouts small { display: block; font-size: 10.5px; color: #cfdbe2; }
+    #use-prompt {
+      position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); pointer-events: auto; cursor: pointer;
+      display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 7px 16px 7px 9px; white-space: nowrap;
+      border: 1px solid rgba(235, 231, 223, 0.7); border-radius: 7px; background: rgba(16, 24, 36, 0.88); color: #fff; font-size: 13px;
+    }
+    #use-prompt[hidden] { display: none; }
+    #use-prompt:hover { border-color: #ffbf57; }
+    #use-prompt kbd { min-width: 24px; border: 1px solid rgba(235, 231, 223, 0.7); border-radius: 4px; background: #1a2b41; font: 650 13px/22px ui-monospace, monospace; text-align: center; }
+    #use-prompt small { color: #cfdbe2; font-size: 11px; }
+    /* Touch: the shared HUD draws the stick and the buttons */
+    body.touch #hud-layer { z-index: 41; }
+    body.touch #hud-layer .player-hud { left: 76px; width: min(230px, 44vw); }
+    body.touch :is(#skill-bar, #use-prompt, #hud-system) { display: none; }
+    body.touch :is(.th-hp, .th-stats, .th-wheelbtn, .th-jump, .th-skill.empty, .th-skill[aria-label^="爆發"]) { display: none; }   /* nothing on this floor uses them yet */
+    body.touch .sao-hp-nameplate { min-width: 0; }
+    body.touch .sao-hp-subrow { white-space: nowrap; }
+    body.touch .sao-hp-subrow span + span { display: none; }
+    body.touch #leave-game { right: 16px; }
+    body.touch #guide { bottom: auto; top: 124px; width: max-content; max-width: calc(100vw - 32px); }
+    #leave-game {
+      position: absolute; top: 24px; right: 76px; pointer-events: auto; cursor: pointer; min-height: 32px;
+      padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.8);
+      background: rgba(21, 37, 61, 0.68); color: #fff; font-size: 12px;
+    }
+    #leave-game:hover { background: #ffbf57; color: #0f172a; }
+    #fade { position: fixed; inset: 0; z-index: 9; background: #05070a; opacity: 0; pointer-events: none; transition: opacity 220ms ease; }
+    #fade.dark { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { #fade { transition: none; } }
     @media (max-width: 720px) {
-      #hud-info { display: none; }
+      #hud-info, #hud-title .sub { display: none; }
+      #hud-title h1 { font-size: 13px; }
+      #hud-top-right { top: 62px; right: auto; left: 16px; }
+      #hud-bottom .bar-group { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+      .btn { flex: none; min-height: 40px; }
     }
   </style>
 </head>
@@ -107,36 +364,264 @@
 
   <div id="hud-top-right">
     <span class="pill">Lv. <strong>46–50</strong></span>
-    <a class="pill" href="./map.html">2D 地形圖 Map</a>
+    <button class="pill" id="link-start" type="button">LINK START</button>
+    <button class="pill" id="system-viewer" type="button" aria-haspopup="dialog">SYSTEM</button>
+    <a class="pill" id="map-link" href="./map.html">2D 地形圖 Map</a>
   </div>
 
   <aside id="hud-info">
-    <div class="title-zh">灰石鎮與雙徽要塞</div>
-    <div class="title-en">Greystone Village &amp; Twin-Crest Citadel</div>
-    <div class="badge badge-safe">GLB SCENE</div>
-    <p>Orbit to inspect the loaded Floor 31 model. Use Fit Model to restore the full view.</p>
+    <div class="title-zh" id="place-zh">灰石鎮與雙徽要塞</div>
+    <div class="title-en" id="place-en">Greystone Village &amp; Twin-Crest Citadel</div>
+    <div class="badge badge-safe" id="place-badge" hidden></div>
+    <p>拖曳旋轉、滾輪或雙指縮放。點下方地標可直接前往。</p>
     <div id="hud-stats">Floor 031 · loading model…</div>
   </aside>
 
   <div id="load-error" role="alert" hidden></div>
-
-  <div id="hud-bottom">
-    <div class="bar-group">
-      <button class="btn" id="fit-model" type="button">Fit Model</button>
+  <div id="dialogue-toast" role="status" aria-live="polite"></div>
+  <div id="hud-layer" inert>
+    <div class="player-hud">
+      <div class="sao-hp-shell">
+        <div class="sao-hp-nameplate"><span class="sao-hp-crest"></span><span>Kirito</span></div>
+        <div class="sao-hp-gauge-col">
+          <div class="sao-hp-frame"><div class="sao-bar-fill"></div></div>
+          <div class="sao-hp-subrow"><span>100 / 100</span><span>LV. 46</span></div>
+        </div>
+      </div>
+      <div id="whereabouts" role="status" aria-live="polite"></div>
     </div>
+    <div id="guide">WASD 移動 · Shift 奔跑 · 拖曳轉視角 · F 進門／交談 · 空白鍵 閃避 · M 選單</div>
+    <button id="use-prompt" type="button" hidden></button>
+    <div id="skill-bar" role="group" aria-label="技能快捷欄">
+      <button type="button" data-slot="1" aria-label="1 試劍">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5h6v6L9 21l-2-2-3 1 1-3-2-2L14.5 3.5Z"/><path d="M7 14l3 3"/></svg>
+        <kbd>1</kbd><span>試劍</span>
+      </button>
+      <button type="button" data-slot="2" aria-label="2 彈反">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 17 7M13 5h6v6"/><path d="M4 14l6 6"/></svg>
+        <kbd>2</kbd><span>彈反</span>
+      </button>
+      <button type="button" data-slot="3" aria-label="3 閃避">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h9M4 7h6M4 17h6"/><path d="M14 6l6 6-6 6"/></svg>
+        <kbd>3</kbd><span>閃避</span>
+      </button>
+    </div>
+    <button id="leave-game" type="button">回到全景 Leave</button>
+    <button id="hud-system" type="button" aria-label="主選單 M" aria-haspopup="dialog">≡</button>
+  </div>
+  <dialog id="system-sheet" aria-labelledby="heading"></dialog>
+
+  <div id="fade" aria-hidden="true"></div>
+  <div id="hud-bottom">
+    <nav class="bar-group" id="path-bar" aria-label="相連地點 Paths" hidden></nav>
+    <div class="bar-group">
+      <button class="btn active" id="fit-model" type="button">全景 Overview</button>
+      <button class="btn" id="interior-toggle" type="button" hidden>進入 Enter</button>
+    </div>
+    <div class="bar-group" id="place-bar"></div>
     <div class="bar-group" id="weather-bar"></div>
   </div>
 
   <script type="module">
     import { FLOOR_META, WEATHER_PRESETS } from './world-data.js';
     import { startFloor31Viewer } from './world-engine.js';
+    import { startFloor31Game } from './floor31-game.js';
+    import { QUEST_NOTES, questFlags } from './quests/drain-quest.js';
+    import { IRON_NOTES, ironFlags } from './quests/iron-quest.js';
+    import { doorInto, linksFrom, linkStatus, STORE_GRATE, storeOpen, trialFlags } from './links.js';
+    import { createMenu, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
+    import { createActionBridge } from '../../shared/aincrad-hud/action-bridge.js';
+    import { createTouchHud } from '../../shared/aincrad-hud/hud.js';
+    import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 
     const statsEl = document.getElementById('hud-stats');
     const weatherBar = document.getElementById('weather-bar');
     const loadError = document.getElementById('load-error');
+    const placeBar = document.getElementById('place-bar');
+    const fitButton = document.getElementById('fit-model');
+    const mapLink = document.getElementById('map-link');
+    const badge = document.getElementById('place-badge');
+    const interiorToggle = document.getElementById('interior-toggle');
+    const pathBar = document.getElementById('path-bar');
+    const fade = document.getElementById('fade');
+    const FADE_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 230;
+    let links = [];
+    let travelling = false;
+    // Every door is open to the player for now. true = the locks in blockout.json (karma, story flags) hold after LINK START.
+    // TODO: set back to true when the main story quests are being written (floors/floor-031/tools/README.md, links).
+    const DOOR_LOCKS = false;
+    let visitor = true;   // until the first LINK START you are only looking round, and locks do not hold
+    let shownPlace = null;
+    let inside = false;
+    let roomShown = null;   // id of the room on screen
+    const DEFAULT_TITLE = [document.getElementById('place-zh').textContent, document.getElementById('place-en').textContent];
+    const dialogueToast = document.getElementById('dialogue-toast');
+    const hudLayer = document.getElementById('hud-layer');
+    const guide = document.getElementById('guide');
+    const whereabouts = document.getElementById('whereabouts');
+    const usePrompt = document.getElementById('use-prompt');
+    const sheet = document.getElementById('system-sheet');
+    const tabs = {
+      profile: ['角色', 'PROFILE'],
+      storage: ['裝備', 'STORAGE'],
+      skills: ['技能', 'SKILLS'],
+      journal: ['日誌', 'JOURNAL'],
+      map: ['地圖', 'MAP'],
+      settings: ['設定', 'SETTINGS'],
+    };
+    const menu = createMenu(sheet, tabs, '31');
+    const placeMarks = new Map();
+    const prefs = {
+      quality: 'auto',
+      show: false,
+      skip: false,
+      quiet: false,
+      radar: false,
+      muted: false,
+      effects: 70,
+      ambient: 80,
+    };
+    let selectedSkill = 0;
+    let mapFrame = null;
+    let mapMessageController = null;
+    let game = null;
+    let gamePromise = null;
+    let dialogueTimer = 0;
+    const sliceState = {
+      phase: 'arrival',
+      morality: 0,
+      faction: 'Neutral',
+      outcome: null,
+      linmoSeen: false,
+      quest: 'available',
+      ironworks: 'available',
+      lastAction: 'Awaiting Lin Mo',
+    };
+
+    const travelState = () => ({ visitor: visitor || !DOOR_LOCKS, karma: sliceState.morality, flags: new Set([...trialFlags(sliceState.outcome), ...questFlags(sliceState.quest), ...ironFlags(sliceState.ironworks)]) });
+    const doorStatus = (id) => { const door = doorInto(links, id); return door ? linkStatus(door, id, travelState()) : 'open'; };
+
+    // Places with a room of their own get a button to go in and out.
+    function showInteriorToggle() {
+      const locked = !inside && !!shownPlace && doorStatus(shownPlace.id) === 'locked';
+      interiorToggle.hidden = !(shownPlace && viewer.hasInterior(shownPlace.id));
+      interiorToggle.textContent = inside ? '離開 Leave' : locked ? '上鎖 Locked' : '進入 Enter';
+      interiorToggle.classList.toggle('active', inside);
+      interiorToggle.setAttribute('aria-disabled', String(locked));
+      showPaths();
+    }
+
+    // The ways out of the place on screen, from `links` in blockout.json.
+    function showPaths() {
+      pathBar.replaceChildren();
+      pathBar.hidden = !shownPlace;
+      if (!shownPlace) return;
+      const label = document.createElement('span');
+      label.className = 'bar-label';
+      label.textContent = '相連地點 Paths';
+      pathBar.append(label);
+      for (const { link, to } of linksFrom(links, shownPlace.id)) {
+        const status = linkStatus(link, to, travelState());
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn path';
+        btn.dataset.to = to;
+        btn.textContent = `${{ walk: '步行', door: '門', tunnel: '暗道' }[link.kind]} → ${placeMarks.get(to).name_zh}${{ open: '', locked: '（上鎖）', planned: '（未開放）' }[status]}`;
+        btn.title = placeMarks.get(to).name_en;
+        btn.setAttribute('aria-disabled', String(status !== 'open'));
+        btn.addEventListener('click', () => travel(link, to));
+        pathBar.append(btn);
+      }
+      if (shownPlace.id === 'citadel-drawbridge' && !inside) pathBar.append(bridgeButton());
+    }
+
+    // The drawbridge can be worked from the map as well.
+    function bridgeButton() {
+      const { lift } = viewer.getDrawbridge();
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      const name = () => { btn.textContent = lift.state === 'down' || lift.state === 'lowering' ? '升起吊橋 Raise' : '放下吊橋 Lower'; };
+      btn.addEventListener('click', () => { viewer.getDrawbridge().send(lift.state === 'down' || lift.state === 'lowering'); name(); });
+      name();
+      return btn;
+    }
+
+    // Do something out of sight: rooms are built while the screen is dark.
+    async function behindFade(change) {
+      if (travelling) return;
+      travelling = true;
+      fade.classList.add('dark');
+      try {
+        await new Promise((done) => setTimeout(done, FADE_MS));
+        await change();
+        await viewer.roomReady();
+      } finally {
+        fade.classList.remove('dark');
+        travelling = false;
+      }
+    }
+
+    function refuse(link, status) {
+      showDialogue(status === 'planned' ? '這條暗道尚未建造。 This tunnel is not built yet.' : `${link.lock.hint_zh} ${link.lock.hint_en}`);
+    }
+
+    function travel(link, to) {
+      const status = linkStatus(link, to, travelState());
+      if (status !== 'open') { refuse(link, status); return; }
+      const go = () => {
+        // a tunnel has a room of its own: look at that first, the same button then leads on to the other end
+        if (link.room && roomShown !== link.room && viewer.enterInterior(link.room)) {
+          document.getElementById('place-zh').textContent = '舊排水道：泄洪鐵閘';
+          document.getElementById('place-en').textContent = 'Old Drain: Sluice Gate';
+          return;
+        }
+        const arrived = link.kind !== 'walk' && to === link.to && viewer.hasInterior(to) ? viewer.enterInterior(to) : viewer.focusLandmark(to);
+        if (!arrived) return;
+        showPlace(placeMarks.get(to));
+        pathBar.querySelector('button')?.focus({ preventScroll: true });   // the button just pressed is gone
+      };
+      if (link.kind === 'walk' && !inside) go(); else behindFade(go);
+    }
+
+    function showPlace(mark) {
+      shownPlace = mark;
+      showInteriorToggle();
+      document.getElementById('place-zh').textContent = mark ? mark.name_zh : DEFAULT_TITLE[0];
+      document.getElementById('place-en').textContent = mark ? mark.name_en : DEFAULT_TITLE[1];
+      badge.hidden = !mark;
+      if (mark) {
+        badge.textContent = mark.safe ? '圈內（安全圈）' : '圈外（非安全圈）';
+        badge.className = `badge ${mark.safe ? 'badge-safe' : 'badge-danger'}`;
+      }
+      mapLink.href = mark ? `./map.html?focus=${encodeURIComponent(mark.id)}` : './map.html';
+      fitButton.classList.toggle('active', !mark);
+      placeBar.querySelectorAll('.btn').forEach((b) => b.classList.toggle('active', !!mark && b.dataset.id === mark.id));
+    }
 
     let lastStatsTick = 0;
     const viewer = startFloor31Viewer(document.getElementById('world-canvas'), {
+      initialFocus: new URLSearchParams(location.search).get('focus'),
+      onReady({ landmarks, links: list, place }) {
+        links = list;
+        for (const mark of landmarks) {
+          if (!mark.world) continue; // on the 2D map only: not modelled yet
+          placeMarks.set(mark.id, mark);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.dataset.id = mark.id;
+          btn.textContent = mark.name_zh;
+          btn.addEventListener('click', () => { if (viewer.focusLandmark(mark.id)) showPlace(mark); });
+          placeBar.appendChild(btn);
+        }
+        showPlace(landmarks.find((m) => m.id === place) || null);
+      },
+      onInterior(id) {
+        inside = !!id;
+        roomShown = id;
+        showInteriorToggle();
+      },
       onLoadError(message) {
         loadError.textContent = message;
         loadError.hidden = false;
@@ -149,12 +634,407 @@
       },
     });
 
-    document.getElementById('fit-model').addEventListener('click', () => viewer.frameModel());
+    function row(action, title, detail, icon = 'next', current = false) {
+      const paths = {
+        next: 'm9 5 7 7-7 7',
+        check: 'M4 12l5 5L20 6',
+        map: 'm2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15',
+        skills: 'M14 2 4 14h7l-1 8 10-13h-7Z',
+        journal: 'M5 3h14v18H5zM9 3v18M12 8h4m-4 4h4',
+      };
+      return `<button class="row" data-action="${action}" ${current ? 'aria-current="true"' : ''}>
+        <span>${title}<small>${detail}</small></span>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[icon] || paths.next}"/></svg>
+      </button>`;
+    }
+
+    function profilePage() {
+      return `<div class="character">
+        <button data-action="storage" aria-label="檢視隨身裝備" class="figure-slot">
+          <svg viewBox="0 0 120 180" aria-hidden="true">
+            <circle cx="60" cy="28" r="17"/>
+            <path d="M40 50h40l15 55-18 12-7-45H50l-7 45-18-12ZM48 105h24l8 66-18 5-2-52-2 52-18-5Z"/>
+          </svg>
+        </button>
+        <div><div class="label">LEVEL 46</div><strong>Kirito</strong>
+          <div class="meter"><b></b></div>HP 100 / 100
+          <div class="meter xp"><b style="width:${50 + sliceState.morality / 2}%"></b></div>善惡值 ${sliceState.morality}
+          <p>Floor 031 · ${sliceState.faction}</p>
+        </div>
+      </div>
+      ${row('storage', '制式訓練木劍', '目前裝備 · PROCEDURAL WOODEN SWORD', 'check', true)}
+      ${row('skills', '技能快捷欄', '1 試劍　2 彈反　3 閃避', 'skills')}
+      ${row('journal', '試劍記錄', sliceState.outcome ? `已完成：${sliceState.outcome}` : '尚未完成', 'journal')}`;
+    }
+
+    function storagePage() {
+      return `<div class="label">隨身物品　/　3</div>
+        ${row('equip-wood', '制式訓練木劍', '已裝備　PROCEDURAL WOODEN SWORD', 'check', true)}
+        ${row('equip-sword', '新手單手直劍', 'STRAIGHT SWORD', 'next')}
+        ${row('equip-rapier', '精鋼細劍', 'TEMPERED RAPIER', 'next')}
+        <p>Floor 031 demo 使用程序化木劍；未複製 Floor 001 的武器模型。</p>`;
+    }
+
+    function skillsPage() {
+      const lessons = [
+        ['Horizontal', '水平斬', 0, '標準', '#63edff'],
+        ['Slant', '斜斬', -38, '輕快', '#ffbb55'],
+        ['Vertical', '垂直斬', -90, '舒緩', '#b7a0ff'],
+      ];
+      const [en, zh, angle, tempo, tint] = lessons[selectedSkill];
+      return `<section id="practice" aria-label="初始技能練習">
+        <div class="lesson-tabs">${lessons.map(([lessonEn, lessonZh], i) =>
+          `<button data-action="lesson-${i}" aria-pressed="${i === selectedSkill}">${lessonZh}<small>${lessonEn}</small></button>`
+        ).join('')}</div>
+        <div class="lesson-view" style="--tint:${tint}">
+          <svg class="sigil" viewBox="0 0 152 152" aria-hidden="true">
+            <g fill="none" stroke="currentColor">
+              <circle cx="76" cy="76" r="68" opacity=".3"/>
+              <circle cx="76" cy="76" r="61" stroke-dasharray="1 7" stroke-width="4" opacity=".55"/>
+              <path d="M76 4v13m0 118v13M4 76h13m118 0h13" stroke-width="2"/>
+              <circle cx="76" cy="76" r="49" opacity=".4"/>
+              <g transform="rotate(${angle} 76 76)">
+                <path d="M16 82 Q74 58 136 75 Q64 67 16 82Z" fill="currentColor"/>
+                <path d="M16 82Q74 98 136 75" opacity=".8"/>
+              </g>
+            </g>
+          </svg>
+          <div><small>${tempo}</small><h3>${en}</h3><div id="binding">已登錄　[ ${selectedSkill + 1} ]</div><div id="result" role="status">準備就緒</div></div>
+        </div>
+        <div id="slot-editor">${lessons.map((lesson, i) =>
+          `<div><button data-action="lesson-${i}" aria-pressed="${i === selectedSkill}">${lesson[1]}</button><select aria-label="欄位 ${i + 1} 快捷鍵"><option ${i === 0 ? 'selected' : ''}>1</option><option ${i === 1 ? 'selected' : ''}>2</option><option ${i === 2 ? 'selected' : ''}>3</option></select></div>`
+        ).join('')}</div>
+        <p>點擊技能或按 1、2、3 發動。Floor 031 demo 使用演示動作。</p>
+        <div class="lesson-actions"><button data-action="demo-skill">場景試演</button></div>
+      </section>`;
+    }
+
+    function journalPage() {
+      return `<div class="label">第 31 層試劍會　/　${sliceState.outcome ? '已完成' : '未完成'}</div>
+        <h3>制式試劍會</h3>
+        <p>${sliceState.outcome ? `已選擇 ${sliceState.outcome} 結果。` : '先到中央演武場與林默交談，再回到這裡選擇取勝方式。'}</p>
+        ${row('trial-honorable', '正大光明', 'Morality +20 · Order', 'check')}
+        ${row('trial-tactical', '巧用規則', 'Morality +0 · Neutral', 'next')}
+        ${row('trial-dirty', '下三濫手段', 'Morality -25 · Black Market', 'next')}
+        <div class="label">黑市委託　/　${QUEST_NOTES[sliceState.quest][0]}</div>
+        <h3>排水道深處的暗門鑰匙</h3>
+        <p>${QUEST_NOTES[sliceState.quest][1]}<br>${QUEST_NOTES[sliceState.quest][2]}</p>
+        <div class="label">周翊　/　${IRON_NOTES[sliceState.ironworks][0]}</div>
+        <h3>灰燼下的鐵器鋪</h3>
+        <p>${IRON_NOTES[sliceState.ironworks][1]}<br>${IRON_NOTES[sliceState.ironworks][2]}</p>
+        ${row('map', '地圖記錄', '30 個 Floor 031 地標', 'map')}
+        ${row('skills', '操作手冊', '移動、視角與技能快捷鍵', 'skills')}`;
+    }
+
+    function settingsPage() {
+      const weatherGrid = `<div class="weather-grid">${Object.entries(WEATHER_PRESETS).map(([key, weather]) =>
+        `<button type="button" class="btn" data-action="weather-${key}">${weather.label}</button>`
+      ).join('')}</div>`;
+      return settingsPanel(prefs) + `<div class="viewer-page"><h3>Floor 031 Weather</h3><p>Weather presets affect the 3D scene only.</p>${weatherGrid}</div>`;
+    }
+
+    function pageHtml(id) {
+      if (id === 'map') {
+        return `<iframe id="floor31-map-frame" title="Floor 31 interactive map" src="./map.html" loading="eager"></iframe>`;
+      }
+      if (id === 'settings') return settingsPage();
+      if (id === 'profile') return profilePage();
+      if (id === 'storage') return storagePage();
+      if (id === 'skills') return skillsPage();
+      if (id === 'journal') return journalPage();
+      return '';
+    }
+
+    function disposeMapFrame() {
+      if (!mapFrame) return;
+      mapMessageController?.abort();
+      mapMessageController = null;
+      mapFrame.remove();
+      mapFrame = null;
+    }
+
+    function attachMapMessageListener() {
+      mapMessageController?.abort();
+      mapMessageController = new AbortController();
+      window.addEventListener('message', onMapMessage, { signal: mapMessageController.signal });
+    }
+
+    function showPage(id) {
+      if (!tabs[id]) return;
+      if (id !== 'map') disposeMapFrame();
+      const first = !sheet.open;
+      const lastFocus = document.activeElement;
+      menu.render({
+        id,
+        heading: tabs[id],
+        html: pageHtml(id),
+        info: id === 'map' ? (game ? '步行中僅供查閱，視角由角色控制' : '選地標後按「在 3D 中查看」移動 3D 視角') : '探索模式',
+      });
+      if (first) sheet.showModal();
+      const focus = sheet.querySelector('nav [aria-pressed="true"]') || sheet.querySelector('[data-action="close"]');
+      focus?.focus({ preventScroll: true });
+      if (id === 'map') {
+        mapFrame = document.getElementById('floor31-map-frame');
+        attachMapMessageListener();
+        const frame = mapFrame;
+        frame.addEventListener('load', () => { if (game && frame === mapFrame) frame.contentWindow.postMessage({ type: 'floor031:player', ...game.getMapSpot() }, window.location.origin); });
+      }
+      if (first) sheet.dataset.lastFocus = lastFocus?.id || '';
+    }
+
+    function refreshMenu() {
+      const current = sheet.dataset.page;
+      if (sheet.open && current && current !== 'map') showPage(current);
+    }
+
+    function showDialogue(message) {
+      clearTimeout(dialogueTimer);
+      dialogueToast.textContent = message;
+      dialogueToast.classList.add('visible');
+      dialogueTimer = setTimeout(() => dialogueToast.classList.remove('visible'), Math.max(2600, message.length * 45));
+    }
+
+    function showGuide() {
+      guide.classList.add('visible');
+      setTimeout(() => guide.classList.remove('visible'), 6500);
+    }
+
+    // What F (or a tap) does where the player stands: { kind, zh, en }, or null.
+    function showPrompt(next) {
+      usePrompt.hidden = !next;
+      touch?.hud.unregisterInteract('use');
+      if (!next) return;
+      const key = document.createElement('kbd'); key.textContent = 'F';
+      const en = document.createElement('small'); en.textContent = next.en;
+      usePrompt.replaceChildren(key, next.zh, en);
+      touch?.hud.registerInteract({ id: 'use', label: [next.zh, next.en], icon: next.kind === 'talk' ? 'read' : 'open' });
+    }
+    function showWhereabouts(mark, room) {
+      const at = room ?? mark;
+      const en = document.createElement('small'); en.textContent = at ? at.name_en : 'Floor 31';
+      whereabouts.replaceChildren(at ? at.name_zh : '第 31 層野外', en);
+    }
+
+    // Fingers: the shared touch HUD instead of the keys.
+    let touch = null;
+    function startTouch(instance) {
+      if (!matchMedia('(pointer: coarse)').matches) return;
+      const bridge = createActionBridge({
+        dispatch({ id, phase, dx, dy }) {
+          if (sheet.open) return 'rejected';
+          if (id.startsWith('move.') && id !== 'move.sprint' && id !== 'move.jump') instance.hold(id, phase === 'start');
+          else if (id === 'move.sprint') { if (phase === 'tap') instance.activateSkill(3); else instance.run(phase === 'hold'); }
+          else if (id === 'camera.look') instance.turnCamera(dx, dy);
+          else if (id === 'world.interact') return instance.interact() ? 'accepted' : 'rejected';
+          else if (id === 'combat.attack') instance.activateSkill(1);
+          else if (id === 'combat.skill') instance.activateSkill(2);
+          else if (id === 'ui.back') showPage('profile');
+          else return 'unsupported';
+          return 'accepted';
+        },
+        reset: () => instance.releaseInput(),
+      });
+      touch = { hud: createTouchHud({ bridge }) };
+      touch.hud.setSkills([{ id: 'parry', label: ['彈反', 'Parry'] }]);
+      document.body.classList.add('touch');
+      guide.textContent = '左側搖桿移動 · 拖曳右側轉視角 · 長按閃避鍵奔跑 · 靠近門按提示進入';
+    }
+    function stopTouch() {
+      touch?.hud.destroy();
+      touch = null;
+      document.body.classList.remove('touch');
+    }
+
+    function mayEnter({ room }, from) {
+      if (from === 'sluice-tunnel') return true;   // whoever is in the drain may leave it at both ends
+      if (room === 'iron-store') {
+        const open = storeOpen(travelState(), from);
+        if (!open) refuse({ lock: STORE_GRATE }, 'locked');
+        return open;
+      }
+      const status = doorStatus(room);
+      if (status !== 'open') refuse(doorInto(links, room), status);
+      return status === 'open';
+    }
+
+    function startGame() {
+      if (gamePromise) return gamePromise;
+      gamePromise = startFloor31Game(viewer, {
+        isMenuOpen: () => sheet.open,
+        behindFade,
+        mayEnter,
+        doorLocks: () => DOOR_LOCKS,
+        hasFlag: (flag) => travelState().flags.has(flag),
+        onPrompt: showPrompt,
+        onPlace: showWhereabouts,
+        onMenu: (id = 'profile') => {
+          if (sheet.open && (id === 'profile' || sheet.dataset.page === id)) {
+            sheet.close();
+          } else {
+            showPage(id);
+          }
+        },
+        onDialogue: showDialogue,
+        onStateChange(state) {
+          Object.assign(sliceState, state);
+          refreshMenu();
+        },
+        onAction(label) {
+          sliceState.lastAction = label;
+          statsEl.textContent = `seed=${FLOOR_META.seed} · ${label}`;
+        },
+      }).then((instance) => {
+        game = instance;
+        document.body.classList.add('playable');
+        hudLayer.inert = false;
+        hudLayer.classList.add('visible');
+        visitor = false;
+        startTouch(instance);
+        showGuide();
+        window.__FLOOR31_GAME__ = instance;
+        return instance;
+      }).catch((error) => {
+        loadError.textContent = `Unable to start Floor 031 playable slice: ${error.message}`;
+        loadError.hidden = false;
+        return null;
+      });
+      return gamePromise;
+    }
+
+    // Back to the view from above, over the place where the player stood. Karma and the trial's outcome stay on the page.
+    function leaveGame() {
+      if (!game || travelling) return;
+      const last = game.getPlace();
+      stopTouch();
+      game.dispose();
+      game = gamePromise = window.__FLOOR31_GAME__ = null;
+      document.body.classList.remove('playable');
+      hudLayer.inert = true;
+      hudLayer.classList.remove('visible');
+      if (last && viewer.focusLandmark(last.id)) showPlace(placeMarks.get(last.id)); else if (viewer.frameModel()) showPlace(null);
+      document.getElementById('link-start').focus({ preventScroll: true });
+    }
+
+    usePrompt.addEventListener('click', () => { game?.interact(); usePrompt.blur(); });
+    document.getElementById('leave-game').addEventListener('click', leaveGame);
+    document.getElementById('system-viewer').addEventListener('click', () => showPage('profile'));
+    document.getElementById('hud-system').addEventListener('click', () => showPage('profile'));
+    document.getElementById('skill-bar').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-slot]');
+      if (button) game?.activateSkill(Number(button.dataset.slot));
+    });
+    document.getElementById('link-start').addEventListener('click', () => {
+      launchLinkStartLogin({
+        floorNumber: 31,
+        floorTitle: '灰石鎮與雙徽要塞',
+        floorSubtitle: 'FLOOR 031 // GREYSTONE VILLAGE & TWIN-CREST CITADEL',
+        allowCustomId: true,
+        onComplete: () => {
+          statsEl.textContent = `seed=${FLOOR_META.seed} · LINK START ready`;
+          void startGame();
+        },
+      });
+    });
+
+    sheet.addEventListener('click', (event) => {
+      const action = event.target.closest('[data-action]')?.dataset.action;
+      if (!action) return;
+      if (action === 'close' || action === 'back') {
+        sheet.close();
+        const last = sheet.dataset.lastFocus;
+        if (last) document.getElementById(last)?.focus({ preventScroll: true });
+        return;
+      }
+      if (tabs[action]) {
+        showPage(action);
+        return;
+      }
+      if (action.startsWith('quality-')) {
+        const quality = action.slice('quality-'.length);
+        if (['auto', 'detail', 'smooth'].includes(quality)) {
+          prefs.quality = quality;
+          syncSettings(sheet, prefs);
+        }
+        return;
+      }
+      if (action.startsWith('toggle-')) {
+        const key = action.slice('toggle-'.length);
+        if (Object.hasOwn(prefs, key)) {
+          prefs[key] = !prefs[key];
+          syncSettings(sheet, prefs);
+        }
+        return;
+      }
+      if (action === 'help') {
+        showPage('skills');
+        return;
+      }
+      if (action === 'tools') {
+        showPage('settings');
+        return;
+      }
+      if (action === 'home') {
+        location.href = '../../';
+        return;
+      }
+      if (action.startsWith('lesson-')) {
+        selectedSkill = Number(action.slice('lesson-'.length));
+        showPage('skills');
+        return;
+      }
+      if (action === 'demo-skill') {
+        game?.activateSkill(selectedSkill + 1);
+        return;
+      }
+      if (action.startsWith('trial-')) {
+        const outcome = action.slice('trial-'.length);
+        game?.chooseOutcome(outcome);
+        return;
+      }
+      if (action.startsWith('weather-')) {
+        const key = action.slice('weather-'.length);
+        if (viewer.setWeather(key)) {
+          weatherBar.querySelectorAll('.btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.weather === key);
+          });
+        }
+      }
+    });
+
+    sheet.addEventListener('change', (event) => {
+      const level = event.target.dataset.level;
+      if (!level || !Object.hasOwn(prefs, level)) return;
+      prefs[level] = Number(event.target.value);
+      paintVolume(event.target);
+    });
+
+    function onMapMessage(event) {
+      if (event.origin !== window.location.origin) return;
+      if (!mapFrame || event.source !== mapFrame.contentWindow) return;
+      const data = event.data;
+      if (!data || typeof data !== 'object' || Object.getPrototypeOf(data) !== Object.prototype) return;
+      const keys = Object.keys(data);
+      if (keys.length !== 2 || !keys.includes('type') || !keys.includes('landmarkId')) return;
+      if (data.type !== 'floor031:selectLandmark') return;
+      if (!placeMarks.has(data.landmarkId)) return;
+      if (!viewer.focusLandmark(data.landmarkId)) return;
+      showPlace(placeMarks.get(data.landmarkId));
+      sheet.close();
+    }
+    interiorToggle.addEventListener('click', () => {
+      if (inside) { behindFade(() => viewer.leaveInterior()); return; }
+      if (!shownPlace) return;
+      const { id } = shownPlace;
+      const status = doorStatus(id);
+      if (status === 'open') behindFade(() => viewer.enterInterior(id)); else refuse(doorInto(links, id), status);
+    });
+    fitButton.addEventListener('click', () => { if (viewer.frameModel()) showPlace(null); });
 
     for (const [key, w] of Object.entries(WEATHER_PRESETS)) {
       const btn = document.createElement('button');
       btn.className = 'btn' + (key === 'canopy_gloom' ? ' active' : '');
       btn.textContent = w.label;
+      btn.dataset.weather = key;
       btn.addEventListener('click', () => {
         weatherBar.querySelectorAll('.btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
@@ -164,6 +1044,16 @@
     }
 
     window.__FLOOR31_VIEWER__ = viewer;
+    window.addEventListener('pagehide', () => {
+      mapMessageController?.abort();
+      disposeMapFrame();
+      stopTouch();
+      game?.dispose();
+      viewer.dispose();
+      document.body.classList.remove('playable');
+      hudLayer.inert = true;
+      hudLayer.classList.remove('visible');
+    });
   </script>
 </body>
 </html>

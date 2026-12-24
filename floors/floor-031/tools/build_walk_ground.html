@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Floor 31 walk ground builder</title>
+<!-- Builds docs/demos/floor-031/walk-ground.bin from the scene as the page shows it. See README.md. ai_assisted: true -->
+<style>body{margin:16px;font:14px/1.5 system-ui}canvas{position:fixed;inset:0;visibility:hidden}</style>
+<button id="go" disabled>Build and download walk-ground.bin</button><pre id="log">Loading the scene...</pre><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import { startFloor31Viewer } from '../../../docs/demos/floor-031/world-engine.js';
+import { createGround, measureGround, packGround } from '../../../docs/demos/floor-031/walk-ground.js';
+import { walkAll } from './walk-all.mjs';
+
+// Too tight for a person by a few centimetres: [x, z, radius]. The corner of two houses in the outer alley of the slum.
+const OPEN = [[-115.85, -32.5, 0.8]];
+
+const log = document.getElementById('log'); const button = document.getElementById('go');
+const say = (text) => { log.textContent += `\n${text}`; };
+const viewer = startFloor31Viewer(document.getElementById('c'));
+const { contract } = await viewer.ready;
+button.disabled = false; say('Ready.');
+
+window.build = async function build() {
+  const began = performance.now();
+  // Where people may go: round the town, on the island of the citadel, in the wood up to the edge of the floor, and on the lookout (YARDS in mud-ground.js).
+  const lookout = (x, z) => Math.hypot(x - 258.3, z - 198.9) < 13 && (Math.hypot(x, z) < 330.5 || Math.abs((x - 258.3) * 0.6102 - (z - 198.9) * 0.7923) < 5.2);   // beside its terrace not to the brink
+  const allowed = (x, z) => lookout(x, z) || Math.hypot(x, z) < 224 || (z < -100 && z > -275 && Math.abs(x) < 100) || (x > 90 && z > -215 && z < 200 && Math.hypot(x, z) < 326);
+  const plaza = contract.map.markers.find((m) => m.id === 'teleport-plaza').world;
+  const grid = measureGround({ area: [-224, -276, 328, 224], seeds: [[plaza[0], 0.1, plaza[2] + 8.5]], open: OPEN, each: (add) => viewer.eachSolidTriangle(add) });
+  for (let j = 0; j < grid.nz; j++) for (let i = 0; i < grid.nx; i++) { // nobody walks past the edge
+    if (!allowed(grid.x0 + (i + 0.5) * grid.cell, grid.z0 + (j + 0.5) * grid.cell)) { grid.floor[j * grid.nx + i] = -32768; }
+  }
+  const zipped = new Uint8Array(await new Response(new Blob([packGround(grid)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  say(`${grid.reached} cells can be walked on, ${grid.stacked} meet a second floor; ${Math.round(zipped.length / 1024)} KB in ${Math.round((performance.now() - began) / 1000)} s`);
+  // Every door needs a free spot in front of it that a person can walk to.
+  const ground = createGround(grid); const been = walkAll(ground, { x: plaza[0] + 0.1, y: 0.1, z: plaza[2] + 6.6 });
+  const shut = viewer.getDoors().filter(({ x, y, z, out: [a, b] }) => { const spot = ground.near(x + a * 0.9, z + b * 0.9, y, 1.2); return !spot || !been(spot.x, spot.z); });
+  say(`${viewer.getDoors().length} doors, ${shut.length} out of reach: ${shut.map((d) => `${d.room} ${d.variant} (${d.x.toFixed(1)}, ${d.z.toFixed(1)})`).join(', ')}`);
+  return { zipped, grid, ground, shut };
+};
+button.addEventListener('click', async () => {
+  button.disabled = true; say('Measuring...'); await new Promise((done) => setTimeout(done, 50));
+  const { zipped } = await window.build();
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([zipped])), download: 'walk-ground.bin' }); link.click();
+  button.disabled = false;
+});
+window.viewer = viewer; window.ready = true;
+</script>

@@ -15,6 +15,7 @@ import { createSessionStore } from './services/session.js';
 import { createTravelController, createShellEntries } from './travel.js';
 import { checkFloorEntry } from './descriptor.js';
 import { createLoginHandoff, closeSystemMenu } from './focus-handoff.js';
+import { runLoginStep, showLoginFailure, showStartupFailure } from './boot-login.js';
 
 const log = {
   info: (...a) => console.info(...a),
@@ -49,6 +50,9 @@ settings.onChange((k, v) => { if (k === 'minimap') input.setTouchMinimap(v); });
 const applyMotion = () => document.body.classList.toggle('still', settings.get('reduceMotion') === true);
 applyMotion();
 settings.onChange((k) => { if (k === 'reduceMotion') applyMotion(); });
+
+// 和選單裡「返回百層觀測塔」去同一個地方
+const TOWER_URL = new URL('../../index.html', import.meta.url).href;
 
 function legacyUrlFor(floor) {
   return new URL(`../../demos/floor-${String(floor).padStart(3, '0')}/index.html`, import.meta.url).href;
@@ -240,17 +244,18 @@ async function boot() {
       focusScene,
       warn: (...a) => log.warn(...a),
     });
-    handoff.begin();
-    let r;
-    try {
-      r = await launchLinkStartLogin({ floorNumber: want.floor, floorTitle: loginTitleFor(want.floor), allowCustomId: true, muted: settings.get('audioMuted') === true });
-    } catch (err) {
-      handoff.cancel();
-      throw err;
-    }
-    handoff.handoff();
-    session.playerId = r.playerId;
-    sessionStore.remember(r.playerId);
+    const login = await runLoginStep({
+      handoff,
+      launch: () => launchLinkStartLogin({ floorNumber: want.floor, floorTitle: loginTitleFor(want.floor), allowCustomId: true, muted: settings.get('audioMuted') === true }),
+      session,
+      store: sessionStore,
+      // 登入模組出錯：說明、留出口，不往下掛場景
+      onFailure: (err) => showLoginFailure({
+        ui, log, noteRejected: (...a) => controller.noteRejected(...a), openUrl: (url) => location.assign(url), reload: () => location.reload(),
+        where: `${want.floor}/${want.scene}`, retryUrl: location.href, legacyUrl: legacyUrlFor(want.floor), towerUrl: TOWER_URL, err,
+      }),
+    });
+    if (!login.ok) return;
   } else {
     session.playerId = known;
   }
@@ -274,4 +279,5 @@ window.__shell = {
   openMenu, closeMenu,
 };
 
-boot();
+// 任何沒被處理的啟動錯誤：說明並留出口，不能停在空白畫面
+boot().catch((err) => showStartupFailure({ ui, log, openUrl: (url) => location.assign(url), reload: () => location.reload(), retryUrl: location.href, towerUrl: TOWER_URL, err }));

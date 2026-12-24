@@ -1200,6 +1200,95 @@ test('訂閱者丟錯：記一筆警告，其他訂閱者照常收到', OPTS, as
   assert.equal(warnings.some((m) => m.includes('訂閱者壞了') || m.includes('選單')), true);
 });
 
+// 數主程式那一側的解除被呼叫幾次
+function countMenuOffs(w) {
+  const stats = { subscribed: 0, offs: 0 };
+  const inner = w.ui.onMenuChange;
+  w.ui.onMenuChange = (fn) => { stats.subscribed += 1; const off = inner(fn); return () => { stats.offs += 1; off(); }; };
+  return stats;
+}
+
+test('services.ui.onMenuChange：卸載之後才訂閱：不訂、收不到通知，解除函式呼叫也不出錯', OPTS, async () => {
+  const w = withMenu(makeWorld());
+  const stats = countMenuOffs(w);
+  const probe = addProbeScene(w, 'probe', { subscribe: false });
+  await w.controller.travel(80, 'probe');
+  await w.controller.travel(80, 'town');
+  const seen = [];
+  let off;
+  assert.doesNotThrow(() => { off = probe.services.ui.onMenuChange((e) => seen.push(e.open)); });
+  assert.equal(stats.subscribed, 0, '失效之後不該對主程式訂閱');
+  assert.equal(w.ui.subs.size, 0);
+  w.ui.setMenu(true);
+  assert.deepEqual(seen, []);
+  assert.equal(typeof off, 'function');
+  assert.doesNotThrow(() => { off(); off(); });
+});
+
+test('services.ui.onMenuChange：取消訊號發出之後（被新請求取代、還沒卸載完）才訂閱：不訂、收不到通知', OPTS, async () => {
+  const w = withMenu(makeWorld());
+  const stats = countMenuOffs(w);
+  const gateB = gate();
+  const gateC = gate();
+  const seen = [];
+  let off;
+  w.FLOORS[80].scenes.b = {
+    title: 'b',
+    safe_point: 'b',
+    load: async () => ({
+      async mount(_s, services) {
+        await gateB.pass();
+        off = services.ui.onMenuChange((e) => seen.push(e.open)); // 被取代之後才訂的
+        return { focus() {}, unmount: async () => {} };
+      },
+    }),
+  };
+  w.FLOORS[80].scenes.c = { title: 'c', safe_point: 'c', load: async () => ({ async mount() { await gateC.pass(); return { focus() {}, unmount: async () => {} }; } }) };
+  await w.controller.travel(80, 'town');
+  const toB = w.controller.travel(80, 'b');
+  await gateB.entered;
+  const toC = w.controller.travel(80, 'c');
+  await gateC.entered;
+  gateB.open();
+  await flush();
+  assert.equal(stats.subscribed, 0, '取消之後不該對主程式訂閱');
+  assert.equal(w.ui.subs.size, 0);
+  w.ui.setMenu(true);
+  assert.deepEqual(seen, []);
+  assert.doesNotThrow(() => { off(); off(); });
+  gateC.open();
+  await toC;
+  await toB;
+});
+
+test('services.ui.onMenuChange：解除函式呼叫兩次、之後卸載，主程式那一側只解除一次', OPTS, async () => {
+  const w = withMenu(makeWorld());
+  const stats = countMenuOffs(w);
+  const probe = addProbeScene(w, 'probe', { subscribe: false });
+  await w.controller.travel(80, 'probe');
+  const seen = [];
+  const off = probe.services.ui.onMenuChange((e) => seen.push(e.open));
+  w.ui.setMenu(true);
+  off();
+  off();
+  assert.equal(stats.offs, 1, '自己呼叫兩次只生效一次');
+  w.ui.setMenu(false);
+  assert.deepEqual(seen, [true]);
+  await w.controller.travel(80, 'town');
+  assert.equal(stats.offs, 1, '卸載時不會再解除一次');
+});
+
+test('services.ui.onMenuChange：沒自己解除，卸載時主程式那一側剛好解除一次', OPTS, async () => {
+  const w = withMenu(makeWorld());
+  const stats = countMenuOffs(w);
+  addProbeScene(w, 'probe');
+  await w.controller.travel(80, 'probe');
+  assert.equal(stats.subscribed, 1);
+  await w.controller.travel(80, 'town');
+  assert.equal(stats.offs, 1);
+  assert.equal(w.ui.subs.size, 0);
+});
+
 test('舊的 ui（沒有 onMenuChange）：場景照常掛載，訂閱回傳可呼叫的函式', OPTS, async () => {
   const w = makeWorld();
   const probe = addProbeScene(w, 'probe', { subscribe: false });
@@ -2638,3 +2727,90 @@ test('連按三次，停在最後一個，前兩個各卸載一次', OPTS, async
   assert.equal(a.unmounts <= 1 && b.unmounts <= 1 && c.unmounts === 0, true);
   assert.equal(w.liveSlots(), 1);
 });
+
+// ── 回傳「帶卸載方法的函式」：仍然是掛載失敗，但要把它的 unmount 呼叫一次 ──
+
+// 回傳函式，身上有 unmount（getter，記錄讀了幾次）；場景一開始在 target 上掛了事件，unmount 會拿掉它
+function functionScene(w, id, { unmountProp = 'getter' } = {}) {
+  const probe = { reads: 0, unmounts: 0, thisOk: null, fn: null, hits: 0, target: new EventTarget() };
+  addScene(w, id, async (slot, services, context) => {
+    const handler = () => { probe.hits += 1; };
+    probe.target.addEventListener('ping', handler);
+    const fn = () => {};
+    probe.fn = fn;
+    const unmount = function unmount() {
+      probe.unmounts += 1;
+      probe.thisOk = this === fn;
+      probe.target.removeEventListener('ping', handler);
+      return context.scope.close();
+    };
+    if (unmountProp === 'getter') Object.defineProperty(fn, 'unmount', { get() { probe.reads += 1; return unmount; } });
+    else if (unmountProp === 'throws') Object.defineProperty(fn, 'unmount', { get() { probe.reads += 1; throw new Error('unmount 壞了'); } });
+    else if (unmountProp === 'not-function') fn.unmount = 5;
+    return fn;
+  });
+  return probe;
+}
+
+test('mount 回傳帶 unmount 的函式：仍然掛載失敗，回到上一個場景；unmount 只讀一次、只執行一次，場景掛的事件收不到了', OPTS, async () => {
+  const w = serviceWorld();
+  const probe = functionScene(w, 'fn');
+  await w.controller.travel(80, 'town');
+  assert.equal(await w.controller.travel(80, 'fn'), false);
+  await flush();
+  assert.equal(w.controller.lastTravel.status, 'mount-failed');
+  assert.ok(w.controller.lastTravel.reason.includes('function'), w.controller.lastTravel.reason);
+  assert.equal(probe.reads, 1, 'unmount 只讀一次');
+  assert.equal(probe.unmounts, 1, 'unmount 只執行一次');
+  assert.equal(probe.thisOk, true, 'this 是原本那個函式');
+  probe.target.dispatchEvent(new Event('ping'));
+  assert.equal(probe.hits, 0, '事件已經拿掉');
+  assert.equal(w.where(), '80/town');
+  assert.equal(savedScene(w), 'town');
+  assert.equal(w.liveSlots(), 1);
+});
+
+test('回傳帶 unmount 的函式：卸載時存檔權已撤、取消訊號已中止（和其他失敗路徑同一個順序）', OPTS, async () => {
+  const w = serviceWorld();
+  const seen = {};
+  addScene(w, 'fn', async (slot, services, context) => {
+    const fn = () => {};
+    fn.unmount = async () => {
+      seen.aborted = context.signal.aborted;
+      seen.save = await services.save.request('flag.set', { name: 'late', value: true });
+      return context.scope.close();
+    };
+    return fn;
+  });
+  await w.controller.travel(80, 'town');
+  assert.equal(await w.controller.travel(80, 'fn'), false);
+  await flush();
+  assert.equal(seen.aborted, true);
+  assert.equal(seen.save.status, 'revoked');
+});
+
+for (const [label, mode] of [['沒有 unmount', 'none'], ['unmount 不是函式', 'not-function'], ['讀 unmount 會丟錯', 'throws']]) {
+  test(`回傳的函式${label}：一樣掛載失敗，不丟錯，卸載 0 次`, OPTS, async () => {
+    const w = serviceWorld();
+    const probe = functionScene(w, 'fn', { unmountProp: mode });
+    await w.controller.travel(80, 'town');
+    assert.equal(await w.controller.travel(80, 'fn'), false);
+    await flush();
+    assert.equal(w.controller.lastTravel.status, 'mount-failed');
+    assert.equal(probe.unmounts, 0);
+    assert.equal(probe.reads, mode === 'throws' ? 1 : 0);
+    assert.equal(w.where(), '80/town');
+    assert.equal(await w.controller.travel(80, 'dock'), true);
+  });
+}
+
+for (const [label, make] of [['數字', () => 5], ['字串', () => 'x'], ['null', () => null], ['undefined', () => undefined]]) {
+  test(`回傳${label}：不讀任何屬性，行為不變（掛載失敗，回到上一個場景）`, OPTS, async () => {
+    const w = serviceWorld();
+    addScene(w, 'odd', async () => make());
+    await w.controller.travel(80, 'town');
+    assert.equal(await w.controller.travel(80, 'odd'), false);
+    assert.equal(w.controller.lastTravel.status, 'mount-failed');
+    assert.equal(w.where(), '80/town');
+  });
+}

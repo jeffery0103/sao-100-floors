@@ -12,6 +12,10 @@
 // 怎麼認出登入畫面：登入開始前先觀察 document.body 新增的子元素，登入期間加進來的就當作
 // 登入畫面；登入模組現在用的類別名稱 `sao-ls-overlay` 只當輔助（觀察器漏掉時還認得）。
 //
+// 登入失敗時（cancel({ inert: true })）：登入模組可能在丟錯前就把遮罩加進頁面，丟錯後它不會再收掉，
+// 這一次登入加進來而且還在頁面上的元素會繼續擋住操作。這裡把它們設成 inert（不能點、不能 Tab 進去），
+// 只動交接自己記下的元素：不用類別名稱去找、不刪節點、不改類別和樣式。
+//
 // 二、關系統選單（closeSystemMenu）：場景的 focus() 丟錯時不能吃掉後面的步驟。
 
 const LOGIN_CLASS = '.sao-ls-overlay';
@@ -96,8 +100,21 @@ export function createLoginHandoff({
       timer = setTimer(stop, limitMs); // 保險：不能一直留著
     },
 
-    /** 登入失敗或不需要時：全部收掉 */
-    cancel() { stop(); },
+    /**
+     * 登入失敗或不需要時：全部收掉。
+     * inert: true（登入失敗）：先把觀察器還沒送達的紀錄拿出來（登入函式同步丟錯時回呼還沒跑），
+     * 再把這一次登入加進頁面、現在還在頁面上的元素設成 inert。瀏覽器不支援 inert 時設了沒效果，不丟錯。
+     */
+    cancel({ inert = false } = {}) {
+      if (inert && phase === 'tracking') {
+        try { collect(observer?.takeRecords()); } catch { /* 拿不到紀錄就用已經記下的 */ }
+        for (const el of tracked) {
+          if (!el.isConnected) continue;
+          try { el.inert = true; } catch { /* 不支援就算了：錯誤畫面在它上面 */ }
+        }
+      }
+      stop();
+    },
   };
 }
 

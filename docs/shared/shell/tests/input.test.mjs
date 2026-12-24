@@ -1622,6 +1622,20 @@ test('嵌入的舊頁：主程式接手操作權（選單、換層）：頁框�
   }
 });
 
+test('嵌入的舊頁：操作權從場景變成登入（boot）：目前掛著的頁框失焦一次，已解除的不碰', (t) => {
+  const s = setupFrameFocus(t);
+  // 再掛一個頁框，立刻解除；只有第一個（還掛著的）會被要求失焦
+  const other = fakePage();
+  let otherBlurs = 0;
+  s.input.attachDocument(other.win, { frame: { blur() { otherBlurs++; } } })();
+  s.input.setOwner('boot');
+  assert.equal(s.blurs(), 1);
+  assert.equal(otherBlurs, 0, '已解除的頁框不被呼叫');
+  s.input.setOwner('boot'); // 沒有換人，不再做一次
+  assert.equal(s.blurs(), 1, 'boot 重複');
+  assert.equal(s.input.owner, 'boot');
+});
+
 test('嵌入的舊頁：Esc 開系統選單（menu-once）：選單接手時頁框失焦', (t) => {
   const s = setupFrameFocus(t);
   s.frame.keydown('Escape');

@@ -182,12 +182,24 @@ function fakeTimers() {
   };
 }
 
+// 假的視窗：只記 resize 的監聽，測試用 fire 模擬畫面大小改變（手機轉向、視窗拉矮）
+function fakeWindow() {
+  const listeners = {};
+  return {
+    listeners,
+    addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
+    removeEventListener(type, fn) { listeners[type] = (listeners[type] ?? []).filter((f) => f !== fn); },
+    fire(type) { for (const fn of [...(listeners[type] ?? [])]) fn({ type }); },
+  };
+}
+
 async function setup({ handlers, userAgent } = {}) {
   const { createShellMenu } = await load();
   const dialog = fakeDialog();
   const { lib, calls } = fakeLib(dialog);
   const appended = [];
   const timers = fakeTimers();
+  const win = fakeWindow();
   // 狀態列：主程式自己的元素，用文字節點的方式放字（textContent），不經過 HTML
   const status = { tagName: 'p', className: '', attrs: {}, textContent: '', setAttribute(k, v) { this.attrs[k] = v; } };
   const menu = createShellMenu({
@@ -196,6 +208,7 @@ async function setup({ handlers, userAgent } = {}) {
     userAgent,
     timers,
     doc: {
+      defaultView: win,
       createElement: (tag) => {
         if (tag === 'dialog') return dialog;
         if (tag === 'small') {
@@ -220,7 +233,7 @@ async function setup({ handlers, userAgent } = {}) {
     calls.render.splice(0, calls.render.length - 1);
     dialog.focused.length = 0;
   };
-  return { menu, dialog, calls, appended, log, open, rawOpen, timers, status };
+  return { menu, dialog, calls, appended, log, open, rawOpen, timers, status, win };
 }
 
 test('只建一個 dialog.shell-menu，放進 root', async () => {
@@ -2106,4 +2119,130 @@ test('關掉選單再打開：上一次的警告不會留著', async () => {
   box.persistent = true; // （只是試：沒保存回不去，這裡只確認不會留著舊狀態）
   s.rawOpen({ persistent: true, saveNote: SAVED_NOTE });
   assert.equal(s.calls.render.at(-1).info, '80F 赫利奧斯破雲站');
+});
+
+// ── 畫面很矮、頁尾被藏起來時，沒保存的警告要一直在狀態列 ──
+
+// 頁尾藏著打開選單；box.persistent 決定現在有沒有保存
+async function shortOpen({ persistent = true, handlers = {} } = {}) {
+  const box = { persistent };
+  const s = await setup({ handlers: { onResume() {}, isPersistent: () => box.persistent, loadBackup: () => BACKED_UP, ...handlers } });
+  hideFooter(s);
+  s.rawOpen({ persistent, saveNote: persistent ? SAVED_NOTE : VOLATILE_NOW, dev: DEV });
+  await flush();
+  return { s, box };
+}
+
+test('頁尾藏著又沒保存：角色、物品、任務、地圖、設定、開發、離開確認，每一頁狀態列都是警告', async () => {
+  const { s } = await shortOpen({ persistent: false });
+  assert.equal(s.status.textContent, VOLATILE_NOW, '打開時就是警告');
+  for (const page of ['profile', 'storage', 'journal', 'map', 'settings', 'dev', 'home']) {
+    s.dialog.click(page);
+    assert.equal(s.status.textContent, VOLATILE_NOW, page);
+  }
+});
+
+test('頁尾藏著又沒保存：短訊息蓋過去，三秒後換回警告，不是清空；警告不會自己消失', async () => {
+  const { s } = await shortOpen({ persistent: false, handlers: { onExportBackup: () => '已匯出備份' } });
+  s.dialog.click('settings');
+  s.dialog.click('backup-export');
+  await flush();
+  assert.equal(s.status.textContent, '已匯出備份');
+  s.timers.tick(2999);
+  assert.equal(s.status.textContent, '已匯出備份');
+  s.timers.tick(1);
+  assert.equal(s.status.textContent, VOLATILE_NOW, '換回警告，不是清空');
+  s.timers.tick(600_000);
+  assert.equal(s.status.textContent, VOLATILE_NOW);
+});
+
+test('頁尾看得到又沒保存：狀態列是空的，警告在頁尾', async () => {
+  const { s } = await watched({ at: 'storage', persistent: false });
+  assert.equal(s.status.textContent, '');
+  assert.equal(s.calls.render.at(-1).info, VOLATILE_NOW);
+  s.dialog.click('settings');
+  assert.equal(s.status.textContent, '');
+});
+
+test('頁尾藏著又沒保存，選單開著時存檔才壞：狀態列馬上出現警告', async () => {
+  const { s, box } = await shortOpen({ persistent: true });
+  assert.equal(s.status.textContent, '');
+  box.persistent = false;
+  s.menu.saveChanged();
+  assert.equal(s.status.textContent, VOLATILE_NOW);
+});
+
+test('選單開著時頁尾藏起來或回來：狀態列跟著有或沒有，兩邊不會同時有', async () => {
+  const { s } = await watched({ at: 'storage', persistent: false });
+  assert.equal(s.status.textContent, '');
+  hideFooter(s);
+  s.win.fire('resize');
+  assert.equal(s.status.textContent, VOLATILE_NOW);
+  s.dialog.footer.offsetParent = {};
+  s.win.fire('resize');
+  assert.equal(s.status.textContent, '', '頁尾回來了，狀態列就空了');
+});
+
+test('頁尾藏起來時，正在顯示的短訊息改到狀態列，三秒後換回警告', async () => {
+  const { s, box } = await watched({ at: 'settings', handlers: { onExportBackup: () => '已匯出備份' } });
+  box.persistent = false;
+  s.menu.saveChanged();
+  s.dialog.click('backup-export');
+  await flush();
+  assert.equal(s.calls.mode.at(-1), '已匯出備份');
+  hideFooter(s);
+  s.win.fire('resize');
+  assert.equal(s.status.textContent, '已匯出備份');
+  s.timers.tick(3000);
+  assert.equal(s.status.textContent, VOLATILE_NOW);
+});
+
+test('開關選單三次：畫面大小的監聽只有一個，關掉就拿掉', async () => {
+  const s = await setup();
+  for (let round = 1; round <= 3; round += 1) {
+    s.rawOpen();
+    assert.equal(s.win.listeners.resize?.length ?? 0, 1, `第 ${round} 次打開`);
+    s.menu.close();
+    assert.equal(s.win.listeners.resize?.length ?? 0, 0, `第 ${round} 次關掉`);
+  }
+});
+
+test('存檔是好的：頁尾藏著時，狀態列每一頁都是空的', async () => {
+  const { s } = await shortOpen({ persistent: true });
+  for (const page of ['profile', 'storage', 'journal', 'map', 'settings', 'dev']) {
+    s.dialog.click(page);
+    assert.equal(s.status.textContent, '', page);
+  }
+});
+
+test('同一句警告換頁時不重寫狀態列，讀屏軟體不會因為換頁重唸', async () => {
+  const { s } = await shortOpen({ persistent: false });
+  let text = s.status.textContent;
+  let writes = 0;
+  Object.defineProperty(s.status, 'textContent', { configurable: true, get: () => text, set: (v) => { writes += 1; text = v; } });
+  s.dialog.click('profile');
+  s.dialog.click('storage');
+  s.dialog.click('journal');
+  assert.equal(writes, 0);
+  assert.equal(text, VOLATILE_NOW);
+});
+
+test('狀態列的樣式不用固定或絕對定位，空的時候不佔高度', () => {
+  const css = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const rule = /dialog\.shell-menu \.shell-status \{([^}]*)\}/.exec(css)?.[1] ?? '';
+  assert.ok(rule.length > 0, '找得到狀態列的樣式');
+  assert.doesNotMatch(rule, /position\s*:\s*(fixed|absolute|sticky)/);
+  assert.match(css, /dialog\.shell-menu \.shell-status:empty \{ display: none; \}/);
+});
+
+test('寬而矮、狀態列有字時，設定區塊由內容決定高度，小字不會被壓到列外；沒字時的規則不影響', () => {
+  const css = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const selector = 'dialog.shell-menu:has(.shell-status:not(:empty)) .ac-settings';
+  const at = css.indexOf(selector);
+  assert.ok(at >= 0, '找得到只在狀態列有字時生效的規則');
+  const rule = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\:()]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  assert.match(rule, /height:\s*auto/, '高度改成由內容決定');
+  assert.doesNotMatch(rule, /!important/, '不用 !important');
+  const media = css.lastIndexOf('@media', at);
+  assert.match(css.slice(media, at), /\(min-width:\s*715px\)\s*and\s*\(max-height:\s*510px\)/, '只在寬 715 以上、高 510 以下的版面生效');
 });

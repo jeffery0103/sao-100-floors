@@ -16,6 +16,8 @@ import { canvasChanges, canvasPlan, watchDevicePixelRatio } from './arena-qualit
 
 const RULES_URL = new URL('../../../shared/stats/stats-rules.json', import.meta.url);
 const GATE = new THREE.Vector3(0, 0, 9);
+// 移動時繞著它轉向，每一幀都用；applyAxisAngle 只讀這條軸、不會改它，所以全場景共用一個
+const UP = new THREE.Vector3(0, 1, 0);
 
 export async function mount(host, services, context) {
   const { signal, scope, log } = context;
@@ -196,7 +198,7 @@ export async function mount(host, services, context) {
     try { sta = staminaTick(sta, dt, { sprinting, in_combat: true }, derived, rules); } catch (err) { log.warn('[arena] 體力計算失敗', err); }
     v.set((held['move.right'] ? 1 : 0) - (held['move.left'] ? 1 : 0), 0, (held['move.back'] ? 1 : 0) - (held['move.forward'] ? 1 : 0));
     if (v.lengthSq()) {
-      v.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), controls.yaw).multiplyScalar((sta.sprinting ? 6.5 : 3.6) * dt);
+      v.normalize().applyAxisAngle(UP, controls.yaw).multiplyScalar((sta.sprinting ? 6.5 : 3.6) * dt);
       pos.add(v);
       const r = Math.hypot(pos.x, pos.z);
       if (r > 15.2) { pos.x *= 15.2 / r; pos.z *= 15.2 / r; }

@@ -1,0 +1,327 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Floor 31 blockout contract",
+  "type": "object",
+  "required": [
+    "version",
+    "floor",
+    "zoneId",
+    "units",
+    "axes",
+    "worldBounds",
+    "map",
+    "town",
+    "arena",
+    "cliff",
+    "citadel",
+    "anchors",
+    "combat",
+    "colliders",
+    "view3d",
+    "links"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "floor": {
+      "const": 31
+    },
+    "units": {
+      "const": "m"
+    },
+    "axes": {
+      "type": "object",
+      "required": [
+        "up",
+        "north",
+        "south",
+        "east",
+        "modelFront"
+      ],
+      "properties": {
+        "up": {
+          "const": "+Y"
+        },
+        "north": {
+          "const": "-Z"
+        },
+        "south": {
+          "const": "+Z"
+        },
+        "east": {
+          "const": "+X"
+        },
+        "modelFront": {
+          "const": "+Z"
+        }
+      }
+    },
+    "worldBounds": {
+      "type": "object",
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "$ref": "#/definitions/vec3"
+        },
+        "max": {
+          "$ref": "#/definitions/vec3"
+        }
+      }
+    },
+    "map": {
+      "type": "object",
+      "required": [
+        "image",
+        "imageSize",
+        "viewBox",
+        "calibration",
+        "markers"
+      ],
+      "properties": {
+        "imageSize": {
+          "$ref": "#/definitions/vec2"
+        },
+        "viewBox": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number"
+          }
+        },
+        "calibration": {
+          "type": "object",
+          "required": [
+            "type",
+            "originX",
+            "metersPerUnitX",
+            "zPoints"
+          ],
+          "properties": {
+            "type": {
+              "const": "axis-piecewise"
+            },
+            "originX": {
+              "type": "number"
+            },
+            "metersPerUnitX": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "zPoints": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "required": [
+                  "z",
+                  "y"
+                ]
+              }
+            }
+          }
+        },
+        "markers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "name_zh",
+              "name_en",
+              "safe",
+              "art",
+              "world"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "pin",
+                  "waypoint",
+                  "domain"
+                ]
+              },
+              "safe": {
+                "type": "boolean"
+              },
+              "art": {
+                "$ref": "#/definitions/vec2"
+              },
+              "world": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/vec3"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "town": {
+      "type": "object",
+      "properties": {
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["zone", "kind", "x", "y", "z", "yaw"],
+            "properties": {
+              "zone": { "enum": ["arena_floor", "stands", "market", "plaza"] },
+              "kind": { "enum": ["townswoman", "traveller", "merchant", "ranger"] }
+            }
+          }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "from", "to", "kind"],
+        "properties": {
+          "kind": { "enum": ["walk", "door", "tunnel"] },
+          "via": { "type": "string" },
+          "at": { "$ref": "#/definitions/vec3" },
+          "built": { "type": "boolean" },
+          "room": { "type": "string" },
+          "lock": {
+            "type": "object",
+            "required": ["anyOf", "hint_zh", "hint_en"],
+            "properties": {
+              "anyOf": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "oneOf": [
+                    { "type": "object", "required": ["karmaMax"], "properties": { "karmaMax": { "type": "number" } }, "additionalProperties": false },
+                    { "type": "object", "required": ["flag"], "properties": { "flag": { "type": "string", "pattern": "^flag_f031_" } }, "additionalProperties": false }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "anchors": {
+      "type": "object",
+      "required": [
+        "playerSpawn",
+        "bridgeApproach",
+        "sanctumCenter"
+      ]
+    },
+    "combat": {
+      "type": "object",
+      "required": [
+        "frame",
+        "diameter",
+        "clearance",
+        "anchors",
+        "pillars",
+        "camera"
+      ],
+      "properties": {
+        "frame": {
+          "const": "local"
+        },
+        "diameter": {
+          "type": "number",
+          "minimum": 48
+        },
+        "clearance": {
+          "type": "number",
+          "minimum": 18
+        },
+        "pillars": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "pos"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^pillar_\\d+$"
+              },
+              "pos": {
+                "$ref": "#/definitions/vec2"
+              }
+            }
+          }
+        }
+      }
+    },
+    "colliders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "frame",
+          "shape",
+          "layer"
+        ],
+        "properties": {
+          "frame": {
+            "enum": [
+              "world",
+              "combat"
+            ]
+          },
+          "shape": {
+            "enum": [
+              "cylinder",
+              "ring_inner",
+              "polygon_extrude"
+            ]
+          }
+        }
+      }
+    },
+    "view3d": {
+      "type": "object",
+      "required": [
+        "overview",
+        "fogReferenceDistance"
+      ]
+    }
+  },
+  "definitions": {
+    "vec2": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number"
+      }
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Floor 31 survey map builder</title>
+<!-- Step 1 of docs/demos/floor-031/floor-031-survey.webp: the real scene from straight above, and where trees and roads are. Step 2: paint_survey_map.py. ai_assisted: true -->
+<style>body{margin:16px;font:14px/1.5 system-ui}canvas{position:fixed;inset:0;visibility:hidden}</style>
+<button id="go" disabled>Build and download survey-top.png and survey-data.json</button><pre id="log">Loading the scene...</pre><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { startFloor31Viewer } from '../../../docs/demos/floor-031/world-engine.js';
+import { FIELDS, HEDGES, ROADS } from '../../../docs/demos/floor-031/assets/materials/mud-ground.js';
+
+const SIZE = 2880; const REACH = 360;   // pixels; metres from the middle to each side
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const button = document.getElementById('go');
+const viewer = startFloor31Viewer(document.getElementById('c'));
+await viewer.ready;
+viewer.setWeather('clear_forest_light');
+button.disabled = false; document.getElementById('log').textContent = 'Ready.';
+
+window.build = async function build() {
+  const scene = viewer.getScene(); const renderer = viewer.getRenderer(); const controls = viewer.getControls();
+  controls.target.set(0, 0, 0); viewer.getCamera().position.set(0, 880, 1); controls.update(); await wait(800);   // everything is drawn from up here
+  const top = new THREE.OrthographicCamera(-REACH, REACH, REACH, -REACH, 1, 1200);
+  top.position.set(0, 700, 0); top.up.set(0, 0, -1); top.lookAt(0, 0, 0);
+  let sun; scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) sun = o; });
+  sun.target.position.set(0, 0, 0); sun.position.set(-0.45, 0.8, -0.4).setLength(600);   // light from the north-west, as on maps
+  Object.assign(sun.shadow.camera, { left: -REACH, right: REACH, bottom: -REACH, top: REACH, near: 50, far: 1100 }); sun.shadow.camera.updateProjectionMatrix();
+  const trees = [];
+  scene.getObjectByName('floor31_forest').traverse((o) => { if (/_far$/.test(o.name)) for (let i = 0; i < o.count; i++) { const e = o.instanceMatrix.array.subarray(i * 16, i * 16 + 16); trees.push([e[12], e[14], Math.hypot(e[4], e[5], e[6])]); } });
+  for (const o of scene.children) if (/smoke|mist|villager|floor31_forest$/.test(o.name) || (o.isMesh && o.material.side === THREE.BackSide)) o.visible = false;
+  scene.fog.density = 0; scene.background = null; renderer.setClearColor(0xff00ff, 1);     // the painter cuts this colour out
+  renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false); renderer.shadowMap.needsUpdate = true;
+  renderer.render(scene, top);
+  const picture = await new Promise((done) => renderer.domElement.toBlob(done));
+  return { picture, data: new Blob([JSON.stringify({ trees, roads: ROADS, fields: FIELDS, hedges: HEDGES })], { type: 'application/json' }) };
+};
+button.addEventListener('click', async () => {
+  button.disabled = true;   // the scene stays changed: reload the page to build again
+  const { picture, data } = await window.build();
+  for (const [blob, name] of [[picture, 'survey-top.png'], [data, 'survey-data.json']]) { Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }).click(); await wait(400); }
+  document.getElementById('log').textContent = 'Done. Next: paint_survey_map.py';
+});
+window.ready = true;
+</script>

@@ -155,6 +155,7 @@ Act IV 旅店基準為每晚 600–1100 Col；灰石旅宿取區間中段。以�
   - [`quests/quest-black-market-bounty.md`](./quests/quest-black-market-bounty.md)《暗影黑市的懸賞令》：地下暗影黑市懸賞清除秘銀礦谷的守秩軍外勤補給官**趙平**，調查卻發現他只是替要塞高層背鍋的基層人員——冷血執行暗殺拿取黑市重賞並觸發犯罪代碼橘名（`flag_f031_sq_bounty_executed`）、暗中放走並偽造銅印交差（`flag_f031_sq_bounty_spared`），還是帶著缺頁帳冊原件向陸衡山揭發黑市買兇（`flag_f031_sq_bounty_reported`）？
   - [`quests/quest-trial-rival.md`](./quests/quest-trial-rival.md)《演武場的落敗者》：試劍會落敗的本地劍士 NPC **周翊**賽後主動請教劍技，實戰對練中卻被發現他因欠下高利貸而被迫為黑市記錄攻略組收招硬直——當場點破並傾囊相授、以木劍切磋折服他留在演武場（`flag_f031_sq_rival_mentored`），還是不動聲色餵他假情報並埋伏端掉黑市外圍情報站（`flag_f031_sq_rival_exposed`）？
   - [`quests/quest-mithril-escort.md`](./quests/quest-mithril-escort.md)《礦脈谷的護送車隊》：護送黑鐵鑄兵坊鍛冶師**程硯秋**的高地秘銀運礦車穿越能見度僅 40 m 的黑霧深林，排查車輪誘獸香粉並抵禦迷霧影豹、腐木食腐蜥與黑市劫匪圍攻——死守主車保全整批原礦換取強化折扣（`flag_f031_sq_escort_intact`），還是卸下外圍次級黑鐵礦斷尾突圍、保住車夫並撿回黑市調度竹牌（`flag_f031_sq_escort_salvaged`）？
+  - [`quests/quest-f031-sq-ironworks.md`](./quests/quest-f031-sq-ironworks.md)《灰燼下的鐵器鋪》（**前置**：已完成《演武場的落敗者》並持有 `flag_f031_sq_rival_mentored`；持有 `flag_f031_sq_rival_exposed` 則不可觸發；須於主線第三幕前結案）：陪**周翊**重返父親燒毀的鐵器鋪廢墟，查出當年放火的正是後來借錢給他的黑市——將縱火證據與走私帳冊送交執行官**陸衡山**封卷立案、暫不公開（`flag_f031_sq_ironworks_reported`），還是一把火燒掉黑市的走私帳冊、卻從此無法替父親正名（`flag_f031_sq_ironworks_avenged`）？
 - **陣營專屬支線（3 條，加入對應陣營且達善惡值門檻後解鎖）**：
   - [`quests/quest-order-patrol-purge.md`](./quests/quest-order-patrol-purge.md)《北門哨塔的肅清令》（**守秩軍專屬**・需善惡值 `≥ +10`）：排查北門懸崖哨塔內鬼，發現受賄哨兵只是為償還重傷同袍的 `1,600 Col` 回復結晶救命債才被迫低頭——押回要塞公開軍法處置（`flag_f031_order_strict_arrest`，守秩軍 `+25`、善惡 `+15`，但打草驚蛇提高人質警戒），還是自掏腰包 `1,600 Col` 結清債務並策反為雙面線人（`flag_f031_order_turned_double`，守秩軍 `+20`、善惡 `+5`，解鎖主線第三幕北門秘道進攻路線）？
   - [`quests/quest-merchant-amber-monopoly.md`](./quests/quest-merchant-amber-monopoly.md)《古森琥珀的商路博弈》（**中立商會專屬**・需善惡值 `-19 ~ +100`）：打通秘銀礦谷古森樹脂商路後，在東門外遭遇灰市掮客開出 `1.8` 倍高價私購——按合約全數平價交付穩定全鎮物價（`flag_f031_merchant_fair_price`，商會 `+25`、善惡 `+15`，恢復雙秤雜貨鋪全額淨化結晶庫存），還是半數暗盤拋售賺取 `7,500 Col` 戰時暴利（`flag_f031_merchant_war_profiteer`，商會 `+15`、善惡 `-15`，決戰前商店淨化結晶限購 1 顆）？
@@ -237,6 +238,6 @@ Act IV 旅店基準為每晚 600–1100 Col；灰石旅宿取區間中段。以�
 | [`environment.yaml`](./environment.yaml) | 灰石鎮與雙徽要塞環境五感參數、六大區域與感官連動結構化定義 |
 | [`audio.md`](./audio.md) | 原創音樂與聲景規格（試劍會銅號／木劍交擊／地下黑市滴水／雙路線 Boss 變奏） |
 | [`quests/quest-main-twin-crest.md`](./quests/quest-main-twin-crest.md) | 主線戰役《雙徽下的抉擇》三幕劇本與 YAML 狀態機 |
-| [`quests/`](./quests/) | 7 條原創支線劇本：通用支線 4 條（偽造通行證／黑市懸賞／演武場落敗者／礦脈谷護送）＋陣營專屬支線 3 條（北門哨塔／古森琥珀／排水道暗門） |
+| [`quests/`](./quests/) | 8 條原創支線劇本：通用支線 5 條（偽造通行證／黑市懸賞／演武場落敗者／礦脈谷護送／灰燼下的鐵器鋪）＋陣營專屬支線 3 條（北門哨塔／古森琥珀／排水道暗門） |
 | [`npcs/`](./npcs/) | 6 張原創 NPC 人物卡：白小滿、林默、沈霜、夜鴉、程硯秋、陸衡山 |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 考據分層與異聞辨偽 |

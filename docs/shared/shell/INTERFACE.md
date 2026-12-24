@@ -72,6 +72,7 @@ export async function mount(host, services, context) { /* … */ return instance
 - `services`：物件，必填。樓層能用的服務，見第 4 節。
 - `mount` 的回傳值會檢查：要是有 `unmount()` 的物件，`status` 只能是 `'ready'`、`'view-only'` 或不寫。回傳 `undefined`、`null`、字串、沒有 `unmount` 的物件，或不合格的 `status`，都當成掛載失敗，不寫安全點。有 `unmount` 的照一般的失敗流程清理：先撤銷存檔授權、送出取消訊號，再呼叫 `unmount()`，而且只呼叫一次（見第 5 節）。
 - `mount()` 回傳的物件，主程式只在 `mount()` 回傳的那一刻讀一次（`unmount`、`status`、`beforeUnmount`、`focus`、`debug`、`kind`），之後不再讀原物件，所以事後改這些屬性沒有用。`unmount` 讀不到或不是函式、`status` 讀不到或不合格，都當成掛載失敗。其他四個（`beforeUnmount`、`focus`、`debug`、`kind`）讀不到，就當成沒有提供，照常進場，主控台記一筆警告。
+- `mount()` 回傳函式也算掛載失敗（要回傳物件）。但這個函式身上如果有 `unmount`，主程式會讀一次、呼叫一次，讓場景已經掛上去的東西（例如事件監聽）拿得掉。
 - `context`：物件，必填，內容如下。
   - `signal`：`AbortSignal`。被取消時會中止。建到一半要自己清掉。
   - `scope`：這次掛載專用的清理範圍。
@@ -338,9 +339,10 @@ session.playerId 已實作。
 - `shared: { "quest-log": false, "shop": false }`：關掉列出的項目。鍵名用 `docs/shared/` 底下的目錄名。不認得的名稱會忽略，主控台會記一筆警告（同一層同一句只記一次），多半是打錯字。值不是布林的，描述檔不通過。
 - `shared: false`：全部不接，樓層照自己的做法。
 - 關掉的項目，主程式要收起選單和 HUD 上對應的入口，不能留下按了沒反應的按鈕。
+- `docs/shared/` 新增目錄時，主程式不會掛載它，直到有人把它加進 `descriptor.js` 的清單。主程式的測試對沒有分類的目錄只印一行提醒，不會失敗；改主程式的人送出前可以設 `SHELL_STRICT_SHARED_DIRS=1` 做嚴格檢查。
 - 登入、選單、輸入、換層、存檔不算在開關裡，它們由 `required` 和 `optional` 決定。
 - 現在主程式還沒有掛任何這類共用系統，所以這一節只定格式。
-- 會畫 3D 的共用系統（天空、近景天氣、角色、模型載入）主程式不掛，不在開關裡。
+- 會畫 3D 的共用系統（天空、近景天氣、角色、模型載入、描邊、動漫光影材質、劍光、城鎮人群、水面、合照）主程式不掛，不在開關裡。完整的名單和每一項的原因寫在 `descriptor.js` 的 `NOT_MOUNTED`。
 - 目前的共用系統清單（照程式的 `SHARED_SYSTEMS`，順序相同）：`quest-log`、`exploration`、`interact`、`stats`、`status`、`shop`、`forge`、`stall`、`life-skills`、`puzzles`、`minigames`、`audio`、`travel`、`burst`。
 - 鏡頭（`camera`）、打擊感（`feel`）、動態解析度（`dynres`）不在清單裡。它們由樓層自己套用到自己的鏡頭和繪圖，不受開關控制。
 - 注意：清單裡的 `travel` 是路石快捷傳送（`docs/shared/travel/`）的開關。它和主程式的 `travel` 服務（換層）是兩回事。

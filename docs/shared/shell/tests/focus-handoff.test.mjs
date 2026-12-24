@@ -321,3 +321,60 @@ test('關選單：選單沒開就什麼都不做', async () => {
   assert.equal(closeSystemMenu(m), false);
   assert.deepEqual(m.calls, []);
 });
+
+// ---- 登入失敗：cancel({ inert: true }) 讓這一次登入留下的元素不再接收操作 ----
+test('cancel 不帶選項：只收掉看守，不動任何元素', async () => {
+  const s = await started();
+  const overlay = s.addOverlay();
+  s.handoff.cancel();
+  assert.equal(overlay.inert, undefined);
+});
+
+test('cancel({ inert: true })：紀錄還沒送到（同步失敗）也找得到這一次登入加進來的元素', async () => {
+  const s = await started();
+  const overlay = s.addOverlay(); // 紀錄還在觀察器裡，沒有 deliver
+  s.handoff.cancel({ inert: true });
+  assert.equal(overlay.inert, true);
+  assert.equal(s.observer().observing, false, '看守照樣收掉');
+});
+
+test('cancel({ inert: true })：紀錄已經送到的元素也處理，一個都不漏', async () => {
+  const s = await started();
+  const a = s.addOverlay();
+  s.deliver(s.observer().takeRecords());
+  const b = s.addOverlay('other');
+  s.handoff.cancel({ inert: true });
+  assert.equal(a.inert, true);
+  assert.equal(b.inert, true);
+});
+
+test('cancel({ inert: true })：登入開始之前頁面上就有的元素、已經不在頁面上的元素，都不動', async () => {
+  const s = await started();
+  const preexisting = makeEl('sao-ls-overlay', s.body); // 沒進觀察器的紀錄
+  const gone = s.addOverlay();
+  gone.isConnected = false;
+  s.handoff.cancel({ inert: true });
+  assert.equal(preexisting.inert, undefined, '類別名稱一樣也不能動');
+  assert.equal(gone.inert, undefined);
+});
+
+test('cancel({ inert: true })：設 inert 丟錯（不支援）時不丟錯，其他元素照做', async () => {
+  const s = await started();
+  const bad = s.addOverlay();
+  Object.defineProperty(bad, 'inert', { set() { throw new Error('不支援'); }, get() { return undefined; } });
+  const good = s.addOverlay();
+  assert.doesNotThrow(() => s.handoff.cancel({ inert: true }));
+  assert.equal(good.inert, true);
+});
+
+test('cancel({ inert: true })：還沒 begin、或已經交接／取消過，不丟錯也不亂動', async () => {
+  const { createLoginHandoff } = await load();
+  const s = setup();
+  const idle = createLoginHandoff(s.env);
+  assert.doesNotThrow(() => idle.cancel({ inert: true }));
+  const t = await started();
+  const overlay = t.addOverlay();
+  t.handoff.handoff(); // 登入成功：進入看守
+  t.handoff.cancel({ inert: true });
+  assert.equal(overlay.inert, undefined, '登入成功之後的取消不能把正常的登入畫面設成 inert');
+});

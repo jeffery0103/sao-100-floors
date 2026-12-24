@@ -345,14 +345,14 @@ export function createTravelController(deps) {
         get: (key) => settings.get(key),
         onChange: (fn) => (live() ? own(settings.onChange(fn)) : idle),
       };
-      // 選單開關的通知：解除函式交給這一次掛載的 scope，樓層忘了解除也會在卸載時清掉；訂閱者出錯只記警告
+      // 選單開關的通知：和 frame.onFrame、settings.onChange 一樣綁在這一次掛載上。
+      // 失效之後（取消訊號已發出或已卸載）不訂閱；解除函式用 own() 包成只生效一次、並交給 scope，
+      // 樓層忘了解除也會在卸載時清掉；訂閱者出錯只記警告
       const onMenuChange = (fn) => {
-        if (typeof fn !== 'function' || typeof ui.onMenuChange !== 'function') return () => {};
-        const off = ui.onMenuChange((e) => {
+        if (!live() || typeof fn !== 'function' || typeof ui.onMenuChange !== 'function') return idle;
+        return own(ui.onMenuChange((e) => {
           try { fn(e); } catch (err) { log.warn('[shell] 選單開關的訂閱者出錯', err); }
-        });
-        scope.defer(off);
-        return off;
+        }));
       };
       let mounting = true; // mount() 還沒完成
       const sceneUi = {
@@ -384,7 +384,15 @@ export function createTravelController(deps) {
         // 往後主程式只用這一份，不再碰樓層手上的原物件（它的屬性可以是 getter，每次讀到的可以不同或丟錯）
         const mine = {};
         let problem = null;
-        if (typeof instance !== 'object' || instance === null) {
+        if (typeof instance === 'function') {
+          // 回傳函式仍然算掛載失敗；但它身上可能有 unmount，場景掛的東西要拿得掉：讀一次，讀到函式就記下來
+          problem = 'mount 要回傳有 unmount() 的物件，但這次回傳的是 function';
+          const got = readProp(instance, 'unmount');
+          if (!got.failed && typeof got.value === 'function') {
+            mine.unmount = callOnce(got.value, instance, (err) => log.warn('[shell] 卸載出錯', err));
+            attempt.instance = mine;
+          }
+        } else if (typeof instance !== 'object' || instance === null) {
           problem = `mount 要回傳有 unmount() 的物件，但這次回傳的是 ${instance === null ? 'null' : typeof instance}`;
         } else {
           // 先讀 unmount，讀到就馬上記下來：之後不管哪一步失敗，都卸載得到它
@@ -494,10 +502,15 @@ export function createShellEntries({ controller, input, ui, buildMenuState, log 
   function openMenu() {
     if (input.owner !== 'scene') return;
     let state;
+    // 用滑鼠點選單鈕時，焦點已經移到按鈕上：任何一步失敗，焦點都要還給場景，不然之後的按鍵場景收不到
+    const giveFocusBack = () => {
+      try { focusScene(); } catch (inner) { log.warn('[shell] 交出焦點出錯', inner); }
+    };
     try {
       state = buildMenuState();
     } catch (err) {
       log.error('[shell] 組選單的內容出錯，選單沒有開', err);
+      giveFocusBack(); // 操作權還沒交出去，不用動
       return;
     }
     try {
@@ -507,7 +520,7 @@ export function createShellEntries({ controller, input, ui, buildMenuState, log 
       log.error('[shell] 開選單出錯，操作權還給場景', err);
       try { ui.closeMenu?.(); } catch { /* 選單沒開成，關不掉也不影響交還 */ }
       try { input.setOwner('scene', 'menu-failed'); } catch (inner) { log.error('[shell] 交還操作權出錯', inner); }
-      try { focusScene(); } catch (inner) { log.warn('[shell] 交出焦點出錯', inner); }
+      giveFocusBack();
     }
   }
 

@@ -320,6 +320,7 @@ export function createShellMenu({
   let noticeTimer = null;
   let lastBackup = null; // 最近一次讀到的備份狀態；存檔狀態變了要馬上改設定頁那一行，要靠它把備份資訊接在後面
   let homeWarned = false; // 離開確認頁上現在顯示的是不是「沒保存」的警告
+  let noticeText = null;  // 正在顯示的短訊息；沒有就是 null，過了三秒或關掉選單就清掉
 
   // 現在有沒有保存：向主程式現在查，不用打開選單時的快照（選單開著的時候存檔可能才壞掉）。
   // 沒有這個處理函式、丟錯或回傳不是布林時，才用打開時的快照
@@ -336,6 +337,26 @@ export function createShellMenu({
   };
   // 頁尾右邊平常寫目前位置；沒有保存時改寫那句警告，到選單關掉為止
   const footerText = () => (volatileNow() ? VOLATILE_NOTE : state.where);
+
+  // 頁尾看得到：短訊息或目前位置（沒保存時是警告）放在頁尾，狀態列是空的。
+  // 頁尾藏著（畫面很矮）：狀態列放短訊息；沒有短訊息時放沒保存的警告，有保存就是空的。兩邊同時只會有一邊。
+  // 寫入前先比對，同一句不重寫，讀屏軟體不會因為換頁把同一句重唸一次
+  const setStatus = (text) => { if (status.textContent !== text) status.textContent = text; };
+  // 頁尾的文字只在有短訊息時才改（平常由畫頁時給的目前位置或警告決定），不需要的時候不碰它
+  const paintStatus = () => {
+    if (!menu) return;
+    if (isRendered(dialog.querySelector('footer'))) {
+      setStatus('');
+      if (noticeText !== null) menu.mode(noticeText);
+    } else {
+      setStatus(noticeText ?? (volatileNow() ? VOLATILE_NOTE : ''));
+    }
+  };
+  // 畫內容的地方都走這裡：換頁、重新讀取之後，狀態列要跟著對
+  const draw = (options) => { menu.render(options); paintStatus(); };
+  // 畫面大小改變（手機轉向、視窗拉矮）時，頁尾可能被藏起來或回來，位置要跟著換。只在選單開著時聽
+  const win = doc.defaultView;
+  const onResize = () => { if (isOpen) paintStatus(); };
 
   const call = (name, ...args) => {
     try { handlers[name]?.(...args); } catch (err) { console.error('[shell] 選單操作出錯', err); }
@@ -380,7 +401,7 @@ export function createShellMenu({
   };
   const stale = (mine, loads, where) => mine !== loads || page !== where || !isOpen;
 
-  const renderStorage = (animate) => menu.render({ id: 'storage', html: storagePage(inventory, category), nav: true, info: footerText(), animate });
+  const renderStorage = (animate) => draw({ id: 'storage', html: storagePage(inventory, category), nav: true, info: footerText(), animate });
   const loadInventory = async () => {
     const mine = ++inventoryLoads;
     inventory = { status: 'loading' };
@@ -407,7 +428,7 @@ export function createShellMenu({
     if (isOpen && page === 'settings') loadBackup();
   };
 
-  const renderContent = (id, content, animate) => menu.render({ id, html: contentPage(CONTENT_PAGES[id][0], content), nav: true, info: footerText(), animate });
+  const renderContent = (id, content, animate) => draw({ id, html: contentPage(CONTENT_PAGES[id][0], content), nav: true, info: footerText(), animate });
   const loadContent = async (id) => {
     const mine = ++contentLoads;
     renderContent(id, { status: 'loading' }, !prefs.quiet);
@@ -420,14 +441,9 @@ export function createShellMenu({
   // 頁尾看得到就顯示在頁尾，看不到（畫面很矮）就顯示在狀態列；另一邊同時清掉，不會兩邊都有
   const notice = (text) => {
     timers.clear(noticeTimer);
-    if (isRendered(dialog.querySelector('footer'))) {
-      status.textContent = '';
-      menu.mode(text);
-    } else {
-      menu.mode(footerText());
-      status.textContent = text;
-    }
-    noticeTimer = timers.set(() => { noticeTimer = null; menu.mode(footerText()); status.textContent = ''; }, NOTICE_MS);
+    noticeText = text;
+    paintStatus();
+    noticeTimer = timers.set(() => { noticeTimer = null; noticeText = null; menu.mode(footerText()); paintStatus(); }, NOTICE_MS);
   };
   // 呼叫會回傳一句話的處理函式，把那句話顯示在頁尾；丟錯顯示「操作失敗」
   const say = async (name) => {
@@ -442,6 +458,7 @@ export function createShellMenu({
   // 只改文字，不重畫整頁（重畫會讓按鈕失去焦點、滑桿拖到一半斷掉）
   const refreshVolatile = () => {
     if (noticeTimer === null) menu.mode(footerText()); // 正在顯示別的訊息就等它過了，會換回警告
+    paintStatus();
     if (page === 'settings') {
       const line = dialog.querySelector('[data-save-line]');
       if (line) line.textContent = saveLineText({ persistent: false, backup: lastBackup, fallback: state.saveNote });
@@ -470,13 +487,13 @@ export function createShellMenu({
     const common = { info: footerText(), animate: !prefs.quiet };
     if (page === 'storage') loadInventory();
     else if (Object.hasOwn(CONTENT_PAGES, page)) loadContent(page);
-    else if (page === 'help') menu.render({ ...common, id: 'help', heading: ['操作手冊', 'MANUAL'], html: helpPage(), nav: false, hasBack: true });
-    else if (page === 'home') menu.render({ ...common, id: 'home', heading: ['返回百層觀測塔', 'EXIT'], html: homePage(state, volatile), nav: false, hasBack: true });
-    else if (page === 'dev') menu.render({ ...common, id: 'dev', html: devPage(state.dev, userAgent), nav: true });
+    else if (page === 'help') draw({ ...common, id: 'help', heading: ['操作手冊', 'MANUAL'], html: helpPage(), nav: false, hasBack: true });
+    else if (page === 'home') draw({ ...common, id: 'home', heading: ['返回百層觀測塔', 'EXIT'], html: homePage(state, volatile), nav: false, hasBack: true });
+    else if (page === 'dev') draw({ ...common, id: 'dev', html: devPage(state.dev, userAgent), nav: true });
     else {
       const unused = unusedSettings(state.usesSettings, state.legacyFrame);
       const legacyNote = unused.note === null ? '' : `<p class="shell-note shell-legacy-note">${esc(unused.note)}</p>`;
-      menu.render({ ...common, id: 'settings', html: legacyNote + lib.settingsPanel(prefs) + shellSettings(state, volatile), nav: true });
+      draw({ ...common, id: 'settings', html: legacyNote + lib.settingsPanel(prefs) + shellSettings(state, volatile), nav: true });
       markUnused(unused.keys);
     }
     hideExtras();
@@ -583,12 +600,18 @@ export function createShellMenu({
       show(lastTab === 'dev' && !state.dev ? 'storage' : lastTab);
       if (!dialog.open) dialog.showModal();
       isOpen = true;
+      // 上面畫頁時對話框還沒打開，頁尾量不到，這裡再補一次
+      win?.removeEventListener?.('resize', onResize); // 不能每開一次多掛一個
+      win?.addEventListener?.('resize', onResize);
+      paintStatus();
     },
     close() {
       if (!isOpen) return;
       isOpen = false;
       timers.clear(noticeTimer);
       noticeTimer = null;
+      noticeText = null;
+      win?.removeEventListener?.('resize', onResize);
       status.textContent = ''; // 不能留到下一次打開
       dialog.close();
     },

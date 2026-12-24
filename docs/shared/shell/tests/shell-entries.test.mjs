@@ -91,3 +91,26 @@ test('除錯入口 debug：讀得到場景的狀態；沒有、丟錯都回 null
   assert.equal(w.entries.debug(), null);
   assert.equal(w.logs.warns.length, 1);
 });
+
+test('開選單：組內容丟錯：焦點還給場景（滑鼠點選單鈕時焦點已在按鈕上），操作權不動，之後可以再開', OPTS, () => {
+  let fail = true;
+  const w = world({ buildState: () => { if (fail) throw new Error('組內容壞了'); return { where: 'x' }; } });
+  w.entries.openMenu();
+  assert.equal(w.focuses.length, 1, '焦點還給場景');
+  assert.equal(w.input.owner, 'scene');
+  assert.equal(w.order.includes('owner:menu'), false, '操作權沒有交給選單');
+  assert.equal(w.ui.menuOpen, false);
+  assert.equal(w.logs.errors.length, 1);
+  fail = false;
+  w.entries.openMenu();
+  assert.equal(w.input.owner, 'menu');
+  assert.equal(w.ui.menuOpen, true);
+});
+
+test('開選單：組內容丟錯而且場景的 focus 也丟錯：記警告，不丟錯', OPTS, () => {
+  const controller = { current: { instance: { focus: () => { throw new Error('焦點壞了'); } } }, travel: async () => true };
+  const w = world({ controller, buildState: () => { throw new Error('組內容壞了'); } });
+  assert.doesNotThrow(() => w.entries.openMenu());
+  assert.equal(w.input.owner, 'scene');
+  assert.equal(w.logs.warns.length, 1);
+});
