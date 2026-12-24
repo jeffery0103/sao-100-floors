@@ -425,9 +425,12 @@ test('input.bindCanvas 同時接桌面和觸控，解除和 tick 兩邊都做', 
   const binding = { floor: 80, dispatch: () => 'accepted', reset: (why) => resets.push(why), getInteractTarget: () => 'gate' };
   const unbind = service.bindCanvas(canvas, binding);
   assert.equal(calls.attached.length, 1);
-  assert.equal(calls.attached[0].dispatch, binding.dispatch);
-  assert.equal(calls.attached[0].reset, binding.reset);
-  assert.equal(calls.attached[0].getInteractTarget, binding.getInteractTarget);
+  // 主程式會把樓層的函式包一層（丟錯只影響那一下），所以不是同一個函式，但呼叫下去要轉給樓層、結果照回
+  assert.equal(calls.attached[0].dispatch({ id: 'move.forward' }), 'accepted');
+  calls.attached[0].reset('touch-check');
+  assert.deepEqual(resets, ['touch-check']);
+  resets.length = 0;
+  assert.equal(calls.attached[0].getInteractTarget(), 'gate');
   unbind.tick();
   assert.equal(calls.ticks, 1);
   unbind();

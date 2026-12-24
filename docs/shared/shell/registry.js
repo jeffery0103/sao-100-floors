@@ -48,6 +48,8 @@ export const FLOORS = {
         load: () => import('../../demos/floor-080/shell/yard.js'),
       },
     },
+    // 這一層原本的單層頁帶這些參數就不跑登入；登入出錯時「開原本的單層網址」用它，才不會又卡在同一個登入
+    legacy_skip_login: { linkstart: '0' },
     required: ['input', 'ui', 'frame', 'travel'],
     optional: ['save', 'settings'],
     actions: ['move.forward', 'move.back', 'move.left', 'move.right', 'move.jump', 'combat.attack', 'combat.skill', 'combat.dodge', 'world.interact'],

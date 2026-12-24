@@ -2235,14 +2235,17 @@ test('狀態列的樣式不用固定或絕對定位，空的時候不佔高度',
   assert.match(css, /dialog\.shell-menu \.shell-status:empty \{ display: none; \}/);
 });
 
-test('寬而矮、狀態列有字時，設定區塊由內容決定高度，小字不會被壓到列外；沒字時的規則不影響', () => {
+test('寬而矮的畫面：設定區塊一律由內容決定高度，不管狀態列有沒有字；規則不靠 :has，也不用 !important', () => {
   const css = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const selector = 'dialog.shell-menu:has(.shell-status:not(:empty)) .ac-settings';
+  const selector = 'dialog.shell-menu.ac-menu[data-page=settings] .ac-settings';
   const at = css.indexOf(selector);
-  assert.ok(at >= 0, '找得到只在狀態列有字時生效的規則');
-  const rule = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\:()]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  assert.ok(at >= 0, '找得到設定區塊的規則');
+  const rule = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
   assert.match(rule, /height:\s*auto/, '高度改成由內容決定');
   assert.doesNotMatch(rule, /!important/, '不用 !important');
   const media = css.lastIndexOf('@media', at);
-  assert.match(css.slice(media, at), /\(min-width:\s*715px\)\s*and\s*\(max-height:\s*510px\)/, '只在寬 715 以上、高 510 以下的版面生效');
+  const head = css.slice(media, at);
+  assert.match(head, /\(min-width:\s*715px\)\s*and\s*\(max-height:\s*510px\)/, '只在寬 715 以上、高 510 以下的版面生效');
+  assert.doesNotMatch(head, /shell-status/, '規則不依賴狀態列有沒有字');
+  assert.doesNotMatch(css.slice(media, at + selector.length), /:has\(\.shell-status/, '不用 :has 判斷狀態列');
 });

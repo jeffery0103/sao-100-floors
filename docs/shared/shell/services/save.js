@@ -21,6 +21,38 @@ export function errorText(err) {
   }
 }
 
+// ── 寫存檔失敗時給玩家看的原因 ──
+// 共用存檔的失敗結果是英文的狀態和原因代碼；玩家看到的 reason 換成中文，原本的代碼留在 detail。
+// 不認得的情況寫成「進度沒有存成（代碼）」。主程式自己檢查出來的錯本來就是中文，原樣使用
+const hasChinese = (text) => /[\u4e00-\u9fff]/.test(text);
+const notSaved = (code) => `進度沒有存成（${code}）`;
+function playerReason(status, reason, detail) {
+  const text = typeof reason === 'string' ? reason : '';
+  switch (status) {
+    case 'readonly':
+      if (text === 'newer-major') return '存檔是比較新的版本，這個版本只能讀、不能寫，進度沒有存成。請重新整理頁面，取得新的版本。';
+      if (text === 'session') return '這次是唯讀的，進度不會存。';
+      if (text === 'storage') return '瀏覽器的儲存空間現在不能寫入，進度沒有存成。';
+      break;
+    case 'unusable':
+      if (text === 'json') return '存檔的資料損壞，讀不出來，進度沒有存成。';
+      if (text === 'schema_version') return '存檔的版本標記看不懂，進度沒有存成。';
+      if (text === 'invalid') return '存檔的內容不符合格式，進度沒有存成。';
+      break;
+    case 'unavailable':
+      if (text === 'legacy-unreadable') return '舊版存檔讀不出來，進度沒有存成。';
+      if (/quota/i.test(text)) return '儲存空間不夠，進度沒有存成。清出一些空間後再試。';
+      return '儲存空間現在無法使用，進度沒有存成。';
+    case 'rejected':
+      if (text.startsWith('save guard:')) return '這次要存的內容動到了不屬於這一層的資料，已經擋下，進度沒有存成。';
+      if (text.startsWith('save invalid:')) return '這次要存的內容不符合存檔格式，已經擋下，進度沒有存成。';
+      if (hasChinese(text)) return text; // 請求的檢查（旗標名稱、值）在寫入的回呼裡丟的錯，本來就是中文
+      break;
+    default:
+  }
+  return notSaved(detail);
+}
+
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 // 一般物件：原型是 null，或原型本身沒有原型（任何一個環境的 Object.prototype 都算）。
@@ -199,13 +231,40 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
   let ownChannel = null; // 自己開的頻道，關服務時才要關
   let channelOpened = channel !== undefined;
   let theChannel = channel ?? null;
+  let gatedChannel; // 包過一層的頻道，整個服務共用一個；undefined 是還沒包
+  // 往外送的訊息只有「有保存」時才真的送：改存記憶體之後，這個分頁的寫入別的分頁讀不到，通知了只會讓它們白讀。
+  // 收訊息、取消訂閱、關閉和其他屬性都轉給真正的頻道：讀、寫（onmessage 這類）都以真正的頻道為 this，共用存檔分不出差別。
+  // postMessage 只有這一個出口：外面指定 postMessage 不會生效，也不丟錯
+  const gate = (raw) => {
+    if (raw == null) return null;
+    const send = (...args) => (persistent() ? raw.postMessage(...args) : undefined);
+    const bound = new Map(); // 方法綁好之後留著，同一個方法讀兩次拿到同一個函式
+    return new Proxy(raw, {
+      get(target, key) {
+        if (key === 'postMessage') return send;
+        const value = Reflect.get(target, key, target);
+        // 處理函式（onmessage 這類）原樣給：讀回來要是當初指定的那一個
+        if (typeof value !== 'function' || (typeof key === 'string' && key.startsWith('on'))) return value;
+        const cached = bound.get(key);
+        if (cached?.from === value) return cached.fn;
+        const fn = value.bind(target);
+        bound.set(key, { from: value, fn });
+        return fn;
+      },
+      set(target, key, value) {
+        if (key === 'postMessage') return true;
+        return Reflect.set(target, key, value, target);
+      },
+    });
+  };
   // 每一層的 openSave 都傳同一個頻道；一定要傳這個鍵，漏掉的話共用存檔會自己開名叫 aincrad-save 的頻道
   const channelFor = () => {
     if (!channelOpened) {
       channelOpened = true;
       try { theChannel = ownChannel = typeof globalThis.BroadcastChannel === 'function' ? new globalThis.BroadcastChannel(TRIAL_CHANNEL_NAME) : null; } catch { theChannel = ownChannel = null; }
     }
-    return theChannel;
+    if (gatedChannel === undefined) gatedChannel = gate(theChannel);
+    return gatedChannel;
   };
 
   const persistent = () => !volatile && !issue;
@@ -241,11 +300,15 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
     return save;
   };
 
-  // 共用存檔的 patch 沒寫成：狀態和原因都帶上
-  const refused = (r) => ({ ok: false, status: 'rejected', reason: r.reason ? `${r.status}: ${r.reason}` : String(r.status) });
+  // 共用存檔的 patch 沒寫成：reason 是玩家看得懂的中文，原本的狀態和原因代碼放在 detail（給記錄和除錯用）
+  const refused = (r) => {
+    const detail = r.reason ? `${r.status}: ${r.reason}` : String(r.status);
+    return { ok: false, status: 'rejected', reason: playerReason(r.status, r.reason, detail), detail };
+  };
   const rejected = (name, err) => {
     warn(`[shell] 存檔請求 ${name} 被拒`, err);
-    return { ok: false, status: 'rejected', reason: errorText(err) };
+    const detail = errorText(err);
+    return { ok: false, status: 'rejected', reason: hasChinese(detail) ? detail : notSaved(detail), detail };
   };
 
   // 排進佇列、執行 patch。失敗用結果物件告訴呼叫端，佇列本身不帶錯誤往下傳
@@ -309,11 +372,12 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         try {
           const r = await patchOn(floor, (w) => commitTravel(w, { scene, safePoint }));
           if (r.ok) return { ok: true };
-          warn('[shell] 安全點保存失敗', r.reason);
-          return { ok: false, reason: r.reason };
+          warn('[shell] 安全點保存失敗', r.detail);
+          return { ok: false, reason: r.reason, detail: r.detail };
         } catch (err) {
           warn('[shell] 安全點保存失敗', err);
-          return { ok: false, reason: errorText(err) };
+          const detail = errorText(err);
+          return { ok: false, reason: hasChinese(detail) ? detail : notSaved(detail), detail };
         }
       });
     },
@@ -341,7 +405,13 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
     },
     // persistent 以服務的為準：各層的實例不知道整個分頁已經改用記憶體
     backupStatus(floor) { return enqueue(async () => ({ ...(await saveFor(floor).backupStatus()), persistent: persistent(), trial: true })); },
-    exportBackup(floor) { return enqueue(() => saveFor(floor).exportFile()); },
+    // 匯出成功的結果也以服務的 persistent 為準；失敗的結果原樣回傳，不加欄位
+    exportBackup(floor) {
+      return enqueue(async () => {
+        const r = await saveFor(floor).exportFile();
+        return r?.ok === true ? { ...r, persistent: persistent() } : r;
+      });
+    },
     // 加一批測試用的物品，給真人驗收看物品頁；回傳和 request 一樣的結果形狀
     grantTestItems(floor) {
       return enqueue(async () => {
@@ -358,6 +428,7 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         ownChannel = null;
         theChannel = null;
         channelOpened = false; // 關掉之後如果還有人用，下次再開一個新的
+        gatedChannel = undefined;
       }
     },
   };

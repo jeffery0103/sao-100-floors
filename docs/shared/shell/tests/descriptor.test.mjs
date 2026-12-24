@@ -42,7 +42,7 @@ test('匯出的版本和共用系統清單', async () => {
 test('現有登錄表的第 80 層通過', async () => {
   // 只有戰鬥試驗場照畫質調整，其他場景都沒有照做
   const expected = Object.fromEntries(Object.keys(FLOORS[80].scenes).map((id) => [id, id === 'arena' ? ['quality'] : []]));
-  assert.deepEqual(await check(FLOORS[80]), { ok: true, missingOptional: [], shared: all(true), warnings: [], usesSettings: expected });
+  assert.deepEqual(await check(FLOORS[80]), { ok: true, missingOptional: [], shared: all(true), warnings: [], usesSettings: expected, legacySkipLogin: { linkstart: '0' } });
 });
 
 test('ID 和安全點剛好 32 字、樓層 1 和 100 都通過', async () => {
@@ -584,4 +584,55 @@ test('uses_settings：場景 ID 取名叫 constructor 也查得到，不會碰�
   assert.equal(r.ok, true);
   assert.deepEqual(Object.keys(r.usesSettings), ['constructor']);
   assert.deepEqual(r.usesSettings.constructor, ['quality']);
+});
+
+// ---- legacy_skip_login：單層頁用什麼參數略過登入（選填，樓層層級）----
+const withSkip = (value) => ({ ...makeEntry(), legacy_skip_login: value });
+
+test('legacy_skip_login：沒寫就是沒有（結果是 null）', async () => {
+  assert.equal((await check(makeEntry())).legacySkipLogin, null);
+});
+
+test('legacy_skip_login：合格的形狀收，結果是複製出來的物件', async () => {
+  const entry = withSkip({ linkstart: '0' });
+  const r = await check(entry);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.legacySkipLogin, { linkstart: '0' });
+  assert.notEqual(r.legacySkipLogin, entry.legacy_skip_login, '不和描述檔共用');
+  r.legacySkipLogin.linkstart = 'x';
+  assert.equal(entry.legacy_skip_login.linkstart, '0');
+  assert.deepEqual((await check(withSkip({ nolinkstart: '1', mode: 'plain' }))).legacySkipLogin, { nolinkstart: '1', mode: 'plain' });
+  assert.deepEqual((await check(withSkip({}))).legacySkipLogin, {});
+});
+
+test('legacy_skip_login：形狀不對回 bad-entry，指出是這個欄位', async () => {
+  const sparse = []; sparse[1] = 'x';
+  for (const bad of ['linkstart=0', 0, 5, null, true, [], ['linkstart', '0'], sparse, () => {}]) {
+    const r = await check(withSkip(bad));
+    assert.equal(r.ok, false, String(bad));
+    assert.equal(r.code, 'bad-entry', String(bad));
+    assert.match(r.detail, /^legacy_skip_login 要是物件，收到 /, String(bad));
+  }
+});
+
+test('legacy_skip_login：值不是非空字串（空字串、數字、null、布林、物件）回 bad-entry，指出是哪一個鍵', async () => {
+  for (const bad of ['', 0, 1, null, undefined, true, {}, ['0']]) {
+    const r = await check(withSkip({ linkstart: bad }));
+    assert.equal(r.ok, false, String(bad));
+    assert.equal(r.code, 'bad-entry');
+    assert.match(r.detail, /^legacy_skip_login\.linkstart 要是非空字串，收到 /, String(bad));
+  }
+});
+
+test('legacy_skip_login：鍵是空字串回 bad-entry', async () => {
+  const r = await check(withSkip({ '': '0' }));
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'bad-entry');
+  assert.match(r.detail, /^legacy_skip_login 的鍵要是非空字串/);
+});
+
+test('legacy_skip_login：寫在場景裡不算數（只有樓層層級）', async () => {
+  const entry = makeEntry();
+  entry.scenes.town.legacy_skip_login = { linkstart: '0' };
+  assert.equal((await check(entry)).legacySkipLogin, null);
 });

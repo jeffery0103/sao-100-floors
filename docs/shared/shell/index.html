@@ -89,10 +89,10 @@
     dialog.shell-menu .shell-item { min-height: 44px; gap: 8px; padding-inline: 6px; }
     dialog.shell-menu .shell-content { font-size: 14px; padding-inline: 6px; }
   }
-  /* 寬而矮（手機橫拿）時，共用選單的設定區塊是固定高度的兩欄格線，列被拉成一樣高。狀態列有字的時候會多佔一行，
-     有小字的列就會被壓到比內容矮，所以這時改成由內容決定高度；太高就由內容區上下捲。狀態列是空的時不套用。 */
+  /* 寬而矮（手機橫拿）時，共用選單的設定區塊是固定高度（100%）的兩欄格線，列被拉成一樣高，有小字的列會被壓到比內容矮。
+     不管狀態列有沒有字都改成由內容決定高度；太高就由內容區上下捲。選擇器和共用選單一樣多一個 dialog.shell-menu，權重比它高，不用 !important。 */
   @media (min-width: 715px) and (max-height: 510px) {
-    dialog.shell-menu:has(.shell-status:not(:empty)) .ac-settings { height: auto; align-content: start; }
+    dialog.shell-menu.ac-menu[data-page=settings] .ac-settings { height: auto; align-content: start; }
   }
 </style>
 <link rel="stylesheet" href="../aincrad-ui/menu.css">

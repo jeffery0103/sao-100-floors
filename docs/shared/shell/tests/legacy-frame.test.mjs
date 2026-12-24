@@ -3,6 +3,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { createScope } from '../scope.js';
 import { createLegacyFrameModule } from '../adapters/legacy-frame.js';
 
@@ -46,6 +48,7 @@ function setup(t, {
   menu = false, origin = 'http://localhost', owner,
 } = {}) {
   const state = { readable };
+  const blocked = { get document() { throw new Error('跨來源'); } };
   const attrs = new Map(tabindex === null ? [] : [['tabindex', tabindex]]);
   const doc = { activeElement: null };
   const listeners = new Map();
@@ -61,9 +64,9 @@ function setup(t, {
         fn();
       }
     },
+    // 讀不到的時候也是同一個視窗物件（真的瀏覽器的跨來源視窗也是這樣）
     get contentWindow() {
-      if (state.readable) return win;
-      return { get document() { throw new Error('跨來源'); } };
+      return state.noWindow ? null : (state.readable ? win : blocked);
     },
     get contentDocument() { return state.readable ? win.document : null; },
     focus() {},
@@ -136,7 +139,7 @@ function setup(t, {
     listeners: new Map(),
     addEventListener(type, fn) { (this.listeners.get(type) ?? this.listeners.set(type, new Set()).get(type)).add(fn); },
     removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
-    fire(type) { for (const fn of [...(this.listeners.get(type) ?? [])]) fn({ type }); },
+    fire(type, event = { type }) { for (const fn of [...(this.listeners.get(type) ?? [])]) fn(event); },
     count() { return [...this.listeners.values()].reduce((n, set) => n + set.size, 0); },
   };
   const saved = { document: globalThis.document, location: globalThis.location, window: globalThis.window };
@@ -157,7 +160,7 @@ function setup(t, {
       .mount(host, services, context);
   // 子頁自己重新載入：換一份新文件，再送 load
   const reload = () => { win.document = fakeDocument(); frame.fire('load'); };
-  return { win, frame, doc, attrs, listeners, clock, input, splashes, abort, scope, mount, state, warnings, reload, ui, menuState, menuChange, pageWindow };
+  return { win, frame, doc, attrs, listeners, clock, input, splashes, abort, scope, mount, state, warnings, reload, ui, menuState, menuChange, pageWindow, services, host, context };
 }
 
 test('readyWhen 成立後回傳 ready，等待中顯示進度', LIMIT, async (t) => {
@@ -1163,4 +1166,527 @@ test('焦點：blur 丟錯或父頁沒有 window 也不出錯', LIMIT, async (t)
   const instance = await n.mount();
   assert.equal(instance.status, 'ready');
   await instance.unmount();
+});
+
+// ── 子頁用 postMessage 回報「我載入好了」（選用欄位 readyMessage） ──
+
+const READY_DATA = { source: 'aincrad-shell-frame', v: 1, type: 'ready' };
+// 子頁送來的訊息：預設是合格的（來源是這個頁框的視窗，來源網址對，內容對）
+const readyEvent = (s, extra = {}) => ({ type: 'message', source: s.frame.contentWindow, origin: 'http://localhost', data: { ...READY_DATA }, ...extra });
+const messageListeners = (s) => s.pageWindow.listeners.get('message')?.size ?? 0;
+
+test('回報載入好了：讀不到子頁（不同來源），收到合格訊息：不算就緒，不用等逾時，馬上只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  s.clock.onSleep = (n) => { if (n === 2) s.pageWindow.fire('message', readyEvent(s)); };
+  const instance = await s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t < 1000, `不用等到逾時，實際等了 ${s.clock.t}`);
+  assert.equal(s.input.attached.length, 0, '讀不到子頁，沒有接輸入攔截');
+  assert.equal(messageListeners(s), 0);
+});
+
+test('回報載入好了：讀得到子頁、readyWhen 還沒成立、先收到訊息（在 load 之前）：ready', LIMIT, async (t) => {
+  const s = setup(t);
+  const done = s.mount({ readyMessage: true, readyWhen: () => false });
+  s.pageWindow.fire('message', readyEvent(s)); // 子頁很早就送
+  assert.equal((await done).status, 'ready');
+  assert.deepEqual(s.input.attached, [s.win], '照常接上輸入攔截');
+});
+
+test('回報載入好了：沒收到訊息、超過時間：只供檢視', LIMIT, async (t) => {
+  const s = setup(t);
+  const instance = await s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t > 1000 && s.clock.t < 2000);
+  assert.equal(messageListeners(s), 0);
+});
+
+test('回報載入好了：讀不到子頁也沒有訊息：不再馬上只供檢視，等到逾時才是', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  const instance = await s.mount({ readyMessage: true, readyWhen: () => true, readyTimeoutMs: 1000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t > 1000, `實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了：failedWhen 成立、同時有訊息：失敗優先', LIMIT, async (t) => {
+  const s = setup(t);
+  const done = s.mount({ readyMessage: true, failedWhen: () => '壞了' });
+  s.pageWindow.fire('message', readyEvent(s));
+  await assert.rejects(done, /子頁載入失敗：壞了/);
+  assert.equal(messageListeners(s), 0);
+  assert.equal(s.frame.removed, true);
+});
+
+test('沒開 readyMessage、讀不到子頁：和原本一樣馬上只供檢視；來了訊息也不改變，也沒有聽訊息', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  const done = s.mount({ readyWhen: () => true });
+  assert.equal(messageListeners(s), 0, '沒開就不聽');
+  s.pageWindow.fire('message', readyEvent(s));
+  const instance = await done;
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t <= 150, `沒有多等：${s.clock.t}`);
+});
+
+const BAD_MESSAGES = {
+  '別的視窗送的': (s) => ({ source: { other: true } }),
+  '頁框裡再嵌的頁面送的': (s) => ({ source: { frames: 'nested' } }),
+  '來源是別的網站': () => ({ origin: 'https://evil.example' }),
+  'source 欄位不對': () => ({ data: { ...READY_DATA, source: 'aincrad-shell' } }),
+  'v 是 2': () => ({ data: { ...READY_DATA, v: 2 } }),
+  'type 不對': () => ({ data: { ...READY_DATA, type: 'menu' } }),
+  '內容是字串': () => ({ data: 'ready' }),
+  '內容是 null': () => ({ data: null }),
+  '內容讀屬性會丟錯': () => ({ data: { get source() { throw new Error('讀不得'); }, v: 1, type: 'ready' } }),
+  '內容是代理，讀任何屬性都丟錯': () => ({ data: new Proxy({}, { get() { throw new Error('讀不得'); } }) }),
+};
+
+for (const [label, make] of Object.entries(BAD_MESSAGES)) {
+  test(`回報載入好了：不合格的訊息（${label}）安靜忽略，不記警告，等到逾時是只供檢視`, LIMIT, async (t) => {
+    const s = setup(t);
+    const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000 });
+    assert.doesNotThrow(() => s.pageWindow.fire('message', readyEvent(s, make(s))), '收到奇怪的訊息不能丟錯');
+    const instance = await done;
+    assert.equal(instance.status, 'view-only');
+    assert.deepEqual(s.warnings.filter((w) => !w.includes('逾時')), [], '不合格的訊息不記警告');
+  });
+}
+
+test('回報載入好了：來源是 \'null\'、視窗對、內容合格：不算就緒，但不用等逾時，馬上只供檢視（不能讓存檔前進）', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  s.clock.onSleep = (n) => { if (n === 2) s.pageWindow.fire('message', readyEvent(s, { origin: 'null' })); };
+  const instance = await s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t < 1000, `不用等到逾時，實際等了 ${s.clock.t}`);
+  assert.equal(messageListeners(s), 0);
+});
+
+test('回報載入好了：讀得到子頁、readyWhen 還沒成立，收到來源 \'null\' 的回報：也是馬上只供檢視', LIMIT, async (t) => {
+  const s = setup(t);
+  const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000 });
+  s.pageWindow.fire('message', readyEvent(s, { origin: 'null' }));
+  const instance = await done;
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t < 1000, `實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了：頁框網址本身的來源是不透明的（file:）：來源 \'null\' 的回報也不算就緒，馬上只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  s.clock.onSleep = (n) => { if (n === 2) s.pageWindow.fire('message', readyEvent(s, { origin: 'null' })); };
+  const instance = await s.mount({ url: 'file:///demo/index.html', readyMessage: true, readyTimeoutMs: 5000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t < 1000, `實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了：來源完全等於頁框網址的來源、讀得到子頁：就緒', LIMIT, async (t) => {
+  const s = setup(t);
+  const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000 });
+  s.pageWindow.fire('message', readyEvent(s, { origin: 'http://localhost' }));
+  assert.equal((await done).status, 'ready');
+});
+
+test('回報載入好了：來源完全等於頁框網址的來源、但讀不到子頁：和 \'null\' 同一條路，馬上只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  s.clock.onSleep = (n) => { if (n === 2) s.pageWindow.fire('message', readyEvent(s, { origin: 'http://localhost' })); };
+  const instance = await s.mount({ readyMessage: true, readyTimeoutMs: 5000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t < 1000);
+});
+
+test('回報載入好了：同一個模組先後掛兩次：第一次收到的回報不會讓第二次直接就緒', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const mod = createLegacyFrameModule({ url: 'http://localhost/demo/index.html', title: '測試頁', clock: s.clock, readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000 });
+  const done1 = mod.mount(s.host, s.services, s.context);
+  s.frame.fire('load');
+  s.pageWindow.fire('message', readyEvent(s));
+  const first = await done1;
+  assert.equal(first.status, 'ready');
+  await first.unmount();
+  const scope2 = createScope('second', quiet);
+  const context2 = { signal: new AbortController().signal, scope: scope2, log: s.context.log };
+  const done2 = mod.mount(s.host, s.services, context2);
+  s.frame.fire('load');
+  const second = await done2;
+  assert.equal(second.status, 'view-only', '第二次沒有收到自己的回報，不能沿用第一次的');
+  assert.ok(s.clock.t > 1000);
+  await second.unmount();
+  assert.equal(messageListeners(s), 0);
+});
+
+// ── failedWhen 這一輪丟錯：這一輪不下結論，已經到的回報先留著 ──
+
+test('回報載入好了：failedWhen 第一次丟錯、第二次回傳失敗，回報先到：失敗，不是就緒', LIMIT, async (t) => {
+  const s = setup(t);
+  let calls = 0;
+  const done = s.mount({
+    readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000,
+    failedWhen: () => { calls += 1; if (calls === 1) throw new Error('檢查壞了'); return '真的壞了'; },
+  });
+  s.pageWindow.fire('message', readyEvent(s));
+  await assert.rejects(done, /子頁載入失敗：真的壞了/);
+  assert.ok(calls >= 2);
+  assert.equal(s.frame.removed, true);
+});
+
+test('回報載入好了：failedWhen 第一次丟錯、第二次沒事（回傳假值）：先前的回報這時才算，就緒', LIMIT, async (t) => {
+  const s = setup(t);
+  let calls = 0;
+  const done = s.mount({
+    readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000,
+    failedWhen: () => { calls += 1; if (calls === 1) throw new Error('檢查壞了'); return false; },
+  });
+  s.pageWindow.fire('message', readyEvent(s));
+  assert.equal((await done).status, 'ready');
+  assert.ok(calls >= 2, '第一輪沒有下結論，第二輪才確認');
+});
+
+test('回報載入好了：failedWhen 一直丟錯：不採用回報，逾時只供檢視', LIMIT, async (t) => {
+  const s = setup(t);
+  const done = s.mount({
+    readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000,
+    failedWhen: () => { throw new Error('檢查壞了'); },
+  });
+  s.pageWindow.fire('message', readyEvent(s));
+  const instance = await done;
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t > 1000, `實際等了 ${s.clock.t}`);
+});
+
+// ── 回報只屬於送出它的那一份文件：子頁重新整理之後，上一份文件留下來的回報作廢 ──
+
+// 讀得到子頁：autoLoad 關掉，第一份文件載入之後送回報，failedWhen 第一次丟錯（回報先留著）。
+// reload：failedWhen 丟錯之後子頁自己重新整理；newReport：新文件自己再送一次；recover：同一份文件下一輪恢復
+function beginReadable(t, { oldReport, reload, newReport, failure, recover }) {
+  const s = setup(t, { autoLoad: false });
+  const first = s.win.document;
+  const trace = [];
+  let thrown = 0;
+  let reloaded = false;
+  let reported = false;
+  s.clock.onSleep = () => {
+    if (!thrown) return;
+    if (reload && !reloaded) {
+      reloaded = true;
+      s.reload();
+      trace.push('reload');
+    } else if (reloaded && newReport && !reported) {
+      reported = true;
+      s.pageWindow.fire('message', readyEvent(s));
+      trace.push('new report');
+    }
+  };
+  const done = s.mount({
+    readyMessage: true, readyTimeoutMs: 1000, readyWhen: () => false,
+    failedWhen: (win) => {
+      if (win.document === first) {
+        if (recover && thrown) { trace.push('same document recovered'); return false; }
+        thrown += 1; trace.push('first document throws'); throw new Error('暫時的');
+      }
+      trace.push(failure ? 'second document failed' : 'second document checked');
+      return failure ? '第二份失敗' : false;
+    },
+  });
+  s.frame.fire('load');
+  if (oldReport) { s.pageWindow.fire('message', readyEvent(s)); trace.push('first report'); }
+  return { s, done, trace, first };
+}
+
+test('回報載入好了：第一份文件的回報因為 failedWhen 丟錯先留著，子頁重新整理後新文件沒回報：不採用，逾時只供檢視', LIMIT, async (t) => {
+  const x = beginReadable(t, { oldReport: true, reload: true });
+  const result = await x.done;
+  assert.notEqual(x.s.win.document, x.first);
+  assert.ok(x.trace.includes('second document checked'), JSON.stringify(x.trace));
+  assert.equal(result.status, 'view-only', JSON.stringify(x.trace));
+  assert.ok(x.s.clock.t > 1000, '要等到逾時');
+});
+
+test('回報載入好了：子頁重新整理、兩份文件都沒回報：逾時只供檢視', LIMIT, async (t) => {
+  const x = beginReadable(t, { reload: true });
+  const result = await x.done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(x.s.clock.t > 1000);
+});
+
+test('回報載入好了：子頁重新整理之後，新文件自己送的回報：就緒', LIMIT, async (t) => {
+  const x = beginReadable(t, { reload: true, newReport: true });
+  const result = await x.done;
+  assert.ok(x.trace.includes('new report'));
+  assert.equal(result.status, 'ready');
+  assert.ok(x.s.clock.t <= 1000);
+});
+
+test('回報載入好了：子頁重新整理之後新文件明確失敗：失敗優先，不管上一份文件的回報', LIMIT, async (t) => {
+  const x = beginReadable(t, { oldReport: true, reload: true, failure: true });
+  await assert.rejects(x.done, /子頁載入失敗：第二份失敗/);
+  assert.ok(x.trace.includes('second document failed'));
+});
+
+test('回報載入好了：同一份文件 failedWhen 短暫丟錯、之後恢復：先前的回報照樣可以用', LIMIT, async (t) => {
+  const x = beginReadable(t, { oldReport: true, recover: true });
+  const result = await x.done;
+  assert.ok(x.trace.includes('same document recovered'));
+  assert.equal(result.status, 'ready');
+  assert.ok(x.s.clock.t <= 1000);
+});
+
+test('回報載入好了：同一份文件在第一次 load 之前送的回報：load 之後仍然有效', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000, readyWhen: () => false });
+  s.pageWindow.fire('message', readyEvent(s));
+  s.frame.fire('load');
+  const result = await done;
+  assert.equal(result.status, 'ready');
+  assert.ok(s.clock.t <= 1000);
+});
+
+// 讀不到子頁（不同來源）：主程式認不出回報是哪一份文件送的，一律只供檢視，不管回報在 load 之前、之後、重新整理前後
+test('回報載入好了（讀不到子頁）：第一次 load 之前送的回報先留著，load 一直沒來就等到逾時才只供檢視，不會提早進場', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false, readable: false });
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000 });
+  s.pageWindow.fire('message', readyEvent(s));
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t >= 1000, `提早進場了：${s.clock.t}`);
+});
+
+test('回報載入好了（讀不到子頁）：第一次 load 之前送的回報，等第一次 load 才判定：只供檢視（不是就緒），不用等到逾時', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false, readable: false });
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000 });
+  s.pageWindow.fire('message', readyEvent(s));
+  s.frame.fire('load');
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t < 1000);
+});
+
+test('回報載入好了（讀不到子頁）：第一份文件還沒載完就回報、接著重新整理，第二份只載完、從不回報：只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false, readable: false });
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000 });
+  s.pageWindow.fire('message', readyEvent(s)); // 第一份：載入完成之前回報
+  s.frame.fire('load'); // 重新整理之後，第二份載完（頁框只看到這一次 load）
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+});
+
+test('回報載入好了（讀不到子頁）：第一份載完不回報、重新整理，第二份在自己載完之前就回報：只供檢視，不是就緒', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false, readable: false });
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000 });
+  s.frame.fire('load'); // 第一份載完，沒回報；接著子頁重新整理
+  s.pageWindow.fire('message', readyEvent(s)); // 第二份在自己載完之前就回報
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t < 1000, `實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了（讀得到子頁）：load 又送了一次但還是同一份文件：先前的回報照樣有效', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000, readyWhen: () => false, failedWhen: () => { if (!s.state.thrown) { s.state.thrown = true; throw new Error('暫時的'); } return false; } });
+  s.frame.fire('load');
+  s.pageWindow.fire('message', readyEvent(s));
+  s.frame.fire('load'); // 同一份文件，不是換頁
+  const result = await done;
+  assert.equal(result.status, 'ready');
+  assert.ok(s.clock.t <= 1000);
+});
+
+test('回報載入好了（讀得到子頁）：舊文件的回報還沒被採用，子頁重新整理後新文件馬上又送：算新文件的，就緒', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const first = s.win.document;
+  const done = s.mount({
+    readyMessage: true, readyTimeoutMs: 1000, readyWhen: () => false,
+    failedWhen: (win) => { if (win.document === first) throw new Error('暫時的'); return false; },
+  });
+  s.frame.fire('load');
+  s.pageWindow.fire('message', readyEvent(s)); // 第一份文件的回報，failedWhen 丟錯先留著
+  s.reload(); // 子頁重新整理
+  s.pageWindow.fire('message', readyEvent(s)); // 新文件自己的回報，在主程式再檢查之前就到了
+  const result = await done;
+  assert.equal(result.status, 'ready');
+  assert.ok(s.clock.t <= 1000);
+});
+
+test('回報載入好了：同來源的文件在第一次 load 之前回報，之後頁框被導到別的來源、讀不到了，load 進來：回報作廢，逾時只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000 });
+  s.pageWindow.fire('message', readyEvent(s)); // 同來源的文件：記下它
+  s.state.readable = false; // 頁框被導到別的來源
+  s.frame.fire('load');
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t > 1000, `要等到逾時，實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了：同來源已載入、回報被 failedWhen 擋著，頁框被導到別的來源、讀不到了，load 進來：回報作廢，只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  let calls = 0;
+  const done = s.mount({
+    readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000,
+    failedWhen: () => { calls += 1; if (calls === 1) throw new Error('暫時的'); return false; },
+  });
+  s.frame.fire('load');
+  s.pageWindow.fire('message', readyEvent(s)); // failedWhen 第一次丟錯，回報先留著
+  s.state.readable = false;
+  s.frame.fire('load'); // 導到別的來源之後的 load：接不上子頁，走讀不到那一支
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t > 1000, `要等到逾時，實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了（來源 \'null\'）：回報之後子頁又載入了一份新文件：照樣馬上只供檢視（沒有歸屬可以核對，也不推進進度）', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  s.clock.onSleep = (n) => {
+    if (n === 2) { s.pageWindow.fire('message', readyEvent(s, { origin: 'null' })); s.frame.fire('load'); }
+  };
+  const result = await s.mount({ readyMessage: true, readyTimeoutMs: 1000 });
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t < 1000, `實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了：同來源的文件送了回報（failedWhen 丟錯先留著），頁框被導到別的來源（讀不到了）：回報作廢，逾時只供檢視', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  let calls = 0;
+  const done = s.mount({
+    readyMessage: true, readyTimeoutMs: 1000, readyWhen: () => false,
+    failedWhen: () => {
+      calls += 1;
+      if (calls === 1) { s.state.readable = false; throw new Error('暫時的'); } // 檢查的當下頁框被導走了
+      return false;
+    },
+  });
+  s.frame.fire('load');
+  s.pageWindow.fire('message', readyEvent(s));
+  const result = await done;
+  assert.equal(result.status, 'view-only');
+  assert.ok(s.clock.t > 1000, `要等到逾時，實際等了 ${s.clock.t}`);
+});
+
+// ── 文件範例真的拿出來執行 ──
+
+const docText = readFileSync(new URL('../INTERFACE.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+function readyExamples() {
+  const start = docText.indexOf('### 子頁自己回報載入完成');
+  const end = docText.indexOf('\n### ', start + 5);
+  const section = docText.slice(start, end);
+  return [...section.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
+}
+const exampleFor = (keyword) => readyExamples().find((code) => code.includes(keyword));
+
+// 執行子頁的範例，回傳它呼叫 postMessage 的紀錄。childOrigin 是子頁自己的 location.origin
+function runExample(code, childOrigin) {
+  const sent = [];
+  const win = { parent: { postMessage: (message, target) => sent.push({ message, target }) } };
+  // 範例自己就會呼叫 reportReady，不另外補
+  vm.runInNewContext(code, { window: win, location: { origin: childOrigin } });
+  return sent;
+}
+// 瀏覽器的投遞規則：目標是 '*' 或剛好等於接收視窗（主程式）的來源才會送到
+const delivered = (sent, receiverOrigin) => sent.filter(({ target }) => target === '*' || target === receiverOrigin);
+
+test('文件範例（同一個來源）：真的執行，主程式收得到，讀得到子頁，判成就緒', LIMIT, async (t) => {
+  const code = exampleFor('同一個來源');
+  assert.ok(code, '文件裡找不到同一個來源的範例');
+  const s = setup(t);
+  const sent = delivered(runExample(code, 'http://localhost'), 'http://localhost');
+  assert.equal(sent.length, 1, '同來源的範例要送得到');
+  const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 5000 });
+  s.pageWindow.fire('message', readyEvent(s, { origin: 'http://localhost', data: sent[0].message }));
+  assert.equal((await done).status, 'ready');
+});
+
+test('文件範例（不同來源）：目標是寫死的主程式來源，真的執行，主程式收得到，判成只供檢視（不記錄進度）', LIMIT, async (t) => {
+  const code = exampleFor('不同來源');
+  assert.ok(code, '文件裡找不到不同來源的範例');
+  const shellOrigin = /SHELL_ORIGIN\s*=\s*'([^']+)'/.exec(code)?.[1];
+  assert.ok(shellOrigin && shellOrigin !== '*', '範例要有寫死的主程式來源');
+  const s = setup(t, { readable: false });
+  const raw = runExample(code, 'http://child.example');
+  assert.notEqual(raw[0].target, 'http://child.example', '目標不能是子頁自己的來源');
+  assert.notEqual(raw[0].target, '*', '不能為了省事寫 *');
+  const sent = delivered(raw, shellOrigin);
+  assert.equal(sent.length, 1, '主程式的來源就是範例裡寫的那個，要送得到');
+  s.clock.onSleep = (n) => { if (n === 2) s.pageWindow.fire('message', readyEvent(s, { origin: 'http://child.example', data: sent[0].message })); };
+  const instance = await s.mount({ url: 'http://child.example/demo/index.html', readyMessage: true, readyTimeoutMs: 5000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t < 1000, '收到回報就不用等逾時');
+});
+
+test('文件範例（被隔離）：不知道主程式來源時寫 *，真的執行，主程式收到後判成只供檢視', LIMIT, async (t) => {
+  const code = exampleFor('被隔離');
+  assert.ok(code, '文件裡找不到被隔離的範例');
+  const s = setup(t, { readable: false });
+  const sent = delivered(runExample(code, 'null'), 'http://localhost');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].target, '*');
+  s.clock.onSleep = (n) => { if (n === 2) s.pageWindow.fire('message', readyEvent(s, { origin: 'null', data: sent[0].message })); };
+  const instance = await s.mount({ readyMessage: true, readyTimeoutMs: 5000 });
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t < 1000);
+});
+
+test('回報載入好了：來源是 \'null\' 但視窗不對：不算', LIMIT, async (t) => {
+  const s = setup(t, { readable: false });
+  s.clock.onSleep = (n) => { if (n === 2) s.pageWindow.fire('message', readyEvent(s, { origin: 'null', source: {} })); };
+  assert.equal((await s.mount({ readyMessage: true, readyTimeoutMs: 1000 })).status, 'view-only');
+});
+
+test('回報載入好了：判定之後和卸載之後再收到：沒有作用，監聽已經拿掉', LIMIT, async (t) => {
+  const s = setup(t);
+  const done = s.mount({ readyMessage: true, readyWhen: () => false, readyTimeoutMs: 1000 });
+  s.pageWindow.fire('message', readyEvent(s));
+  const instance = await done;
+  assert.equal(messageListeners(s), 0, '判定之後監聽就拿掉');
+  s.pageWindow.fire('message', readyEvent(s));
+  assert.equal(instance.status, 'ready');
+  await instance.unmount();
+  s.pageWindow.fire('message', readyEvent(s));
+  assert.equal(messageListeners(s), 0);
+});
+
+test('回報載入好了：掛載、卸載三次之後監聽數量是 0', LIMIT, async (t) => {
+  for (let i = 0; i < 3; i += 1) {
+    const s = setup(t);
+    const done = s.mount({ readyMessage: true, readyWhen: () => false });
+    assert.equal(messageListeners(s), 1, '掛載中聽一個');
+    s.pageWindow.fire('message', readyEvent(s));
+    const instance = await done;
+    await instance.unmount();
+    assert.equal(messageListeners(s), 0);
+  }
+});
+
+test('回報載入好了：換層途中被取代（掛載被取消）：監聽拿掉', LIMIT, async (t) => {
+  const s = setup(t, { autoLoad: false });
+  const done = s.mount({ readyMessage: true, readyWhen: () => false });
+  assert.equal(messageListeners(s), 1);
+  s.abort.abort(new DOMException('superseded', 'AbortError'));
+  await assert.rejects(done);
+  assert.equal(messageListeners(s), 0);
+  assert.equal(s.frame.removed, true);
+});
+
+test('回報載入好了：建立頁框之後、開始等之前掛載就失敗：範圍關閉時監聽也拿掉', LIMIT, async (t) => {
+  const s = setup(t);
+  Object.defineProperty(s.frame, 'src', { set() { throw new Error('設定網址失敗'); } });
+  await assert.rejects(s.mount({ readyMessage: true }), /設定網址失敗/);
+  await s.scope.close(); // 換層流程在掛載失敗後會關掉這次的範圍
+  assert.equal(messageListeners(s), 0);
+});
+
+test('回報載入好了：頁框的視窗是空的、事件的來源視窗也是空的（來源 \'null\'、內容合格）：不算，等到逾時是只供檢視', LIMIT, async (t) => {
+  const s = setup(t);
+  s.state.noWindow = true; // 頁框還沒掛上或已經拿掉：contentWindow 是 null
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000 });
+  s.pageWindow.fire('message', readyEvent(s, { source: null, origin: 'null' }));
+  const instance = await done;
+  assert.equal(instance.status, 'view-only');
+  assert.ok(s.clock.t > 1000, `實際等了 ${s.clock.t}`);
+});
+
+test('回報載入好了：頁框的視窗是空的、事件沒有來源視窗（沒有這個欄位）：不算', LIMIT, async (t) => {
+  const s = setup(t);
+  s.state.noWindow = true;
+  const done = s.mount({ readyMessage: true, readyTimeoutMs: 1000 });
+  const event = readyEvent(s, { origin: 'null' });
+  delete event.source;
+  s.pageWindow.fire('message', event);
+  assert.equal((await done).status, 'view-only');
 });

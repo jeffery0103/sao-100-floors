@@ -367,3 +367,10 @@ test('destinationsOf：用假的登錄表算清單，鍵優先於 floor', () => 
   ]);
   assert.deepEqual(registry.destinationsOf({}), []);
 });
+
+test('第 80 層登錄了單層頁略過登入的參數，描述檔檢查原樣交出', () => {
+  assert.deepEqual(FLOORS[80].legacy_skip_login, { linkstart: '0' });
+  const r = checkFloorEntry(FLOORS[80], { available: ['input', 'frame', 'ui', 'save', 'settings', 'session', 'travel'] });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.legacySkipLogin, { linkstart: '0' });
+});

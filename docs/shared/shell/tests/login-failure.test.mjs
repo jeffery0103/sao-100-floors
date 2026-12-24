@@ -235,3 +235,17 @@ test('瀏覽器不支援 inert（設了沒效果）時不丟錯，錯誤畫面�
   });
   assert.equal(p.root.classList.contains(TOP), true);
 });
+
+// ---- 登入出錯畫面的單層網址帶樓層宣告的參數，其他地方的單層網址不帶 ----
+test('頁面入口：只有登入出錯畫面的單層網址套用樓層宣告的參數，其他的「開原本的單層網址」維持原樣', OPTS, () => {
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /legacyUrl:\s*legacyUrlSkippingLogin\(legacyUrlFor\(want\.floor\),\s*check\.legacySkipLogin\)/);
+  assert.equal(shell.match(/legacyUrlSkippingLogin\(/g)?.length, 1, '只有登入出錯畫面用');
+  // 選單、換層失敗、樓層還沒接入、描述檔壞掉：都是原本的單層網址
+  assert.match(shell, /legacyUrl:\s*current \? legacyUrlFor\(current\.floor\) : null/);
+  assert.match(shell, /location\.assign\(legacyUrlFor\(n\)\)/);
+  assert.match(shell, /location\.assign\(legacyUrlFor\(want\.floor\)\)/);
+  assert.match(shell, /legacyUrlFor, createScope/);
+  // 啟動兜底沒有單層網址這顆按鈕
+  assert.doesNotMatch(readFileSync(new URL('../boot-login.js', import.meta.url), 'utf8').split('export function showStartupFailure')[1], /單層/);
+});

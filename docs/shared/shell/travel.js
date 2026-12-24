@@ -4,10 +4,36 @@
 import { errorText } from './services/save.js';
 
 const BEFORE_UNMOUNT_MS = 500; // 舊場景收尾最多等這麼久
+// 寫安全點超過這麼久還沒回來，就告訴玩家（不中止：寫入已經開始，不能回頭）。建立控制器時可以用 commitSlowMs 換掉
+export const COMMIT_SLOW_MS = 10000;
+const COMMIT_SLOW_TEXT = '進度保存得比平常久。可以再等一下，或重新載入頁面';
+const LEAVING_TEXT = '正在重新載入…';
+const LEAVE_FAILED_TEXT = '重新載入沒有成功，請再試一次';
+const MENU_FAILED_TEXT = '選單現在開不了，請再試一次';
 // 樓層回傳的物件上，選用的幾項和它們該有的型別
 const OPTIONAL_MEMBERS = [['beforeUnmount', 'function'], ['focus', 'function'], ['debug', 'function'], ['kind', 'string']];
 
 // 讀樓層給的物件上的一個屬性，只讀這一次：屬性可以是 getter，每次讀到的可以不同，讀的時候也可以丟錯
+// typeof 的結果換成玩家和樓主看得懂的中文
+const TYPE_NAMES = { function: '函式', number: '數字', string: '字串', boolean: '布林值', symbol: '符號', bigint: '大整數', undefined: 'undefined' };
+const typeName = (value) => (value === null ? 'null' : TYPE_NAMES[typeof value] ?? typeof value);
+
+// 把網址的樓層和場景換成目的地，其他參數和 # 後面的部分照留。
+// 回傳 { href, same }：same 表示換過之後的網址和現在的完全一樣（這時直接重新整理就好）
+export function destinationUrl(currentHref, floor, scene) {
+  const url = new URL(currentHref);
+  url.searchParams.set('floor', String(floor));
+  url.searchParams.set('scene', String(scene));
+  return { href: url.href, same: url.href === new URL(currentHref).href };
+}
+
+// 「重新載入」怎麼做：現在的網址已經是目的地（或沒有目的地）就直接重新整理，不然用目的地的網址取代目前這一筆
+export function reloadPlan(currentHref, target) {
+  if (!target) return { kind: 'reload' };
+  const next = destinationUrl(currentHref, target.floor, target.scene);
+  return next.same ? { kind: 'reload' } : { kind: 'replace', href: next.href };
+}
+
 function readProp(object, name) {
   try { return { value: object[name] }; } catch (error) { return { failed: true, error }; }
 }
@@ -38,6 +64,10 @@ function argText(value) {
 export function createTravelController(deps) {
   const { host, ui, input, save, frame, settings, session, log, registry, legacyUrlFor, createScope, env } = deps;
   const { checkFloorEntry, availableServices } = deps; // 沒給檢查函式就不檢查
+  const commitSlowMs = deps.commitSlowMs ?? COMMIT_SLOW_MS;
+  // 計時器可以換掉（測試用假的）；預設的不拖住 Node 的程序結束
+  const setTimer = deps.setTimer ?? ((fn, ms) => { const id = setTimeout(fn, ms); id?.unref?.(); return id; });
+  const clearTimer = deps.clearTimer ?? ((id) => clearTimeout(id));
   const { FLOORS, resolveDestination } = registry;
 
   let lastUnmount = null;
@@ -48,12 +78,20 @@ export function createTravelController(deps) {
   let lastTravel = null;
   let lastTravelSeq = 0;
   let travelSeq = 0;
+  // 按了「重新載入」之後：{ floor, scene }（前往的目的地）。這一頁正在離開，不會回頭：
+  // 不再接受換層、排隊的請求失效、已經開始的寫入照常收尾但不交出操作權
+  let reloading = null;
+  // 按下的當下通知：排隊等寫入結果的請求不必等寫入回來，先到的那個就讓它以 false 結束
+  let signalLeaving = () => {};
+  const leavingSignal = new Promise((resolve) => { signalLeaving = resolve; });
   let runningSeq = 0;      // 還沒結束的最新一次換層，0 代表沒有
   let stopWaiting = null;  // 正在等舊場景收尾時，用來提早結束等待
   const warned = new Set(); // 記過的描述檔提醒，整個頁面同一層同一句只記一次
+  const slowWatches = new Set(); // 還在等寫安全點的監看，主程式關閉時一起清掉
 
   // 被取代的請求可能比較新的請求晚結束，不能蓋掉較新的結果
   function record(seq, result) {
+    if (reloading && result.status !== 'leaving') return; // 離開中，紀錄停在 leaving
     if (seq < lastTravelSeq) return;
     lastTravelSeq = seq;
     lastTravel = result;
@@ -128,10 +166,57 @@ export function createTravelController(deps) {
 
   // 顯示錯誤畫面。先收選單，再把操作收回來（放開滑鼠鎖定、收起觸控介面、擋住場景和嵌入舊頁的按鍵），
   // 不然錯誤畫面蓋著的時候，鍵盤和滑鼠還在操作後面的場景
-  function showError(text, actions) {
+  function showError(text, actions, { force = false } = {}) {
+    if (reloading && !force) return; // 正在重新載入的畫面不能被別的錯誤畫面蓋掉
     ui.closeMenu?.();
     input.setOwner('travel', 'error');
     ui.error(text, actions);
+  }
+
+  // 前往重新載入的目的地。環境丟錯時畫面改成「沒有成功」，「再試一次」還在；前往發出去了但頁面一直沒換，畫面也一直在
+  function goReload() {
+    let text = LEAVING_TEXT;
+    try { env.reload?.({ floor: reloading.floor, scene: reloading.scene }); } catch (err) {
+      log.warn('[shell] 重新載入沒有成功', err);
+      text = LEAVE_FAILED_TEXT;
+    }
+    try { showError(text, [['再試一次', goReload]], { force: true }); } catch (err) { log.warn('[shell] 顯示重新載入的畫面出錯', err); }
+  }
+
+  // 按下「重新載入」：先讓這一頁進入離開的狀態（之後不回頭），再前往。只有第一次按有用，之後靠「再試一次」
+  // 前往之前先把網址換成目的地：玩家之後用瀏覽器自己的重新整理（包括先按停止再重新整理），載入的也是目的地，
+  // 不會用舊場景進場、把剛存好的安全點蓋掉。網址換不成只記一筆警告，照常前往
+  function startLeaving(dest) {
+    if (reloading) return;
+    reloading = { floor: dest.floor, scene: dest.scene };
+    record(travelSeq, { to: `${dest.floor}/${dest.scene}`, status: 'leaving' });
+    try { env.setUrl(dest.floor, dest.scene); } catch (err) { log.warn('[shell] 更新網址出錯', err); }
+    signalLeaving();
+    goReload();
+  }
+
+  // 寫安全點開始後計時：超過 commitSlowMs 還沒回來，蓋上一句話和「重新載入」的按鈕。
+  // 回傳停止函式：寫入回來了（不管成功失敗）、或換層結束時呼叫，計時器清掉，出現過的那句話也收掉
+  function watchSlowCommit(attempt, dest, splashText) {
+    const watch = { timer: null, shown: false };
+    attempt.slow = watch;
+    slowWatches.add(watch);
+    watch.timer = setTimer(() => {
+      watch.timer = null;
+      watch.shown = true;
+      // 提示收掉之後（寫入回來了）舊的按鈕不能再讓這一頁離開
+      const press = () => { if (watch.shown && attempt.slow === watch) startLeaving(dest); };
+      try { showError(COMMIT_SLOW_TEXT, [['重新載入', press]]); } catch (err) { log.warn('[shell] 顯示寫入太久的提示出錯', err); }
+    }, commitSlowMs);
+    return () => {
+      if (watch.timer !== null) { clearTimer(watch.timer); watch.timer = null; }
+      slowWatches.delete(watch);
+      if (!watch.shown) return;
+      watch.shown = false;
+      attempt.slow = null;
+      if (reloading) return; // 正在重新載入：畫面留著
+      try { ui.clearError(); ui.splash(splashText); } catch (err) { log.warn('[shell] 收掉寫入太久的提示出錯', err); }
+    };
   }
 
   // 描述檔檢查沒過：場景和網址都不動，只蓋上錯誤畫面
@@ -157,6 +242,12 @@ export function createTravelController(deps) {
         attempt.settle?.(); // 在等這次結果的請求可以往下走了
       }
       if (seq !== travelSeq) { done('superseded'); return false; } // 被更新的請求取代，不顯示錯誤
+      if (reloading) {
+        // 正在重新載入：清理照做（上面已經做了），但不回退、不交出操作權、不換掉畫面
+        try { log.error(`[shell] ${failure === 'commit-failed' ? '提交' : '掛載'} ${dest.floor}F/${dest.scene} 失敗（這一頁正在重新載入）`, error); } catch { /* 記錄壞了也不能卡住 */ }
+        done(failure, { reason: errorText(error) });
+        return false;
+      }
       // 記錄函式自己出錯（例如把轉不成字串的錯誤接成文字）不能擋住後面的回退和錯誤畫面
       try { log.error(`[shell] ${failure === 'commit-failed' ? '提交' : '掛載'} ${dest.floor}F/${dest.scene} 失敗`, error); } catch { /* 記錄壞了也不能卡住 */ }
       const reason = errorText(error);
@@ -197,6 +288,11 @@ export function createTravelController(deps) {
   // 寫安全點是不能回頭的點：場景一開始寫，就一定要正式進場；這時來了新請求，新請求等它的結果，不拆它
   // 回傳值只代表這次要求的目的地有沒有進得去；回到上一個場景不算成功
   async function travel(floorN, sceneId, { fallback = true, report = true, origin = null } = {}) {
+    // 這一頁正在離開：不排隊、不掛載、不寫入
+    if (reloading) {
+      if (report) record(travelSeq, { to: `${argText(floorN)}/${sceneId == null ? '' : argText(sceneId)}`, status: 'leaving' });
+      return false;
+    }
     const dest = resolveDestination(floorN, sceneId);
     if (!dest) {
       // 沒登錄只提示：不佔序號，進行中的換層照常完成
@@ -244,13 +340,15 @@ export function createTravelController(deps) {
     async function enter() {
       input.setOwner('travel');
       ui.closeMenu?.(); // 選單開著時換層，不能蓋在新場景上
-      ui.clearError();
+      // 前一個請求正在寫安全點、而且「寫太久」的提示在畫面上：留著它，等那邊寫完自己收
+      if (!(pending?.committing && pending.slow?.shown)) ui.clearError();
       if (pending) {
         const target = pending;
         if (target.committing) {
           // 它已經開始寫安全點：一定要讓它正式進場，這裡等它的結果，不拆它
-          await target.settled;
+          await Promise.race([target.settled, leavingSignal]);
           if (seq !== travelSeq) return done('superseded');
+          if (reloading) return done('leaving'); // 等的時候按了「重新載入」：排隊的請求失效
         } else {
           // 還沒提交的請求：馬上中止並拆掉。不等它的掛載回傳，模組不理 signal 也不會卡住這裡
           dismantle(target, 'superseded');
@@ -301,7 +399,7 @@ export function createTravelController(deps) {
       // 到的時候這一次掛載已經失效（掛載失敗、被取代、已卸載）就不換，免得把回到上一個場景的玩家又送走
       const travelApi = {
         request: (f, s) => {
-          if (!live() || !resolveDestination(f, s)) return false;
+          if (!live() || reloading || !resolveDestination(f, s)) return false; // 離開期間不受理，也不排計時器
           setTimeout(() => {
             if (!live()) { warnOnce('travel.request', 'travel.request 排好的換層到的時候這一次掛載已經失效，已忽略'); return; }
             travel(f, s);
@@ -378,6 +476,7 @@ export function createTravelController(deps) {
       try {
         const mod = await sceneDef.load();
         abort.signal.throwIfAborted();
+        if (typeof mod?.mount !== 'function') throw new Error('這個場景的模組沒有 mount 函式');
         let instance;
         try { instance = await mod.mount(slot, services, context); } finally { mounting = false; }
         // 接手：只在這一刻讀樓層回傳的物件，每個屬性只讀一次，讀成主程式自己的一份普通物件。
@@ -386,14 +485,14 @@ export function createTravelController(deps) {
         let problem = null;
         if (typeof instance === 'function') {
           // 回傳函式仍然算掛載失敗；但它身上可能有 unmount，場景掛的東西要拿得掉：讀一次，讀到函式就記下來
-          problem = 'mount 要回傳有 unmount() 的物件，但這次回傳的是 function';
+          problem = `mount 要回傳有 unmount() 的物件，但這次回傳的是${typeName(instance)}`;
           const got = readProp(instance, 'unmount');
           if (!got.failed && typeof got.value === 'function') {
             mine.unmount = callOnce(got.value, instance, (err) => log.warn('[shell] 卸載出錯', err));
             attempt.instance = mine;
           }
         } else if (typeof instance !== 'object' || instance === null) {
-          problem = `mount 要回傳有 unmount() 的物件，但這次回傳的是 ${instance === null ? 'null' : typeof instance}`;
+          problem = `mount 要回傳有 unmount() 的物件，但這次回傳的是${typeName(instance)}`;
         } else {
           // 先讀 unmount，讀到就馬上記下來：之後不管哪一步失敗，都卸載得到它
           const got = readProp(instance, 'unmount');
@@ -443,7 +542,9 @@ export function createTravelController(deps) {
         const viewOnly = state.value === 'view-only';
         if (!viewOnly) {
           attempt.committing = true; // 從這裡開始不能回頭：新的請求等這次的結果，不拆它
-          const committed = await save.commitTravel(dest.floor, dest.scene, sceneDef.safe_point);
+          const stopWatching = watchSlowCommit(attempt, dest, `前往 ${dest.floor}F ${sceneDef.title}…`);
+          let committed;
+          try { committed = await save.commitTravel(dest.floor, dest.scene, sceneDef.safe_point); } finally { stopWatching(); }
           if (!committed.ok) {
             if (seq !== travelSeq) throw new DOMException('superseded', 'AbortError'); // 沒寫進去，不算進過場
             failure = 'commit-failed';
@@ -462,7 +563,8 @@ export function createTravelController(deps) {
         const ms = env.now() - t0;
         log.timings.push({ to, ms: Math.round(ms) });
         log.info(`[shell] 進入 ${dest.floor}F/${dest.scene}（${ms.toFixed(0)} ms）`);
-        if (!handOver) {
+        // 正在重新載入：場景照常記成目前場景，但操作權、焦點和畫面都不動
+        if (!handOver && !reloading) {
           try { ui.hideSplash(); } catch (err) { log.warn('[shell] 收起過場畫面出錯', err); }
           try { input.setOwner('scene', 'enter'); } catch (err) { log.warn('[shell] 交出操作出錯', err); }
           // 到這裡已經進場；交出焦點出錯只記下來，不拆場景
@@ -487,6 +589,11 @@ export function createTravelController(deps) {
     get lastGood() { return lastGood; },
     get lastTravel() { return lastTravel; },
     get lastUnmount() { return lastUnmount; },
+    // 主程式關閉時呼叫：還沒觸發的計時器清掉
+    dispose() {
+      for (const watch of slowWatches) { if (watch.timer !== null) { clearTimer(watch.timer); watch.timer = null; } }
+      slowWatches.clear();
+    },
   };
 }
 
@@ -506,11 +613,16 @@ export function createShellEntries({ controller, input, ui, buildMenuState, log 
     const giveFocusBack = () => {
       try { focusScene(); } catch (inner) { log.warn('[shell] 交出焦點出錯', inner); }
     };
+    // 玩家按了選單卻什麼都沒發生，要讓他知道可以再試；提示自己出錯也不能讓 openMenu 丟錯
+    const tell = () => {
+      try { ui.toast(MENU_FAILED_TEXT); } catch (inner) { log.warn('[shell] 顯示選單開不了的提示出錯', inner); }
+    };
     try {
       state = buildMenuState();
     } catch (err) {
       log.error('[shell] 組選單的內容出錯，選單沒有開', err);
       giveFocusBack(); // 操作權還沒交出去，不用動
+      tell();
       return;
     }
     try {
@@ -521,6 +633,7 @@ export function createShellEntries({ controller, input, ui, buildMenuState, log 
       try { ui.closeMenu?.(); } catch { /* 選單沒開成，關不掉也不影響交還 */ }
       try { input.setOwner('scene', 'menu-failed'); } catch (inner) { log.error('[shell] 交還操作權出錯', inner); }
       giveFocusBack();
+      tell();
     }
   }
 

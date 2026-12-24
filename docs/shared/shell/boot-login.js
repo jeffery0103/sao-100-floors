@@ -32,6 +32,20 @@ const go = (openUrl, url) => () => { try { openUrl?.(url); } catch { /* 前往�
 // 「重試」：有給 reload 就重新載入這一頁（網址帶 # 時，前往同一個網址不會重新載入）；沒給才前往 retryUrl
 const retry = (reload, openUrl, url) => (typeof reload === 'function' ? () => { try { reload(); } catch { /* 同上 */ } } : go(openUrl, url));
 
+// 登入出錯畫面的「開原本的單層網址」：原本的單層頁自己也會跑登入，可能又卡在同一個錯。
+// 樓層在描述檔的 legacy_skip_login 宣告「我的單層頁帶這些參數就不登入」，宣告了才加；沒宣告（或不是物件）網址原樣回傳。
+// 用 URL 組：原網址的其他參數保留、同名參數換成宣告的值、# 後面保留。網址不是完整網址時原樣回傳
+export function legacyUrlSkippingLogin(url, params) {
+  if (params === null || typeof params !== 'object' || Array.isArray(params)) return url;
+  const pairs = Object.entries(params).filter(([k, v]) => typeof k === 'string' && k && typeof v === 'string' && v);
+  if (!pairs.length) return url;
+  try {
+    const next = new URL(url);
+    for (const [k, v] of pairs) next.searchParams.set(k, v);
+    return next.href;
+  } catch { return url; }
+}
+
 // 登入模組出錯：記錄、記一筆被拒絕、顯示有出口的錯誤畫面。自己出錯不往外丟
 export function showLoginFailure({ ui, log, noteRejected, openUrl, reload, where, retryUrl, legacyUrl, towerUrl, err }) {
   const text = describe(err);

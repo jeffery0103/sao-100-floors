@@ -8,6 +8,7 @@
 const READY_TIMEOUT_MS = 90_000;
 const POLL_MS = 150;
 const MENU_MESSAGE_SOURCE = 'aincrad-shell';
+const FRAME_MESSAGE_SOURCE = 'aincrad-shell-frame'; // 子頁送給主程式的訊息
 
 const realClock = {
   now: () => performance.now(),
@@ -22,6 +23,18 @@ const realClock = {
 //   三個回呼丟錯都當成「這一次沒有結果」繼續等，同一次掛載各記一筆警告，不重複記。
 // readyTimeoutMs：從掛上框架起算。超過仍未就緒就回傳 status 'view-only'：
 //   畫面讓玩家看得到，但不算確認就緒。
+// readyMessage：可選，true 表示這一頁會自己回報載入好了（草案）。子頁送
+//   { source: 'aincrad-shell-frame', v: 1, type: 'ready' } 給上層視窗；主程式讀得到這一頁（同來源）時就當成就緒，不必讀它的畫面狀態；讀不到時只供檢視。
+//   從建立頁框起聽，到判定出結果或卸載為止。和 readyWhen 是「任一個成立就算」；failedWhen 成立仍然算失敗，優先。
+//   讀不到子頁時，不再馬上當成只供檢視，改成等訊息：收到回報就以只供檢視進場（不必等到 readyTimeoutMs），
+//   沒收到就等到 readyTimeoutMs 才是。沒寫的場景行為完全不變。
+//   能讓這一頁算就緒的回報要同時：event.source 是這個頁框的視窗（不能是空的）；event.origin 完全等於頁框網址的來源；
+//   內容是物件，source、v、type 三個欄位完全符合；而且回報當下主程式讀得到頁框裡的文件（同來源），
+//   採用前核對還是同一份。讀不到文件（不同來源）或來源是字串 'null'（頁框被隔離）時，視窗對、內容合格的回報
+//   只代表它載入了，驗不出是哪一份文件，所以不算就緒，也不用再等：馬上確定只供檢視（進場、不記錄進度）。
+//   頁框網址本身的來源是不透明的（算出來是 'null'）時一樣。其他來源、其他視窗、內容不合格的安靜忽略。
+//   回報只屬於這一次掛載：判定之後、卸載之後、被取代之後都作廢，不會留到下一次。
+//   failedWhen 這一輪丟錯：這一輪不下結論，已經到的回報先留著，下一輪再問；確認沒有失敗才採用。
 // clock：給測試換成假時鐘。
 //
 // url 要是完整網址（http:、https: 或 file: 開頭；file: 是為了用 import.meta.url 產生網址的本機環境）。
@@ -59,9 +72,9 @@ const realClock = {
 // 逾時之後「只供檢視」的行為不變：玩家可以操作，只是主程式這一次不記錄進度。
 export function createLegacyFrameModule({
   url, params = {}, forward = [], title = '', readyWhen = null, failedWhen = null, progress = null,
-  readyTimeoutMs = READY_TIMEOUT_MS, clock = realClock,
+  readyMessage = false, readyTimeoutMs = READY_TIMEOUT_MS, clock = realClock,
 }) {
-  async function waitUntilReady(frame, services, context, isolation, messages) {
+  async function waitUntilReady(frame, services, context, isolation, messages, readyMsg) {
     const { signal, scope, log } = context;
     const start = clock.now();
     let loaded = false;
@@ -115,6 +128,7 @@ export function createLegacyFrameModule({
       wake();
     };
     const onAbort = () => wake();
+    if (readyMsg) readyMsg.onArrive = () => wake();
     frame.addEventListener('load', onLoad);
     signal.addEventListener('abort', onAbort, { once: true });
     scope.defer(() => { frame.removeEventListener('load', onLoad); signal.removeEventListener('abort', onAbort); });
@@ -136,18 +150,29 @@ export function createLegacyFrameModule({
         if (loaded) {
           if (!win) {
             attach();
-            if (!win) return 'view-only'; // 讀不到子頁，無從確認就緒
+            if (!win) {
+              if (!readyMsg) return 'view-only'; // 讀不到子頁，無從確認就緒
+              readyMsg.refresh(); // 回報屬於別份文件就作廢
+              if (readyMsg.arrived) return 'ready'; // 保險：能就緒的回報一定是讀得到文件時記下的，讀不到時上一行已經作廢
+              if (readyMsg.opaque) return 'view-only'; // 驗不出是哪一份文件：不能讓存檔前進，也不用再等
+            }
           }
-          // 判斷函式自己丟錯時當成還沒就緒，下一輪再問；failedWhen 丟錯時這一輪不問 readyWhen
-          let failure = null;
-          let ready = false;
-          let judged = true;
-          try { failure = failedWhen?.(win); } catch (err) { warnOnce('failedWhen', err); judged = false; }
-          if (judged && !failure) {
-            try { ready = readyWhen ? !!readyWhen(win) : true; } catch (err) { warnOnce('readyWhen', err); }
+          if (win) {
+            // 判斷函式自己丟錯時當成還沒就緒，下一輪再問；failedWhen 丟錯時這一輪不問 readyWhen
+            let failure = null;
+            let ready = false;
+            let judged = true;
+            try { failure = failedWhen?.(win); } catch (err) { warnOnce('failedWhen', err); judged = false; }
+            if (judged && !failure) {
+              try { ready = readyWhen ? !!readyWhen(win) : true; } catch (err) { warnOnce('readyWhen', err); }
+            }
+            if (failure) throw new Error(typeof failure === 'string' ? `子頁載入失敗：${failure}` : '子頁載入失敗');
+            // judged 為假（failedWhen 這一輪丟錯）時這一輪不下結論，回報先留著，下一輪再問
+            // 留著的回報只屬於送出它的那份文件：子頁重新整理之後作廢，等新文件自己的判定
+            readyMsg?.refresh();
+            if (judged && (ready || readyMsg?.arrived)) return 'ready';
+            if (judged && readyMsg?.opaque) return 'view-only';
           }
-          if (failure) throw new Error(typeof failure === 'string' ? `子頁載入失敗：${failure}` : '子頁載入失敗');
-          if (ready) return 'ready';
         }
         if (clock.now() - start > readyTimeoutMs) {
           log.warn(`[shell] ${title} 等就緒逾時，只供檢視`);
@@ -162,6 +187,7 @@ export function createLegacyFrameModule({
       }
     } finally {
       settled = true;
+      readyMsg?.stop(); // 判定出結果（或失敗、被取消）之後不再聽
     }
   }
 
@@ -185,13 +211,15 @@ export function createLegacyFrameModule({
       const isolation = isolateFrame(frame);
       scope.defer(isolation.lift); // 先登記、後清理：頁框先移除，再還原屬性
       const messages = createShellMessenger({ frame, services, scope, log: context.log, title });
+      // 有開才聽，而且從建立頁框就開始聽：子頁可能很早就送
+      const readyMsg = readyMessage === true ? listenForReady({ frame, origin: src.origin, scope }) : null;
       installFocusGuard({ frame, services, isolation, scope });
       frame.src = src.href;
       scope.defer(() => releaseFrame(frame));
       host.appendChild(frame);
 
       try {
-        const status = await waitUntilReady(frame, services, context, isolation, messages);
+        const status = await waitUntilReady(frame, services, context, isolation, messages, readyMsg);
         isolation.lift(); // 就緒或只供檢視確定了，之後玩家可以操作
         messages.start(); // 選單在就緒之前打不開（操作權在換層），所以到這時才訂閱、才通知
         return {
@@ -225,6 +253,71 @@ function resolveFrameUrl(url) {
     throw new Error(`url 指到主程式頁面自己（${src.pathname}），不能把主程式放進自己的頁框`);
   }
   return src;
+}
+
+// 聽子頁回報「載入好了」。來源視窗要是這個頁框、內容的 source、v、type 三項完全符合，再看來源網址：
+// 完全等於頁框網址的來源，而且當下讀得到頁框裡的文件 → arrived（可以算就緒），讀不到 → opaque；字串 'null'（隔離的文件，驗不出是哪一份）→ opaque
+// （不算就緒，只讓這一頁確定只供檢視）；其他來源一律安靜忽略（別的程式也會用 message 事件）。
+// 讀事件和內容的屬性都包在 try 裡，不能因為奇怪的物件丟錯。
+// 回傳 { arrived, opaque, onArrive, refresh, stop }：stop 可以重複呼叫；卸載時（scope 關閉）也會自己停。
+// 只有讀得到頁框裡文件（同來源）時，回報才能讓這一頁就緒：記下當時的文件，refresh() 在採用之前核對，
+// 不是同一份就作廢，繼續等新文件自己的回報。讀不到文件（不同來源、被隔離）時主程式沒辦法認出回報是哪一份文件
+// 送的，所以一律 opaque：不算就緒，也不再等，確定只供檢視。
+function listenForReady({ frame, origin, scope }) {
+  const target = globalThis.window;
+  const watch = { arrived: false, opaque: false, onArrive: () => {}, refresh() {}, stop() {} };
+  if (typeof target?.addEventListener !== 'function') return watch;
+  const accept = (event) => {
+    try {
+      // 兩邊都是 null（頁框還沒掛上或已拿掉、來源視窗已關掉）不能算相等
+      const sender = frame.contentWindow;
+      if (!sender || event.source !== sender) return null;
+      const from = event.origin;
+      // 'null' 先判：頁框網址本身的來源是不透明的（算出來也是 'null'）時，也只能是 opaque，不能當成「完全相等」
+      const kind = from === 'null' ? 'opaque' : (from === origin ? 'exact' : null);
+      if (!kind) return null;
+      const data = event.data;
+      if (typeof data !== 'object' || data === null) return null;
+      return data.source === FRAME_MESSAGE_SOURCE && data.v === 1 && data.type === 'ready' ? kind : null;
+    } catch {
+      return null;
+    }
+  };
+  // 目前頁框裡的文件；讀不到（跨來源、還沒掛上）回傳 null
+  const currentDocument = () => {
+    try { return frame.contentWindow.document ?? null; } catch { return null; }
+  };
+  let stamp = null; // { doc }：能就緒的回報是哪一份文件送的（只有讀得到文件時才記）
+  // 能就緒的回報不是記下的那份文件送的就作廢（子頁重新整理、被導到別的來源）。
+  // 驗不出文件的回報（opaque）已經確定只供檢視，沒有歸屬可以核對
+  watch.refresh = () => {
+    if (!stamp || !watch.arrived) return;
+    if (currentDocument() === stamp.doc) return;
+    watch.arrived = false;
+    stamp = null;
+  };
+  const handler = (event) => {
+    watch.refresh();
+    if (watch.arrived) return;
+    let kind = accept(event);
+    if (!kind) return;
+    // 來源完全相符，但當下讀不到頁框裡的文件（不同來源）：驗不出是哪一份送的，
+    // 和 'null' 來源走同一條路，確定只供檢視，不推進進度
+    const doc = kind === 'exact' ? currentDocument() : null;
+    if (kind === 'exact' && !doc) kind = 'opaque';
+    if (kind === 'exact') { stamp = { doc }; watch.arrived = true; }
+    else watch.opaque = true;
+    try { watch.onArrive(); } catch { /* 喚醒失敗不影響結果 */ }
+  };
+  let on = true;
+  target.addEventListener('message', handler);
+  watch.stop = () => {
+    if (!on) return;
+    on = false;
+    target.removeEventListener?.('message', handler);
+  };
+  scope.defer(() => watch.stop());
+  return watch;
 }
 
 // 主程式對子頁的通知：選單開關（type: 'menu'）和操作權（type: 'input'）。

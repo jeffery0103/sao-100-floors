@@ -12,10 +12,10 @@ import { createSaveService } from './services/save.js';
 import { createShellUi } from './ui.js';
 import { MENU_TO_SETTING, VOLATILE_NOTE, exportMessage, createVolatileWatch, guardedSave } from './menu.js';
 import { createSessionStore } from './services/session.js';
-import { createTravelController, createShellEntries } from './travel.js';
+import { createTravelController, createShellEntries, destinationUrl, reloadPlan } from './travel.js';
 import { checkFloorEntry } from './descriptor.js';
 import { createLoginHandoff, closeSystemMenu } from './focus-handoff.js';
-import { runLoginStep, showLoginFailure, showStartupFailure } from './boot-login.js';
+import { runLoginStep, showLoginFailure, showStartupFailure, legacyUrlSkippingLogin } from './boot-login.js';
 
 const log = {
   info: (...a) => console.info(...a),
@@ -69,10 +69,7 @@ const controller = createTravelController({
   availableServices: AVAILABLE_SERVICES,
   env: {
     setUrl(floor, scene) {
-      const url = new URL(location.href);
-      url.searchParams.set('floor', floor);
-      url.searchParams.set('scene', scene);
-      history.replaceState(null, '', url);
+      history.replaceState(null, '', destinationUrl(location.href, floor, scene).href);
     },
     setTitle(text) { document.title = text; },
     createSlot() {
@@ -81,11 +78,21 @@ const controller = createTravelController({
       return slot;
     },
     openUrl(url) { location.assign(url); },
+    // 寫安全點太久時的「重新載入」：前往這次換層的目的地。按下的時候網址已經先換成目的地（setUrl），
+    // 所以通常是直接重新整理；網址還不是目的地時用取代
+    reload(target) {
+      const plan = reloadPlan(location.href, target);
+      // 用 replace：舊場景的網址不留在瀏覽紀錄裡，按「上一頁」才不會又用舊場景進場
+      if (plan.kind === 'replace') location.replace(plan.href);
+      else location.reload();
+    },
     now: () => performance.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   },
 });
 const { travel } = controller;
+// 頁面關掉或離開時，換層裡還沒觸發的計時器一起清掉
+addEventListener('pagehide', () => controller.dispose());
 
 // 描述檔檢查整理好的「每個場景照做哪幾個設定」；查不到（沒進場、描述檔有問題）就是沒有照做
 function currentUsesSettings(current) {
@@ -252,7 +259,7 @@ async function boot() {
       // 登入模組出錯：說明、留出口，不往下掛場景
       onFailure: (err) => showLoginFailure({
         ui, log, noteRejected: (...a) => controller.noteRejected(...a), openUrl: (url) => location.assign(url), reload: () => location.reload(),
-        where: `${want.floor}/${want.scene}`, retryUrl: location.href, legacyUrl: legacyUrlFor(want.floor), towerUrl: TOWER_URL, err,
+        where: `${want.floor}/${want.scene}`, retryUrl: location.href, legacyUrl: legacyUrlSkippingLogin(legacyUrlFor(want.floor), check.legacySkipLogin), towerUrl: TOWER_URL, err,
       }),
     });
     if (!login.ok) return;

@@ -15,7 +15,19 @@
 //     輸入框包在開放式 Shadow DOM 裡也認得（往下找真正的焦點元素、再看事件路徑的第一個元素）；
 //     封閉式從外面看不到裡面，那種元件要在自己處理 Esc 時呼叫 preventDefault()，主程式就不開選單。
 //   焦點在場景容器外面（頁面本身、主程式的 ☰ 鈕）：共用輸入不會處理，由主程式直接攔下來開系統選單。
-// 嵌入的舊頁沒有 dispatch：menu-once 下主程式在子頁上攔 Esc 開選單，rfc0004 下讓舊頁自己處理。
+//   場景容器裡有開著的原生模態對話框（dialog.showModal()）：這一下 Esc 主程式完全不插手，留給瀏覽器關它。
+// 沒有綁畫布的場景（整個場景是表單）和嵌入的舊頁沒有 dispatch：menu-once 下主程式攔 Esc 開選單，
+//   但輸入法組字中、帶 Ctrl／Alt／Meta、焦點在可以打字的元素上時一樣不插手；rfc0004 下讓場景或舊頁自己處理。
+//
+// 樓層交給 bindCanvas 的四個函式（dispatch、reset、present、getInteractTarget）丟錯時，只影響那一下：
+// 主程式記一次錯誤（同樣的錯短時間內不重複記），之後照常。dispatch 在 ui.back 上丟錯，當成樓層沒接手，Esc 照樣開得了選單。
+// dispatch 回傳 accepted、rejected、unsupported 以外的值（例如忘了 return）：鍵鼠這條路當成 rejected 並記一次錯，
+// 不然共用輸入會把整個桌面輸入拆掉。四個函式都只在 bindCanvas 被呼叫的那一刻讀一次，之後用讀到的那一份。
+// dispatch 丟錯或回傳不認得的值時，除了上面的處理，主程式還會請樓層 reset 一次（原因 'dispatch-error'），清掉按住的狀態：
+// 共用輸入看到「開始」沒被受理就不會送「停止」，樓層先記成按住才出錯的話，角色會一直走。reset 自己丟錯一樣只記一次錯。
+// 錯誤訊息寫出樓層、動作 id 和階段；回傳 Promise（dispatch 寫成 async）時另外說明要同步回傳。
+// 回傳值只用「是不是那三個字串」和「讀一次 then」來判斷，讀 then 也包在保護裡（丟錯就當成一般不合格的值）。
+// dispatch 寫成 async 時，之後被拒絕的 Promise 由主程式接上處理、照樣記一次錯，不會變成未處理的拒絕。
 
 import { mountDesktop } from '../../desktop-input/desktop.mjs';
 import { createSettings } from '../../desktop-input/settings.mjs';
@@ -51,6 +63,27 @@ function typingTarget(doc, e) {
   try { return isEditable(typeof e.composedPath === 'function' ? e.composedPath()[0] : null); } catch { return false; }
 }
 
+// 輸入法組字中（Esc 是取消組字），或同時按著 Ctrl／Alt／Meta（系統組合鍵）：不管焦點在哪裡主程式都不插手
+const composingOrChord = (e) => e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey;
+
+// 同樣的錯誤訊息，這麼久之內只記一次：輸入事件和每一幀的呼叫都可能連續丟同一個錯，不能洗滿 console
+// 共用桌面輸入認得的 dispatch 回傳值（照它的程式）。回傳別的，它會把整個桌面輸入拆掉
+const DISPATCH_OUTCOMES = new Set(['accepted', 'rejected', 'unsupported']);
+const REPORT_WINDOW_MS = 5000;
+const REPORT_KEYS_MAX = 50;
+const MESSAGE_KEY_MAX = 200;
+function messageOf(err) {
+  try { return String(err instanceof Error ? err.message : err).slice(0, MESSAGE_KEY_MAX); } catch { return '（讀不出錯誤訊息）'; }
+}
+
+// 把樓層回傳的怪值寫成看得懂的字
+function describeValue(v) {
+  if (v === null) return 'null';
+  if (typeof v === 'string') return `字串 "${v.slice(0, 40)}"`;
+  if (typeof v === 'object' || typeof v === 'function') return typeof v;
+  try { return String(v); } catch { return typeof v; }
+}
+
 // sceneHost：主程式交給場景的容器元素。沒傳就當作沒有容器，焦點不在畫布上的 Esc 一律由主程式處理
 export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', touch, minimap, sceneHost }) {
   let owner = 'boot';            // 'boot' | 'scene' | 'menu' | 'travel'
@@ -74,6 +107,23 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
   const note = (event, detail, source) => {
     escEvents.push({ t: Math.round(performance.now() * 10) / 10, event, detail, source });
     if (escEvents.length > ESC_LOG_MAX) escEvents.shift();
+  };
+
+  // 樓層函式丟的錯：同樣的訊息短時間內只記一次。訊息五花八門時登記表有上限，滿了就清掉重來
+  const lastReported = new Map();
+  const reportOnce = (text, err, level = 'error') => {
+    const key = `${level}:${text}:${messageOf(err)}`;
+    const now = performance.now();
+    const last = lastReported.get(key);
+    if (last !== undefined && now - last < REPORT_WINDOW_MS) return;
+    if (lastReported.size >= REPORT_KEYS_MAX) lastReported.clear();
+    lastReported.set(key, now);
+    log[level](`[shell] ${text}`, err);
+  };
+  // 包住樓層交來的函式：丟錯就記下來、回 fallback。共用輸入模組看到函式丟錯會把整個桌面輸入拆掉，
+  // 所以錯誤一定要在這裡擋住，不能讓它傳進去
+  const guardFloorFn = (what, fn, fallback) => (...args) => {
+    try { return fn(...args); } catch (err) { reportOnce(`樓層的${what}出錯，只影響這一下，之後照常`, err); return fallback; }
   };
 
   const clearAll = (reason) => { for (const r of resets) { try { r(reason); } catch (e) { log.warn('[shell] 輸入清理失敗', e); } } };
@@ -100,6 +150,17 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
     const page = canvas.ownerDocument;
     return !page.hidden && page.hasFocus() && page.activeElement === canvas;
   });
+
+  // 場景容器裡有沒有開著的原生模態對話框（dialog.showModal()）。這時 Esc 是瀏覽器用來關它的，
+  // 主程式不能插手。matches(':modal') 舊瀏覽器不認得會丟錯，當成沒有
+  const modalDialogOpen = () => {
+    try {
+      for (const d of sceneHost?.querySelectorAll?.('dialog') ?? []) {
+        if (d.matches(':modal')) return true;
+      }
+    } catch { /* 容器查詢出錯，或環境不認得 :modal（matches 丟錯）：當成沒有 */ }
+    return false;
+  };
 
   // 焦點在場景容器裡、但不是畫布（樓層自己的輸入框、按鈕、面板）
   const focusInSceneHost = (doc) => !!sceneHost && !!doc.activeElement && sceneHost.contains(doc.activeElement) && !canvasHasFocus();
@@ -164,11 +225,11 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
       }
       if (e.code !== 'Escape' || e.repeat) return;
       if (watch.locked || doc.pointerLockElement) return; // 失鎖事件會處理，同一次只處理一次
+      if (modalDialogOpen()) return; // 樓層開著原生的模態對話框：Esc 留給瀏覽器關它，不攔、不開選單
       if (source === 'top' && bound.size) {
         // 主頁上掛著原生樓層模組。這幾種情況主程式都不插手、不攔：
         if (touchInput.layoutEditing) return; // 調整觸控按鍵位置時 Esc 是給編輯畫面的
-        if (e.isComposing || e.keyCode === 229) return; // 輸入法組字中，Esc 是取消組字
-        if (e.ctrlKey || e.altKey || e.metaKey) return; // 系統組合鍵
+        if (composingOrChord(e)) return; // 輸入法組字中、系統組合鍵
         // 共用輸入只在畫布有焦點、而且這一下沒被別人擋下時才處理（看的是 activeElement，不是按鍵的目標）
         if (!e.defaultPrevented && canvasHasFocus()) return;
         // 焦點在場景容器裡的其他元素：讓它和樓層先收到，冒泡回來再決定（見下面的冒泡監聽）
@@ -179,8 +240,12 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
         openMenuOnce('esc', source);
         return;
       }
-      // 調整觸控按鍵位置時 Esc 是給編輯畫面的，不攔
-      if (mode === 'menu-once' && !touchInput.layoutEditing) { e.stopImmediatePropagation(); e.preventDefault(); openMenuOnce('esc', source); }
+      // 沒有綁畫布的場景和嵌入的舊頁：只有 menu-once 規則由主程式攔 Esc。
+      // 調整觸控按鍵位置時 Esc 是給編輯畫面的、輸入法組字中和系統組合鍵不是主程式的、
+      // 焦點在可以打字的元素上時 Esc 是「取消輸入」，這些都和上面一樣不攔
+      if (mode !== 'menu-once' || touchInput.layoutEditing) return;
+      if (composingOrChord(e) || typingTarget(doc, e)) return;
+      e.stopImmediatePropagation(); e.preventDefault(); openMenuOnce('esc', source);
     }, opt);
     // 冒泡階段：樓層的元素和樓層自己先處理過了。這一下沒被 preventDefault、焦點本來也不在可編輯的元素上，
     // 才由主程式開系統選單（元素若 stopPropagation，這裡根本收不到，也就不開）
@@ -268,7 +333,90 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
       return () => { frameBlurs.delete(blurFrame); if (sub) activeSubs.delete(sub); release(); };
     },
     // 原生樓層模組：用共用桌面輸入模組派送 RFC-0004 動作識別碼
-    bindCanvas(canvas, { dispatch, reset, present = () => {}, floor, getInteractTarget } = {}) {
+    bindCanvas(canvas, floorHooks) {
+      // 樓層交來的物件，屬性可能每次讀都不一樣：在這一刻各讀一次（包在 try 裡），之後只用讀到的這一份
+      const readHook = (name) => {
+        try { return floorHooks?.[name]; } catch (err) { reportOnce(`樓層的 ${name} 讀取時丟錯，當成沒給`, err, 'warn'); return undefined; }
+      };
+      const floor = readHook('floor');
+      const given = { dispatch: readHook('dispatch'), reset: readHook('reset'), present: readHook('present'), getInteractTarget: readHook('getInteractTarget') };
+      // 沒給（undefined）不算錯；給了卻不是函式，記一次警告，當成沒給
+      const hook = (name) => {
+        const fn = given[name];
+        if (typeof fn === 'function') return fn;
+        if (fn !== undefined) reportOnce(`樓層給的 ${name} 不是函式（讀到的是${describeValue(fn)}），當成沒給`, new TypeError(`${name} 不是函式`), 'warn');
+        return null;
+      };
+      // 樓層給的四個函式一律包起來：丟錯只影響那一下（見檔案開頭的說明）。
+      const resetFn = hook('reset');
+      const presentFn = hook('present');
+      const targetFn = hook('getInteractTarget');
+      const reset = guardFloorFn('輸入清理（reset）', (why) => resetFn?.(why));
+      const present = guardFloorFn('畫面更新（present）', (state) => presentFn?.(state));
+      // 沒給 getInteractTarget 就不傳，讓共用輸入用它自己的預設
+      const getInteractTarget = targetFn ? guardFloorFn('互動目標（getInteractTarget）', () => targetFn()) : undefined;
+
+      // dispatch 出錯（丟錯，或回傳不認得的值）時，那個動作樓層有沒有處理完是未知的：樓層可能已經先把「按住」記下來了。
+      // 共用輸入看到「開始」沒被受理，放開時就不送「停止」；「停止」丟錯也不會補送。樓層不清，角色會一直走。
+      // 所以除了記一次錯，還請樓層 reset 一次（原因 'dispatch-error'），把按住的狀態清掉。
+      // 樓層有錯時「不會卡住」比「還能按住」重要；滑鼠一動就有 camera.look，那種動作出錯會每下都 reset，錯誤訊息仍只記一次。
+      // reset 只有一層保護：它裡面又觸發輸入而且又出錯時，不再疊一層 reset，免得一路遞迴下去
+      let recovering = false;
+      const clearHeldAfterFault = () => {
+        if (recovering) return;
+        recovering = true;
+        try { reset('dispatch-error'); } finally { recovering = false; }
+      };
+      // 錯誤訊息帶上樓層、動作和階段，樓層作者才查得到是哪個動作出的事；
+      // 訊息不同就各記一次，所以不同動作的同一種錯不會被吞掉（同一個動作重複出錯 5 秒內還是只記一次）
+      const where = (e) => `第 ${floor ?? '？'} 層的 ${e?.id ?? '（沒有 id）'}（${e?.phase ?? '沒有階段'}）`;
+      const floorDispatch = typeof given.dispatch === 'function' ? given.dispatch : null;
+      if (!floorDispatch) {
+        reportOnce(`樓層沒有給可以呼叫的 dispatch（讀到的是${describeValue(given.dispatch)}），這次綁定的每個輸入都當成沒有處理`, new TypeError('dispatch 不是函式'));
+      }
+      // 鍵鼠和觸控共用：回傳的是樓層的原值，丟錯才回 'rejected'（ui.back 不是 'accepted'，下面的 send 會當成樓層沒接手去開系統選單）
+      const touchDispatch = (e) => {
+        if (!floorDispatch) return 'rejected';
+        let result;
+        try {
+          result = floorDispatch(e);
+        } catch (err) {
+          reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(e)} 時出錯，只影響這一下，之後照常；已請樓層清掉按住的狀態（reset）`, err);
+          clearHeldAfterFault();
+          return 'rejected';
+        }
+        if (DISPATCH_OUTCOMES.has(result)) return result;
+        // 判斷是不是 Promise 要讀回傳值的 then：樓層給的物件，讀取可能丟錯，一樣在保護裡。
+        // 讀不到就當成一般不合格的回傳值；只讀一次，之後用讀到的這一份
+        let thenFn;
+        try {
+          if (result !== null && (typeof result === 'object' || typeof result === 'function')) thenFn = result.then;
+        } catch { thenFn = undefined; }
+        const isPromise = typeof thenFn === 'function';
+        const why = isPromise
+          ? 'dispatch 要同步回傳 accepted、rejected 或 unsupported，不能是 async 函式或回傳 Promise'
+          : '請回傳 accepted、rejected 或 unsupported';
+        reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(e)} 時回傳了不認得的值（${describeValue(result)}），當成沒有處理；已請樓層清掉按住的狀態（reset）。${why}`, new TypeError(describeValue(result)));
+        // async 的 dispatch 之後被拒絕：接上處理，免得變成未處理的拒絕。不是吞掉，錯誤照樣記下來（同樣的訊息短時間只記一次）。
+        // 接處理的動作本身也包起來：樓層的 then 呼叫時丟錯、或用怪東西拒絕，都不能影響輸入
+        if (isPromise) {
+          try {
+            Reflect.apply(thenFn, result, [undefined, (reason) => {
+              try { reportOnce(`樓層的輸入處理（dispatch）是 async 函式，處理 ${where(e)} 之後才丟錯（dispatch 要同步回傳）`, reason); } catch {}
+            }]);
+          } catch (err) {
+            reportOnce(`樓層的輸入處理（dispatch）回傳的 Promise，接上拒絕處理時出錯（${where(e)}）`, err, 'warn');
+          }
+        }
+        clearHeldAfterFault();
+        return result;
+      };
+      // 鍵鼠這條路還要把回傳值改成合法的：共用輸入遇到不認得的值會丟錯、把整個桌面輸入拆掉。
+      // 觸控那條路的橋接器自己會處理不認得的值，所以交給它的是沒改過的原值
+      const dispatch = (e) => {
+        const result = touchDispatch(e);
+        return DISPATCH_OUTCOMES.has(result) ? result : 'rejected';
+      };
       const prefs = createSettings(); // 試驗先用訪客設定，不讀寫儲存
       // 調整觸控按鍵位置時，鍵盤和滑鼠不能同時操作場景
       const acting = () => owner === 'scene' && !touchInput.layoutEditing;
@@ -288,7 +436,7 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
         canvas, floor,
         snapshot: prefs.snapshot(),
         active: acting,
-        adapter: { dispatch: (e) => (acting() ? send(e) : 'rejected'), reset: (why) => reset?.(why) },
+        adapter: { dispatch: (e) => (acting() ? send(e) : 'rejected'), reset },
         getInteractTarget,
         present,
         onError: (err) => log.error('[shell] 桌面輸入錯誤', err),
@@ -297,7 +445,7 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
       resets.add(r);
       const token = {};
       bound.set(token, canvas);
-      const detachTouch = touchInput.attach({ dispatch, reset, getInteractTarget });
+      const detachTouch = touchInput.attach({ dispatch: touchDispatch, reset, getInteractTarget });
       return Object.assign(() => { resets.delete(r); bound.delete(token); desk.dispose(); detachTouch(); }, {
         tick: (...a) => { desk.tick(...a); detachTouch.tick(); },
       });

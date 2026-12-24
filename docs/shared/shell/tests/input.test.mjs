@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInputService } from '../services/input.js';
+import { createTouchService } from '../services/touch.js';
 import { createShellUi } from '../ui.js';
 
 // 只認得這裡用得到的選擇器：#id、.class、tag、[attr]、:not([attr])、空格（後代）和逗號
@@ -457,13 +458,13 @@ function fakePage() {
   };
 }
 
-function setupLog(t, { escMode = 'rfc0004', touch = {}, onMenu, sceneHost } = {}) {
+function setupLog(t, { escMode = 'rfc0004', touch = {}, onMenu, sceneHost, log = { info() {}, warn() {}, error() {} } } = {}) {
   const top = fakePage();
   const saved = { document: globalThis.document, window: globalThis.window, Element: globalThis.Element };
   Object.assign(globalThis, { document: top.doc, window: top.win, Element: FakeElement });
   t.after(() => Object.assign(globalThis, saved));
   const input = createInputService({
-    log: { info() {}, warn() {}, error() {} },
+    log,
     escMode,
     ...(sceneHost ? { sceneHost } : {}),
     onSystemMenu: (why) => onMenu?.(why, input),
@@ -1022,7 +1023,12 @@ test('input.touchHud：整個物件換不掉，present 唯讀', (t) => {
 // 場景容器是主程式交給場景的那個元素。容器裡除了畫布，樓層還可能放自己的輸入框和面板
 function fakeHost() {
   const kids = [];
-  const host = { kids, contains: (n) => n === host || kids.includes(n) };
+  const host = {
+    kids,
+    contains: (n) => n === host || kids.includes(n),
+    // 只認得 dialog：容器裡所有 tagName 是 DIALOG 的元素（開著與否由測試和程式自己判斷）
+    querySelectorAll: (selector) => (/dialog/i.test(selector) ? kids.filter((k) => k.tagName === 'DIALOG') : []),
+  };
   const add = (tag, extra = {}) => { const el = { tagName: tag, isContentEditable: false, ...extra }; kids.push(el); return el; };
   return { host, add };
 }
@@ -1568,6 +1574,811 @@ test('事件的 composedPath() 讀取丟錯：不當機，照往下找焦點的�
   assert.deepEqual(s.menus, ['esc'], '兩邊都不是：照一般元素開一次');
 });
 
+// ---- 沒有綁畫布的場景：「只開一次選單」規則也要避開輸入框、組字和系統組合鍵 ----
+// 整個場景是表單、或嵌入的舊頁，都走這一條路
+function setupUnbound(t, { escMode = 'menu-once' } = {}) {
+  const container = fakeHost();
+  const menus = [];
+  const s = setupLog(t, { escMode, sceneHost: container.host, onMenu: (why) => menus.push(why) });
+  s.input.setOwner('scene');
+  const focus = (el) => { s.top.doc.activeElement = el; };
+  return { ...s, ...container, menus, focus };
+}
+
+const UNBOUND_TYPING = {
+  '<input>': () => ({ tagName: 'INPUT', isContentEditable: false }),
+  '<textarea>': () => ({ tagName: 'TEXTAREA', isContentEditable: false }),
+  contenteditable: () => ({ tagName: 'DIV', isContentEditable: true }),
+};
+
+for (const [name, make] of Object.entries(UNBOUND_TYPING)) {
+  test(`沒綁畫布、menu-once：焦點在 ${name}：不攔、不開選單，讓它自己處理`, (t) => {
+    const s = setupUnbound(t);
+    s.focus(s.add(make().tagName, make()));
+    let seen = false;
+    const e = s.top.keydown('Escape', { between: () => { seen = true; } });
+    assert.equal(seen, true, '輸入框收得到這一下');
+    assert.equal(e.stopped, false);
+    assert.equal(e.prevented, false);
+    assert.deepEqual(s.menus, []);
+    assert.deepEqual(s.rows().filter((r) => r[0] === 'menu-open'), []);
+  });
+}
+
+test('沒綁畫布、menu-once：開放式 Shadow DOM 裡的輸入框：不攔、不開選單', (t) => {
+  const s = setupUnbound(t);
+  const inner = { tagName: 'INPUT', isContentEditable: false };
+  const host = shadowHostOf(s, inner);
+  s.focus(host);
+  const e = s.top.keydown('Escape', { path: pathOf(inner, host) });
+  assert.equal(e.stopped, false);
+  assert.equal(e.prevented, false);
+  assert.deepEqual(s.menus, []);
+});
+
+for (const [name, guard] of [['組字中', { isComposing: true }], ['keyCode 229', { keyCode: 229 }], ['Ctrl', { ctrlKey: true }], ['Alt', { altKey: true }], ['Meta', { metaKey: true }]]) {
+  test(`沒綁畫布、menu-once：${name}：不攔、不開選單（焦點在按鈕或頁面本體也一樣）`, (t) => {
+    const s = setupUnbound(t);
+    for (const el of [s.add('BUTTON'), null]) {
+      s.focus(el);
+      const e = s.top.keydown('Escape', guard);
+      assert.equal(e.stopped, false);
+      assert.equal(e.prevented, false);
+    }
+    assert.deepEqual(s.menus, []);
+  });
+}
+
+test('沒綁畫布、menu-once：焦點在一般按鈕或頁面本體：和以前一樣，攔下來開一次選單', (t) => {
+  for (const pick of [(s) => s.add('BUTTON'), () => null, () => ({ tagName: 'BODY', isContentEditable: false })]) {
+    const s = setupUnbound(t);
+    s.focus(pick(s));
+    const e = s.top.keydown('Escape');
+    assert.equal(e.stopped, true);
+    assert.equal(e.prevented, true);
+    assert.deepEqual(s.menus, ['esc']);
+  }
+});
+
+test('沒綁畫布、rfc0004：什麼都不做（和以前一樣）', (t) => {
+  const s = setupUnbound(t, { escMode: 'rfc0004' });
+  s.focus(s.add('INPUT'));
+  const e = s.top.keydown('Escape');
+  assert.equal(e.stopped, false);
+  assert.deepEqual(s.menus, []);
+});
+
+test('嵌入的舊頁（子頁的鍵盤事件）、menu-once：輸入框、組字、Ctrl 都不攔；一般元素照舊攔下開一次', (t) => {
+  const menus = [];
+  const s = setupLog(t, { escMode: 'menu-once', onMenu: (why) => menus.push(why) });
+  const frame = fakePage();
+  s.input.attachDocument(frame.win, {});
+  s.input.setOwner('scene');
+  for (const [name, el] of [['input', { tagName: 'INPUT' }], ['textarea', { tagName: 'TEXTAREA' }], ['contenteditable', { tagName: 'DIV', isContentEditable: true }]]) {
+    frame.doc.activeElement = el;
+    const e = frame.keydown('Escape');
+    assert.equal(e.stopped, false, name);
+    assert.equal(e.prevented, false, name);
+  }
+  const inner = { tagName: 'INPUT', isContentEditable: false };
+  frame.doc.activeElement = { tagName: 'DIV', isContentEditable: false, shadowRoot: { activeElement: inner } };
+  assert.equal(frame.keydown('Escape', { path: pathOf(inner, frame.doc.activeElement) }).stopped, false, 'Shadow DOM 裡的輸入框');
+  frame.doc.activeElement = { tagName: 'DIV', isContentEditable: false };
+  for (const guard of [{ isComposing: true }, { keyCode: 229 }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+    assert.equal(frame.keydown('Escape', guard).stopped, false, JSON.stringify(guard));
+  }
+  assert.deepEqual(menus, []);
+  const e = frame.keydown('Escape');
+  assert.equal(e.stopped, true);
+  assert.equal(e.prevented, true);
+  assert.deepEqual(menus, ['esc']);
+});
+
+// ---- 場景容器裡開著原生的模態對話框：Esc 留給瀏覽器關它 ----
+const dialogEl = ({ modal = true, open = true, matchesThrows = false } = {}) => ({
+  tagName: 'DIALOG',
+  isContentEditable: false,
+  open,
+  modal,
+  matches(selector) {
+    if (matchesThrows) throw new SyntaxError(`'${selector}' is not a valid selector`);
+    return selector === ':modal' ? this.open && this.modal : false;
+  },
+});
+
+for (const escMode of BOTH) {
+  test(`${escMode}：有綁畫布：場景容器裡有開著的模態 dialog，焦點在裡面的按鈕：Esc 主程式完全不插手`, (t) => {
+    const s = setupScene(t, { escMode });
+    s.add('DIALOG', dialogEl());
+    s.focus(s.add('BUTTON'));
+    let seen = false;
+    const e = s.top.keydown('Escape', { between: () => { seen = true; } });
+    assert.equal(seen, true, '對話框裡的元素收得到這一下');
+    assert.equal(e.stopped, false);
+    assert.equal(e.prevented, false, '不 preventDefault：瀏覽器才會用 Esc 關掉對話框');
+    assert.deepEqual(s.menus, []);
+    assert.deepEqual(s.rows().filter((r) => r[0] === 'menu-open'), []);
+  });
+
+  test(`${escMode}：有綁畫布：dialog 是用 show() 開的（不是模態）或已經關了：照原本的規則開一次`, (t) => {
+    for (const opts of [{ modal: false }, { open: false }]) {
+      const s = setupScene(t, { escMode });
+      s.add('DIALOG', dialogEl(opts));
+      s.focus(s.add('BUTTON'));
+      s.top.keydown('Escape');
+      assert.deepEqual(s.menus, ['esc'], JSON.stringify(opts));
+    }
+  });
+
+  test(`${escMode}：有綁畫布：環境不認得 :modal（matches 丟錯）：照原本的規則，不出錯`, (t) => {
+    const s = setupScene(t, { escMode });
+    s.add('DIALOG', dialogEl({ matchesThrows: true }));
+    s.focus(s.add('BUTTON'));
+    assert.doesNotThrow(() => s.top.keydown('Escape'));
+    assert.deepEqual(s.menus, ['esc']);
+  });
+
+  test(`${escMode}：有綁畫布：主程式自己的選單開著（操作權在選單）：Esc 仍然是返回，即使場景裡也有模態 dialog`, (t) => {
+    const s = setupScene(t, { escMode });
+    s.add('DIALOG', dialogEl());
+    s.input.setOwner('menu');
+    s.top.keydown('Escape');
+    assert.deepEqual(s.menus, ['back']);
+  });
+
+  test(`${escMode}：有綁畫布：dialog 關掉之後，下一下 Esc 又照原本的規則`, (t) => {
+    const s = setupScene(t, { escMode });
+    const dlg = s.add('DIALOG', dialogEl());
+    s.focus(s.add('BUTTON'));
+    s.top.keydown('Escape');
+    assert.deepEqual(s.menus, []);
+    dlg.open = false;
+    s.top.keydown('Escape');
+    assert.deepEqual(s.menus, ['esc']);
+  });
+}
+
+test('menu-once：沒綁畫布：場景容器裡有開著的模態 dialog：Esc 主程式完全不插手', (t) => {
+  const s = setupUnbound(t);
+  s.add('DIALOG', dialogEl());
+  s.focus(s.add('BUTTON'));
+  const e = s.top.keydown('Escape');
+  assert.equal(e.stopped, false);
+  assert.equal(e.prevented, false);
+  assert.deepEqual(s.menus, []);
+});
+
+test('menu-once：沒綁畫布：dialog 不是模態、已關、或 matches 丟錯：照原本的規則攔下開一次', (t) => {
+  for (const opts of [{ modal: false }, { open: false }, { matchesThrows: true }]) {
+    const s = setupUnbound(t);
+    s.add('DIALOG', dialogEl(opts));
+    s.focus(s.add('BUTTON'));
+    let e;
+    assert.doesNotThrow(() => { e = s.top.keydown('Escape'); });
+    assert.equal(e.stopped, true, JSON.stringify(opts));
+    assert.deepEqual(s.menus, ['esc'], JSON.stringify(opts));
+  }
+});
+
+test('場景容器查 dialog 時出怪（querySelectorAll 丟錯）：不當機，照原本的規則', (t) => {
+  const s = setupScene(t, { escMode: 'rfc0004' });
+  s.host.querySelectorAll = () => { throw new Error('壞了'); };
+  s.focus(s.add('BUTTON'));
+  assert.doesNotThrow(() => s.top.keydown('Escape'));
+  assert.deepEqual(s.menus, ['esc']);
+});
+
+// ---- 樓層的輸入處理函式（dispatch、reset、present、getInteractTarget）丟錯 ----
+// 原則：只影響那一下，主程式記一次錯誤，之後照常；ui.back 丟錯當成樓層沒接手（Esc 照樣開得了選單）
+function setupFaulty(t, { escMode = 'rfc0004', dispatch, reset, present, getInteractTarget, withTouch = false, hooks, logError } = {}) {
+  const errors = [];
+  const warnings = [];
+  const log = { info() {}, warn: (...a) => warnings.push(a), error: (...a) => (logError ? logError(...a) : errors.push(a)) };
+  const menus = [];
+  const calls = { dispatch: [], reset: [], present: 0, target: 0 };
+  const floorFns = {
+    floor: 80,
+    dispatch: (e) => { calls.dispatch.push(e); return dispatch ? dispatch(e) : 'accepted'; },
+    reset: (why) => { calls.reset.push(why); reset?.(why); },
+    present: () => { calls.present++; present?.(); },
+    getInteractTarget: () => { calls.target++; return getInteractTarget ? getInteractTarget() : undefined; },
+  };
+  const ref = {};
+  let touch = { attach: () => Object.assign(() => {}, { tick() {} }) };
+  const made = { huds: [], bridges: [], destroyed: 0 };
+  if (withTouch) {
+    const load = async () => ({
+      createActionBridge: (adapter) => { const b = { adapter, send(msg) { if (msg.type === 'reset') adapter.reset(msg.reason); } }; made.bridges.push(b); return b; },
+      createTouchHud: () => {
+        const hud = { el: { style: {} }, registerInteract() {}, unregisterInteract() {}, reset() {}, destroy() { made.destroyed++; } };
+        made.huds.push(hud);
+        return hud;
+      },
+    });
+    touch = createTouchService({
+      log, load, isTouchDevice: () => true,
+      doc: { head: { append() {} }, body: {}, createElement: () => ({}) },
+      onSystemMenu: (why) => menus.push(why),
+      isSceneActive: () => ref.input?.owner === 'scene',
+    });
+  }
+  const s = setupLog(t, {
+    escMode, log, touch,
+    // 開系統選單：鍵鼠那邊由輸入服務呼叫，觸控那邊由觸控服務自己呼叫，都記在同一份
+    onMenu: (why) => menus.push(why),
+  });
+  ref.input = s.input;
+  const page = fakeCanvas();
+  // hooks：整個換成自己做的物件（例如屬性是 getter 的），測綁定時怎麼讀
+  const unbind = s.input.bindCanvas(page.canvas, hooks ?? floorFns);
+  t.after(() => { try { unbind(); } catch {} });
+  s.input.setOwner('scene');
+  const press = (code) => page.send(page.win, 'keydown', { code });
+  const release = (code) => page.send(page.win, 'keyup', { code });
+  // 一次完整的 Esc：先給主程式的捕獲監聽，沒被攔下才送到共用輸入
+  const esc = () => {
+    const event = s.top.keydown('Escape');
+    if (!event.stopped) page.send(page.win, 'keydown', { code: 'Escape' });
+    return event;
+  };
+  const touchSend = async (event) => {
+    await waitFor(() => made.bridges.length > 0);
+    return made.bridges[0].adapter.dispatch(event);
+  };
+  // 回傳值包一層：async 函式回傳東西時會去讀它的 then，樓層回傳的怪物件（讀 then 會丟錯、或本身是 Promise）會被它吞掉
+  const touchSendRaw = async (event) => ({ result: (await waitFor(() => made.bridges.length > 0), made.bridges[0].adapter.dispatch(event)) });
+  return { ...s, ...page, errors, warnings, menus, calls, press, release, esc, unbind, made, touchSend, touchSendRaw, floorFns };
+}
+
+const boom = (message = '樓層壞了') => () => { throw new Error(message); };
+
+test('鍵鼠：dispatch 丟錯：記一次錯誤；這一下之後鍵盤照樣送得進樓層', (t) => {
+  let n = 0;
+  const s = setupFaulty(t, { dispatch: (e) => { if (e.id === 'move.forward' && n++ === 0) throw new Error('第一下壞了'); return 'accepted'; } });
+  s.press('KeyW');
+  assert.equal(s.errors.length, 1, '記一次');
+  s.release('KeyW');
+  s.press('KeyW');
+  assert.deepEqual(s.calls.dispatch.map((e) => `${e.id}:${e.phase}`).filter((x) => x.startsWith('move.forward')), ['move.forward:start', 'move.forward:start'], '第二下送得到');
+  assert.equal(s.errors.length, 1, '第二下沒壞，不再記');
+});
+
+test('鍵鼠：dispatch 丟錯之後 Esc 仍然開得了選單，操作權還在場景', (t) => {
+  const s = setupFaulty(t, { dispatch: (e) => { if (e.id === 'move.forward') throw new Error('壞了'); return 'rejected'; } });
+  s.press('KeyW');
+  s.release('KeyW');
+  s.esc();
+  assert.deepEqual(s.menus, ['esc']);
+  assert.equal(s.input.owner, 'scene');
+});
+
+test('鍵鼠：ui.back 的 dispatch 丟錯：當成樓層沒接手，開系統選單一次，記一次錯誤', (t) => {
+  const s = setupFaulty(t, { dispatch: (e) => { if (e.id === 'ui.back') throw new Error('back 壞了'); return 'accepted'; } });
+  s.esc();
+  assert.deepEqual(s.menus, ['esc']);
+  assert.equal(s.errors.length, 1);
+});
+
+test('鍵鼠：reset 丟錯（視窗失焦）：記一次錯誤，之後鍵盤照樣送得進樓層', (t) => {
+  const s = setupFaulty(t, { reset: boom('reset 壞了') });
+  s.send(s.win, 'blur', {});
+  assert.ok(s.errors.length >= 1, '有記下來');
+  s.press('KeyW');
+  assert.ok(s.calls.dispatch.some((e) => e.id === 'move.forward'), '失焦之後下一個輸入還送得到');
+});
+
+test('鍵鼠：present 丟錯（開輪盤時畫面更新）：記一次錯誤，之後鍵盤照樣送得進樓層', (t) => {
+  const s = setupFaulty(t, { present: boom('present 壞了') });
+  s.press('Tab');
+  assert.ok(s.errors.length >= 1);
+  s.press('KeyW');
+  assert.ok(s.calls.dispatch.some((e) => e.id === 'move.forward'));
+});
+
+test('鍵鼠：getInteractTarget 丟錯（按互動鍵）：記一次錯誤，之後鍵盤照樣送得進樓層', (t) => {
+  const s = setupFaulty(t, { getInteractTarget: boom('target 壞了') });
+  s.press('KeyF');
+  assert.ok(s.errors.length >= 1);
+  s.press('KeyW');
+  assert.ok(s.calls.dispatch.some((e) => e.id === 'move.forward'));
+});
+
+test('鍵鼠：換層時樓層的 reset 丟錯：卸載不丟錯、不擋換層，觸控介面照樣拆掉', (t) => {
+  const s = setupFaulty(t, { reset: boom('reset 壞了'), withTouch: true });
+  assert.doesNotThrow(() => s.unbind());
+  assert.ok(s.errors.length >= 1);
+});
+
+test('觸控：dispatch 丟錯：只影響那一下，之後的動作照樣送得到', async (t) => {
+  let n = 0;
+  const s = setupFaulty(t, { withTouch: true, dispatch: () => { if (n++ === 0) throw new Error('壞了一下'); return 'accepted'; } });
+  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected', '壞的那一下回 rejected');
+  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'accepted');
+  assert.equal(s.errors.length, 1);
+});
+
+test('觸控：ui.back 的 dispatch 丟錯：當成沒接手，開系統選單', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, dispatch: boom('back 壞了') });
+  await s.touchSend({ id: 'ui.back', phase: 'fire' });
+  assert.deepEqual(s.menus, ['touch']);
+  assert.equal(s.errors.length, 1);
+});
+
+test('觸控：reset 丟錯：記一次錯誤，之後動作照樣送得到', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, reset: boom('reset 壞了') });
+  await waitFor(() => s.made.bridges.length > 0);
+  s.made.bridges[0].send({ type: 'reset', reason: 'inactive' });
+  assert.ok(s.errors.length >= 1);
+  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'accepted');
+});
+
+test('觸控：getInteractTarget 丟錯（每幀都呼叫）：連續丟錯只記一次，介面不壞', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, getInteractTarget: boom('target 壞了') });
+  await waitFor(() => s.made.huds.length > 0);
+  for (let i = 0; i < 30; i++) assert.doesNotThrow(() => s.unbind.tick(0));
+  assert.equal(s.errors.length, 1);
+});
+
+test('同一個錯連續發生：短時間內只記一次，隔一段時間再發生會再記；不同訊息各記各的', async (t) => {
+  let clock = 1000;
+  t.mock.method(performance, 'now', () => clock);
+  let message = '同一個錯';
+  const s = setupFaulty(t, { withTouch: true, dispatch: () => { throw new Error(message); } });
+  for (let i = 0; i < 50; i++) await s.touchSend({ id: 'move.forward', phase: 'update' });
+  assert.equal(s.errors.length, 1, '五十個一樣的錯只記一次');
+  clock += 60_000;
+  await s.touchSend({ id: 'move.forward', phase: 'update' });
+  assert.equal(s.errors.length, 2, '隔了很久再發生，再記一次');
+  message = '另一個錯';
+  await s.touchSend({ id: 'move.forward', phase: 'update' });
+  assert.equal(s.errors.length, 3, '不同訊息各記各的');
+});
+
+test('樓層丟出來的東西不是 Error（字串、null、物件）：照樣處理，不當機', async (t) => {
+  for (const thrown of ['字串', null, { code: 1 }, undefined, Object.create(null)]) { // 最後一個連轉成字串都會丟錯
+    const s = setupFaulty(t, { withTouch: true, dispatch: () => { throw thrown; } });
+    assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), 'rejected');
+    assert.ok(s.errors.length >= 1);
+  }
+  // 鍵鼠那條路沒有別人擋著：記錄錯誤的地方自己出錯，就會讓共用輸入把桌面輸入拆掉
+  for (const thrown of ['字串', null, Object.create(null)]) {
+    const s = setupFaulty(t, { dispatch: () => { throw thrown; } });
+    s.press('KeyW');
+    s.release('KeyW');
+    s.press('KeyW');
+    assert.equal(s.calls.dispatch.filter((e) => e.id === 'move.forward').length, 2, '第二下還送得到');
+    assert.equal(s.errors.length, 1);
+  }
+});
+
+test('樓層沒有給 present 和 getInteractTarget：照樣能用', (t) => {
+  const page = fakeCanvas();
+  const s = setupLog(t, { touch: { attach: () => Object.assign(() => {}, { tick() {} }) } });
+  const unbind = s.input.bindCanvas(page.canvas, { floor: 80, dispatch: () => 'accepted' });
+  t.after(unbind);
+  s.input.setOwner('scene');
+  assert.doesNotThrow(() => { page.send(page.win, 'keydown', { code: 'KeyF' }); page.send(page.win, 'keydown', { code: 'Tab' }); });
+});
+
+// ---- 場景容器裡有好幾個 dialog：要全部看過才能下結論 ----
+// 樓層常把好幾個 <dialog> 一直放在 DOM 裡，平常都關著，只有其中一個 showModal()
+const TWO_DIALOGS = [
+  ['第一個關著、第二個是開著的模態', [{ open: false }, {}], true],
+  ['第一個用 show() 開（非模態）、第二個是開著的模態', [{ modal: false }, {}], true],
+  ['第一個是模態、第二個關著', [{}, { open: false }], true],
+  ['三個，只有最後一個是模態', [{ open: false }, { modal: false }, {}], true],
+  ['兩個都關著', [{ open: false }, { open: false }], false],
+  ['兩個都是 show() 開的非模態', [{ modal: false }, { modal: false }], false],
+];
+
+for (const [name, dialogs, leftAlone] of TWO_DIALOGS) {
+  test(`有綁畫布、menu-once：場景裡有多個 dialog，${name}：${leftAlone ? 'Esc 主程式完全不插手' : '照原本的規則開一次'}`, (t) => {
+    const s = setupScene(t, { escMode: 'menu-once' });
+    for (const opts of dialogs) s.add('DIALOG', dialogEl(opts));
+    s.focus(s.add('BUTTON'));
+    const e = s.top.keydown('Escape');
+    assert.deepEqual(s.menus, leftAlone ? [] : ['esc']);
+    assert.equal(e.prevented, !leftAlone);
+  });
+
+  test(`沒綁畫布、menu-once：場景裡有多個 dialog，${name}：${leftAlone ? 'Esc 主程式完全不插手' : '照原本的規則攔下開一次'}`, (t) => {
+    const s = setupUnbound(t);
+    for (const opts of dialogs) s.add('DIALOG', dialogEl(opts));
+    s.focus(s.add('BUTTON'));
+    const e = s.top.keydown('Escape');
+    assert.deepEqual(s.menus, leftAlone ? [] : ['esc']);
+    assert.equal(e.stopped, !leftAlone);
+    assert.equal(e.prevented, !leftAlone);
+  });
+}
+
+test('重複記錯：不同函式丟出同一句訊息，各記各的（鑰匙是函式加訊息）', async (t) => {
+  const s = setupFaulty(t, {
+    withTouch: true,
+    dispatch: () => { throw new Error('同一句'); },
+    reset: boom('同一句'),
+  });
+  await s.touchSend({ id: 'move.forward', phase: 'update' });
+  await waitFor(() => s.made.bridges.length > 0);
+  s.made.bridges[0].send({ type: 'reset', reason: 'inactive' });
+  assert.equal(s.errors.length, 2, 'dispatch 和 reset 各記一次');
+  await s.touchSend({ id: 'move.forward', phase: 'update' });
+  s.made.bridges[0].send({ type: 'reset', reason: 'inactive' });
+  assert.equal(s.errors.length, 2, '各自的重複照樣不再記');
+});
+
+// ---- dispatch 回傳不合法的值：共用輸入只認得 accepted、rejected、unsupported，回傳別的會把桌面輸入拆掉 ----
+const BAD_RESULTS = [['undefined（忘了 return）', undefined], ['null', null], ['數字', 42], ['不認得的字串', 'ok'], ['布林', true], ['物件', { accepted: true }]];
+
+for (const [name, bad] of BAD_RESULTS) {
+  test(`鍵鼠：dispatch 回傳${name}：當成 rejected，記一次看得懂的錯，之後的輸入照常送到`, (t) => {
+    const s = setupFaulty(t, { dispatch: () => bad });
+    s.press('KeyW');
+    s.release('KeyW');
+    s.press('KeyW');
+    s.release('KeyW');
+    s.press('KeyA');
+    assert.deepEqual(s.calls.dispatch.filter((e) => e.phase === 'start').map((e) => e.id), ['move.forward', 'move.forward', 'move.left'], '桌面輸入沒被拆掉');
+    // 訊息寫出是哪個動作，所以同一個動作（W 兩次）只記一次，另一個動作（A）另記一次
+    assert.equal(s.errors.length, 2, '同一個動作重複只記一次，不同動作各記一次');
+  });
+}
+
+test('鍵鼠：dispatch 回傳不合法的值：錯誤訊息講明是哪個值、合法的有哪幾個', (t) => {
+  const s = setupFaulty(t, { dispatch: () => undefined });
+  s.press('KeyW');
+  assert.equal(s.errors.length, 1);
+  const text = s.errors[0].map((x) => String(x)).join(' ');
+  assert.match(text, /undefined/);
+  for (const word of ['accepted', 'rejected', 'unsupported']) assert.ok(text.includes(word), word);
+});
+
+test('鍵鼠：dispatch 回傳合法的值：原樣通過，沒有錯誤', (t) => {
+  for (const ok of ['accepted', 'rejected', 'unsupported']) {
+    const s = setupFaulty(t, { dispatch: () => ok });
+    s.press('KeyW');
+    s.release('KeyW');
+    s.press('KeyW');
+    assert.equal(s.calls.dispatch.filter((e) => e.id === 'move.forward' && e.phase === 'start').length, 2, ok);
+    assert.deepEqual(s.errors, [], ok);
+  }
+});
+
+test('鍵鼠：ui.back 的 dispatch 回傳不合法的值：當成沒接手，Esc 照樣開系統選單', (t) => {
+  for (const [name, bad] of BAD_RESULTS) {
+    const s = setupFaulty(t, { dispatch: () => bad });
+    s.esc();
+    assert.deepEqual(s.menus, ['esc'], name);
+    s.press('KeyW');
+    s.release('KeyW');
+    s.press('KeyW');
+    assert.equal(s.calls.dispatch.filter((e) => e.id === 'move.forward' && e.phase === 'start').length, 2, `${name}：桌面輸入還活著`);
+  }
+});
+
+test('觸控：dispatch 回傳不合法的值：不會拆掉東西，之後的動作照常；ui.back 當成沒接手開選單', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, dispatch: () => undefined });
+  // 橋接器自己會把不認得的值當成 unsupported，主程式不替它改成 rejected：原值交給它
+  assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), undefined);
+  await s.touchSend({ id: 'move.forward', phase: 'start' });
+  assert.equal(s.calls.dispatch.length, 2, '第二個動作還送得到');
+  await s.touchSend({ id: 'ui.back', phase: 'fire' });
+  assert.deepEqual(s.menus, ['touch']);
+});
+
+test('觸控：合法的三種值原樣交給橋接器（橋接器自己分得出 unsupported 和 rejected，這裡不改成 rejected）', async (t) => {
+  for (const ok of ['accepted', 'rejected', 'unsupported']) {
+    const s = setupFaulty(t, { withTouch: true, dispatch: () => ok });
+    assert.equal(await s.touchSend({ id: 'move.forward', phase: 'start' }), ok);
+    assert.deepEqual(s.errors, [], ok);
+  }
+});
+
+// ---- 四個函式在綁定的那一刻各讀一次 ----
+// 屬性可能是每次讀都不一樣的東西：第一次讀到什麼就用什麼
+function hooksWithGetters(overrides = {}) {
+  const reads = { dispatch: 0, reset: 0, present: 0, getInteractTarget: 0, floor: 0 };
+  const calls = [];
+  const real = {
+    floor: 80,
+    dispatch: (e) => { calls.push(['dispatch', e.id]); return 'accepted'; },
+    reset: (why) => { calls.push(['reset', why]); },
+    present: () => { calls.push(['present']); },
+    getInteractTarget: () => { calls.push(['target']); return undefined; },
+    ...overrides,
+  };
+  const hooks = {};
+  for (const name of Object.keys(reads)) {
+    Object.defineProperty(hooks, name, {
+      enumerable: true,
+      get() {
+        reads[name]++;
+        if (reads[name] > 1) {
+          // 第二次讀：丟錯（dispatch、reset）或給另一個函式（其他），用了就會露出馬腳
+          if (name === 'dispatch' || name === 'reset') throw new Error(`${name} 第二次讀`);
+          return () => { calls.push(['被換掉的', name]); };
+        }
+        return real[name];
+      },
+    });
+  }
+  return { hooks, reads, calls };
+}
+
+test('綁定時四個屬性各只讀一次；之後輸入、失焦清理、互動鍵、卸載都用第一次讀到的那一份', (t) => {
+  const h = hooksWithGetters();
+  const s = setupFaulty(t, { hooks: h.hooks });
+  s.press('KeyW');
+  s.release('KeyW');
+  s.press('Tab');
+  s.press('KeyF');
+  s.send(s.win, 'blur', {});
+  s.unbind.tick(0);
+  s.unbind();
+  assert.deepEqual(h.reads, { dispatch: 1, reset: 1, present: 1, getInteractTarget: 1, floor: 1 }, '每個屬性只讀 1 次');
+  assert.ok(h.calls.some(([k]) => k === 'dispatch'));
+  assert.ok(h.calls.some(([k]) => k === 'reset'));
+  assert.ok(h.calls.some(([k]) => k === 'present'));
+  assert.deepEqual(h.calls.filter(([k]) => k === '被換掉的'), [], '沒有用到第二次讀到的東西');
+  assert.deepEqual(s.errors, []);
+  assert.deepEqual(s.warnings, []);
+});
+
+test('綁定時四個屬性各只讀一次：觸控那條路一樣', async (t) => {
+  const h = hooksWithGetters();
+  const s = setupFaulty(t, { withTouch: true, hooks: h.hooks });
+  await s.touchSend({ id: 'move.forward', phase: 'start' });
+  await s.touchSend({ id: 'ui.back', phase: 'fire' });
+  s.unbind.tick(0);
+  assert.deepEqual(h.reads, { dispatch: 1, reset: 1, present: 1, getInteractTarget: 1, floor: 1 });
+  assert.deepEqual(h.calls.filter(([k]) => k === '被換掉的'), []);
+});
+
+test('dispatch 讀取丟錯：記一次錯，這次綁定每個輸入都當成 rejected，解除函式照常可以呼叫；Esc 開得了選單', (t) => {
+  const hooks = { floor: 80, reset() {}, present() {}, getInteractTarget() {} };
+  Object.defineProperty(hooks, 'dispatch', { enumerable: true, get() { throw new Error('讀不到 dispatch'); } });
+  const s = setupFaulty(t, { hooks });
+  assert.equal(s.errors.length, 1, '綁定時就記一次，不用等到第一個輸入');
+  s.press('KeyW');
+  s.press('KeyA');
+  s.esc();
+  assert.equal(s.errors.length, 1, '之後的輸入不再記');
+  assert.deepEqual(s.menus, ['esc']);
+  assert.doesNotThrow(() => s.unbind());
+});
+
+test('dispatch 不是函式（沒給、字串）：記一次錯，每個輸入當成 rejected，解除函式照常可以呼叫', (t) => {
+  for (const bad of [undefined, 'dispatch', 42, null, {}]) {
+    const s = setupFaulty(t, { hooks: { floor: 80, reset() {}, present() {}, dispatch: bad } });
+    assert.equal(s.errors.length, 1, String(bad));
+    s.press('KeyW');
+    s.esc();
+    assert.equal(s.errors.length, 1, `${String(bad)}：輸入之後不再記`);
+    assert.deepEqual(s.menus, ['esc'], String(bad));
+    assert.doesNotThrow(() => s.unbind());
+  }
+});
+
+test('reset、present、getInteractTarget 讀取丟錯：各記一次警告，當成沒給，輸入照常', (t) => {
+  const calls = [];
+  const hooks = { floor: 80, dispatch: (e) => { calls.push(e.id); return 'accepted'; } };
+  for (const name of ['reset', 'present', 'getInteractTarget']) {
+    Object.defineProperty(hooks, name, { enumerable: true, get() { throw new Error(`讀不到 ${name}`); } });
+  }
+  const s = setupFaulty(t, { hooks });
+  assert.equal(s.warnings.length, 3, '三個各一筆警告');
+  assert.deepEqual(s.errors, []);
+  s.press('KeyW');
+  s.press('Tab');
+  s.press('KeyF');
+  s.send(s.win, 'blur', {});
+  assert.ok(calls.includes('move.forward'));
+  assert.equal(s.warnings.length, 3, '之後不再記');
+  assert.doesNotThrow(() => s.unbind());
+});
+
+test('reset、present、getInteractTarget 不是函式（字串、數字）：記一次警告，當成沒給', (t) => {
+  const s = setupFaulty(t, { hooks: { floor: 80, dispatch: () => 'accepted', reset: 'x', present: 42, getInteractTarget: {} } });
+  assert.equal(s.warnings.length, 3);
+  s.press('KeyW');
+  s.press('Tab');
+  s.press('KeyF');
+  s.send(s.win, 'blur', {});
+  assert.deepEqual(s.errors, []);
+  assert.equal(s.warnings.length, 3);
+  assert.doesNotThrow(() => s.unbind());
+});
+
+test('樓層沒有給 reset、present、getInteractTarget（undefined）：不算錯，不記警告', (t) => {
+  const s = setupFaulty(t, { hooks: { floor: 80, dispatch: () => 'accepted' } });
+  s.press('KeyW');
+  assert.deepEqual(s.warnings, []);
+  assert.deepEqual(s.errors, []);
+});
+
+test('bindCanvas 的第二個參數是 null 或沒給：不丟錯，當成沒有 dispatch', (t) => {
+  for (const hooks of [null, undefined]) {
+    const page = fakeCanvas();
+    const errors = [];
+    const s = setupLog(t, { log: { info() {}, warn() {}, error: (...a) => errors.push(a) }, touch: { attach: () => Object.assign(() => {}, { tick() {} }) } });
+    let unbind;
+    assert.doesNotThrow(() => { unbind = s.input.bindCanvas(page.canvas, hooks); });
+    assert.equal(typeof unbind, 'function');
+    assert.doesNotThrow(() => unbind());
+  }
+});
+
+// ---- 樓層的 dispatch 出錯之後，主程式請樓層清掉按住的狀態 ----
+// 共用輸入看到「開始」被拒絕，放開時就不送「停止」；「停止」那一下丟錯，之後也不會再補。
+// 樓層如果先記成「按住」才出錯，角色會一直走。主程式在 dispatch 出錯時呼叫一次樓層的 reset，請它清掉
+const MOVE_IDS = ['move.forward', 'move.left', 'move.back', 'move.right'];
+
+// 一個會自己記「哪些方向按著」的樓層：onStart／onStop 用來做出不合約定的寫法
+function heldFloor({ onStart, onStop } = {}) {
+  const held = new Set();
+  return {
+    held,
+    dispatch: (e) => {
+      if (!MOVE_IDS.includes(e.id)) return 'accepted';
+      if (e.phase === 'start') { held.add(e.id); return onStart ? onStart(e) : 'accepted'; }
+      if (e.phase === 'stop') { onStop?.(e); held.delete(e.id); }
+      return 'accepted';
+    },
+    reset: () => held.clear(),
+  };
+}
+
+const fault = () => { throw new Error('樓層壞了'); };
+const errorText = (s, i = 0) => s.errors[i].map((x) => String(x?.message ?? x)).join(' ');
+
+test('鍵鼠：樓層先記成按住才忘了回傳：主程式請樓層 reset（原因 dispatch-error），角色不會一直走', (t) => {
+  const f = heldFloor({ onStart: () => undefined });
+  const s = setupFaulty(t, { dispatch: f.dispatch, reset: f.reset });
+  s.press('KeyW');
+  assert.deepEqual(s.calls.reset, ['dispatch-error']);
+  assert.equal(f.held.size, 0, '樓層收到 reset 之後沒有按住的方向');
+  s.release('KeyW');
+  assert.equal(f.held.size, 0);
+});
+
+test('鍵鼠：「停止」那一下丟錯：主程式請樓層 reset，之後改按 D 只剩 D', (t) => {
+  const f = heldFloor({ onStop: fault });
+  const s = setupFaulty(t, { dispatch: f.dispatch, reset: f.reset });
+  s.press('KeyW');
+  s.release('KeyW');
+  assert.deepEqual(s.calls.reset, ['dispatch-error']);
+  s.press('KeyD');
+  assert.deepEqual([...f.held], ['move.right'], 'W 沒有留著');
+});
+
+test('觸控：樓層先記成按住才忘了回傳：主程式請樓層 reset', async (t) => {
+  const f = heldFloor({ onStart: () => undefined });
+  const s = setupFaulty(t, { withTouch: true, dispatch: f.dispatch, reset: f.reset });
+  await s.touchSend({ id: 'move.forward', phase: 'start' });
+  assert.deepEqual(s.calls.reset, ['dispatch-error']);
+  assert.equal(f.held.size, 0);
+});
+
+test('觸控：「停止」那一下丟錯：主程式請樓層 reset，之後改按別的方向只剩那一個', async (t) => {
+  const f = heldFloor({ onStop: fault });
+  const s = setupFaulty(t, { withTouch: true, dispatch: f.dispatch, reset: f.reset });
+  await s.touchSend({ id: 'move.forward', phase: 'start' });
+  await s.touchSend({ id: 'move.forward', phase: 'stop' });
+  assert.deepEqual(s.calls.reset, ['dispatch-error']);
+  await s.touchSend({ id: 'move.right', phase: 'start' });
+  assert.deepEqual([...f.held], ['move.right']);
+});
+
+test('dispatch 回傳合法的值、沒有出錯：不會多叫 reset（鍵鼠和觸控各三種）', async (t) => {
+  for (const ok of ['accepted', 'rejected', 'unsupported']) {
+    const k = setupFaulty(t, { dispatch: () => ok });
+    k.press('KeyW');
+    k.release('KeyW');
+    k.press('KeyF');
+    assert.deepEqual(k.calls.reset, [], `鍵鼠 ${ok}`);
+    const c = setupFaulty(t, { withTouch: true, dispatch: () => ok });
+    await c.touchSend({ id: 'move.forward', phase: 'start' });
+    await c.touchSend({ id: 'move.forward', phase: 'stop' });
+    assert.deepEqual(c.calls.reset, [], `觸控 ${ok}`);
+  }
+});
+
+test('出錯之後呼叫的 reset 自己也丟錯：不影響，記一次，之後的輸入照常送到', (t) => {
+  const s = setupFaulty(t, { dispatch: (e) => (e.id === 'move.forward' ? undefined : 'accepted'), reset: boom('reset 壞了') });
+  assert.doesNotThrow(() => s.press('KeyW'));
+  s.release('KeyW');
+  assert.equal(s.errors.length, 2, 'dispatch 的錯和 reset 的錯各一次');
+  assert.doesNotThrow(() => s.press('KeyA'));
+  assert.ok(s.calls.dispatch.some((e) => e.id === 'move.left'), '桌面輸入沒被拆掉');
+});
+
+test('樓層的 reset 裡又觸發輸入而且又出錯：不會一直 reset 下去（只叫一次）', (t) => {
+  let s;
+  let depth = 0;
+  s = setupFaulty(t, {
+    dispatch: () => undefined,
+    reset: () => { if (++depth < 20) s.press('KeyD'); },
+  });
+  assert.doesNotThrow(() => s.press('KeyW'));
+  assert.equal(s.calls.reset.length, 1);
+});
+
+test('觸控：連續的 camera.look 都出錯：每下都請樓層 reset，但錯誤只記一次、不會連環', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, dispatch: fault });
+  for (let i = 0; i < 30; i++) await s.touchSend({ id: 'camera.look', phase: 'fire', dx: 1, dy: 0 });
+  assert.equal(s.calls.reset.length, 30);
+  assert.ok(s.calls.reset.every((why) => why === 'dispatch-error'));
+  assert.equal(s.errors.length, 1);
+});
+
+test('ui.back 的 dispatch 丟錯：先請樓層 reset，再開系統選單', (t) => {
+  const s = setupFaulty(t, { dispatch: (e) => { if (e.id === 'ui.back') throw new Error('back 壞了'); return 'accepted'; } });
+  s.esc();
+  // 共用輸入自己在送 ui.back 時會先 reset('escape')；這裡看主程式的那一次有叫，而且在開選單（reset('menu')）之前
+  const why = s.calls.reset;
+  assert.ok(why.includes('dispatch-error'), why.join());
+  assert.ok(why.indexOf('dispatch-error') < why.indexOf('menu'), why.join());
+  assert.deepEqual(s.menus, ['esc']);
+});
+
+test('樓層沒有給可以呼叫的 dispatch：沒有出錯的那一下，不會每個輸入都叫 reset', (t) => {
+  const resets = [];
+  const s = setupFaulty(t, { hooks: { floor: 80, reset: (why) => resets.push(why) } });
+  s.press('KeyW');
+  s.release('KeyW');
+  assert.deepEqual(resets, []);
+});
+
+// ---- 第一次的錯誤訊息要查得到是哪一層、哪個動作 ----
+test('dispatch 丟錯：訊息寫出樓層編號、動作 id 和階段', (t) => {
+  const s = setupFaulty(t, { dispatch: fault });
+  s.press('KeyW');
+  assert.equal(s.errors.length, 1);
+  const text = errorText(s);
+  assert.match(text, /80/);
+  assert.match(text, /move\.forward/);
+  assert.match(text, /start/);
+});
+
+test('dispatch 回傳不合法的值：訊息也寫出樓層編號、動作 id 和階段', (t) => {
+  const s = setupFaulty(t, { dispatch: () => undefined });
+  s.press('KeyA');
+  assert.equal(s.errors.length, 1);
+  const text = errorText(s);
+  assert.match(text, /80/);
+  assert.match(text, /move\.left/);
+  assert.match(text, /start/);
+});
+
+test('觸控：訊息一樣寫出樓層編號和動作 id', async (t) => {
+  const s = setupFaulty(t, { withTouch: true, dispatch: fault });
+  await s.touchSend({ id: 'world.interact', phase: 'fire' });
+  const text = errorText(s);
+  assert.match(text, /80/);
+  assert.match(text, /world\.interact/);
+});
+
+test('dispatch 寫成 async（回傳 Promise）：訊息說明要同步回傳、不能是 async 函式', (t) => {
+  const s = setupFaulty(t, { dispatch: async () => 'accepted' });
+  s.press('KeyW');
+  assert.equal(s.errors.length, 1);
+  const text = errorText(s);
+  assert.match(text, /同步/);
+  assert.match(text, /async/);
+  assert.match(text, /move\.forward/);
+});
+
+test('同樣的錯不同動作：各記一次；同一個動作重複：只記一次', (t) => {
+  const s = setupFaulty(t, { dispatch: fault });
+  s.press('KeyW');
+  s.release('KeyW');
+  s.press('KeyW');
+  s.release('KeyW');
+  assert.equal(s.errors.length, 1, '同一個動作重複只記一次');
+  s.press('KeyA');
+  assert.equal(s.errors.length, 2, '另一個動作各記一次');
+});
+
 // ---- 嵌入的舊頁：清掉按住的鍵，和把焦點從頁框拿走，是兩件事 ----
 // 主程式把焦點交給頁框時，外層視窗會收到 blur；那一下不能把剛交出去的焦點又收回來。
 // 頁框只在主程式接手操作權（選單、換層、登入）時才失焦
@@ -1689,4 +2500,145 @@ test('嵌入的舊頁整段流程：進場交出焦點、外層失焦、開選�
   s.frame.lock();
   s.frame.unlock();
   assert.equal(s.blurs(), 1, '之後的外層失焦、隱藏、放開鎖定都沒有再收回焦點');
+});
+
+// ---- 樓層回傳奇怪的物件：判斷是不是 Promise 的讀取也要在保護範圍裡 ----
+// 讀它的 then 會丟錯的物件，不能讓錯誤傳進共用輸入（那會把整個桌面輸入拆掉）
+const settle = async () => { for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve)); };
+const thenThrows = () => ({ get then() { throw new Error('讀 then 壞了'); } });
+
+// 開著監聽未處理的拒絕，回傳收到的清單
+function watchUnhandled(t) {
+  const seen = [];
+  const on = (reason) => seen.push(reason);
+  process.on('unhandledRejection', on);
+  t.after(() => process.off('unhandledRejection', on));
+  return seen;
+}
+
+test('鍵鼠：第一次 W 回傳讀 then 會丟錯的物件：之後的 D、W、Esc 都照常，選單開得了', (t) => {
+  let first = true;
+  const s = setupFaulty(t, { dispatch: (e) => {
+    if (e.id === 'move.forward' && e.phase === 'start' && first) { first = false; return thenThrows(); }
+    return e.id === 'ui.back' ? 'rejected' : 'accepted';
+  } });
+  assert.doesNotThrow(() => s.press('KeyW'));
+  s.release('KeyW');
+  s.press('KeyD');
+  s.release('KeyD');
+  s.press('KeyW');
+  s.release('KeyW');
+  assert.deepEqual(s.calls.dispatch.filter((e) => e.phase === 'start').map((e) => e.id), ['move.forward', 'move.right', 'move.forward'], '桌面輸入沒被拆掉');
+  s.esc();
+  assert.deepEqual(s.menus, ['esc']);
+  assert.equal(s.errors.length, 1, '讀 then 丟錯只記一次');
+  assert.equal(s.calls.reset.filter((why) => why === 'dispatch-error').length, 1, '照不合格的回傳值處理：請樓層 reset 一次');
+});
+
+test('鍵鼠：第一次 Esc 回傳讀 then 會丟錯的物件：當成沒接手開選單，之後的輸入照常', (t) => {
+  let first = true;
+  const s = setupFaulty(t, { dispatch: (e) => {
+    if (e.id === 'ui.back' && first) { first = false; return thenThrows(); }
+    return 'accepted';
+  } });
+  assert.doesNotThrow(() => s.esc());
+  assert.deepEqual(s.menus, ['esc']);
+  s.press('KeyW');
+  s.release('KeyW');
+  s.press('KeyD');
+  assert.deepEqual(s.calls.dispatch.filter((e) => e.phase === 'start').map((e) => e.id), ['move.forward', 'move.right']);
+  assert.equal(s.errors.length, 1);
+});
+
+test('觸控：回傳讀 then 會丟錯的物件：不丟錯、記一次、請樓層 reset，原值交給橋接器', async (t) => {
+  const bad = thenThrows();
+  const s = setupFaulty(t, { withTouch: true, dispatch: () => bad });
+  assert.equal((await s.touchSendRaw({ id: 'move.forward', phase: 'start' })).result, bad);
+  assert.equal(s.errors.length, 1);
+  assert.match(errorText(s), /move\.forward/);
+  assert.deepEqual(s.calls.reset, ['dispatch-error']);
+});
+
+test('回傳的物件 then 不是函式（數字、字串、null）：當成一般不合格的回傳值，不說 async', (t) => {
+  for (const then of [42, 'x', null, {}]) {
+    const s = setupFaulty(t, { dispatch: () => ({ then }) });
+    s.press('KeyW');
+    assert.equal(s.errors.length, 1, String(then));
+    assert.doesNotMatch(errorText(s), /async/, String(then));
+  }
+});
+
+test('回傳的物件 then 的 getter 只讀一次（不管讀到的是不是函式）', async (t) => {
+  for (const value of [undefined, () => {}]) {
+    let reads = 0;
+    const s = setupFaulty(t, { dispatch: () => ({ get then() { reads++; return value; } }) });
+    s.press('KeyW');
+    await settle();
+    assert.equal(reads, 1, String(value));
+  }
+});
+
+test('async 的 dispatch 之後被拒絕、而記錄錯誤的地方自己也出錯：不會變成未處理的拒絕', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const s = setupFaulty(t, {
+    dispatch: async () => { throw new Error('async 裡面壞了'); },
+    logError: (text) => { if (String(text).includes('之後才丟錯')) throw new Error('記錄壞了'); },
+  });
+  s.press('KeyW');
+  await settle();
+  assert.deepEqual(unhandled, []);
+});
+
+// ---- dispatch 寫成 async：之後被拒絕的 Promise 不能變成未處理的拒絕 ----
+test('鍵鼠：async 的 dispatch 之後丟錯：沒有未處理的拒絕，錯誤記一次、帶樓層和動作', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const s = setupFaulty(t, { dispatch: async () => { throw new Error('async 裡面壞了'); } });
+  s.press('KeyW');
+  s.release('KeyW');
+  s.press('KeyW');
+  await settle();
+  assert.deepEqual(unhandled, [], '沒有未處理的拒絕');
+  const texts = s.errors.map((_, i) => errorText(s, i));
+  const rejection = texts.filter((x) => x.includes('async 裡面壞了'));
+  assert.equal(rejection.length, 1, '同一個動作的同一個拒絕只記一次');
+  assert.match(rejection[0], /80/);
+  assert.match(rejection[0], /move\.forward/);
+  assert.match(rejection[0], /async/);
+});
+
+test('觸控：async 的 dispatch 之後丟錯：沒有未處理的拒絕，錯誤看得到', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const s = setupFaulty(t, { withTouch: true, dispatch: async () => { throw new Error('async 裡面壞了'); } });
+  await s.touchSendRaw({ id: 'world.interact', phase: 'fire' });
+  await settle();
+  assert.deepEqual(unhandled, []);
+  assert.ok(s.errors.some((_, i) => /async 裡面壞了/.test(errorText(s, i)) && /world\.interact/.test(errorText(s, i))));
+});
+
+test('async 的 dispatch 之後成功：不多記錯誤（只有「要同步回傳」那一則）', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const s = setupFaulty(t, { dispatch: async () => 'accepted' });
+  s.press('KeyW');
+  await settle();
+  assert.equal(s.errors.length, 1);
+  assert.match(errorText(s), /同步/);
+  assert.deepEqual(s.calls.reset, ['dispatch-error']);
+  assert.deepEqual(unhandled, []);
+});
+
+test('回傳的 thenable：呼叫它的 then 丟錯、或立刻用怪東西拒絕：都不會出事，輸入照常', async (t) => {
+  const unhandled = watchUnhandled(t);
+  for (const make of [
+    () => ({ then() { throw new Error('then 壞了'); } }),
+    () => ({ then(_ok, no) { no(Object.create(null)); } }),
+    () => ({ then(_ok, no) { no(undefined); no(undefined); } }),
+  ]) {
+    const s = setupFaulty(t, { dispatch: make });
+    assert.doesNotThrow(() => s.press('KeyW'));
+    s.release('KeyW');
+    s.press('KeyD');
+    await settle();
+    assert.deepEqual(s.calls.dispatch.filter((e) => e.phase === 'start').map((e) => e.id), ['move.forward', 'move.right'], '桌面輸入沒被拆掉');
+  }
+  assert.deepEqual(unhandled, []);
 });

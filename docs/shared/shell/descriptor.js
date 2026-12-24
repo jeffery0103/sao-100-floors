@@ -135,6 +135,18 @@ function resolveUsesSettings(entry) {
   return { usesSettings, warnings };
 }
 
+// legacy_skip_login：這一層原本的單層頁帶哪些網址參數就不跑登入。選填，樓層層級。
+// 要是物件，鍵和值都是非空字串（空物件等於沒有）
+function checkLegacySkipLogin(value) {
+  if (value === undefined) return null;
+  if (!isObject(value)) return `legacy_skip_login 要是物件，收到 ${show(value)}`;
+  for (const key of Object.keys(value)) {
+    if (!key) return `legacy_skip_login 的鍵要是非空字串，收到 ${show(key)}`;
+    if (!isText(value[key])) return `legacy_skip_login.${key} 要是非空字串，收到 ${show(value[key])}`;
+  }
+  return null;
+}
+
 // 回傳第一個欄位問題的說明；沒有問題回傳 null
 function findFieldProblem(entry) {
   if (!isObject(entry)) return `描述檔要是物件，收到 ${show(entry)}`;
@@ -178,6 +190,8 @@ function findFieldProblem(entry) {
   if (zoneProblem) return zoneProblem;
   const usesProblem = need(entry.uses_settings === undefined || isTextList(entry.uses_settings), 'uses_settings', '要是字串陣列', entry.uses_settings);
   if (usesProblem) return usesProblem;
+  const skipProblem = checkLegacySkipLogin(entry.legacy_skip_login);
+  if (skipProblem) return skipProblem;
 
   const shared = resolveShared(entry.shared);
   return shared.ok ? null : shared.detail;
@@ -200,7 +214,9 @@ export function checkFloorEntry(entry, options) {
 
     const { shared, warnings } = resolveShared(entry.shared);
     const uses = resolveUsesSettings(entry);
-    return { ok: true, missingOptional: lacking(entry.optional ?? []), shared, warnings: [...warnings, ...uses.warnings], usesSettings: uses.usesSettings };
+    return { ok: true, missingOptional: lacking(entry.optional ?? []), shared, warnings: [...warnings, ...uses.warnings], usesSettings: uses.usesSettings,
+      // 單層頁略過登入的參數（新的物件）。沒宣告是 null
+      legacySkipLogin: entry.legacy_skip_login === undefined ? null : { ...entry.legacy_skip_login } };
   } catch (err) {
     // 讀欄位時出錯（例如 getter 丟例外）也當成描述檔有問題
     return fail('bad-entry', `讀取描述檔時出錯：${err?.message ?? '原因不明'}`);

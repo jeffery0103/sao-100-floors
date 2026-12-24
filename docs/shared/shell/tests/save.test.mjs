@@ -116,7 +116,8 @@ t('存檔壞掉不能寫：回 rejected，帶上共用存檔給的狀態和原�
   const r = await set('seen', true);
   assert.equal(r.ok, false);
   assert.equal(r.status, 'rejected');
-  assert.match(r.reason, /^unusable/);
+  assert.match(r.detail, /^unusable/);
+  assert.match(r.reason, /損壞/);
   assert.equal(calls, 0);
   assert.equal(adapter.map.get('main'), '{壞掉的存檔');
   assert.equal(adapter.written.length, 0);
@@ -605,13 +606,20 @@ t('每一次 openSave 收到的選項都有 channel 這個鍵，傳 null 就是 
   }
 });
 
-t('傳進來的頻道：每一層都收到同一個物件，服務不會替它關', async () => {
+t('傳進來的頻道：每一層都收到同一個（包過一層的）物件，它的收和關閉轉給傳進來的那一個，服務不會替它關', async () => {
   const bus = fakeBus();
   const mine = bus.make();
   const { save, calls, grant } = setup({ channel: mine });
   await grant.api.snapshot();
   await save.commitTravel(81, 'plaza', 'well');
-  assert.deepEqual(calls.map((o) => o.channel), [mine, mine]);
+  assert.equal(calls.length, 2);
+  assert.ok(calls[0].channel);
+  assert.equal(calls[0].channel, calls[1].channel);
+  const handler = () => {};
+  calls[0].channel.addEventListener('message', handler);
+  assert.equal(mine.handlers.has(handler), true, '訂閱要掛在傳進來的頻道上');
+  calls[0].channel.removeEventListener('message', handler);
+  assert.equal(mine.handlers.has(handler), false);
   save.close();
   assert.equal(mine.closed, false);
   assert.equal(mine.handlers.size, 0, '訂閱要取消');
@@ -626,7 +634,7 @@ t('沒傳 channel、環境有 BroadcastChannel：只建立一次，名稱是 ain
     assert.equal(instances.length, 1);
     assert.equal(instances[0].name, 'aincrad-shell-trial');
     assert.equal(calls.length, 2);
-    for (const o of calls) { assert.equal('channel' in o, true); assert.equal(o.channel, instances[0]); }
+    for (const o of calls) { assert.equal('channel' in o, true); assert.equal(o.channel, calls[0].channel); assert.equal(o.channel.name, 'aincrad-shell-trial'); }
   });
 });
 
@@ -673,7 +681,8 @@ t('存檔是唯讀（版本太新）：request 回 rejected，snapshot 照回但
   adapter.map.set('main', JSON.stringify(doc));
   const r = await set('x', 1);
   assert.equal(r.status, 'rejected');
-  assert.match(r.reason, /^readonly/);
+  assert.match(r.detail, /^readonly/);
+  assert.match(r.reason, /比較新的版本/);
   const snap = await grant.api.snapshot();
   assert.equal(snap.status, 'readonly');
   assert.deepEqual(snap.flags, {});
@@ -750,7 +759,8 @@ t('grantTestItems：存檔不能寫時回 rejected', async () => {
   const r = await save.grantTestItems(80);
   assert.equal(r.ok, false);
   assert.equal(r.status, 'rejected');
-  assert.match(r.reason, /^unusable/);
+  assert.match(r.detail, /^unusable/);
+  assert.match(r.reason, /損壞/);
 });
 
 t('inventory 回傳的是副本：改它不影響存檔', async () => {

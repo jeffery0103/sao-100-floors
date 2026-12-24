@@ -970,3 +970,102 @@ test('§4.6 的設定段只寫一次「舊頁用它自己的設定」，沒有�
   const hits = s.match(/(用它自己的設定|它用自己的設定)/g) ?? [];
   assert.equal(hits.length, 1, `§4.6 出現了 ${hits.length} 次舊頁用自己設定的句子`);
 });
+
+test('嵌入舊頁那一節有「子頁自己回報載入完成」段落：訊息的樣子、readyMessage 怎麼開、範例、標草案', () => {
+  const s = sec('## 7.', '## 8.');
+  assert.ok(s.includes('子頁自己回報載入完成'), '§7 沒有這個段落');
+  for (const word of ["'aincrad-shell-frame'", "type: 'ready'", 'readyMessage', 'readyMessage: true', 'window.parent.postMessage', "'*'", 'event.source', "'null'", '草案', 'failedWhen']) {
+    assert.ok(s.includes(word), `§7 的這個段落沒有「${word}」`);
+  }
+  assert.ok(/readyMessage[^\n]*\|/.test(s), '§7 的參數表沒有 readyMessage 這一列');
+});
+
+test('實作狀態表有一列寫子頁用 postMessage 回報載入完成，標草案', () => {
+  const row = doc.split('\n').find((l) => l.startsWith('|') && l.includes('readyMessage'));
+  assert.ok(row && row.includes('草案'), '§8 沒有 readyMessage 的草案列');
+});
+
+test('子頁回報那一段寫清楚：來源要完全相符才算就緒、null 來源只供檢視不再等、failedWhen 丟錯先不下結論、三種來源的範例', () => {
+  const s = sec('## 7.', '## 8.');
+  for (const word of ['完全等於頁框網址的來源', '不算就緒，也不再等', '只供檢視', '這一輪不下結論', '同一個來源', '不同來源', '被隔離的頁面', 'SHELL_ORIGIN', '不是子頁自己的來源']) {
+    assert.ok(s.includes(word), `§7 的子頁回報段落沒有「${word}」`);
+  }
+});
+
+test('子頁回報那一段寫清楚：回報只對送出它的那份文件有效、重新整理後作廢、隔離頁知道來源時優先指定；不再有 load 之後再送的建議和不保證的說法', () => {
+  const s = sec('## 7.', '## 8.');
+  for (const word of ['回報只對送出它的那一份文件有效', '重新整理', '作廢', '第一次 `load` 之前', '優先指定', '只有同來源', '馬上確定「只供檢視」', '不記錄進度', '主程式和子頁之間另外的確認方式', '等第一次 `load` 再判定', '若先逾時', '不是它下載的檔案', '依來源分開']) {
+    assert.ok(s.includes(word), `§7 的子頁回報段落沒有「${word}」`);
+  }
+  for (const word of ['在自己的 `load` 事件之後再送', '不保證是同一份文件', '來源變成 `null`）時，只能當成「只供檢視」']) {
+    assert.ok(!s.includes(word), `§7 的子頁回報段落不該再有「${word}」`);
+  }
+  // 三種範例各自留著呼叫的那一行
+  assert.equal((s.match(/^reportReady\(\);$/gm) ?? []).length, 3, '三個範例最後都要呼叫 reportReady()');
+});
+
+test('換層一節寫明按下「重新載入」之後這一頁的行為：不再接受換層、排隊的請求失效、寫入照常收尾但不交出操作權、有「再試一次」', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['正在重新載入', '不再接受換層', '排隊中的換層請求', '失效', '不交出操作權', '再試一次', '沒有取消']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+  assert.equal(s.includes('排隊中的換層請求會被丟掉'), false, '舊的說法（沒有真的做到）要改掉');
+});
+
+test('lastTravel 的狀態清單列了 leaving，並說明是按下「重新載入」之後', () => {
+  const line = doc.split('\n').find((l) => l.includes('window.__shell.lastTravel') && l.includes('status'));
+  assert.ok(line && line.includes("'leaving'"), 'lastTravel 的狀態清單沒有 leaving');
+  assert.ok(line.includes('重新載入'), '沒有說明 leaving 是按下重新載入之後');
+});
+
+test('換層一節寫明按下「重新載入」先嘗試把網址換成目的地；更新成功後瀏覽器重新整理也去目的地，更新失敗時請按「再試一次」', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['先嘗試把目前網址換成目的地', '網址更新成功後', '用瀏覽器重新整理', '若網址更新失敗', '請按畫面上的「再試一次」']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+test('換層一節寫明按下「重新載入」的當下排隊的請求就失效', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['按下的當下']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+test('換層一節寫明離開期間樓層呼叫 travel.request 回 false、不排計時器', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['`services.travel.request` 直接回 `false`', '不排計時器']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+test('換層一節寫明已經收掉的「重新載入」按鈕不能再讓這一頁離開', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['已經收掉的「重新載入」按鈕']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+// ---- legacy_skip_login：登入出錯時單層網址帶的參數 ----
+test('§2 描述檔表有 legacy_skip_login 那一列，標草案，寫明只用在登入出錯的畫面、沒宣告的樓層網址不變', () => {
+  const row = doc.split('\n').find((l) => l.startsWith('|') && l.includes('`legacy_skip_login`'));
+  assert.ok(row && row.includes('草案'), '§2 描述檔表沒有 legacy_skip_login 的草案列');
+  const s = sec('## 2. 樓層描述檔', '## 3.');
+  const at = s.indexOf('- `legacy_skip_login`');
+  assert.ok(at >= 0, '§2 沒有 legacy_skip_login 的說明段');
+  const para = s.slice(at);
+  assert.ok(para.includes('登入出錯') && para.includes('開原本的單層網址'), '§2 沒有寫只用在登入出錯的畫面');
+  assert.ok(para.includes('沒宣告') && para.includes('不變'), '§2 沒有寫沒宣告的樓層網址不變');
+  assert.ok(para.includes('非空字串') && para.includes('檢查不過'), '§2 沒有寫形狀規則');
+});
+
+test('§8 實作狀態表有 legacy_skip_login 的草案列', () => {
+  const rows = sec('## 8. 實作狀態', '@@沒有這一段@@').split('\n').filter((l) => l.startsWith('|'));
+  const row = rows.find((l) => l.includes('legacy_skip_login'));
+  assert.ok(row && row.includes('草案'), '§8 沒有 legacy_skip_login 的草案列');
+});
+
+test('README 的 boot-login.js 那一列寫出登入出錯時單層網址套用樓層宣告的參數', () => {
+  const row = readme.split('\n').find((l) => l.startsWith('|') && l.includes('`boot-login.js`'));
+  assert.ok(row && row.includes('legacy_skip_login'), 'README 沒有寫 legacy_skip_login');
+});
