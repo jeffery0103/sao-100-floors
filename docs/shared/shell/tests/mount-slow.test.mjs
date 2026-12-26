@@ -87,9 +87,9 @@ function makeWorld({ controllerOptions = {} } = {}) {
     closeMenu() {},
     // onError：測試給的一個函式，下一次 ui.error() 記錄完按鈕之後、回來之前同步執行一次（模擬畫面一出來，焦點移動、輸入框失焦等同步回呼）；它丟的錯就是 ui.error() 丟的錯
     onError: null,
-    error(text, actions) {
+    error(text, actions, options) {
       this.log.push(`error:${text}`);
-      this.errors.push({ text, actions, owner: input.owner });
+      this.errors.push({ text, actions, options, owner: input.owner });
       const hook = this.onError;
       this.onError = null;
       hook?.(text);
@@ -1244,4 +1244,190 @@ test('畫提示之前收選單丟錯：提示沒有畫出來，不留「在畫�
   assert.equal(lastScreen(w).text, SLOW_TEXT);
   s.gm.open();
   assert.equal(await p, true);
+});
+
+// 畫提示的途中，畫面被更早那張「描述檔檢查沒過」畫面上的「返回目前場景」同步接手
+// （ui.error() 還沒回來，那個按鈕的處理函式就被呼叫）
+async function townWaitingWithOldRejectScreen(w) {
+  w.add('arena');
+  const s = slowScene(w, 'town');
+  assert.equal(await w.controller.travel(80, 'arena'), true);
+  assert.equal(await w.controller.travel(81, 'town'), false);
+  const back = pressOf(lastScreen(w), '返回目前場景');
+  assert.ok(back, '描述檔檢查沒過的畫面上有「返回目前場景」');
+  const p = w.controller.travel(80, 'town');
+  await s.gm.entered;
+  return { s, p, back };
+}
+
+test('提示畫的途中被別的畫面同步接手：這一組按鈕都不做事，還在等就重新排一支計時器，提示再出現一次，放行後進場沒有留下計時器', OPTS, async () => {
+  const w = makeWorld();
+  const { s, p, back } = await townWaitingWithOldRejectScreen(w);
+  try {
+    w.ui.onError = (text) => { if (text === SLOW_TEXT) back(); };
+    w.timers.fire(SLOW_MS);
+    const hint = lastScreen(w);
+    assert.equal(hint.text, SLOW_TEXT);
+    const before = snapshot(w);
+    await pressOf(hint, '開原本的單層網址')();
+    assert.deepEqual(snapshot(w), before, '剛被接手的提示，網址按鈕不做事');
+    for (const label of labelsOf(hint)) await pressOf(hint, label)();
+    await flush();
+    assert.deepEqual(snapshot(w), before, '整組舊按鈕不做事');
+    assert.equal(slowTimers(w).length, 1, '還在等：重新排一支，只有一支');
+    const shown = w.ui.errors.length;
+    w.timers.fire(SLOW_MS);
+    assert.equal(w.ui.errors.length, shown + 1);
+    assert.equal(lastScreen(w).text, SLOW_TEXT, '提示再出現一次');
+    assert.equal(slowTimers(w).length, 0);
+    const mark = w.ui.log.length;
+    s.gm.open();
+    assert.equal(await p, true);
+    assert.equal(w.where(), '80/town');
+    assert.ok(w.ui.log.slice(mark).includes('clear'), '進場時收掉再次出現的提示');
+    assert.equal(w.timers.list.length, 0, '沒有留下計時器');
+  } finally {
+    s.gm.open();
+    await p;
+  }
+});
+
+test('提示畫的途中被別的畫面同步接手、接著畫的函式丟錯：記一筆警告，只排一支計時器，提示再出現一次，放行後進場沒有留下計時器', OPTS, async () => {
+  const w = makeWorld();
+  const { s, p, back } = await townWaitingWithOldRejectScreen(w);
+  try {
+    w.ui.onError = (text) => {
+      if (text !== SLOW_TEXT) return;
+      back();
+      throw new Error('畫面出錯（測試用）');
+    };
+    w.timers.fire(SLOW_MS);
+    const hint = lastScreen(w);
+    assert.equal(hint.text, SLOW_TEXT);
+    const before = snapshot(w);
+    await pressOf(hint, '開原本的單層網址')();
+    assert.deepEqual(snapshot(w), before, '舊的網址按鈕不做事');
+    for (const label of labelsOf(hint)) await pressOf(hint, label)();
+    await flush();
+    assert.deepEqual(snapshot(w), before, '整組舊按鈕不做事');
+    assert.ok(w.log.warns.some((x) => x.includes('顯示載入太久的提示出錯')), '記了一筆警告');
+    assert.equal(slowTimers(w).length, 1, '被接手和丟錯合起來只排一支');
+    const shown = w.ui.errors.length;
+    w.timers.fire(SLOW_MS);
+    assert.equal(w.ui.errors.length, shown + 1);
+    assert.equal(lastScreen(w).text, SLOW_TEXT, '再過一個門檻，提示再出現一次');
+    assert.equal(slowTimers(w).length, 0);
+    w.timers.fire(SLOW_MS);
+    assert.equal(w.ui.errors.length, shown + 1, '沒有第二支計時器再畫一次');
+    s.gm.open();
+    assert.equal(await p, true);
+    assert.equal(w.where(), '80/town');
+    assert.equal(w.timers.list.length, 0, '沒有留下計時器');
+  } finally {
+    s.gm.open();
+    await p;
+  }
+});
+
+// ══ 十五、還在等的提示畫的時候轉圈留著，真的錯誤畫面不帶（ui.error() 第三個參數的 busy） ══
+
+const busyOf = (screen) => screen.options?.busy === true;
+
+test('載入太久的提示：轉圈留著（帶 busy）', OPTS, async () => {
+  const w = makeWorld();
+  const { gm } = slowScene(w, 'town');
+  const p = w.controller.travel(80, 'town');
+  await gm.entered;
+  w.timers.fire(SLOW_MS);
+  assert.equal(lastScreen(w).text, SLOW_TEXT);
+  assert.equal(busyOf(lastScreen(w)), true);
+  gm.open();
+  await p;
+});
+
+test('寫太久的提示：轉圈留著（帶 busy）', OPTS, async () => {
+  const w = makeWorld();
+  w.add('town');
+  w.hold.commit = gate();
+  const p = w.controller.travel(80, 'town');
+  await w.hold.commit.entered;
+  w.timers.fire(travelModule.COMMIT_SLOW_MS);
+  assert.equal(w.ui.errors.length, 1);
+  assert.equal(busyOf(lastScreen(w)), true);
+  w.hold.commit.open();
+  await p;
+});
+
+test('載入失敗的畫面：不帶 busy', OPTS, async () => {
+  const w = makeWorld();
+  w.add('town', { onLoad: () => { throw new Error('載入壞了（測試用）'); } });
+  assert.equal(await w.controller.travel(80, 'town'), false);
+  assert.equal(w.ui.errors.length, 1);
+  assert.equal(busyOf(lastScreen(w)), false);
+});
+
+test('描述檔檢查沒過的畫面：不帶 busy', OPTS, async () => {
+  const w = makeWorld();
+  assert.equal(await w.controller.travel(81, 'town'), false);
+  assert.equal(lastScreen(w).text, REJECT_TEXT);
+  assert.equal(busyOf(lastScreen(w)), false);
+});
+
+test('這一頁停下來的畫面：不帶 busy', OPTS, async () => {
+  const w = makeWorld();
+  const lateGate = gate();
+  w.add('first', { onMount: () => lateGate.pass(), unmount: never });
+  const b = slowScene(w, 'town');
+  void w.controller.travel(80, 'first');
+  await lateGate.entered;
+  const toTown = w.controller.travel(80, 'town');
+  await b.gm.entered;
+  lateGate.open();
+  await flush();
+  await ticks(w, HALT_TICK);
+  assert.equal(await toTown, false);
+  assert.equal(w.controller.lastTravel.status, 'halted');
+  assert.equal(busyOf(lastScreen(w)), false);
+});
+
+test('寫太久的提示上按「重新載入」之後那張「正在重新載入」的畫面：不帶 busy', OPTS, async () => {
+  const w = makeWorld();
+  w.add('town');
+  w.hold.commit = gate();
+  const p = w.controller.travel(80, 'town');
+  await w.hold.commit.entered;
+  w.timers.fire(travelModule.COMMIT_SLOW_MS);
+  const shown = w.ui.errors.length;
+  pressOf(lastScreen(w), '重新載入')();
+  assert.equal(w.ui.errors.length, shown + 1);
+  assert.equal(busyOf(lastScreen(w)), false);
+  w.hold.commit.open();
+  await p;
+});
+
+test('提示被描述檔錯誤畫面換掉：換上去的那一張不帶 busy，提示再出現時又帶', OPTS, async () => {
+  const w = makeWorld();
+  const { s, p } = await hintOnScreen(w);
+  assert.equal(busyOf(lastScreen(w)), true);
+  await replaceHint(w);
+  assert.equal(busyOf(lastScreen(w)), false, '描述檔錯誤畫面不帶');
+  w.timers.fire(SLOW_MS);
+  assert.equal(lastScreen(w).text, SLOW_TEXT);
+  assert.equal(busyOf(lastScreen(w)), true, '提示再出現：帶');
+  s.gm.open();
+  assert.equal(await p, true);
+});
+
+test('介面文件：給樓層的建議，掛載完成之前不要先開原生的模態對話框，主程式不處理這件事', OPTS, async () => {
+  const line = docLine('- **掛載完成之前不要開模態對話框**');
+  assert.ok(line, '文件有這一條');
+  for (const text of [
+    '`dialog.showModal()`',
+    '模態對話框會蓋在主程式的畫面上面',
+    '載入太久的提示出現時，按鈕會被它擋住，焦點也移不過去',
+    '`activate()`',
+    '讓玩家關得掉',
+    '主程式不會替樓層擋住，也不會幫忙關',
+  ]) assert.ok(line.includes(text), `文件少了：${text}`);
+  assert.ok(!/一定|永遠/.test(line), '不寫絕對的話');
 });

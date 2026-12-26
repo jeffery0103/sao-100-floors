@@ -358,13 +358,14 @@ export function createTravelController(deps) {
   // ui.error() 還沒回來的時候，畫面可能已經叫回控制器（按鈕放進去之後焦點移動，場景輸入框的失焦處理函式同步更新過場文字），
   // 那時控制器就要知道提示在畫面上；回來之後不再碰登記，因為中間畫面可能已經被別人接手。
   // 畫的過程丟錯：只撤銷自己還持有的登記（目前在畫面上的還是自己才撤），還在等就和被換掉一樣重新計時，錯誤照樣丟出去
-  function paint(text, actions, hint = null) {
+  // busy 為真的是「還在等」的提示（載入太久、寫太久）：轉圈留著；其他畫面都是真的錯誤，轉圈照舊藏起來
+  function paint(text, actions, hint = null, busy = false) {
     try {
       ui.closeMenu?.();
       input.setOwner('travel', 'error');
       hintReplaced(); // 載入太久的提示還在畫面上的話，這一張蓋上去它就不在了
       if (hint) { hint.shown = true; hintOnScreen = hint; }
-      ui.error(text, actions);
+      if (busy) ui.error(text, actions, { busy: true }); else ui.error(text, actions);
     } catch (err) {
       if (hint) { if (hintOnScreen === hint) hintReplaced(); else armSlowMount(hint); }
       throw err;
@@ -373,9 +374,9 @@ export function createTravelController(deps) {
 
   // 顯示錯誤畫面。這一頁不在 running（正在離開）時不畫：正在重新載入的畫面不能被別的錯誤畫面蓋掉；
   // 那一張由 endPage() 自己畫（goReload），不經過這裡
-  function showError(text, actions, hint = null) {
+  function showError(text, actions, hint = null, busy = false) {
     if (phase !== 'running') return false;
-    paint(text, actions, hint);
+    paint(text, actions, hint, busy);
     return true;
   }
 
@@ -460,7 +461,7 @@ export function createTravelController(deps) {
       watch.shown = true;
       // 提示收掉之後（寫入回來了）舊的按鈕不能再讓這一頁離開
       const press = () => { if (watch.shown && attempt.slow === watch) endPage(dest); };
-      try { showError(COMMIT_SLOW_TEXT, [['重新載入', press]]); } catch (err) { log.warn('[shell] 顯示寫入太久的提示出錯', err); }
+      try { showError(COMMIT_SLOW_TEXT, [['重新載入', press]], null, true); } catch (err) { log.warn('[shell] 顯示寫入太久的提示出錯', err); }
     }, commitSlowMs);
     return () => {
       if (watch.timer !== null) { clearTimer(watch.timer); watch.timer = null; }
@@ -475,7 +476,7 @@ export function createTravelController(deps) {
 
   // 載入太久：從這一趟開始 load() 算起（load() 和 mount() 合在一起），超過 mountSlowMs 還沒回來，蓋上一句話和按鈕。
   // 只是提示：不中止、不放棄。mount() 回來（或這一趟被取代、失敗、這一頁離開或停下來）就收掉。
-  // watch.shown 的意思是「提示現在在畫面上」：畫成功了才設；別的畫面蓋上來（paint）或畫面被清掉時，標成被換掉，
+  // watch.shown 的意思是「提示現在在畫面上」：交給 ui.error() 前先設，畫到一半被取代或丟錯就撤銷自己的登記；別的畫面蓋上來（paint）或畫面被清掉時，標成被換掉，
   // 舊按鈕失效；這一趟還在等就重新排一支計時器，到時提示再出現（按鈕是新的一組）。
   // 提示在的時候，場景自己呼叫 ui.splash() 只記下那一句，不動畫面；提示自己收掉時放回去
   function watchSlowMount(attempt, dest, seq) {
@@ -506,7 +507,7 @@ export function createTravelController(deps) {
     if (back && (back.floor !== dest.floor || back.scene !== dest.scene)) actions.push(['回到上一個場景', press(() => travel(back.floor, back.scene))]);
     actions.push(['開原本的單層網址', press(leaveTo(dest.floor))]);
     try {
-      showError(MOUNT_SLOW_TEXT, actions, watch); // 這一頁不在跑就沒有畫；畫的時候 paint 負責登記（shown、hintOnScreen）
+      showError(MOUNT_SLOW_TEXT, actions, watch, true); // 這一頁不在跑就沒有畫；畫的時候 paint 負責登記（shown、hintOnScreen）
     } catch (err) { log.warn('[shell] 顯示載入太久的提示出錯', err); }
   }
 

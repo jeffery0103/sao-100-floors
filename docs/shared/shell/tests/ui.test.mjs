@@ -365,3 +365,25 @@ test('ui.saveChanged：轉給選單；選單沒開時不出錯、什麼都不做
   ui.saveChanged();
   assert.equal(modes.at(-1), '進度只存在這個分頁，重新整理或關掉就沒了');
 });
+
+test('錯誤畫面預設藏起轉圈；帶 busy 時轉圈留著（前一張藏著的也放出來），之後不帶的又藏起來', (t) => {
+  const { ui, all } = setup(t);
+  const ring = () => all().find((e) => e.className === 'ring');
+  ui.error('出錯了', [['重試', () => {}]]);
+  assert.equal(ring().hidden, true, '不帶選項：藏起來');
+  ui.error('還在等', [['重試', () => {}]], { busy: true });
+  assert.equal(ring().hidden, false, '帶 busy：轉圈在（不能只是不去藏）');
+  ui.error('又出錯了', [['重試', () => {}]]);
+  assert.equal(ring().hidden, true, '再不帶：藏起來');
+  ui.error('還在等', [['重試', () => {}]], { busy: false });
+  assert.equal(ring().hidden, true, 'busy 是假的：藏起來');
+});
+
+test('錯誤畫面的 busy 選項和 top 選項各自獨立', (t) => {
+  const { ui, all } = setup(t);
+  const ring = () => all().find((e) => e.className === 'ring');
+  ui.error('還在等', [], { busy: true, top: true });
+  assert.equal(ring().hidden, false);
+  ui.error('出錯了', [], { top: true });
+  assert.equal(ring().hidden, true);
+});

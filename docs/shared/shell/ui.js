@@ -85,7 +85,8 @@ export function createShellUi({ root, menuLib, log = console, inertTargets }) {
     splash(text) { unlockBackground(); setTop(false); splash.hidden = false; splash.querySelector('.msg').textContent = text; },
     hideSplash() { unlockBackground(); setTop(false); splash.hidden = true; },
     // top: true 時，錯誤畫面蓋到比登入遮罩更上面（登入模組是別人的，遮罩層級比主程式介面高）；其他錯誤畫面維持原本的層級
-    error(text, actions = [], { top = false } = {}) {
+    // busy: true 是「還在等」的提示（載入太久、寫太久）：轉圈留著；沒給或是假的就是真的錯誤，轉圈藏起來
+    error(text, actions = [], { top = false, busy = false } = {}) {
       lockBackground();
       setTop(top);
       splash.hidden = false;
@@ -95,7 +96,7 @@ export function createShellUi({ root, menuLib, log = console, inertTargets }) {
         ...(back ? { 'data-back': '' } : {}),
       }, label));
       splash.querySelector('.msg').replaceChildren($('span', {}, text), ...buttons);
-      splash.querySelector('.ring').hidden = true;
+      splash.querySelector('.ring').hidden = !busy; // 前一張如果藏著轉圈，這裡要放出來
       buttons[0]?.focus(); // 只用鍵盤的玩家按 Enter 就能操作
     },
     clearError() { unlockBackground(); setTop(false); splash.querySelector('.ring').hidden = false; },
